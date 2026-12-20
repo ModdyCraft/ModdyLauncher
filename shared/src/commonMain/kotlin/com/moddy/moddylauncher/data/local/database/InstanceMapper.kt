@@ -1,0 +1,32 @@
+package com.moddy.moddylauncher.data.local.database
+
+import com.moddy.moddylauncher.cache.Instance
+import com.moddy.moddylauncher.domain.model.InstanceData
+
+internal fun Instance.toDomain(): InstanceData = InstanceData(
+    id = id.toInt(),
+    instanceName = instanceName,
+    versionFilter = versionFilter,
+    clientFilter = clienteFIlter,
+    version = version,
+    directory = directory,
+    javaExec = javaExecutable,
+    jvmArgs = JVMARGS,
+    width = width,
+    height = height,
+    fullWindow = fullWindow != 0L,
+)
+
+internal fun InstanceData.toEntity(): Instance = Instance(
+    id = id.toLong(),
+    instanceName = instanceName,
+    versionFilter = versionFilter,
+    clienteFIlter = clientFilter,
+    version = version,
+    directory = directory,
+    JVMARGS = jvmArgs,
+    javaExecutable = javaExec,
+    width = width,
+    height = height,
+    fullWindow = if (fullWindow) 1L else 0L,
+)

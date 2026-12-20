@@ -5,23 +5,25 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
-import com.moddy.moddylauncher.di.InitKoin
+import com.moddy.moddylauncher.core.config.AppConfig
+import com.moddy.moddylauncher.core.config.LauncherPaths
+import com.moddy.moddylauncher.di.initKoin
+import java.awt.Dimension
 
 fun main() = application {
-
     LauncherPaths.initBaseStructure()
-
-    InitKoin()
+    initKoin()
 
     Window(
         onCloseRequest = ::exitApplication,
-        title = "ModdyLauncher",
+        title = AppConfig.APP_NAME,
         state = rememberWindowState(
-            width = 1000.dp,
-            height = 650.dp
+            width = 1040.dp,
+            height = 660.dp,
         ),
         icon = painterResource("icon.png"),
     ) {
-        App()
+        window.minimumSize = Dimension(900, 580)
+        App(onExitApp = ::exitApplication)
     }
 }

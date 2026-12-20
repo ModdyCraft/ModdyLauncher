@@ -7,6 +7,10 @@
 # Version
 -keep class com.moddy.moddylauncher.domain.version.** { *; }
 
+# Domain Models & Serializable Navigation Routes
+-keep class com.moddy.moddylauncher.domain.model.** { *; }
+-keep class com.moddy.moddylauncher.presentation.navigation.** { *; }
+
 # Keep annotation definitions
 -keep class org.koin.core.annotation.** { *; }
 

@@ -1,27 +1,26 @@
 package com.moddy.moddylauncher.data.local
 
-import com.moddy.moddylauncher.LauncherPaths
-import com.moddy.moddylauncher.common.MemoryRam
-import com.moddy.moddylauncher.common.isArgAllowed
-import com.moddy.moddylauncher.common.resolveArgument
-import com.moddy.moddylauncher.common.resolveJVMArgument
-import com.moddy.moddylauncher.database.instance.InstanceData
-import com.moddy.moddylauncher.database.user.UserDTO
-import com.moddy.moddylauncher.database.user.UserData
+import com.moddy.moddylauncher.core.config.AppConfig
+import com.moddy.moddylauncher.core.config.LauncherPaths
+import com.moddy.moddylauncher.core.util.LaunchArgResolver
+import com.moddy.moddylauncher.domain.model.InstanceData
+import com.moddy.moddylauncher.domain.model.MemoryRam
+import com.moddy.moddylauncher.domain.model.UserData
+import com.moddy.moddylauncher.domain.repository.MinecraftLauncher
+import com.moddy.moddylauncher.domain.repository.UserRepository
 import com.moddy.moddylauncher.domain.version.DefaultUserJvm
 import com.moddy.moddylauncher.domain.version.VersionManifest
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.io.File
+import kotlin.concurrent.thread
 
 class MinecraftLauncherImpl(
-    private val database: UserDTO,
+    private val userRepository: UserRepository,
 ) : MinecraftLauncher {
 
     override suspend fun launch(
@@ -29,9 +28,8 @@ class MinecraftLauncherImpl(
         instance: InstanceData,
         jre: File,
         libraries: List<Pair<String, File>>,
-        output: (String) -> Unit
+        output: (String) -> Unit,
     ): Process {
-
         output("[LAUNCHING] Preparing game arguments...")
 
         val gameArgs = version.arguments?.let { arguments ->
@@ -41,92 +39,72 @@ class MinecraftLauncherImpl(
                 versionId = version.id,
                 versionType = version.type,
                 directory = instance.id.toString(),
-                width = instance.width.toString().takeIf { it != "0" }.orEmpty(),
-                height = instance.height.toString().takeIf { it != "0" }.orEmpty()
+                width = instance.width.takeIf { it > 0 && !instance.fullWindow }?.toString().orEmpty(),
+                height = instance.height.takeIf { it > 0 && !instance.fullWindow }?.toString().orEmpty(),
             )
         } ?: emptyList()
 
         output("[LAUNCHING] Preparing JVM arguments...")
 
         val jvmArgs = version.arguments?.let {
-            buildJVMArgs(
+            buildJvmArgs(
                 args = it.jvm,
-                launcherName = "ModdyLauncher",
-                launcherVersion = "1.0.0"
+                launcherName = AppConfig.APP_NAME,
+                launcherVersion = AppConfig.APP_VERSION,
             )
         } ?: emptyList()
 
-        output("[LAUNCHING] Building classpath...")
+        output("[LAUNCHING] Building classpath (${libraries.size} libraries)...")
+        val classPath = buildClasspath(libraries = libraries, versionId = version.id)
 
-        val classPath = buildClasspath(
-            libraries = libraries,
-            versionId = version.id
-        )
+        val command = buildList {
+            add(jre.absolutePath)
 
-        output("[LAUNCHING] Building command...")
+            if (instance.jvmArgs.isNotBlank()) {
+                addAll(instance.jvmArgs.trim().split(Regex("\\s+")))
+            }
 
-        val command = mutableListOf<String>()
+            addAll(jvmArgs)
+            add("-cp")
+            add(classPath)
+            add(version.mainClass)
+            addAll(gameArgs)
 
-        command += jre.absolutePath
-
-        // JVM arguments configurados por la instancia
-        if (instance.JVMARGS.isNotBlank()) {
-            command += instance.JVMARGS
-                .trim()
-                .split(Regex("\\s+"))
+            if (instance.fullWindow && !gameArgs.contains("--fullscreen")) {
+                add("--fullscreen")
+            }
         }
-
-        // JVM arguments del manifest
-        command += jvmArgs
-
-        command += "-cp"
-        command += classPath
-
-        command += version.mainClass
-
-        // Argumentos del juego
-        command += gameArgs
 
         output("[LAUNCHING] Starting Minecraft ${version.id}...")
 
+        val profileDir = LauncherPaths.newProfile(instance.id.toString()).root
         val process = withContext(Dispatchers.IO) {
             ProcessBuilder(command)
-                .directory(
-                    LauncherPaths
-                        .newProfile(instance.id.toString())
-                        .root
-                )
+                .directory(profileDir)
                 .redirectErrorStream(false)
                 .start()
         }
 
-        output("[PROCESS] Minecraft process started (PID: ${process.pid()})")
+        output("[PROCESS] Minecraft started (PID: ${process.pid()})")
 
-        // STDOUT
-        CoroutineScope(Dispatchers.IO).launch {
-            process.inputStream
-                .bufferedReader()
-                .useLines { lines ->
-                    lines.forEach { line ->
-                        output(line)
-                    }
+        thread(isDaemon = true, name = "mc-stdout-${process.pid()}") {
+            runCatching {
+                process.inputStream.bufferedReader().useLines { lines ->
+                    lines.forEach(output)
                 }
+            }
         }
 
-        // STDERR
-        CoroutineScope(Dispatchers.IO).launch {
-            process.errorStream
-                .bufferedReader()
-                .useLines { lines ->
-                    lines.forEach { line ->
-                        output("[STDERR] $line")
-                    }
+        thread(isDaemon = true, name = "mc-stderr-${process.pid()}") {
+            runCatching {
+                process.errorStream.bufferedReader().useLines { lines ->
+                    lines.forEach { line -> output("[STDERR] $line") }
                 }
+            }
         }
 
-        CoroutineScope(Dispatchers.IO).launch {
+        thread(isDaemon = true, name = "mc-exit-${process.pid()}") {
             val exitCode = process.waitFor()
-
             output(
                 when (exitCode) {
                     0 -> "[PROCESS] Minecraft closed normally."
@@ -138,19 +116,23 @@ class MinecraftLauncherImpl(
         return process
     }
 
-    override fun buildDefaultJvmArgs(args: List<DefaultUserJvm>, minMem: MemoryRam, maxMem: MemoryRam): List<String> {
+    override fun buildDefaultJvmArgs(
+        args: List<DefaultUserJvm>,
+        minMem: MemoryRam,
+        maxMem: MemoryRam,
+    ): List<String> {
+        val resolved = args
+            .mapNotNull { if (LaunchArgResolver.isArgAllowed(it)) it.value else null }
+            .flatten()
+            .toMutableList()
 
-        val newList = args.mapNotNull {
-            if (isArgAllowed(it)) it.value else null
-        }.flatten().toMutableList()
+        resolved.remove("-Xms2G")
+        resolved.remove("-Xmx4G")
 
-        newList.remove("-Xms2G")
-        newList.remove("-Xmx4G")
+        resolved.add(0, "-Xmx${maxMem.flagValue}")
+        resolved.add(0, "-Xms${minMem.flagValue}")
 
-        newList.addFirst("-Xmx${maxMem.name.reversed()}")
-        newList.addFirst("-Xms${minMem.name.reversed()}")
-
-        return newList
+        return resolved
     }
 
     override fun buildGameArgs(
@@ -162,10 +144,7 @@ class MinecraftLauncherImpl(
         width: String,
         height: String,
     ): List<String> {
-
-        val user = database.getUser()
-
-        print("USER: $user")
+        val user = userRepository.getUser() ?: UserData(username = "Survivor")
 
         val ignoredArgs = setOf(
             "--demo",
@@ -176,102 +155,66 @@ class MinecraftLauncherImpl(
             "\${quickPlayPath}",
             "\${quickPlaySingleplayer}",
             "\${quickPlayMultiplayer}",
-            "\${quickPlayRealms}"
+            "\${quickPlayRealms}",
         )
+
+        val profilePath = LauncherPaths.newProfile(directory).root.absolutePath
 
         return args
             .filter { element ->
-                element is JsonPrimitive ||
-                        element is JsonObject && isArgAllowed(element)
+                element is JsonPrimitive || (element is JsonObject && LaunchArgResolver.isArgAllowed(element))
             }
-            .flatMap { element ->
-                val values = when (element) {
-                    is JsonPrimitive -> listOf(element.content)
-
-                    is JsonObject -> when (val value = element["value"]) {
-                        is JsonPrimitive -> listOf(value.content)
-                        is JsonArray -> value
-                            .filterIsInstance<JsonPrimitive>()
-                            .map { it.content }
-
-                        else -> emptyList()
-                    }
-
-                    else -> emptyList()
-                }
-
-                values
-                    .filterNot { it in ignoredArgs }
-                    .map {
-                        resolveArgument(
-                            it,
-                            versionId = versionId,
-                            directory = LauncherPaths.newProfile(directory).root.absolutePath,
-                            assetIndex = assetIndex,
-                            userData = user ?: UserData("NO NAMED"),
-                            versionType = versionType,
-                            width = width,
-                            height = height,
-                        )
-                    }
+            .flatMap { element -> extractArgValues(element) }
+            .filterNot { it in ignoredArgs }
+            .map { arg ->
+                LaunchArgResolver.resolveGameArgument(
+                    argument = arg,
+                    versionId = versionId,
+                    assetIndex = assetIndex,
+                    versionType = versionType,
+                    directory = profilePath,
+                    width = width,
+                    height = height,
+                    userData = user,
+                )
             }
     }
 
-    override fun buildJVMArgs(args: List<JsonElement>, launcherName: String, launcherVersion: String): List<String> {
-
-        val ignoredArgs = setOf(
-            "-cp",
-            "\${classpath}"
-        )
+    override fun buildJvmArgs(
+        args: List<JsonElement>,
+        launcherName: String,
+        launcherVersion: String,
+    ): List<String> {
+        val ignoredArgs = setOf("-cp", "\${classpath}")
 
         return args
             .filter { element ->
-                when (element) {
-                    is JsonPrimitive -> true
-                    is JsonObject -> isArgAllowed(element)
-                    else -> false
-                }
+                element is JsonPrimitive || (element is JsonObject && LaunchArgResolver.isArgAllowed(element))
             }
-            .flatMap { element ->
-                when (element) {
-                    is JsonPrimitive -> {
-                        listOf(element.content)
-                    }
-
-                    is JsonObject -> {
-                        when (val value = element["value"]) {
-                            is JsonPrimitive -> {
-                                listOf(value.content)
-                            }
-
-                            is JsonArray -> {
-                                value
-                                    .filterIsInstance<JsonPrimitive>()
-                                    .map { it.content }
-                            }
-
-                            else -> emptyList()
-                        }
-                    }
-
-                    else -> emptyList()
-                }
-            }
+            .flatMap { element -> extractArgValues(element) }
             .filterNot { it in ignoredArgs }
-            .map { argument ->
-                resolveJVMArgument(
-                    argument
+            .map { arg ->
+                LaunchArgResolver.resolveJvmArgument(
+                    argument = arg,
+                    launcherName = launcherName,
+                    launcherVersion = launcherVersion,
                 )
             }
     }
 
     override fun buildClasspath(libraries: List<Pair<String, File>>, versionId: String): String {
-
-        val libraries = libraries.map { it.second }
-
+        val libFiles = libraries.map { it.second.absolutePath }
         val clientJar = File(LauncherPaths.versions, "$versionId.jar").absolutePath
+        return (libFiles + clientJar).joinToString(File.pathSeparator)
+    }
 
-        return (libraries + clientJar)
-            .joinToString(File.pathSeparator)
+    private fun extractArgValues(element: JsonElement): List<String> = when (element) {
+        is JsonPrimitive -> listOf(element.content)
+        is JsonObject -> when (val value = element["value"]) {
+            is JsonPrimitive -> listOf(value.content)
+            is JsonArray -> value.filterIsInstance<JsonPrimitive>().map { it.content }
+            else -> emptyList()
+        }
+        else -> emptyList()
     }
 }

@@ -34,10 +34,11 @@ class DownloadRepositoryImpl(
         destination: File,
         output: (String) -> Unit,
         onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit,
+        forceRedownload: Boolean,
     ) {
         destination.parentFile?.mkdirs()
 
-        if (destination.exists() && destination.length() > 0L) {
+        if (!forceRedownload && destination.exists() && destination.length() > 0L) {
             val size = destination.length()
             onProgress(size, size)
             return

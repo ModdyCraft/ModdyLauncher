@@ -9,6 +9,7 @@ import com.moddy.moddylauncher.domain.model.DownloadNotificationState
 import com.moddy.moddylauncher.domain.model.DownloadTask
 import com.moddy.moddylauncher.domain.model.DownloadTaskKind
 import com.moddy.moddylauncher.domain.model.InstanceData
+import com.moddy.moddylauncher.domain.model.InstanceRepairReport
 import com.moddy.moddylauncher.domain.model.LauncherSettings
 import com.moddy.moddylauncher.domain.model.MemoryRam
 import com.moddy.moddylauncher.domain.model.UpdateCheckResult
@@ -42,6 +43,7 @@ interface DownloadRepository {
         destination: File,
         output: (String) -> Unit = {},
         onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> },
+        forceRedownload: Boolean = false,
     )
 
     suspend fun downloadFilesInParallel(
@@ -55,6 +57,7 @@ interface DownloadRepository {
 interface MinecraftRepository {
     fun isInstanceReady(instance: InstanceData): Boolean
     suspend fun prepareInstance(instance: InstanceData, output: (String) -> Unit = {})
+    suspend fun repairInstance(instance: InstanceData, output: (String) -> Unit = {}): InstanceRepairReport
     suspend fun playVersion(instance: InstanceData, output: (String) -> Unit): Process
 }
 
@@ -65,6 +68,8 @@ interface MinecraftLauncher {
         jre: File,
         libraries: List<Pair<String, File>>,
         output: (String) -> Unit,
+        excludeVanillaClientJar: Boolean = false,
+        profileVersionName: String = version.id,
     ): Process
 
     fun buildDefaultJvmArgs(

@@ -191,6 +191,7 @@
     <string name="detail.loading">Loading instance...</string>
     <string name="detail.tab_config">Settings</string>
     <string name="detail.tab_resources">Resources</string>
+    <string name="detail.tab_console">Console</string>
     <string name="detail.tab_logs">Logs</string>
     <string name="detail.tab_screenshots">Screenshots</string>
     <string name="detail.cat_mods">Mods</string>
@@ -258,6 +259,55 @@
     <string name="icon.error_too_large">Image file is too large (maximum 20 MB).</string>
     <string name="icon.error_corrupt">Could not read image. The file may be corrupted or unsupported.</string>
     <string name="icon.error_io">Could not save the icon into launcher storage. Check disk permissions.</string>
+
+    <!-- Embedded Console -->
+    <string name="console.status_running">Running</string>
+    <string name="console.status_stopped">Stopped</string>
+    <string name="console.status_crashed">Exited with error code %1$d</string>
+    <string name="console.auto_scroll">Auto-scroll</string>
+    <string name="console.copy_all">Copy All</string>
+    <string name="console.copied">Copied!</string>
+    <string name="console.clear">Clear</string>
+    <string name="console.stop_game">Stop Game</string>
+    <string name="console.empty_title">No console output yet</string>
+    <string name="console.filter_empty">No log lines match the active filter</string>
+    <string name="console.select_hint">Select any text or stack trace and press Ctrl+C to copy.</string>
+
+    <!-- Repair Instance -->
+    <string name="repair.button">Repair</string>
+    <string name="repair.in_progress">Repairing...</string>
+    <string name="repair.checked_badge">%1$d files checked</string>
+    <string name="repair.repaired_badge">%1$d repaired</string>
+    <string name="repair.loader_ok">Loader verified</string>
+
+    <!-- Loader Stability, Locking & Update Loader -->
+    <string name="loader.stability_release">Release</string>
+    <string name="loader.stability_beta">Beta</string>
+    <string name="loader.stability_alpha">Alpha</string>
+    <string name="loader.show_beta_toggle">Show beta / unstable builds</string>
+    <string name="loader.locked_running">Version &amp; loader locked while the game is running.</string>
+    <string name="loader.locked_repairing">Version &amp; loader locked while repairing instance files.</string>
+    <string name="loader.locked_updating">Version &amp; loader locked while updating the modloader.</string>
+    <string name="loader.locked_downloading">Version &amp; loader locked while downloads are active.</string>
+    <string name="loader.locked_existing_mc">Base Minecraft version is locked to prevent breaking existing mods or worlds.</string>
+    <string name="loader.unlocked_mc_warning">Base Minecraft version unlocked. Changing it may require updating your mods.</string>
+    <string name="loader.unlock_button">Unlock</string>
+    <string name="loader.lock_button">Lock</string>
+    <string name="loader.update_section_title">%1$s Loader Updates</string>
+    <string name="loader.update_section_desc">Upgrade your modloader and automatically check installed mods &amp; resource packs for updates.</string>
+    <string name="loader.update_available_label">%1$s → %2$s available</string>
+    <string name="loader.up_to_date_label">Up to date (%1$s)</string>
+    <string name="loader.update_badge">Update</string>
+    <string name="loader.update_button">Update Loader</string>
+    <string name="loader.updating_button">Updating...</string>
+    <string name="loader.update_mod_check_hint">Installs safely first, then scans installed mods and resource packs.</string>
+    <string name="loader.post_update_title">Loader Updated — Mod &amp; Resource Check</string>
+    <string name="loader.post_update_checking">Checking installed mods and resource packs for compatible updates...</string>
+    <string name="loader.post_update_all_current">All installed mods and resource packs are already up to date!</string>
+    <string name="loader.post_update_found">%1$d mod/resource update(s) available for your updated loader:</string>
+    <string name="loader.post_update_all_button">Update All (%1$d)</string>
+    <string name="loader.post_update_done_badge">Updated</string>
+    <string name="loader.post_update_skip">Skip</string>
 
     <!-- Additional Content / Mods Catalog -->
     <string name="catalog.title">Additional Content</string>

@@ -46,8 +46,14 @@ class GetJavaRequirementsUseCase {
         JavaRequirementInfo(
             majorVersion = 21,
             label = "Java 21 (LTS)",
-            minecraftRange = "Minecraft 1.20.5+ & recent Snapshots",
+            minecraftRange = "Minecraft 1.20.5 – 1.21.x",
             installed = LauncherPaths.isManagedJreInstalled(21),
+        ),
+        JavaRequirementInfo(
+            majorVersion = 25,
+            label = "Java 25 (LTS)",
+            minecraftRange = "Minecraft 26.1+ & latest Snapshots",
+            installed = LauncherPaths.isManagedJreInstalled(25),
         ),
     )
 }

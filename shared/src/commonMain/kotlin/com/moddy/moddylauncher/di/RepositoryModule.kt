@@ -53,4 +53,5 @@ val RepositoryModule = module {
     single<MinecraftLauncher> { MinecraftLauncherImpl(get(), get()) }
     singleOf(::MinecraftRepositoryImpl) bind MinecraftRepository::class
     singleOf(::GitHubUpdaterRepositoryImpl) bind AppUpdaterRepository::class
+    single { com.moddy.moddylauncher.core.process.InstanceProcessManager(get(), get(), get()) }
 }

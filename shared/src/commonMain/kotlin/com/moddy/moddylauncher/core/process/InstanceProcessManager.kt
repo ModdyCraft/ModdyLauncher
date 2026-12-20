@@ -1,0 +1,218 @@
+package com.moddy.moddylauncher.core.process
+
+import com.moddy.moddylauncher.domain.repository.InstanceStatsRepository
+import com.moddy.moddylauncher.domain.usecase.GetInstanceByIdUseCase
+import com.moddy.moddylauncher.domain.usecase.LaunchMinecraftUseCase
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
+
+enum class ConsoleLogLevel {
+    INFO,
+    WARN,
+    ERROR,
+    SYSTEM,
+    DOWNLOAD,
+    SUCCESS,
+}
+
+data class EmbeddedConsoleLine(
+    val id: Long,
+    val text: String,
+    val level: ConsoleLogLevel,
+)
+
+data class InstanceConsoleSession(
+    val instanceId: Int,
+    val instanceName: String = "",
+    val version: String = "",
+    val isRunning: Boolean = false,
+    val pid: Long? = null,
+    val lastExitCode: Int? = null,
+    val lines: List<EmbeddedConsoleLine> = emptyList(),
+)
+
+/**
+ * Process & live log supervisor owned by the launcher application so instances continue
+ * running seamlessly across navigation without any pop-out console window, while streaming
+ * live selectable stdout/stderr into each instance's embedded Console tab.
+ */
+class InstanceProcessManager(
+    private val launchMinecraft: LaunchMinecraftUseCase,
+    private val getInstanceById: GetInstanceByIdUseCase,
+    private val instanceStatsRepository: InstanceStatsRepository,
+) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val processes = ConcurrentHashMap<Int, Process>()
+    private val launchJobs = ConcurrentHashMap<Int, Job>()
+    private val nextLineId = AtomicLong(0L)
+
+    private val _sessions = MutableStateFlow<Map<Int, InstanceConsoleSession>>(emptyMap())
+    val sessions: StateFlow<Map<Int, InstanceConsoleSession>> = _sessions.asStateFlow()
+
+    private val _runningInstanceId = MutableStateFlow<Int?>(null)
+    val runningInstanceId: StateFlow<Int?> = _runningInstanceId.asStateFlow()
+
+    fun isRunning(instanceId: Int): Boolean =
+        _sessions.value[instanceId]?.isRunning == true
+
+    fun launchInstance(instanceId: Int) {
+        if (isRunning(instanceId)) return
+
+        launchJobs[instanceId]?.cancel()
+        _sessions.update { map ->
+            map + (
+                instanceId to InstanceConsoleSession(
+                    instanceId = instanceId,
+                    isRunning = true,
+                    lastExitCode = null,
+                    lines = emptyList(),
+                )
+                )
+        }
+        _runningInstanceId.value = instanceId
+
+        val job = scope.launch {
+            appendLine(instanceId, "[CONSOLE] ModdyLauncher Embedded Console")
+            appendLine(instanceId, "[INSTANCE] Loading instance #$instanceId...")
+
+            val instance = runCatching { getInstanceById(instanceId) }.getOrNull()
+            if (instance == null) {
+                appendLine(instanceId, "[ERROR] Instance #$instanceId not found.")
+                markStopped(instanceId, exitCode = -1)
+                return@launch
+            }
+
+            _sessions.update { map ->
+                val cur = map[instanceId] ?: InstanceConsoleSession(instanceId)
+                map + (
+                    instanceId to cur.copy(
+                        instanceName = instance.instanceName,
+                        version = instance.version,
+                    )
+                    )
+            }
+
+            appendLine(
+                instanceId,
+                "[INSTANCE] ${instance.instanceName} (Minecraft ${instance.version} • ${instance.clientFilter}${if (instance.loaderVersion.isNotBlank()) " ${instance.loaderVersion}" else ""})",
+            )
+
+            val startedAtMillis = System.currentTimeMillis()
+            var launched = false
+            var exitCode: Int? = null
+
+            try {
+                val proc = launchMinecraft(instance) { line ->
+                    appendLine(instanceId, line)
+                }
+                launched = true
+                processes[instanceId] = proc
+                _sessions.update { map ->
+                    val cur = map[instanceId] ?: InstanceConsoleSession(instanceId)
+                    map + (instanceId to cur.copy(pid = runCatching { proc.pid() }.getOrNull()))
+                }
+                exitCode = withContext(Dispatchers.IO) { proc.waitFor() }
+            } catch (e: Exception) {
+                exitCode = -1
+                appendLine(instanceId, "[ERROR] Failed to launch Minecraft: ${e.message ?: e::class.simpleName}")
+                e.stackTrace.take(6).forEach { frame ->
+                    appendLine(instanceId, "[ERROR]   at $frame")
+                }
+            } finally {
+                if (launched) {
+                    val elapsedSeconds = ((System.currentTimeMillis() - startedAtMillis) / 1000L).coerceAtLeast(1L)
+                    runCatching { instanceStatsRepository.recordPlaySession(instanceId, elapsedSeconds) }
+                }
+                processes.remove(instanceId)
+                launchJobs.remove(instanceId)
+                markStopped(instanceId, exitCode = exitCode)
+            }
+        }
+        launchJobs[instanceId] = job
+    }
+
+    fun stopInstance(instanceId: Int) {
+        launchJobs.remove(instanceId)?.cancel()
+        val proc = processes.remove(instanceId)
+        if (proc != null && proc.isAlive) {
+            runCatching { proc.destroy() }
+            appendLine(instanceId, "[PROCESS] Stop signal sent to Minecraft.")
+        }
+        markStopped(instanceId, exitCode = null)
+    }
+
+    fun clearConsole(instanceId: Int) {
+        _sessions.update { map ->
+            val cur = map[instanceId] ?: return@update map
+            map + (instanceId to cur.copy(lines = emptyList()))
+        }
+    }
+
+    fun appendLine(instanceId: Int, rawText: String) {
+        val clean = rawText.trimStart('\r', '\n').trimEnd()
+        if (clean.isEmpty()) return
+        val level = classifyLogLevel(clean)
+        val entry = EmbeddedConsoleLine(
+            id = nextLineId.incrementAndGet(),
+            text = clean,
+            level = level,
+        )
+        _sessions.update { map ->
+            val cur = map[instanceId] ?: InstanceConsoleSession(instanceId)
+            val updated = cur.lines + entry
+            val trimmed = if (updated.size > MAX_LOG_LINES) updated.takeLast(MAX_LOG_LINES) else updated
+            map + (instanceId to cur.copy(lines = trimmed))
+        }
+    }
+
+    private fun markStopped(instanceId: Int, exitCode: Int?) {
+        _sessions.update { map ->
+            val cur = map[instanceId] ?: return@update map
+            map + (instanceId to cur.copy(isRunning = false, pid = null, lastExitCode = exitCode))
+        }
+        if (_runningInstanceId.value == instanceId) {
+            _runningInstanceId.value = _sessions.value.values.firstOrNull { it.isRunning }?.instanceId
+        }
+    }
+
+    companion object {
+        private const val MAX_LOG_LINES = 2_500
+
+        fun classifyLogLevel(line: String): ConsoleLogLevel {
+            val upper = line.uppercase()
+            return when {
+                line.startsWith("[STDERR]") ||
+                    line.startsWith("[ERROR]") ||
+                    upper.contains("/ERROR]") ||
+                    upper.contains("/FATAL]") ||
+                    upper.contains("EXCEPTION") ||
+                    upper.startsWith("CAUSED BY:") ||
+                    upper.startsWith("\tAT ") ||
+                    upper.startsWith("    AT ") -> ConsoleLogLevel.ERROR
+
+                line.startsWith("[WARN]") ||
+                    upper.contains("/WARN]") ||
+                    upper.contains("WARNING:") -> ConsoleLogLevel.WARN
+
+                line.startsWith("[DOWNLOAD]") -> ConsoleLogLevel.DOWNLOAD
+
+                line.startsWith("[PROCESS]") ||
+                    line.startsWith("[REPAIR]") -> ConsoleLogLevel.SUCCESS
+
+                line.startsWith("[") && !upper.contains("/INFO]") -> ConsoleLogLevel.SYSTEM
+
+                else -> ConsoleLogLevel.INFO
+            }
+        }
+    }
+}

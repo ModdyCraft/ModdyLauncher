@@ -22,8 +22,8 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "ModdyLauncher"
-            packageVersion = "1.0.12"
-            description = "Open-source Minecraft launcher with Epic-inspired Modern & Legacy themes, Downloads queue, Modrinth/CurseForge storefront, Microsoft login, custom cached icons, visual Lua addons, and XML i18n."
+            packageVersion = "1.0.13"
+            description = "Open-source Minecraft launcher with Epic-inspired Modern & Legacy themes, embedded console, Forge/NeoForge 1.20+ & 26.1+ support, Repair, Modrinth/CurseForge storefront, Microsoft login, visual Lua addons, and XML i18n."
             vendor = "ModdyCraft"
 
             modules(
@@ -50,7 +50,7 @@ compose.desktop {
             linux {
                 shortcut = true
                 menuGroup = "Game"
-                debPackageVersion = "1.0.12"
+                debPackageVersion = "1.0.13"
                 iconFile.set(project.file("src/main/resources/icon.png"))
             }
         }

@@ -38,3 +38,14 @@ class LaunchMinecraftUseCase(
         return minecraftRepository.playVersion(instance, output = output)
     }
 }
+
+class RepairInstanceUseCase(
+    private val minecraftRepository: MinecraftRepository,
+) {
+    suspend operator fun invoke(
+        instance: InstanceData,
+        output: (String) -> Unit = {},
+    ): com.moddy.moddylauncher.domain.model.InstanceRepairReport {
+        return minecraftRepository.repairInstance(instance, output = output)
+    }
+}

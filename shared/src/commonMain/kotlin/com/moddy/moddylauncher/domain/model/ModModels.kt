@@ -32,10 +32,46 @@ enum class ResourceSortOption(
     NEWEST("Nuevos", "newest", 11),
 }
 
+enum class LoaderVersionStability {
+    RELEASE,
+    BETA,
+    ALPHA,
+    ;
+
+    companion object {
+        fun infer(version: String, stableFlag: Boolean = true): LoaderVersionStability {
+            val lower = version.lowercase()
+            return when {
+                lower.contains("alpha") || lower.contains("-a.") || lower.contains("+alpha") -> ALPHA
+                lower.contains("beta") || lower.contains("-b.") || lower.contains("-pre") || lower.contains("-rc") || lower.contains("snapshot") || !stableFlag -> BETA
+                else -> RELEASE
+            }
+        }
+    }
+}
+
 data class ModLoaderVersion(
     val loader: ClientType,
     val version: String,
     val stable: Boolean = true,
+    val stability: LoaderVersionStability = LoaderVersionStability.infer(version, stable),
+)
+
+data class PendingResourceUpdate(
+    val fileName: String,
+    val displayName: String,
+    val resourceType: ResourceType,
+    val latestVersionNumber: String,
+    val latestFileName: String,
+    val downloadUrl: String,
+    val sizeBytes: Long = 0L,
+)
+
+data class InstanceRepairReport(
+    val checkedFiles: Int,
+    val repairedFiles: Int,
+    val loaderRepaired: Boolean,
+    val errors: List<String> = emptyList(),
 )
 
 data class RecentWorldInfo(

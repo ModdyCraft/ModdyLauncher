@@ -86,9 +86,9 @@ import com.moddy.moddylauncher.presentation.components.epic.EpicNavSection
 import com.moddy.moddylauncher.presentation.components.epic.EpicSidebar
 import com.moddy.moddylauncher.presentation.components.epic.EpicTopBar
 import com.moddy.moddylauncher.presentation.components.epic.LocalWindowFrameController
-import com.moddy.moddylauncher.presentation.console.ConsoleDialog
 import com.moddy.moddylauncher.presentation.downloads.DownloadsPanel
 import com.moddy.moddylauncher.presentation.instance.InstanceDetailPanel
+import com.moddy.moddylauncher.presentation.instance.InstanceDetailTab
 import com.moddy.moddylauncher.presentation.instance.InstanceEditorPanel
 import com.moddy.moddylauncher.presentation.mods.ModsPanel
 import com.moddy.moddylauncher.presentation.settings.SettingsPanel
@@ -165,12 +165,13 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
         },
-        instanceDetailContent = { instanceId ->
+        instanceDetailContent = { instanceId, openConsole ->
             InstanceDetailPanel(
                 instanceId = instanceId,
                 isReady = instanceId in uiState.readyInstanceIds,
                 isDownloading = uiState.isDownloading,
                 isRunning = uiState.consoleInstanceId == instanceId,
+                initialTab = if (openConsole) InstanceDetailTab.CONSOLE else InstanceDetailTab.CONFIG,
                 onPlay = viewModel::launchInstance,
                 onBack = viewModel::backToPlayHub,
                 onOpenCatalogWithPreset = { preset -> viewModel.openResourcesWithPreset(preset) },
@@ -197,13 +198,6 @@ fun HomeScreen(
             )
         },
     )
-
-    uiState.consoleInstanceId?.let { runningId ->
-        ConsoleDialog(
-            instanceId = runningId,
-            onCloseRequest = viewModel::closeConsole,
-        )
-    }
 }
 
 @Composable
@@ -247,7 +241,7 @@ fun HomeScreenContent(
     onCancelMicrosoftLogin: () -> Unit = {},
     onExitApp: () -> Unit,
     createInstanceContent: @Composable (preset: InstanceCreatePreset?) -> Unit = {},
-    instanceDetailContent: @Composable (instanceId: Int) -> Unit = {},
+    instanceDetailContent: @Composable (instanceId: Int, openConsole: Boolean) -> Unit = { _, _ -> },
     resourcesContent: @Composable (preset: CatalogFilterPreset?) -> Unit = {},
     settingsContent: @Composable () -> Unit = {},
 ) {
@@ -406,7 +400,7 @@ fun HomeScreenContent(
                                 is MenuPanel.InstanceDetail -> Box(
                                     modifier = Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 20.dp),
                                 ) {
-                                    instanceDetailContent(panel.instanceId)
+                                    instanceDetailContent(panel.instanceId, panel.openConsole)
                                 }
 
                                 is MenuPanel.CreateInstance -> Box(
@@ -740,7 +734,7 @@ fun HomeScreenContent(
                                 modifier = Modifier.fillMaxSize(),
                             )
 
-                            is MenuPanel.InstanceDetail -> instanceDetailContent(panel.instanceId)
+                            is MenuPanel.InstanceDetail -> instanceDetailContent(panel.instanceId, panel.openConsole)
 
                             is MenuPanel.CreateInstance -> Box(
                                 contentAlignment = Alignment.TopCenter,

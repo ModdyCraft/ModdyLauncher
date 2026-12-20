@@ -66,7 +66,7 @@ sealed interface MenuPanel {
     data object Overview : MenuPanel
     data object Play : MenuPanel
     data object Downloads : MenuPanel
-    data class InstanceDetail(val instanceId: Int) : MenuPanel
+    data class InstanceDetail(val instanceId: Int, val openConsole: Boolean = false) : MenuPanel
     data class CreateInstance(val preset: InstanceCreatePreset? = null) : MenuPanel
     data class Resources(val filterPreset: CatalogFilterPreset? = null) : MenuPanel
     data object Settings : MenuPanel
@@ -177,6 +177,7 @@ class HomeViewModel(
     private val observeSettings: ObserveSettingsUseCase,
     private val updateSettings: UpdateSettingsUseCase,
     private val downloadTracker: DownloadStateTracker,
+    private val processManager: com.moddy.moddylauncher.core.process.InstanceProcessManager,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -188,10 +189,24 @@ class HomeViewModel(
     init {
         observeAccounts()
         observePlayStats()
+        observeProcessManager()
         loadInstances()
         loadFeaturedModpacks()
         observeDownloads()
         observeViewModePreference()
+    }
+
+    private fun observeProcessManager() {
+        viewModelScope.launch {
+            var previous: Int? = null
+            processManager.runningInstanceId.collect { runningId ->
+                _uiState.update { it.copy(consoleInstanceId = runningId) }
+                if (previous != null && runningId == null) {
+                    refreshReadinessWorldsAndDisk()
+                }
+                previous = runningId
+            }
+        }
     }
 
     private fun loadFeaturedModpacks() {
@@ -451,8 +466,16 @@ class HomeViewModel(
     }
 
     fun launchInstance(id: Int) {
-        // Guard against duplicate launches of the same running instance
-        if (_uiState.value.consoleInstanceId == id) return
+        // If already running, navigate straight to the embedded Console tab
+        if (processManager.isRunning(id)) {
+            _uiState.update {
+                it.copy(
+                    selectedInstanceId = id,
+                    activePanel = MenuPanel.InstanceDetail(id, openConsole = true),
+                )
+            }
+            return
+        }
         if (_uiState.value.isDownloading) return
         val instance = _uiState.value.instances.find { it.id == id } ?: return
 
@@ -471,18 +494,32 @@ class HomeViewModel(
                 val ready = withContext(Dispatchers.IO) { prepareInstanceUseCase.isReady(instance) }
                 if (ready) {
                     downloadTracker.completeTask(taskId, "Files verified — launching game")
-                    _uiState.update { it.copy(consoleInstanceId = id) }
+                    processManager.launchInstance(id)
+                    _uiState.update {
+                        it.copy(
+                            activePanel = MenuPanel.InstanceDetail(id, openConsole = true),
+                            hubStatusMessage = null,
+                        )
+                    }
                     return@launch
                 }
 
                 withContext(Dispatchers.IO) {
-                    prepareInstanceUseCase(instance)
+                    prepareInstanceUseCase(instance) { line ->
+                        processManager.appendLine(id, line)
+                    }
                 }
 
                 val verifiedReady = withContext(Dispatchers.IO) { prepareInstanceUseCase.isReady(instance) }
                 if (verifiedReady) {
                     refreshReadinessWorldsAndDisk()
-                    _uiState.update { it.copy(consoleInstanceId = id, hubStatusMessage = null) }
+                    processManager.launchInstance(id)
+                    _uiState.update {
+                        it.copy(
+                            activePanel = MenuPanel.InstanceDetail(id, openConsole = true),
+                            hubStatusMessage = null,
+                        )
+                    }
                 } else {
                     val msg = "Files for '${instance.instanceName}' are incomplete. Retry download."
                     downloadTracker.failTask(taskId, msg)
@@ -493,6 +530,7 @@ class HomeViewModel(
             } catch (e: Exception) {
                 val msg = e.message ?: "Failed to prepare instance."
                 downloadTracker.failTask(taskId, msg)
+                processManager.appendLine(id, "[ERROR] $msg")
                 _uiState.update { it.copy(hubStatusMessage = msg) }
             }
         }

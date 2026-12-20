@@ -1213,6 +1213,170 @@ class SharedLogicDesktopTest {
         }
     }
 
+    @Test
+    fun forgeNeoForge261LaunchRulesJava25RepairSha1ConsoleLevelsAndI18nWork() {
+        // 1. NeoForge 26.1+ year-based versioning + legacy 1.x versioning + Beta/Alpha stability inference
+        assertEquals(listOf("26.1."), ModLoaderRepositoryImpl.neoForgePrefixesFor("26.1"))
+        assertEquals(listOf("26.1.1.", "26.1."), ModLoaderRepositoryImpl.neoForgePrefixesFor("26.1.1"))
+        assertEquals(listOf("21.4."), ModLoaderRepositoryImpl.neoForgePrefixesFor("1.21.4"))
+        assertEquals(listOf("21.0."), ModLoaderRepositoryImpl.neoForgePrefixesFor("1.21"))
+        assertEquals(
+            com.moddy.moddylauncher.domain.model.LoaderVersionStability.BETA,
+            com.moddy.moddylauncher.domain.model.LoaderVersionStability.infer("26.1.0.5-beta"),
+        )
+        assertEquals(
+            com.moddy.moddylauncher.domain.model.LoaderVersionStability.ALPHA,
+            com.moddy.moddylauncher.domain.model.LoaderVersionStability.infer("0.28.0-alpha.1"),
+        )
+        assertEquals(
+            com.moddy.moddylauncher.domain.model.LoaderVersionStability.RELEASE,
+            com.moddy.moddylauncher.domain.model.LoaderVersionStability.infer("0.16.10", stableFlag = true),
+        )
+
+        // 2. Java runtime inference (26.1+ -> Java 25, 1.20.5+ -> Java 21, 1.17-1.20.4 -> Java 17, <=1.16.5 -> Java 8)
+        assertEquals(25, com.moddy.moddylauncher.data.local.MinecraftRepositoryImpl.resolveRequiredJavaMajor("26.1"))
+        assertEquals(25, com.moddy.moddylauncher.data.local.MinecraftRepositoryImpl.resolveRequiredJavaMajor("26.1.1"))
+        assertEquals(25, com.moddy.moddylauncher.data.local.MinecraftRepositoryImpl.resolveRequiredJavaMajor("26w02a"))
+        assertEquals(21, com.moddy.moddylauncher.data.local.MinecraftRepositoryImpl.resolveRequiredJavaMajor("1.21.4"))
+        assertEquals(21, com.moddy.moddylauncher.data.local.MinecraftRepositoryImpl.resolveRequiredJavaMajor("1.20.5"))
+        assertEquals(17, com.moddy.moddylauncher.data.local.MinecraftRepositoryImpl.resolveRequiredJavaMajor("1.20.4"))
+        assertEquals(8, com.moddy.moddylauncher.data.local.MinecraftRepositoryImpl.resolveRequiredJavaMajor("1.16.5"))
+
+        // 3. Modular Forge/NeoForge detection + classifier-preserving library dedupe
+        val neoProfile = com.moddy.moddylauncher.domain.model.ModLoaderProfile(
+            id = "neoforge-26.1.0.5-beta",
+            mainClass = "cpw.mods.bootstraplauncher.BootstrapLauncher",
+        )
+        assertTrue(ModLoaderRepositoryImpl.isModularBootstrapLoader(neoProfile))
+        val fabricProfile = com.moddy.moddylauncher.domain.model.ModLoaderProfile(
+            id = "fabric-loader-0.16.10-1.21.4",
+            mainClass = "net.fabricmc.loader.impl.launch.knot.KnotClient",
+        )
+        assertFalse(ModLoaderRepositoryImpl.isModularBootstrapLoader(fabricProfile))
+        assertTrue(
+            ModLoaderRepositoryImpl.libraryDedupeKey("org.lwjgl:lwjgl-glfw:3.3.3") !=
+                ModLoaderRepositoryImpl.libraryDedupeKey("org.lwjgl:lwjgl-glfw:3.3.3:natives-linux"),
+        )
+
+        // 4. LaunchArgResolver evaluates features & os.arch rules cleanly (no empty --width/--height!)
+        val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+        val customResRule = json.parseToJsonElement(
+            """{"rules":[{"action":"allow","features":{"has_custom_resolution":true}}],"value":["--width","${'$'}{resolution_width}","--height","${'$'}{resolution_height}"]}""",
+        ) as kotlinx.serialization.json.JsonObject
+        assertFalse(LaunchArgResolver.isArgAllowed(customResRule, features = mapOf("has_custom_resolution" to false)))
+        assertTrue(LaunchArgResolver.isArgAllowed(customResRule, features = mapOf("has_custom_resolution" to true)))
+
+        val x86Rule = json.parseToJsonElement(
+            """{"rules":[{"action":"allow","os":{"arch":"x86"}}],"value":"-Xss1M"}""",
+        ) as kotlinx.serialization.json.JsonObject
+        assertFalse(LaunchArgResolver.isArgAllowed(x86Rule, currentArch = "x64"))
+        assertTrue(LaunchArgResolver.isArgAllowed(x86Rule, currentArch = "x86"))
+
+        assertEquals(
+            listOf("--username", "Alex", "--version", "26.1"),
+            com.moddy.moddylauncher.data.local.MinecraftLauncherImpl.stripEmptyOptionPairs(
+                listOf("--username", "Alex", "--width", "", "--height", "", "--version", "26.1"),
+                setOf("--width", "--height"),
+            ),
+        )
+        assertEquals(
+            listOf("-Xmx4G", "-Dmy.path=/tmp/my folder/lib"),
+            com.moddy.moddylauncher.data.local.MinecraftLauncherImpl.parseJvmArgs(
+                """-Xmx4G "-Dmy.path=/tmp/my folder/lib"""",
+            ),
+        )
+
+        // 5. Embedded console log level classification
+        assertEquals(
+            com.moddy.moddylauncher.core.process.ConsoleLogLevel.ERROR,
+            com.moddy.moddylauncher.core.process.InstanceProcessManager.classifyLogLevel("[12:00:00] [main/ERROR]: Launch failed"),
+        )
+        assertEquals(
+            com.moddy.moddylauncher.core.process.ConsoleLogLevel.ERROR,
+            com.moddy.moddylauncher.core.process.InstanceProcessManager.classifyLogLevel("Caused by: java.lang.module.ResolutionException"),
+        )
+        assertEquals(
+            com.moddy.moddylauncher.core.process.ConsoleLogLevel.WARN,
+            com.moddy.moddylauncher.core.process.InstanceProcessManager.classifyLogLevel("[12:00:01] [Render thread/WARN]: Missing texture"),
+        )
+        assertEquals(
+            com.moddy.moddylauncher.core.process.ConsoleLogLevel.SUCCESS,
+            com.moddy.moddylauncher.core.process.InstanceProcessManager.classifyLogLevel("[REPAIR] Checked 10 files, repaired 1"),
+        )
+
+        // 6. SHA-1 integrity verification for Repair + all new EN/ES XML localization keys
+        val tempDir = Files.createTempDirectory("moddy-repair-i18n-test").toFile()
+        try {
+            val sample = File(tempDir, "client.jar").apply { writeText("hello-minecraft") }
+            val expectedSha1 = java.security.MessageDigest.getInstance("SHA-1")
+                .digest("hello-minecraft".toByteArray())
+                .joinToString("") { "%02x".format(it) }
+            assertTrue(com.moddy.moddylauncher.data.local.MinecraftRepositoryImpl.verifyFileSha1(sample, expectedSha1))
+            assertFalse(com.moddy.moddylauncher.data.local.MinecraftRepositoryImpl.verifyFileSha1(sample, "0000000000000000000000000000000000000000"))
+
+            val settingsRepo = SettingsRepositoryImpl(json, File(tempDir, "settings.json"))
+            val translationRepo = TranslationRepositoryImpl(settingsRepo, File(tempDir, "languages"))
+            val requiredKeys = listOf(
+                "detail.tab_console",
+                "console.status_running",
+                "console.status_stopped",
+                "console.status_crashed",
+                "console.auto_scroll",
+                "console.copy_all",
+                "console.copied",
+                "console.clear",
+                "console.stop_game",
+                "console.empty_title",
+                "console.filter_empty",
+                "console.select_hint",
+                "repair.button",
+                "repair.in_progress",
+                "repair.checked_badge",
+                "repair.repaired_badge",
+                "repair.loader_ok",
+                "loader.stability_release",
+                "loader.stability_beta",
+                "loader.stability_alpha",
+                "loader.show_beta_toggle",
+                "loader.locked_running",
+                "loader.locked_repairing",
+                "loader.locked_updating",
+                "loader.locked_downloading",
+                "loader.locked_existing_mc",
+                "loader.unlocked_mc_warning",
+                "loader.unlock_button",
+                "loader.lock_button",
+                "loader.update_section_title",
+                "loader.update_section_desc",
+                "loader.update_available_label",
+                "loader.up_to_date_label",
+                "loader.update_badge",
+                "loader.update_button",
+                "loader.updating_button",
+                "loader.update_mod_check_hint",
+                "loader.post_update_title",
+                "loader.post_update_checking",
+                "loader.post_update_all_current",
+                "loader.post_update_found",
+                "loader.post_update_all_button",
+                "loader.post_update_done_badge",
+                "loader.post_update_skip",
+            )
+            translationRepo.setLanguage("en")
+            val enCatalog = translationRepo.getCurrentCatalog()
+            requiredKeys.forEach { key ->
+                assertTrue(enCatalog.get(key) != key, "Missing EN key: $key")
+            }
+            translationRepo.setLanguage("es")
+            val esCatalog = translationRepo.getCurrentCatalog()
+            requiredKeys.forEach { key ->
+                assertTrue(esCatalog.get(key) != key, "Missing ES key: $key")
+            }
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
     private class FakeMicrosoftAuthRepository : MicrosoftAuthRepository {
         override suspend fun requestDeviceCode(): MicrosoftDeviceCodeInfo =
             MicrosoftDeviceCodeInfo("ABCD-1234", "dev", "https://microsoft.com/link", 900, 5, "")

@@ -7,6 +7,8 @@ import com.moddy.moddylauncher.domain.model.ClientType
 import com.moddy.moddylauncher.domain.model.InstanceCreatePreset
 import com.moddy.moddylauncher.domain.model.InstanceData
 import com.moddy.moddylauncher.domain.model.InstanceIcon
+import com.moddy.moddylauncher.domain.model.LoaderVersionStability
+import com.moddy.moddylauncher.domain.model.ModLoaderVersion
 import com.moddy.moddylauncher.domain.model.VersionType
 import com.moddy.moddylauncher.domain.usecase.GetInstanceByIdUseCase
 import com.moddy.moddylauncher.domain.usecase.GetJreListUseCase
@@ -41,6 +43,8 @@ data class InstanceEditorUiState(
     val versions: List<String> = emptyList(),
     val loaderVersion: String = "",
     val loaderVersions: List<String> = emptyList(),
+    val loaderVersionEntries: List<ModLoaderVersion> = emptyList(),
+    val showUnstableLoaders: Boolean = true,
     val loadingLoaderVersions: Boolean = false,
     val ramGb: Int = 4,
     val javaExecutable: String = "Default",
@@ -55,6 +59,21 @@ data class InstanceEditorUiState(
 ) {
     val isEditing: Boolean get() = editingId != null
     val needsLoaderVersion: Boolean get() = clientFilter != ClientType.vanilla
+
+    val visibleLoaderEntries: List<ModLoaderVersion>
+        get() = if (showUnstableLoaders) {
+            loaderVersionEntries
+        } else {
+            val releases = loaderVersionEntries.filter { it.stability == LoaderVersionStability.RELEASE }
+            // Never return empty if only beta/alpha builds exist (e.g. NeoForge 26.1+)
+            releases.ifEmpty { loaderVersionEntries }
+        }
+
+    val selectedLoaderEntry: ModLoaderVersion?
+        get() = loaderVersionEntries.firstOrNull { it.version == loaderVersion }
+
+    val hasUnstableLoaderBuilds: Boolean
+        get() = loaderVersionEntries.any { it.stability != LoaderVersionStability.RELEASE }
 }
 
 class InstanceEditorViewModel(
@@ -180,6 +199,7 @@ class InstanceEditorViewModel(
             _uiState.update {
                 it.copy(
                     loaderVersions = emptyList(),
+                    loaderVersionEntries = emptyList(),
                     loaderVersion = "",
                     loadingLoaderVersions = false,
                 )
@@ -191,18 +211,28 @@ class InstanceEditorViewModel(
         loaderFetchJob = viewModelScope.launch {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
-                    getLoaderVersions(loader, mcVersion).map { it.version }
+                    getLoaderVersions(loader, mcVersion)
                 }
             }
-            val list = result.getOrDefault(emptyList())
-            val selected = preferred.takeIf { it.isNotBlank() && it in list }
-                ?: list.firstOrNull()
+            val entries = result.getOrDefault(emptyList())
+            val list = entries.map { it.version }
+            val hasOnlyUnstable = entries.isNotEmpty() && entries.none { it.stability == LoaderVersionStability.RELEASE }
+            val preferredMatch = preferred.takeIf { it.isNotBlank() && it in list }
+            val firstStable = entries.firstOrNull { it.stability == LoaderVersionStability.RELEASE }?.version
+            val selected = preferredMatch
+                ?: if (_uiState.value.showUnstableLoaders || hasOnlyUnstable) {
+                    list.firstOrNull()
+                } else {
+                    firstStable ?: list.firstOrNull()
+                }
                 ?: preferred
 
             _uiState.update {
                 it.copy(
                     loaderVersions = list,
+                    loaderVersionEntries = entries,
                     loaderVersion = selected,
+                    showUnstableLoaders = if (hasOnlyUnstable) true else it.showUnstableLoaders,
                     loadingLoaderVersions = false,
                     error = when {
                         result.isFailure -> "Could not load ${loader.displayName} builds."
@@ -211,6 +241,16 @@ class InstanceEditorViewModel(
                     },
                 )
             }
+        }
+    }
+
+    fun toggleShowUnstableLoaders(show: Boolean) {
+        _uiState.update { state ->
+            val next = state.copy(showUnstableLoaders = show)
+            val visible = next.visibleLoaderEntries
+            val currentStillVisible = visible.any { it.version == next.loaderVersion }
+            val adjusted = if (currentStillVisible) next.loaderVersion else visible.firstOrNull()?.version ?: next.loaderVersion
+            next.copy(loaderVersion = adjusted)
         }
     }
 

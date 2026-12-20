@@ -1,6 +1,7 @@
 package com.moddy.moddylauncher.di
 
 import com.moddy.moddylauncher.domain.usecase.CheckForUpdatesUseCase
+import com.moddy.moddylauncher.domain.usecase.CheckInstalledResourceUpdatesUseCase
 import com.moddy.moddylauncher.domain.usecase.CreateUserUseCase
 import com.moddy.moddylauncher.domain.usecase.DeleteInstalledResourceUseCase
 import com.moddy.moddylauncher.domain.usecase.DeleteInstanceScreenshotUseCase
@@ -29,10 +30,12 @@ import com.moddy.moddylauncher.domain.usecase.HasCurseForgeKeyUseCase
 import com.moddy.moddylauncher.domain.usecase.ImportMrpackUseCase
 import com.moddy.moddylauncher.domain.usecase.InstallAppUpdateUseCase
 import com.moddy.moddylauncher.domain.usecase.InstallJreUseCase
+import com.moddy.moddylauncher.domain.usecase.InstallLoaderVersionUseCase
 import com.moddy.moddylauncher.domain.usecase.InstallResourceUseCase
 import com.moddy.moddylauncher.domain.usecase.LaunchMinecraftUseCase
 import com.moddy.moddylauncher.domain.usecase.ObserveSettingsUseCase
 import com.moddy.moddylauncher.domain.usecase.PrepareInstanceUseCase
+import com.moddy.moddylauncher.domain.usecase.RepairInstanceUseCase
 import com.moddy.moddylauncher.domain.usecase.SaveInstanceUseCase
 import com.moddy.moddylauncher.domain.usecase.SearchResourcesUseCase
 import com.moddy.moddylauncher.domain.usecase.ToggleResourceUseCase
@@ -69,7 +72,9 @@ val UseCaseModule = module {
     factoryOf(::GetLoaderVersionsUseCase)
     factoryOf(::GetJreListUseCase)
     factoryOf(::PrepareInstanceUseCase)
+    factoryOf(::RepairInstanceUseCase)
     factoryOf(::LaunchMinecraftUseCase)
+    factoryOf(::InstallLoaderVersionUseCase)
 
     // Modrinth & CurseForge Additional Content
     factoryOf(::SearchResourcesUseCase)
@@ -77,6 +82,7 @@ val UseCaseModule = module {
     factoryOf(::GetResourceCompatibilityUseCase)
     factoryOf(::InstallResourceUseCase)
     factoryOf(::UpdateInstalledResourceUseCase)
+    factoryOf(::CheckInstalledResourceUpdatesUseCase)
     factoryOf(::GetInstalledResourcesUseCase)
     factoryOf(::ToggleResourceUseCase)
     factoryOf(::DeleteInstalledResourceUseCase)

@@ -62,12 +62,18 @@ import com.moddy.moddylauncher.presentation.components.InstanceIconPicker
 import com.moddy.moddylauncher.presentation.components.L4DBadge
 import com.moddy.moddylauncher.presentation.components.L4DButton
 import com.moddy.moddylauncher.presentation.components.L4DButtonVariant
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.window.Dialog
+import com.moddy.moddylauncher.domain.model.PendingResourceUpdate
+import com.moddy.moddylauncher.domain.model.ResourceType
 import com.moddy.moddylauncher.presentation.components.L4DDropdown
 import com.moddy.moddylauncher.presentation.components.L4DIcons
 import com.moddy.moddylauncher.presentation.components.L4DSegmentedChoice
 import com.moddy.moddylauncher.presentation.components.L4DTextField
 import com.moddy.moddylauncher.presentation.components.LocalFileBitmap
 import com.moddy.moddylauncher.presentation.components.loaderAccentColor
+import com.moddy.moddylauncher.presentation.console.EmbeddedInstanceConsole
 import com.moddy.moddylauncher.presentation.theme.L4DColors
 import com.moddy.moddylauncher.presentation.theme.L4DTheme
 import com.moddy.moddylauncher.presentation.theme.tr
@@ -82,6 +88,7 @@ fun InstanceDetailPanel(
     isReady: Boolean,
     isDownloading: Boolean,
     isRunning: Boolean = false,
+    initialTab: InstanceDetailTab = InstanceDetailTab.CONFIG,
     onPlay: (Int) -> Unit,
     onBack: () -> Unit,
     onOpenCatalogWithPreset: (CatalogFilterPreset) -> Unit,
@@ -91,8 +98,8 @@ fun InstanceDetailPanel(
     modifier: Modifier = Modifier,
     viewModel: InstanceDetailViewModel = koinViewModel(),
 ) {
-    LaunchedEffect(instanceId) {
-        viewModel.load(instanceId)
+    LaunchedEffect(instanceId, initialTab) {
+        viewModel.load(instanceId, initialTab = initialTab)
     }
 
     val uiState by viewModel.uiState.collectAsState()
@@ -101,7 +108,7 @@ fun InstanceDetailPanel(
         uiState = uiState,
         isReady = isReady,
         isDownloading = isDownloading,
-        isRunning = isRunning,
+        isRunning = isRunning || uiState.consoleSession?.isRunning == true,
         onPlay = { uiState.instance?.let { onPlay(it.id) } },
         onBack = onBack,
         onOpenCatalog = {
@@ -120,6 +127,8 @@ fun InstanceDetailPanel(
         onIconSelect = viewModel::setIconKey,
         onClientFilterChange = viewModel::setClientFilter,
         onLoaderVersionChange = viewModel::setLoaderVersion,
+        onToggleUnstableLoaders = viewModel::toggleShowUnstableLoaders,
+        onToggleBaseVersionUnlock = viewModel::toggleBaseVersionUnlock,
         onVersionFilterChange = viewModel::setVersionFilter,
         onVersionChange = viewModel::setVersion,
         onSelectRamGb = viewModel::setRamGb,
@@ -131,6 +140,13 @@ fun InstanceDetailPanel(
         onOpenInstanceFolder = viewModel::openInstanceFolder,
         onDuplicateInstance = { viewModel.duplicateCurrentInstance(onInstanceDuplicated) },
         onExportMrpack = viewModel::exportCurrentInstanceToMrpack,
+        onRepairInstance = { viewModel.repairCurrentInstance(onInstanceUpdated) },
+        onUpdateLoader = { viewModel.updateLoaderToLatest(onInstanceUpdated) },
+        onApplyPendingResourceUpdate = viewModel::applyPendingResourceUpdate,
+        onApplyAllPendingResourceUpdates = viewModel::applyAllPendingResourceUpdates,
+        onDismissPostLoaderUpdate = viewModel::dismissPostLoaderUpdate,
+        onStopGame = viewModel::stopRunningGame,
+        onClearConsole = viewModel::clearEmbeddedConsole,
         onSaveChanges = { viewModel.saveChanges(onInstanceUpdated) },
         onRequestDeleteInstance = viewModel::requestDeleteInstance,
         onCancelDeleteInstance = viewModel::cancelDeleteInstance,
@@ -172,6 +188,8 @@ fun InstanceDetailPanelContent(
     onIconSelect: (String) -> Unit,
     onClientFilterChange: (String) -> Unit,
     onLoaderVersionChange: (String) -> Unit,
+    onToggleUnstableLoaders: (Boolean) -> Unit = {},
+    onToggleBaseVersionUnlock: () -> Unit = {},
     onVersionFilterChange: (String) -> Unit,
     onVersionChange: (String) -> Unit,
     onSelectRamGb: (Int) -> Unit,
@@ -183,6 +201,13 @@ fun InstanceDetailPanelContent(
     onOpenInstanceFolder: () -> Unit,
     onDuplicateInstance: () -> Unit,
     onExportMrpack: () -> Unit,
+    onRepairInstance: () -> Unit = {},
+    onUpdateLoader: () -> Unit = {},
+    onApplyPendingResourceUpdate: (PendingResourceUpdate) -> Unit = {},
+    onApplyAllPendingResourceUpdates: () -> Unit = {},
+    onDismissPostLoaderUpdate: () -> Unit = {},
+    onStopGame: () -> Unit = {},
+    onClearConsole: () -> Unit = {},
     onSaveChanges: () -> Unit,
     onRequestDeleteInstance: () -> Unit,
     onCancelDeleteInstance: () -> Unit,
@@ -297,6 +322,13 @@ fun InstanceDetailPanelContent(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 L4DButton(
+                    text = if (uiState.repairing) tr("repair.in_progress") else tr("repair.button"),
+                    icon = L4DIcons.Refresh,
+                    variant = L4DButtonVariant.Secondary,
+                    enabled = instance != null && !isRunning && !isDownloading && !uiState.repairing && !uiState.updatingLoader,
+                    onClick = onRepairInstance,
+                )
+                L4DButton(
                     text = tr("common.back"),
                     icon = L4DIcons.ArrowBack,
                     variant = L4DButtonVariant.Secondary,
@@ -311,14 +343,20 @@ fun InstanceDetailPanelContent(
                     },
                     icon = if (isRunning) L4DIcons.Terminal else if (isReady) L4DIcons.Play else L4DIcons.Download,
                     variant = L4DButtonVariant.Primary,
-                    enabled = instance != null && !isDownloading,
-                    onClick = onPlay,
+                    enabled = instance != null && !isDownloading && !uiState.repairing && !uiState.updatingLoader,
+                    onClick = {
+                        if (isRunning) {
+                            onSelectTab(InstanceDetailTab.CONSOLE)
+                        } else {
+                            onPlay()
+                        }
+                    },
                 )
             }
         }
 
         // 2. Primary Tab Strip
-        if (uiState.loading || uiState.loadingLoaderVersions || uiState.saving || uiState.busyAction || uiState.updatingAll) {
+        if (uiState.loading || uiState.loadingLoaderVersions || uiState.saving || uiState.busyAction || uiState.updatingAll || uiState.repairing || uiState.updatingLoader) {
             LinearProgressIndicator(
                 color = L4DColors.Accent,
                 trackColor = L4DColors.SurfaceElevated,
@@ -355,13 +393,15 @@ fun InstanceDetailPanelContent(
                 val tabLabel = when (tab) {
                     InstanceDetailTab.CONFIG -> tr("detail.tab_config")
                     InstanceDetailTab.RESOURCES -> tr("detail.tab_resources")
+                    InstanceDetailTab.CONSOLE -> tr("detail.tab_console")
                     InstanceDetailTab.LOGS -> tr("detail.tab_logs")
                     InstanceDetailTab.SCREENSHOTS -> tr("detail.tab_screenshots")
                 }
                 val tabIcon = when (tab) {
                     InstanceDetailTab.CONFIG -> L4DIcons.Settings
                     InstanceDetailTab.RESOURCES -> L4DIcons.Explore
-                    InstanceDetailTab.LOGS -> L4DIcons.Terminal
+                    InstanceDetailTab.CONSOLE -> L4DIcons.Terminal
+                    InstanceDetailTab.LOGS -> L4DIcons.ViewList
                     InstanceDetailTab.SCREENSHOTS -> L4DIcons.Screenshot
                 }
                 val interaction = remember { MutableInteractionSource() }
@@ -403,6 +443,14 @@ fun InstanceDetailPanelContent(
                         letterSpacing = if (isModern) 0.sp else 1.sp,
                         maxLines = 1,
                     )
+                    if (tab == InstanceDetailTab.CONSOLE && isRunning) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(androidx.compose.foundation.shape.CircleShape)
+                                .background(L4DColors.StatusReady),
+                        )
+                    }
                 }
             }
         }
@@ -449,10 +497,14 @@ fun InstanceDetailPanelContent(
             when (uiState.activeTab) {
                 InstanceDetailTab.CONFIG -> InstanceConfigSection(
                     uiState = uiState,
+                    isRunning = isRunning,
+                    isDownloading = isDownloading,
                     onNameChange = onNameChange,
                     onIconSelect = onIconSelect,
                     onClientFilterChange = onClientFilterChange,
                     onLoaderVersionChange = onLoaderVersionChange,
+                    onToggleUnstableLoaders = onToggleUnstableLoaders,
+                    onToggleBaseVersionUnlock = onToggleBaseVersionUnlock,
                     onVersionFilterChange = onVersionFilterChange,
                     onVersionChange = onVersionChange,
                     onSelectRamGb = onSelectRamGb,
@@ -464,6 +516,8 @@ fun InstanceDetailPanelContent(
                     onOpenInstanceFolder = onOpenInstanceFolder,
                     onDuplicateInstance = onDuplicateInstance,
                     onExportMrpack = onExportMrpack,
+                    onRepairInstance = onRepairInstance,
+                    onUpdateLoader = onUpdateLoader,
                     onSaveChanges = onSaveChanges,
                     onCancel = onBack,
                     onRequestDeleteInstance = onRequestDeleteInstance,
@@ -487,6 +541,17 @@ fun InstanceDetailPanelContent(
                         onRequestDeleteWorld = onRequestDeleteWorld,
                         onCancelDeleteWorld = onCancelDeleteWorld,
                         onConfirmDeleteWorld = onConfirmDeleteWorld,
+                    )
+                }
+
+                InstanceDetailTab.CONSOLE -> Box(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 16.dp),
+                ) {
+                    EmbeddedInstanceConsole(
+                        session = uiState.consoleSession,
+                        onStopGame = onStopGame,
+                        onClearConsole = onClearConsole,
+                        modifier = Modifier.fillMaxSize(),
                     )
                 }
 
@@ -517,15 +582,28 @@ fun InstanceDetailPanelContent(
             }
         }
     }
+
+    uiState.postLoaderUpdate?.let { summary ->
+        PostLoaderUpdateModal(
+            summary = summary,
+            onUpdateItem = onApplyPendingResourceUpdate,
+            onUpdateAll = onApplyAllPendingResourceUpdates,
+            onDismiss = onDismissPostLoaderUpdate,
+        )
+    }
 }
 
 @Composable
 private fun InstanceConfigSection(
     uiState: InstanceDetailUiState,
+    isRunning: Boolean,
+    isDownloading: Boolean,
     onNameChange: (String) -> Unit,
     onIconSelect: (String) -> Unit,
     onClientFilterChange: (String) -> Unit,
     onLoaderVersionChange: (String) -> Unit,
+    onToggleUnstableLoaders: (Boolean) -> Unit,
+    onToggleBaseVersionUnlock: () -> Unit,
     onVersionFilterChange: (String) -> Unit,
     onVersionChange: (String) -> Unit,
     onSelectRamGb: (Int) -> Unit,
@@ -537,6 +615,8 @@ private fun InstanceConfigSection(
     onOpenInstanceFolder: () -> Unit,
     onDuplicateInstance: () -> Unit,
     onExportMrpack: () -> Unit,
+    onRepairInstance: () -> Unit,
+    onUpdateLoader: () -> Unit,
     onSaveChanges: () -> Unit,
     onCancel: () -> Unit,
     onRequestDeleteInstance: () -> Unit,
@@ -549,6 +629,9 @@ private fun InstanceConfigSection(
     val canSave = !uiState.loading &&
         !uiState.loadingLoaderVersions &&
         !uiState.saving &&
+        !uiState.repairing &&
+        !uiState.updatingLoader &&
+        !isRunning &&
         uiState.version.isNotBlank() &&
         (!uiState.needsLoaderVersion || uiState.loaderVersion.isNotBlank())
 
@@ -605,10 +688,14 @@ private fun InstanceConfigSection(
                     DetailConfigSectionBody(
                         section = activeSection,
                         uiState = uiState,
+                        isRunning = isRunning,
+                        isDownloading = isDownloading,
                         onNameChange = onNameChange,
                         onIconSelect = onIconSelect,
                         onClientFilterChange = onClientFilterChange,
                         onLoaderVersionChange = onLoaderVersionChange,
+                        onToggleUnstableLoaders = onToggleUnstableLoaders,
+                        onToggleBaseVersionUnlock = onToggleBaseVersionUnlock,
                         onVersionFilterChange = onVersionFilterChange,
                         onVersionChange = onVersionChange,
                         onSelectRamGb = onSelectRamGb,
@@ -620,6 +707,8 @@ private fun InstanceConfigSection(
                         onOpenInstanceFolder = onOpenInstanceFolder,
                         onDuplicateInstance = onDuplicateInstance,
                         onExportMrpack = onExportMrpack,
+                        onRepairInstance = onRepairInstance,
+                        onUpdateLoader = onUpdateLoader,
                     )
                 }
             }
@@ -671,10 +760,14 @@ private fun InstanceConfigSection(
                     DetailConfigSectionBody(
                         section = activeSection,
                         uiState = uiState,
+                        isRunning = isRunning,
+                        isDownloading = isDownloading,
                         onNameChange = onNameChange,
                         onIconSelect = onIconSelect,
                         onClientFilterChange = onClientFilterChange,
                         onLoaderVersionChange = onLoaderVersionChange,
+                        onToggleUnstableLoaders = onToggleUnstableLoaders,
+                        onToggleBaseVersionUnlock = onToggleBaseVersionUnlock,
                         onVersionFilterChange = onVersionFilterChange,
                         onVersionChange = onVersionChange,
                         onSelectRamGb = onSelectRamGb,
@@ -686,6 +779,8 @@ private fun InstanceConfigSection(
                         onOpenInstanceFolder = onOpenInstanceFolder,
                         onDuplicateInstance = onDuplicateInstance,
                         onExportMrpack = onExportMrpack,
+                        onRepairInstance = onRepairInstance,
+                        onUpdateLoader = onUpdateLoader,
                     )
                 }
             }
@@ -720,6 +815,7 @@ private fun InstanceConfigSection(
                     text = tr("common.delete"),
                     icon = L4DIcons.Delete,
                     variant = L4DButtonVariant.Ghost,
+                    enabled = !isRunning && !uiState.repairing && !uiState.updatingLoader,
                     onClick = onRequestDeleteInstance,
                 )
             }
@@ -746,10 +842,14 @@ private fun InstanceConfigSection(
 private fun DetailConfigSectionBody(
     section: InstanceEditorSection,
     uiState: InstanceDetailUiState,
+    isRunning: Boolean,
+    isDownloading: Boolean,
     onNameChange: (String) -> Unit,
     onIconSelect: (String) -> Unit,
     onClientFilterChange: (String) -> Unit,
     onLoaderVersionChange: (String) -> Unit,
+    onToggleUnstableLoaders: (Boolean) -> Unit,
+    onToggleBaseVersionUnlock: () -> Unit,
     onVersionFilterChange: (String) -> Unit,
     onVersionChange: (String) -> Unit,
     onSelectRamGb: (Int) -> Unit,
@@ -761,6 +861,8 @@ private fun DetailConfigSectionBody(
     onOpenInstanceFolder: () -> Unit,
     onDuplicateInstance: () -> Unit,
     onExportMrpack: () -> Unit,
+    onRepairInstance: () -> Unit,
+    onUpdateLoader: () -> Unit,
 ) {
     when (section) {
         InstanceEditorSection.IDENTITY -> {
@@ -797,10 +899,18 @@ private fun DetailConfigSectionBody(
                         modifier = Modifier.weight(1f),
                     )
                     L4DButton(
+                        text = if (uiState.repairing) tr("repair.in_progress") else tr("repair.button"),
+                        icon = L4DIcons.Refresh,
+                        variant = L4DButtonVariant.Secondary,
+                        enabled = !isRunning && !isDownloading && !uiState.repairing && !uiState.updatingLoader,
+                        onClick = onRepairInstance,
+                        modifier = Modifier.weight(1f),
+                    )
+                    L4DButton(
                         text = tr("detail.duplicate"),
                         icon = L4DIcons.Copy,
                         variant = L4DButtonVariant.Secondary,
-                        enabled = !uiState.busyAction,
+                        enabled = !uiState.busyAction && !isRunning,
                         onClick = onDuplicateInstance,
                         modifier = Modifier.weight(1f),
                     )
@@ -810,19 +920,75 @@ private fun DetailConfigSectionBody(
                         variant = L4DButtonVariant.Secondary,
                         enabled = !uiState.busyAction,
                         onClick = onExportMrpack,
-                        modifier = Modifier.weight(1.25f),
+                        modifier = Modifier.weight(1.2f),
                     )
+                }
+
+                uiState.repairReport?.let { report ->
+                    val shape = RoundedCornerShape(if (L4DTheme.isModern) 8.dp else 3.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(shape)
+                            .background(L4DColors.InputBg)
+                            .border(1.dp, L4DColors.Border, shape)
+                            .padding(10.dp),
+                    ) {
+                        L4DBadge(
+                            text = tr("repair.checked_badge", report.checkedFiles),
+                            accentColor = L4DColors.Info,
+                        )
+                        L4DBadge(
+                            text = tr("repair.repaired_badge", report.repairedFiles),
+                            accentColor = if (report.repairedFiles > 0) L4DColors.Accent else L4DColors.StatusReady,
+                        )
+                        if (report.loaderRepaired) {
+                            L4DBadge(
+                                text = tr("repair.loader_ok"),
+                                accentColor = L4DColors.StatusReady,
+                            )
+                        }
+                    }
                 }
             }
         }
 
         InstanceEditorSection.VERSION -> {
+            val hardLockedReason = when {
+                isRunning -> tr("loader.locked_running")
+                uiState.repairing -> tr("loader.locked_repairing")
+                uiState.updatingLoader -> tr("loader.locked_updating")
+                isDownloading -> tr("loader.locked_downloading")
+                else -> null
+            }
+            val hardLocked = hardLockedReason != null
+            val baseMcLocked = hardLocked || !uiState.baseVersionUnlocked
+
             InstanceSectionCard(
                 title = tr("editor.section_version"),
                 description = tr("editor.section_version_desc"),
             ) {
+                if (hardLockedReason != null) {
+                    VersionLockedBanner(reason = hardLockedReason)
+                } else if (!uiState.baseVersionUnlocked) {
+                    VersionLockedBanner(
+                        reason = tr("loader.locked_existing_mc"),
+                        actionLabel = tr("loader.unlock_button"),
+                        onAction = onToggleBaseVersionUnlock,
+                    )
+                } else {
+                    VersionLockedBanner(
+                        reason = tr("loader.unlocked_mc_warning"),
+                        actionLabel = tr("loader.lock_button"),
+                        onAction = onToggleBaseVersionUnlock,
+                    )
+                }
+
                 ModLoaderCardSelector(
                     selectedLoader = uiState.clientFilter,
+                    enabled = !baseMcLocked,
                     onSelect = onClientFilterChange,
                 )
 
@@ -830,7 +996,7 @@ private fun DetailConfigSectionBody(
                     label = tr("detail.version_filter"),
                     options = uiState.availableVersionTypes.map { it.name to it.displayName },
                     selectedKey = uiState.versionFilter.name,
-                    onSelect = onVersionFilterChange,
+                    onSelect = { if (!baseMcLocked) onVersionFilterChange(it) },
                 )
 
                 Row(
@@ -842,23 +1008,88 @@ private fun DetailConfigSectionBody(
                         options = uiState.versions,
                         selectedOption = uiState.version,
                         onSelect = onVersionChange,
-                        enabled = !uiState.loading && uiState.versions.isNotEmpty(),
+                        enabled = !baseMcLocked && !uiState.loading && uiState.versions.isNotEmpty(),
                         modifier = Modifier.weight(1f),
                     )
                     if (uiState.needsLoaderVersion) {
-                        val noBuilds = tr("editor.no_builds")
-                        val loadingLbl = tr("common.loading")
-                        L4DDropdown(
-                            label = tr("editor.loader_version", uiState.clientFilter.displayName),
-                            options = uiState.loaderVersions.ifEmpty {
-                                listOf(if (uiState.loadingLoaderVersions) loadingLbl else noBuilds)
-                            },
-                            selectedOption = uiState.loaderVersion.ifBlank {
-                                if (uiState.loadingLoaderVersions) loadingLbl else noBuilds
-                            },
-                            onSelect = onLoaderVersionChange,
-                            enabled = !uiState.loadingLoaderVersions && uiState.loaderVersions.isNotEmpty(),
+                        LoaderVersionSelectorBlock(
+                            loader = uiState.clientFilter,
+                            entries = uiState.visibleLoaderEntries,
+                            selectedVersion = uiState.loaderVersion,
+                            showUnstable = uiState.showUnstableLoaders,
+                            hasUnstableBuilds = uiState.hasUnstableLoaderBuilds,
+                            loading = uiState.loadingLoaderVersions,
+                            enabled = !hardLocked,
+                            onSelectVersion = onLoaderVersionChange,
+                            onToggleUnstable = onToggleUnstableLoaders,
+                            modifier = Modifier.weight(1.15f),
+                        )
+                    }
+                }
+            }
+
+            // Update Loader Card (Forge / NeoForge / Fabric / Quilt)
+            if (uiState.needsLoaderVersion) {
+                val latest = uiState.latestAvailableLoader
+                val hasUpdate = uiState.hasNewerLoaderAvailable
+                val cardShape = RoundedCornerShape(if (L4DTheme.isModern) 8.dp else 3.dp)
+                InstanceSectionCard(
+                    title = tr("loader.update_section_title", uiState.clientFilter.displayName),
+                    description = tr("loader.update_section_desc"),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(cardShape)
+                            .background(L4DColors.InputBg)
+                            .border(
+                                width = 1.dp,
+                                color = if (hasUpdate) L4DColors.Accent else L4DColors.Border,
+                                shape = cardShape,
+                            )
+                            .padding(14.dp),
+                    ) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
                             modifier = Modifier.weight(1f),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = if (hasUpdate && latest != null) {
+                                        tr("loader.update_available_label", uiState.instance?.loaderVersion.orEmpty(), latest.version)
+                                    } else {
+                                        tr("loader.up_to_date_label", uiState.instance?.loaderVersion.orEmpty())
+                                    },
+                                    color = L4DColors.TextPrimary,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                if (hasUpdate) {
+                                    L4DBadge(text = tr("loader.update_badge"), accentColor = L4DColors.Accent)
+                                }
+                            }
+                            Text(
+                                text = tr("loader.update_mod_check_hint"),
+                                color = L4DColors.TextSecondary,
+                                fontSize = 11.5.sp,
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        L4DButton(
+                            text = if (uiState.updatingLoader) {
+                                tr("loader.updating_button")
+                            } else {
+                                tr("loader.update_button")
+                            },
+                            icon = L4DIcons.Download,
+                            variant = if (hasUpdate) L4DButtonVariant.Primary else L4DButtonVariant.Secondary,
+                            enabled = !hardLocked && latest != null && hasUpdate,
+                            onClick = onUpdateLoader,
                         )
                     }
                 }
@@ -947,6 +1178,221 @@ private fun DetailConfigSectionBody(
                             uncheckedTrackColor = L4DColors.SurfaceElevated,
                             uncheckedBorderColor = L4DColors.BorderStrong,
                         ),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PostLoaderUpdateModal(
+    summary: PostLoaderUpdateSummary,
+    onUpdateItem: (PendingResourceUpdate) -> Unit,
+    onUpdateAll: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val isModern = L4DTheme.isModern
+    val modalShape = RoundedCornerShape(if (isModern) 10.dp else 4.dp)
+    val rowShape = RoundedCornerShape(if (isModern) 8.dp else 3.dp)
+    val remainingCount = summary.pendingUpdates.count { it.fileName !in summary.updatedFileNames }
+
+    Dialog(onDismissRequest = { if (!summary.updatingAll) onDismiss() }) {
+        Column(
+            modifier = Modifier
+                .widthIn(min = 480.dp, max = 600.dp)
+                .heightIn(max = 580.dp)
+                .clip(modalShape)
+                .background(L4DColors.PanelBg)
+                .border(1.dp, L4DColors.BorderStrong, modalShape)
+                .padding(20.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = tr("loader.post_update_title"),
+                        color = L4DColors.TextPrimary,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = "${summary.loaderName}: ${summary.previousVersion} → ${summary.newVersion}",
+                        color = L4DColors.StatusReady,
+                        fontSize = 12.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(L4DColors.SurfaceElevated)
+                        .clickable(enabled = !summary.updatingAll, onClick = onDismiss)
+                        .pointerHoverIcon(if (summary.updatingAll) PointerIcon.Default else PointerIcon.Hand),
+                ) {
+                    Icon(
+                        imageVector = L4DIcons.Close,
+                        contentDescription = tr("common.close"),
+                        tint = L4DColors.TextSecondary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+            HorizontalDivider(thickness = 1.dp, color = L4DColors.Border)
+            Spacer(Modifier.height(14.dp))
+
+            if (summary.checkingResources || summary.updatingAll) {
+                LinearProgressIndicator(
+                    color = L4DColors.Accent,
+                    trackColor = L4DColors.SurfaceElevated,
+                    modifier = Modifier.fillMaxWidth().height(2.dp),
+                )
+                Spacer(Modifier.height(10.dp))
+            }
+
+            if (!summary.error.isNullOrBlank()) {
+                EditorInlineErrorBanner(summary.error)
+                Spacer(Modifier.height(10.dp))
+            }
+
+            when {
+                summary.checkingResources -> {
+                    Text(
+                        text = tr("loader.post_update_checking"),
+                        color = L4DColors.TextSecondary,
+                        fontSize = 12.5.sp,
+                    )
+                }
+
+                summary.pendingUpdates.isEmpty() -> {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(rowShape)
+                            .background(L4DColors.StatusReady.copy(alpha = 0.14f))
+                            .border(1.dp, L4DColors.StatusReady.copy(alpha = 0.45f), rowShape)
+                            .padding(14.dp),
+                    ) {
+                        Icon(
+                            imageVector = L4DIcons.Check,
+                            contentDescription = null,
+                            tint = L4DColors.StatusReady,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = tr("loader.post_update_all_current"),
+                            color = L4DColors.TextPrimary,
+                            fontSize = 12.5.sp,
+                        )
+                    }
+                }
+
+                else -> {
+                    Text(
+                        text = tr("loader.post_update_found", summary.pendingUpdates.size),
+                        color = L4DColors.TextSecondary,
+                        fontSize = 12.sp,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .fillMaxWidth(),
+                    ) {
+                        items(summary.pendingUpdates, key = { "${it.resourceType.name}:${it.fileName}" }) { item ->
+                            val isUpdated = item.fileName in summary.updatedFileNames
+                            val isUpdating = item.fileName in summary.updatingFileNames
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(rowShape)
+                                    .background(L4DColors.SurfaceElevated)
+                                    .border(1.dp, L4DColors.Border, rowShape)
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                            ) {
+                                Column(
+                                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Text(
+                                            text = item.displayName,
+                                            color = L4DColors.TextPrimary,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        L4DBadge(
+                                            text = if (item.resourceType == ResourceType.MOD) tr("detail.cat_mods") else tr("detail.cat_resourcepacks"),
+                                            accentColor = L4DColors.Info,
+                                        )
+                                    }
+                                    Text(
+                                        text = "→ ${item.latestVersionNumber} (${item.latestFileName})",
+                                        color = L4DColors.AccentBright,
+                                        fontSize = 11.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                if (isUpdated) {
+                                    L4DBadge(text = tr("loader.post_update_done_badge"), accentColor = L4DColors.StatusReady)
+                                } else {
+                                    L4DButton(
+                                        text = if (isUpdating) tr("common.loading") else tr("common.update"),
+                                        variant = L4DButtonVariant.Secondary,
+                                        enabled = !isUpdating && !summary.updatingAll,
+                                        onClick = { onUpdateItem(item) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                L4DButton(
+                    text = if (remainingCount > 0) tr("loader.post_update_skip") else tr("common.close"),
+                    variant = L4DButtonVariant.Secondary,
+                    enabled = !summary.updatingAll,
+                    onClick = onDismiss,
+                )
+                if (remainingCount > 0 && !summary.checkingResources) {
+                    L4DButton(
+                        text = if (summary.updatingAll) {
+                            tr("common.loading")
+                        } else {
+                            tr("loader.post_update_all_button", remainingCount)
+                        },
+                        icon = L4DIcons.Download,
+                        variant = L4DButtonVariant.Primary,
+                        enabled = !summary.updatingAll,
+                        onClick = onUpdateAll,
                     )
                 }
             }

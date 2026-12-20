@@ -92,6 +92,62 @@ class UpdateInstalledResourceUseCase(
     }
 }
 
+class CheckInstalledResourceUpdatesUseCase(
+    private val modCatalogRepository: ModCatalogRepository,
+) {
+    suspend operator fun invoke(
+        instance: InstanceData,
+        resourceTypes: List<ResourceType> = listOf(ResourceType.MOD, ResourceType.RESOURCE_PACK),
+    ): List<com.moddy.moddylauncher.domain.model.PendingResourceUpdate> {
+        return modCatalogRepository.checkInstalledResourceUpdates(instance, resourceTypes)
+    }
+}
+
+class InstallLoaderVersionUseCase(
+    private val minecraftApi: com.moddy.moddylauncher.domain.repository.MinecraftApi,
+    private val adoptiumRepository: com.moddy.moddylauncher.domain.repository.AdoptiumRepository,
+    private val modLoaderRepository: ModLoaderRepository,
+    private val saveInstance: SaveInstanceUseCase,
+) {
+    /**
+     * Safely installs [newLoaderVersion] for [instance] and persists the updated instance
+     * metadata ONLY after the loader installation succeeds.
+     */
+    suspend operator fun invoke(
+        instance: InstanceData,
+        newLoaderVersion: String,
+        output: (String) -> Unit = {},
+    ): InstanceData {
+        val loader = ClientType.fromName(instance.clientFilter)
+        require(loader != ClientType.vanilla && loader != ClientType.optifine) {
+            "Vanilla instances do not use a modloader."
+        }
+        require(newLoaderVersion.isNotBlank()) { "Target loader version is empty." }
+
+        val manifest = runCatching { minecraftApi.getVersion(instance.version) }.getOrNull()
+        val javaMajor = if (!instance.javaExec.equals("Default", ignoreCase = true) && instance.javaExec.isNotBlank()) {
+            instance.javaExec
+        } else {
+            com.moddy.moddylauncher.data.local.MinecraftRepositoryImpl
+                .resolveRequiredJavaMajor(instance.version, manifest)
+                .toString()
+        }
+        val jre = adoptiumRepository.downloadAdoptium(javaMajor, output)
+
+        modLoaderRepository.prepareModLoader(
+            loader = loader,
+            minecraftVersion = instance.version,
+            loaderVersion = newLoaderVersion,
+            jre = jre,
+            output = output,
+            forceReinstall = true,
+        )
+
+        val updated = instance.copy(loaderVersion = newLoaderVersion)
+        return saveInstance(updated)
+    }
+}
+
 class GetInstalledResourcesUseCase(
     private val modCatalogRepository: ModCatalogRepository,
 ) {

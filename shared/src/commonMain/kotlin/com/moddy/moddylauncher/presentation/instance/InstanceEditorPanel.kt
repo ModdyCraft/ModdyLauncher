@@ -55,6 +55,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moddy.moddylauncher.domain.model.ClientType
 import com.moddy.moddylauncher.domain.model.InstanceCreatePreset
+import com.moddy.moddylauncher.domain.model.LoaderVersionStability
+import com.moddy.moddylauncher.domain.model.ModLoaderVersion
 import com.moddy.moddylauncher.presentation.components.InstanceIconImage
 import com.moddy.moddylauncher.presentation.components.InstanceIconPicker
 import com.moddy.moddylauncher.presentation.components.L4DBadge
@@ -111,6 +113,7 @@ fun InstanceEditorPanel(
         onIconSelect = viewModel::setIconKey,
         onClientFilterChange = viewModel::setClientFilter,
         onLoaderVersionChange = viewModel::setLoaderVersion,
+        onToggleUnstableLoaders = viewModel::toggleShowUnstableLoaders,
         onVersionFilterChange = viewModel::setVersionFilter,
         onVersionChange = viewModel::setVersion,
         onRamChange = viewModel::setRamGb,
@@ -132,6 +135,7 @@ fun InstanceEditorPanelContent(
     onIconSelect: (String) -> Unit,
     onClientFilterChange: (String) -> Unit,
     onLoaderVersionChange: (String) -> Unit,
+    onToggleUnstableLoaders: (Boolean) -> Unit = {},
     onVersionFilterChange: (String) -> Unit,
     onVersionChange: (String) -> Unit,
     onRamChange: (Int) -> Unit = {},
@@ -355,6 +359,7 @@ fun InstanceEditorPanelContent(
                         onIconSelect = onIconSelect,
                         onClientFilterChange = onClientFilterChange,
                         onLoaderVersionChange = onLoaderVersionChange,
+                        onToggleUnstableLoaders = onToggleUnstableLoaders,
                         onVersionFilterChange = onVersionFilterChange,
                         onVersionChange = onVersionChange,
                         onRamChange = onRamChange,
@@ -419,6 +424,7 @@ fun InstanceEditorPanelContent(
                         onIconSelect = onIconSelect,
                         onClientFilterChange = onClientFilterChange,
                         onLoaderVersionChange = onLoaderVersionChange,
+                        onToggleUnstableLoaders = onToggleUnstableLoaders,
                         onVersionFilterChange = onVersionFilterChange,
                         onVersionChange = onVersionChange,
                         onRamChange = onRamChange,
@@ -494,6 +500,7 @@ private fun EditorSectionContent(
     onIconSelect: (String) -> Unit,
     onClientFilterChange: (String) -> Unit,
     onLoaderVersionChange: (String) -> Unit,
+    onToggleUnstableLoaders: (Boolean) -> Unit,
     onVersionFilterChange: (String) -> Unit,
     onVersionChange: (String) -> Unit,
     onRamChange: (Int) -> Unit,
@@ -524,12 +531,14 @@ private fun EditorSectionContent(
         }
 
         InstanceEditorSection.VERSION -> {
+            val isVersionLocked = uiState.loading || uiState.loadingLoaderVersions
             InstanceSectionCard(
                 title = tr("editor.section_version"),
                 description = tr("editor.section_version_desc"),
             ) {
                 ModLoaderCardSelector(
                     selectedLoader = uiState.clientFilter,
+                    enabled = !isVersionLocked,
                     onSelect = onClientFilterChange,
                 )
 
@@ -537,7 +546,7 @@ private fun EditorSectionContent(
                     label = tr("detail.version_filter"),
                     options = uiState.availableVersionTypes.map { it.name to it.displayName },
                     selectedKey = uiState.versionFilter.name,
-                    onSelect = onVersionFilterChange,
+                    onSelect = { if (!isVersionLocked) onVersionFilterChange(it) },
                 )
 
                 Row(
@@ -549,23 +558,21 @@ private fun EditorSectionContent(
                         options = uiState.versions,
                         selectedOption = uiState.version,
                         onSelect = onVersionChange,
-                        enabled = !uiState.loading && uiState.versions.isNotEmpty(),
+                        enabled = !isVersionLocked && uiState.versions.isNotEmpty(),
                         modifier = Modifier.weight(1f),
                     )
                     if (uiState.needsLoaderVersion) {
-                        val noBuilds = tr("editor.no_builds")
-                        val loadingLbl = tr("common.loading")
-                        L4DDropdown(
-                            label = tr("editor.loader_version", uiState.clientFilter.displayName),
-                            options = uiState.loaderVersions.ifEmpty {
-                                listOf(if (uiState.loadingLoaderVersions) loadingLbl else noBuilds)
-                            },
-                            selectedOption = uiState.loaderVersion.ifBlank {
-                                if (uiState.loadingLoaderVersions) loadingLbl else noBuilds
-                            },
-                            onSelect = onLoaderVersionChange,
-                            enabled = !uiState.loadingLoaderVersions && uiState.loaderVersions.isNotEmpty(),
-                            modifier = Modifier.weight(1f),
+                        LoaderVersionSelectorBlock(
+                            loader = uiState.clientFilter,
+                            entries = uiState.visibleLoaderEntries,
+                            selectedVersion = uiState.loaderVersion,
+                            showUnstable = uiState.showUnstableLoaders,
+                            hasUnstableBuilds = uiState.hasUnstableLoaderBuilds,
+                            loading = uiState.loadingLoaderVersions,
+                            enabled = !isVersionLocked,
+                            onSelectVersion = onLoaderVersionChange,
+                            onToggleUnstable = onToggleUnstableLoaders,
+                            modifier = Modifier.weight(1.15f),
                         )
                     }
                 }
@@ -703,6 +710,7 @@ internal fun InstanceSectionCard(
 internal fun ModLoaderCardSelector(
     selectedLoader: ClientType,
     onSelect: (String) -> Unit,
+    enabled: Boolean = true,
 ) {
     val isModern = L4DTheme.isModern
     val cardShape = RoundedCornerShape(if (isModern) 8.dp else 3.dp)
@@ -731,23 +739,23 @@ internal fun ModLoaderCardSelector(
                         .clip(cardShape)
                         .background(
                             when {
-                                active -> accent.copy(alpha = 0.16f)
-                                hovered -> L4DColors.SurfaceHover
+                                active -> accent.copy(alpha = if (enabled) 0.16f else 0.08f)
+                                hovered && enabled -> L4DColors.SurfaceHover
                                 else -> L4DColors.InputBg
                             },
                         )
                         .border(
                             width = if (active) 1.5.dp else 1.dp,
                             color = when {
-                                active -> accent
-                                hovered -> L4DColors.BorderStrong
+                                active -> if (enabled) accent else accent.copy(alpha = 0.45f)
+                                hovered && enabled -> L4DColors.BorderStrong
                                 else -> L4DColors.Border
                             },
                             shape = cardShape,
                         )
                         .hoverable(interaction)
-                        .clickable { onSelect(loader.name) }
-                        .pointerHoverIcon(PointerIcon.Hand)
+                        .clickable(enabled = enabled) { onSelect(loader.name) }
+                        .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default)
                         .padding(vertical = 10.dp, horizontal = 6.dp),
                 ) {
                     Box(
@@ -766,6 +774,150 @@ internal fun ModLoaderCardSelector(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+internal fun LoaderVersionSelectorBlock(
+    loader: ClientType,
+    entries: List<ModLoaderVersion>,
+    selectedVersion: String,
+    showUnstable: Boolean,
+    hasUnstableBuilds: Boolean,
+    loading: Boolean,
+    enabled: Boolean,
+    onSelectVersion: (String) -> Unit,
+    onToggleUnstable: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val noBuilds = tr("editor.no_builds")
+    val loadingLbl = tr("common.loading")
+    val releaseTag = tr("loader.stability_release")
+    val betaTag = tr("loader.stability_beta")
+    val alphaTag = tr("loader.stability_alpha")
+
+    fun formatEntry(entry: ModLoaderVersion): String {
+        val tag = when (entry.stability) {
+            LoaderVersionStability.RELEASE -> releaseTag
+            LoaderVersionStability.BETA -> betaTag
+            LoaderVersionStability.ALPHA -> alphaTag
+        }
+        return "${entry.version}  [$tag]"
+    }
+
+    val labeledToRaw = remember(entries, releaseTag, betaTag, alphaTag) {
+        entries.associateBy { formatEntry(it) }
+    }
+    val selectedEntry = entries.firstOrNull { it.version == selectedVersion }
+    val selectedDisplay = when {
+        selectedEntry != null -> formatEntry(selectedEntry)
+        selectedVersion.isNotBlank() -> selectedVersion
+        loading -> loadingLbl
+        else -> noBuilds
+    }
+    val dropdownOptions = if (entries.isNotEmpty()) {
+        entries.map { formatEntry(it) }
+    } else {
+        listOf(if (loading) loadingLbl else noBuilds)
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = modifier) {
+        L4DDropdown(
+            label = tr("editor.loader_version", loader.displayName),
+            options = dropdownOptions,
+            selectedOption = selectedDisplay,
+            onSelect = { chosenLabel ->
+                val raw = labeledToRaw[chosenLabel]?.version ?: chosenLabel.substringBefore("  [").trim()
+                onSelectVersion(raw)
+            },
+            enabled = enabled && !loading && entries.isNotEmpty(),
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            selectedEntry?.let { entry ->
+                val (badgeText, badgeColor) = when (entry.stability) {
+                    LoaderVersionStability.RELEASE -> releaseTag to L4DColors.StatusReady
+                    LoaderVersionStability.BETA -> betaTag to L4DColors.AccentBright
+                    LoaderVersionStability.ALPHA -> alphaTag to L4DColors.DangerBright
+                }
+                L4DBadge(text = badgeText, accentColor = badgeColor)
+            } ?: Spacer(Modifier.width(1.dp))
+
+            if (hasUnstableBuilds || entries.any { it.stability != LoaderVersionStability.RELEASE }) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable(enabled = enabled) { onToggleUnstable(!showUnstable) }
+                        .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default)
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(if (showUnstable) L4DColors.AccentBright else L4DColors.TextDim),
+                    )
+                    Text(
+                        text = tr("loader.show_beta_toggle"),
+                        color = if (showUnstable) L4DColors.TextPrimary else L4DColors.TextSecondary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun VersionLockedBanner(
+    reason: String,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
+    val shape = RoundedCornerShape(if (L4DTheme.isModern) 8.dp else 3.dp)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(L4DColors.Accent.copy(alpha = 0.10f))
+            .border(1.dp, L4DColors.Accent.copy(alpha = 0.45f), shape)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.weight(1f),
+        ) {
+            Icon(
+                imageVector = L4DIcons.Warning,
+                contentDescription = null,
+                tint = L4DColors.AccentBright,
+                modifier = Modifier.size(15.dp),
+            )
+            Text(
+                text = reason,
+                color = L4DColors.TextPrimary,
+                fontSize = 11.5.sp,
+            )
+        }
+        if (actionLabel != null && onAction != null) {
+            Spacer(Modifier.width(10.dp))
+            L4DButton(
+                text = actionLabel,
+                variant = L4DButtonVariant.Secondary,
+                onClick = onAction,
+            )
         }
     }
 }

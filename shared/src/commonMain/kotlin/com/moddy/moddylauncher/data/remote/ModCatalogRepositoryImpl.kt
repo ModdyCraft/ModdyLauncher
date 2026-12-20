@@ -325,6 +325,67 @@ class ModCatalogRepositoryImpl(
         }
     }
 
+    override suspend fun checkInstalledResourceUpdates(
+        instance: InstanceData,
+        resourceTypes: List<ResourceType>,
+    ): List<com.moddy.moddylauncher.domain.model.PendingResourceUpdate> {
+        val loader = ClientType.fromName(instance.clientFilter)
+        val pending = mutableListOf<com.moddy.moddylauncher.domain.model.PendingResourceUpdate>()
+
+        for (resourceType in resourceTypes) {
+            val installed = getInstalledResources(instance, resourceType)
+            if (installed.isEmpty()) continue
+            val dir = directoryFor(instance, resourceType)
+            val loaders = when (resourceType) {
+                ResourceType.MOD, ResourceType.MODPACK -> listOfNotNull(modrinthLoaderSlug(loader))
+                ResourceType.SHADER -> listOf("iris", "optifine", "canvas", "minecraft")
+                ResourceType.RESOURCE_PACK -> listOf("minecraft")
+                ResourceType.DATAPACK -> listOf("datapack", "minecraft")
+            }
+
+            for (item in installed) {
+                val file = File(dir, item.fileName)
+                if (!file.exists() || !file.isFile) continue
+                runCatching {
+                    val sha1 = computeSha1(file)
+                    val response = httpClient.post("https://api.modrinth.com/v2/version_file/$sha1/update") {
+                        header(HttpHeaders.UserAgent, "${AppConfig.APP_NAME}/${AppConfig.APP_VERSION}")
+                        parameter("algorithm", "sha1")
+                        contentType(ContentType.Application.Json)
+                        setBody(
+                            ModrinthUpdateRequest(
+                                loaders = loaders,
+                                gameVersions = listOfNotNull(instance.version.takeIf { it.isNotBlank() }),
+                            ),
+                        )
+                    }
+                    if (!response.status.isSuccess()) return@runCatching
+
+                    val latestVersion = response.body<ModrinthVersion>()
+                    val latestFile = latestVersion.files.firstOrNull { it.primary }
+                        ?: latestVersion.files.firstOrNull()
+                        ?: return@runCatching
+
+                    val cleanCurrentName = item.fileName.removeSuffix(".disabled")
+                    val alreadyLatest = latestFile.filename.equals(cleanCurrentName, ignoreCase = true) &&
+                        (latestFile.size <= 0L || latestFile.size == file.length())
+                    if (!alreadyLatest) {
+                        pending += com.moddy.moddylauncher.domain.model.PendingResourceUpdate(
+                            fileName = item.fileName,
+                            displayName = item.displayName,
+                            resourceType = resourceType,
+                            latestVersionNumber = latestVersion.versionNumber,
+                            latestFileName = latestFile.filename,
+                            downloadUrl = latestFile.url,
+                            sizeBytes = latestFile.size,
+                        )
+                    }
+                }
+            }
+        }
+        return pending
+    }
+
     private suspend fun installMrpackIntoInstance(
         instance: InstanceData,
         mrpackFile: File,

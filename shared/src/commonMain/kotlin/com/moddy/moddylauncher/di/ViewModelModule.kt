@@ -4,6 +4,7 @@ import com.moddy.moddylauncher.presentation.auth.AuthViewModel
 import com.moddy.moddylauncher.presentation.console.ConsoleViewModel
 import com.moddy.moddylauncher.presentation.home.HomeViewModel
 import com.moddy.moddylauncher.presentation.instance.InstanceEditorViewModel
+import com.moddy.moddylauncher.presentation.mods.ModDetailViewModel
 import com.moddy.moddylauncher.presentation.mods.ModsViewModel
 import com.moddy.moddylauncher.presentation.settings.SettingsViewModel
 import com.moddy.moddylauncher.presentation.splash.SplashViewModel
@@ -16,6 +17,7 @@ val ViewModelModule = module {
     viewModelOf(::HomeViewModel)
     viewModelOf(::InstanceEditorViewModel)
     viewModelOf(::ModsViewModel)
+    viewModelOf(::ModDetailViewModel)
     viewModelOf(::SettingsViewModel)
     viewModelOf(::ConsoleViewModel)
 }

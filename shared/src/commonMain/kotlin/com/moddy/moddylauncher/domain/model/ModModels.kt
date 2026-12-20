@@ -158,3 +158,91 @@ data class CurseForgeFile(
     val fileLength: Long = 0L,
     val downloadUrl: String? = null,
 )
+
+// ==============================
+// Full Mod Details (Modrinth & CurseForge)
+// ==============================
+
+data class ModDetailInfo(
+    val id: String,
+    val title: String,
+    val summary: String,
+    val author: String,
+    val platform: ModPlatform,
+    val downloads: Long,
+    val webUrl: String,
+    val bodyHtml: String,
+    val categories: List<String> = emptyList(),
+    val loaders: List<String> = emptyList(),
+    val gameVersions: List<String> = emptyList(),
+    val license: String = "",
+    val sourceUrl: String? = null,
+    val wikiUrl: String? = null,
+    val issuesUrl: String? = null,
+    val discordUrl: String? = null,
+)
+
+@Serializable
+data class ModrinthProjectDetail(
+    val id: String,
+    val slug: String = "",
+    val title: String = "",
+    val description: String = "",
+    val body: String = "",
+    val downloads: Long = 0L,
+    val categories: List<String> = emptyList(),
+    val loaders: List<String> = emptyList(),
+    @SerialName("game_versions")
+    val gameVersions: List<String> = emptyList(),
+    val license: ModrinthLicense? = null,
+    @SerialName("source_url")
+    val sourceUrl: String? = null,
+    @SerialName("wiki_url")
+    val wikiUrl: String? = null,
+    @SerialName("issues_url")
+    val issuesUrl: String? = null,
+    @SerialName("discord_url")
+    val discordUrl: String? = null,
+)
+
+@Serializable
+data class ModrinthLicense(
+    val id: String = "",
+    val name: String = "",
+)
+
+@Serializable
+data class CurseForgeModDetailResponse(
+    val data: CurseForgeModDetail,
+)
+
+@Serializable
+data class CurseForgeModDetail(
+    val id: Int,
+    val slug: String = "",
+    val name: String = "",
+    val summary: String = "",
+    val downloadCount: Long = 0L,
+    val authors: List<CurseForgeAuthor> = emptyList(),
+    val links: CurseForgeLinks? = null,
+    val categories: List<CurseForgeCategory> = emptyList(),
+)
+
+@Serializable
+data class CurseForgeLinks(
+    val websiteUrl: String? = null,
+    val wikiUrl: String? = null,
+    val issuesUrl: String? = null,
+    val sourceUrl: String? = null,
+)
+
+@Serializable
+data class CurseForgeCategory(
+    val name: String = "",
+)
+
+@Serializable
+data class CurseForgeDescriptionResponse(
+    val data: String = "",
+)
+

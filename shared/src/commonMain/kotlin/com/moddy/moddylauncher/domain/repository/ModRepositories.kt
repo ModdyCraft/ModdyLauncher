@@ -3,6 +3,7 @@ package com.moddy.moddylauncher.domain.repository
 import com.moddy.moddylauncher.domain.model.ClientType
 import com.moddy.moddylauncher.domain.model.InstalledModFile
 import com.moddy.moddylauncher.domain.model.InstanceData
+import com.moddy.moddylauncher.domain.model.ModDetailInfo
 import com.moddy.moddylauncher.domain.model.ModFileDownload
 import com.moddy.moddylauncher.domain.model.ModLoaderProfile
 import com.moddy.moddylauncher.domain.model.ModLoaderVersion
@@ -30,6 +31,8 @@ interface ModCatalogRepository {
         minecraftVersion: String,
         loader: ClientType,
     ): List<ModSearchItem>
+
+    suspend fun getModDetails(mod: ModSearchItem): ModDetailInfo
 
     suspend fun resolveCompatibleFile(
         mod: ModSearchItem,

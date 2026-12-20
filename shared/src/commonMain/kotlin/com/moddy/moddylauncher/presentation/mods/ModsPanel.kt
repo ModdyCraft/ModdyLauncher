@@ -28,6 +28,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -66,6 +69,7 @@ fun ModsPanel(
     }
 
     val uiState by viewModel.uiState.collectAsState()
+    var selectedModForDetail by remember { mutableStateOf<ModSearchItem?>(null) }
 
     ModsPanelContent(
         uiState = uiState,
@@ -74,6 +78,7 @@ fun ModsPanel(
         onQueryChange = viewModel::onQueryChange,
         onSearch = viewModel::search,
         onInstallMod = viewModel::installMod,
+        onInspectMod = { mod -> selectedModForDetail = mod },
         onToggleInstalledMod = viewModel::toggleInstalledMod,
         onDeleteInstalledMod = viewModel::deleteInstalledMod,
         onEditInstance = { instance?.let { onEditInstance(it.id) } },
@@ -81,6 +86,16 @@ fun ModsPanel(
         onClose = onClose,
         modifier = modifier,
     )
+
+    selectedModForDetail?.let { mod ->
+        ModDetailDialog(
+            mod = mod,
+            isInstalling = uiState.installingModId == mod.id,
+            isInstalled = mod.id in uiState.installedIdsThisSession,
+            onInstall = { viewModel.installMod(mod) },
+            onCloseRequest = { selectedModForDetail = null },
+        )
+    }
 }
 
 @Composable
@@ -91,6 +106,7 @@ fun ModsPanelContent(
     onQueryChange: (String) -> Unit,
     onSearch: () -> Unit,
     onInstallMod: (ModSearchItem) -> Unit,
+    onInspectMod: (ModSearchItem) -> Unit = {},
     onToggleInstalledMod: (String) -> Unit,
     onDeleteInstalledMod: (String) -> Unit,
     onEditInstance: () -> Unit,
@@ -216,6 +232,7 @@ fun ModsPanelContent(
                 onQueryChange = onQueryChange,
                 onSearch = onSearch,
                 onInstallMod = onInstallMod,
+                onInspectMod = onInspectMod,
                 onOpenSettings = onOpenSettings,
             )
 
@@ -235,6 +252,7 @@ private fun BrowseModsContent(
     onQueryChange: (String) -> Unit,
     onSearch: () -> Unit,
     onInstallMod: (ModSearchItem) -> Unit,
+    onInspectMod: (ModSearchItem) -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
@@ -383,6 +401,7 @@ private fun BrowseModsContent(
                         isInstalling = isInstalling,
                         isInstalled = isInstalled,
                         anyInstalling = uiState.installingModId != null,
+                        onInspect = { onInspectMod(mod) },
                         onInstall = { onInstallMod(mod) },
                     )
                 }
@@ -397,6 +416,7 @@ private fun ModResultRow(
     isInstalling: Boolean,
     isInstalled: Boolean,
     anyInstalling: Boolean,
+    onInspect: () -> Unit,
     onInstall: () -> Unit,
 ) {
     Row(
@@ -407,6 +427,8 @@ private fun ModResultRow(
             .clip(RoundedCornerShape(2.dp))
             .background(L4DColors.InputBg.copy(alpha = 0.85f))
             .border(1.dp, L4DColors.Border, RoundedCornerShape(2.dp))
+            .clickable(onClick = onInspect)
+            .pointerHoverIcon(PointerIcon.Hand)
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
@@ -447,17 +469,24 @@ private fun ModResultRow(
             }
         }
 
-        L4DButton(
-            text = when {
-                isInstalling -> "Bajando..."
-                isInstalled -> "Instalado"
-                else -> "Instalar"
-            },
-            icon = if (isInstalled) L4DIcons.Check else L4DIcons.Download,
-            variant = if (isInstalled) L4DButtonVariant.Secondary else L4DButtonVariant.Primary,
-            enabled = !anyInstalling && !isInstalled,
-            onClick = onInstall,
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            L4DButton(
+                text = "Info",
+                variant = L4DButtonVariant.Secondary,
+                onClick = onInspect,
+            )
+            L4DButton(
+                text = when {
+                    isInstalling -> "Bajando..."
+                    isInstalled -> "Instalado"
+                    else -> "Instalar"
+                },
+                icon = if (isInstalled) L4DIcons.Check else L4DIcons.Download,
+                variant = if (isInstalled) L4DButtonVariant.Secondary else L4DButtonVariant.Primary,
+                enabled = !anyInstalling && !isInstalled,
+                onClick = onInstall,
+            )
+        }
     }
 }
 

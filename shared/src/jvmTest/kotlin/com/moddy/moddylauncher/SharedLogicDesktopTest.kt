@@ -3,6 +3,7 @@ package com.moddy.moddylauncher
 import com.moddy.moddylauncher.core.config.AppConfig
 import com.moddy.moddylauncher.core.util.ByteFormatter
 import com.moddy.moddylauncher.core.util.LaunchArgResolver
+import com.moddy.moddylauncher.core.util.MarkdownToHtmlConverter
 import com.moddy.moddylauncher.data.download.DownloadStateTrackerImpl
 import com.moddy.moddylauncher.data.local.MinecraftLauncherImpl
 import com.moddy.moddylauncher.data.local.ModLoaderRepositoryImpl
@@ -217,6 +218,38 @@ class SharedLogicDesktopTest {
 
         val fallbackFile = CurseForgeFile(id = 5123456, fileName = "jei.jar", downloadUrl = null)
         assertEquals("https://edge.forgecdn.net/files/5123/456/jei.jar", ModCatalogRepositoryImpl.resolveCurseForgeDownloadUrl(fallbackFile))
+    }
+
+    @Test
+    fun markdownToHtmlConverterFormatsAndSanitizesSafely() {
+        val md = """
+            # Sodium
+            Mejora **FPS** con *renderizado moderno* y [wiki](https://modrinth.com/mod/sodium).
+            - Rapido
+            - Compatible con `Fabric`
+            <script>alert('xss')</script>
+        """.trimIndent()
+
+        val html = MarkdownToHtmlConverter.toHtml(md)
+        assertTrue(html.contains("<h1>Sodium</h1>"))
+        assertTrue(html.contains("<b>FPS</b>"))
+        assertTrue(html.contains("<i>renderizado moderno</i>"))
+        assertTrue(html.contains("""<a href="https://modrinth.com/mod/sodium">wiki</a>"""))
+        assertTrue(html.contains("<ul>"))
+        assertTrue(html.contains("<code>Fabric</code>"))
+        assertFalse(html.contains("<script>"))
+
+        val wrapped = MarkdownToHtmlConverter.wrapThemedDocument(
+            bodyHtml = html,
+            backgroundHex = "#0C100D",
+            surfaceHex = "#171D19",
+            borderHex = "#2A322C",
+            textHex = "#F0F3EC",
+            mutedHex = "#838C80",
+            accentHex = "#FF9636",
+        )
+        assertTrue(wrapped.contains("background-color: #0C100D"))
+        assertTrue(wrapped.contains("<h1>Sodium</h1>"))
     }
 
     @Test

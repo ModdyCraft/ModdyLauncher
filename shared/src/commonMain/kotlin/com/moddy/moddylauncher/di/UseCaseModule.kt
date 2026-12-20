@@ -13,6 +13,7 @@ import com.moddy.moddylauncher.domain.usecase.GetJavaRequirementsUseCase
 import com.moddy.moddylauncher.domain.usecase.GetJreListUseCase
 import com.moddy.moddylauncher.domain.usecase.GetLoaderVersionsUseCase
 import com.moddy.moddylauncher.domain.usecase.GetMinecraftVersionsUseCase
+import com.moddy.moddylauncher.domain.usecase.GetModDetailsUseCase
 import com.moddy.moddylauncher.domain.usecase.GetUserUseCase
 import com.moddy.moddylauncher.domain.usecase.HasCurseForgeKeyUseCase
 import com.moddy.moddylauncher.domain.usecase.InstallAppUpdateUseCase
@@ -50,6 +51,7 @@ val UseCaseModule = module {
 
     // Modrinth & CurseForge Mods
     factoryOf(::SearchModsUseCase)
+    factoryOf(::GetModDetailsUseCase)
     factoryOf(::InstallModUseCase)
     factoryOf(::GetInstalledModsUseCase)
     factoryOf(::ToggleModUseCase)

@@ -3,6 +3,7 @@ package com.moddy.moddylauncher.domain.usecase
 import com.moddy.moddylauncher.domain.model.ClientType
 import com.moddy.moddylauncher.domain.model.InstalledModFile
 import com.moddy.moddylauncher.domain.model.InstanceData
+import com.moddy.moddylauncher.domain.model.ModDetailInfo
 import com.moddy.moddylauncher.domain.model.ModLoaderVersion
 import com.moddy.moddylauncher.domain.model.ModPlatform
 import com.moddy.moddylauncher.domain.model.ModSearchItem
@@ -28,6 +29,14 @@ class SearchModsUseCase(
         loader: ClientType,
     ): List<ModSearchItem> {
         return modCatalogRepository.searchMods(platform, query, minecraftVersion, loader)
+    }
+}
+
+class GetModDetailsUseCase(
+    private val modCatalogRepository: ModCatalogRepository,
+) {
+    suspend operator fun invoke(mod: ModSearchItem): ModDetailInfo {
+        return modCatalogRepository.getModDetails(mod)
     }
 }
 

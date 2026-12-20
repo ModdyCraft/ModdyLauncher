@@ -3,15 +3,20 @@ package com.moddy.moddylauncher.data.remote
 import com.moddy.moddylauncher.core.config.AppConfig
 import com.moddy.moddylauncher.core.config.LauncherPaths
 import com.moddy.moddylauncher.core.util.ByteFormatter
+import com.moddy.moddylauncher.core.util.MarkdownToHtmlConverter
 import com.moddy.moddylauncher.domain.model.ClientType
+import com.moddy.moddylauncher.domain.model.CurseForgeDescriptionResponse
 import com.moddy.moddylauncher.domain.model.CurseForgeFile
 import com.moddy.moddylauncher.domain.model.CurseForgeFilesResponse
+import com.moddy.moddylauncher.domain.model.CurseForgeModDetailResponse
 import com.moddy.moddylauncher.domain.model.CurseForgeSearchResponse
 import com.moddy.moddylauncher.domain.model.InstalledModFile
 import com.moddy.moddylauncher.domain.model.InstanceData
+import com.moddy.moddylauncher.domain.model.ModDetailInfo
 import com.moddy.moddylauncher.domain.model.ModFileDownload
 import com.moddy.moddylauncher.domain.model.ModPlatform
 import com.moddy.moddylauncher.domain.model.ModSearchItem
+import com.moddy.moddylauncher.domain.model.ModrinthProjectDetail
 import com.moddy.moddylauncher.domain.model.ModrinthSearchResponse
 import com.moddy.moddylauncher.domain.model.ModrinthVersion
 import com.moddy.moddylauncher.domain.repository.DownloadRepository
@@ -44,6 +49,11 @@ class ModCatalogRepositoryImpl(
     ): List<ModSearchItem> = when (platform) {
         ModPlatform.MODRINTH -> searchModrinth(query, minecraftVersion, loader)
         ModPlatform.CURSEFORGE -> searchCurseForge(query, minecraftVersion, loader)
+    }
+
+    override suspend fun getModDetails(mod: ModSearchItem): ModDetailInfo = when (mod.platform) {
+        ModPlatform.MODRINTH -> fetchModrinthDetails(mod)
+        ModPlatform.CURSEFORGE -> fetchCurseForgeDetails(mod)
     }
 
     override suspend fun resolveCompatibleFile(
@@ -301,6 +311,86 @@ class ModCatalogRepositoryImpl(
             downloadUrl = url,
             versionNumber = file.displayName.ifBlank { file.fileName },
             sizeBytes = file.fileLength,
+        )
+    }
+
+    private suspend fun fetchModrinthDetails(mod: ModSearchItem): ModDetailInfo {
+        val response = httpClient.get("https://api.modrinth.com/v2/project/${mod.id}") {
+            header(HttpHeaders.UserAgent, "${AppConfig.APP_NAME}/${AppConfig.APP_VERSION}")
+        }
+        if (!response.status.isSuccess()) {
+            error("Modrinth devolvio HTTP ${response.status.value} al cargar detalles.")
+        }
+        val detail = response.body<ModrinthProjectDetail>()
+        val slugOrId = detail.slug.ifBlank { mod.slug.ifBlank { mod.id } }
+        val rawBody = detail.body.ifBlank { detail.description.ifBlank { mod.description } }
+
+        return ModDetailInfo(
+            id = detail.id.ifBlank { mod.id },
+            title = detail.title.ifBlank { mod.title },
+            summary = detail.description.ifBlank { mod.description },
+            author = mod.author,
+            platform = ModPlatform.MODRINTH,
+            downloads = detail.downloads.takeIf { it > 0 } ?: mod.downloads,
+            webUrl = "https://modrinth.com/mod/$slugOrId",
+            bodyHtml = MarkdownToHtmlConverter.toHtml(rawBody),
+            categories = detail.categories.ifEmpty { mod.categories },
+            loaders = detail.loaders,
+            gameVersions = detail.gameVersions.takeLast(8).reversed(),
+            license = detail.license?.name?.ifBlank { detail.license.id }.orEmpty(),
+            sourceUrl = detail.sourceUrl,
+            wikiUrl = detail.wikiUrl,
+            issuesUrl = detail.issuesUrl,
+            discordUrl = detail.discordUrl,
+        )
+    }
+
+    private suspend fun fetchCurseForgeDetails(mod: ModSearchItem): ModDetailInfo {
+        val apiKey = resolveCurseForgeKey()
+        require(apiKey.isNotBlank()) {
+            "Configura tu CurseForge API Key en Configuracion para ver detalles de CurseForge."
+        }
+
+        val detailResp = httpClient.get("https://api.curseforge.com/v1/mods/${mod.id}") {
+            header("x-api-key", apiKey)
+            header(HttpHeaders.Accept, "application/json")
+        }
+        if (!detailResp.status.isSuccess()) {
+            error("CurseForge devolvio HTTP ${detailResp.status.value} al cargar el mod.")
+        }
+        val detail = detailResp.body<CurseForgeModDetailResponse>().data
+
+        val descriptionHtml = runCatching {
+            val descResp = httpClient.get("https://api.curseforge.com/v1/mods/${mod.id}/description") {
+                header("x-api-key", apiKey)
+                header(HttpHeaders.Accept, "application/json")
+            }
+            if (descResp.status.isSuccess()) {
+                descResp.body<CurseForgeDescriptionResponse>().data
+            } else {
+                "<p>${detail.summary.ifBlank { mod.description }}</p>"
+            }
+        }.getOrDefault("<p>${detail.summary.ifBlank { mod.description }}</p>")
+
+        val fallbackWebUrl = if (detail.slug.isNotBlank()) {
+            "https://www.curseforge.com/minecraft/mc-mods/${detail.slug}"
+        } else {
+            "https://www.curseforge.com/minecraft/mc-mods"
+        }
+
+        return ModDetailInfo(
+            id = detail.id.toString(),
+            title = detail.name.ifBlank { mod.title },
+            summary = detail.summary.ifBlank { mod.description },
+            author = detail.authors.firstOrNull()?.name?.ifBlank { mod.author } ?: mod.author,
+            platform = ModPlatform.CURSEFORGE,
+            downloads = detail.downloadCount.takeIf { it > 0 } ?: mod.downloads,
+            webUrl = detail.links?.websiteUrl?.takeIf { it.isNotBlank() } ?: fallbackWebUrl,
+            bodyHtml = descriptionHtml,
+            categories = detail.categories.map { it.name }.filter { it.isNotBlank() },
+            sourceUrl = detail.links?.sourceUrl,
+            wikiUrl = detail.links?.wikiUrl,
+            issuesUrl = detail.links?.issuesUrl,
         )
     }
 

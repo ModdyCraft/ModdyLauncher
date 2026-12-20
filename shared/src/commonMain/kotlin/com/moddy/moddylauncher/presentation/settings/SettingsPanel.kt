@@ -46,7 +46,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moddy.moddylauncher.core.config.AppConfig
+import com.moddy.moddylauncher.core.config.LauncherPaths
 import com.moddy.moddylauncher.core.util.ColorHexUtil
+import kotlin.math.roundToInt
 import com.moddy.moddylauncher.domain.model.AppTheme
 import com.moddy.moddylauncher.domain.model.ButtonStyleVariant
 import com.moddy.moddylauncher.domain.model.InstalledLauncherAddon
@@ -95,6 +97,7 @@ fun SettingsPanel(
         onExportStyleAsAddon = viewModel::exportCurrentStyleAsAddon,
         onImportAddon = viewModel::importAddonFromChooser,
         onOpenAddonsFolder = viewModel::openAddonsFolder,
+        onOpenGameDirectory = viewModel::openGameDirectory,
         onReloadAddons = viewModel::reloadAddons,
         onDeleteAddon = viewModel::deleteAddon,
         onOpenLuaEditor = viewModel::openLuaEditor,
@@ -139,6 +142,7 @@ fun SettingsPanelContent(
     onExportStyleAsAddon: () -> Unit = {},
     onImportAddon: () -> Unit = {},
     onOpenAddonsFolder: () -> Unit = {},
+    onOpenGameDirectory: () -> Unit = {},
     onReloadAddons: () -> Unit = {},
     onDeleteAddon: (String) -> Unit = {},
     onOpenLuaEditor: (InstalledLauncherAddon) -> Unit = {},
@@ -164,6 +168,176 @@ fun SettingsPanelContent(
 ) {
     val scrollState = rememberScrollState()
     val tabShape = RoundedCornerShape(L4DTheme.style.buttonCornerRadiusDp.coerceAtMost(12f).dp)
+
+    val renderActiveSection: @Composable () -> Unit = {
+        when (uiState.activeTab) {
+            SettingsTab.GENERAL -> GeneralSettingsSection(
+                uiState = uiState,
+                onSelectOfficialTheme = onSelectOfficialTheme,
+                onSelectLanguage = onSelectLanguage,
+                onOpenLanguagesFolder = onOpenLanguagesFolder,
+                onExportTranslationTemplate = onExportTranslationTemplate,
+                onReloadLanguages = onReloadLanguages,
+                onToggleSnapshots = onToggleSnapshots,
+                onToggleOldVersions = onToggleOldVersions,
+                onToggleAutoUpdates = onToggleAutoUpdates,
+                onCurseForgeApiKeyChange = onCurseForgeApiKeyChange,
+                onMicrosoftClientIdChange = onMicrosoftClientIdChange,
+            )
+
+            SettingsTab.ADDONS -> AddonsAndStyleSection(
+                uiState = uiState,
+                onSelectThemeAddon = onSelectThemeAddon,
+                onToggleVisualAddon = onToggleVisualAddon,
+                onToggleOverrideStyle = onToggleOverrideStyle,
+                onSelectButtonStyle = onSelectButtonStyle,
+                onButtonRadiusChange = onButtonRadiusChange,
+                onPanelRadiusChange = onPanelRadiusChange,
+                onExportAddonNameChange = onExportAddonNameChange,
+                onExportStyleAsAddon = onExportStyleAsAddon,
+                onImportAddon = onImportAddon,
+                onOpenAddonsFolder = onOpenAddonsFolder,
+                onReloadAddons = onReloadAddons,
+                onDeleteAddon = onDeleteAddon,
+                onOpenLuaEditor = onOpenLuaEditor,
+                onLuaCodeChange = onLuaCodeChange,
+                onSaveLuaScript = onSaveLuaScript,
+                onCloseLuaEditor = onCloseLuaEditor,
+            )
+
+            SettingsTab.INSTANCES -> InstanceDefaultsSection(
+                uiState = uiState,
+                onSelectRam = onSelectRam,
+                onJvmArgsChange = onJvmArgsChange,
+                onJavaExecChange = onJavaExecChange,
+                onWidthChange = onWidthChange,
+                onHeightChange = onHeightChange,
+                onToggleFullWindow = onToggleFullWindow,
+                onOpenGameDirectory = onOpenGameDirectory,
+            )
+
+            SettingsTab.JAVA -> JavaRequirementsSection(
+                requirements = uiState.javaRequirements,
+                onDownloadJava = onDownloadJava,
+            )
+
+            SettingsTab.UPDATES -> UpdatesSection(
+                uiState = uiState,
+                onCheckUpdates = onCheckUpdates,
+                onInstallUpdate = onInstallUpdate,
+            )
+        }
+    }
+
+    if (L4DTheme.isModern) {
+        // Epic Games Launcher Two-Column Settings Layout
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .padding(horizontal = 28.dp, vertical = 20.dp),
+        ) {
+            Text(
+                text = tr("settings.title"),
+                color = L4DColors.TextPrimary,
+                fontSize = 26.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = tr("settings.subtitle"),
+                color = L4DColors.TextSecondary,
+                fontSize = 12.5.sp,
+            )
+            Spacer(Modifier.height(18.dp))
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            ) {
+                // Left Category Column
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier
+                        .width(216.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(L4DColors.PanelBg)
+                        .border(1.dp, L4DColors.Border, RoundedCornerShape(10.dp))
+                        .padding(10.dp),
+                ) {
+                    SettingsTab.entries.forEach { tab ->
+                        val active = tab == uiState.activeTab
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(7.dp))
+                                .background(if (active) L4DColors.SurfaceElevated else androidx.compose.ui.graphics.Color.Transparent)
+                                .clickable { onSelectTab(tab) }
+                                .pointerHoverIcon(PointerIcon.Hand)
+                                .padding(horizontal = 10.dp, vertical = 10.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(3.dp)
+                                    .height(16.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(if (active) L4DColors.Accent else androidx.compose.ui.graphics.Color.Transparent),
+                            )
+                            Text(
+                                text = tr(tab.titleKey),
+                                color = if (active) L4DColors.TextPrimary else L4DColors.TextSecondary,
+                                fontSize = 13.sp,
+                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.weight(1f))
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(L4DColors.InputBg)
+                            .border(1.dp, L4DColors.Border, RoundedCornerShape(8.dp))
+                            .padding(10.dp),
+                    ) {
+                        Text(
+                            text = tr("app.name"),
+                            color = L4DColors.TextPrimary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = "v${AppConfig.APP_VERSION}",
+                            color = L4DColors.TextSecondary,
+                            fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace,
+                        )
+                    }
+                }
+
+                // Right Scrollable Settings Content Pane
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(L4DColors.PanelBg)
+                        .border(1.dp, L4DColors.Border, RoundedCornerShape(10.dp))
+                        .verticalScroll(scrollState)
+                        .padding(22.dp),
+                ) {
+                    renderActiveSection()
+                }
+            }
+        }
+        return
+    }
 
     L4DPanel(
         title = tr("settings.title"),
@@ -206,11 +380,11 @@ fun SettingsPanelContent(
                         .padding(horizontal = 3.dp, vertical = 8.dp),
                 ) {
                     Text(
-                        text = if (L4DTheme.isModern) tr(tab.titleKey) else tr(tab.titleKey).uppercase(),
+                        text = tr(tab.titleKey).uppercase(),
                         color = if (active) L4DColors.AccentBright else L4DColors.TextMenuIdle,
-                        fontSize = if (L4DTheme.isModern) 11.5.sp else 9.5.sp,
+                        fontSize = 9.5.sp,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
-                        letterSpacing = if (L4DTheme.isModern) 0.1.sp else 0.6.sp,
+                        letterSpacing = 0.6.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -227,62 +401,7 @@ fun SettingsPanelContent(
                 .verticalScroll(scrollState),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            when (uiState.activeTab) {
-                SettingsTab.GENERAL -> GeneralSettingsSection(
-                    uiState = uiState,
-                    onSelectOfficialTheme = onSelectOfficialTheme,
-                    onSelectLanguage = onSelectLanguage,
-                    onOpenLanguagesFolder = onOpenLanguagesFolder,
-                    onExportTranslationTemplate = onExportTranslationTemplate,
-                    onReloadLanguages = onReloadLanguages,
-                    onToggleSnapshots = onToggleSnapshots,
-                    onToggleOldVersions = onToggleOldVersions,
-                    onToggleAutoUpdates = onToggleAutoUpdates,
-                    onCurseForgeApiKeyChange = onCurseForgeApiKeyChange,
-                    onMicrosoftClientIdChange = onMicrosoftClientIdChange,
-                )
-
-                SettingsTab.ADDONS -> AddonsAndStyleSection(
-                    uiState = uiState,
-                    onSelectThemeAddon = onSelectThemeAddon,
-                    onToggleVisualAddon = onToggleVisualAddon,
-                    onToggleOverrideStyle = onToggleOverrideStyle,
-                    onSelectButtonStyle = onSelectButtonStyle,
-                    onButtonRadiusChange = onButtonRadiusChange,
-                    onPanelRadiusChange = onPanelRadiusChange,
-                    onExportAddonNameChange = onExportAddonNameChange,
-                    onExportStyleAsAddon = onExportStyleAsAddon,
-                    onImportAddon = onImportAddon,
-                    onOpenAddonsFolder = onOpenAddonsFolder,
-                    onReloadAddons = onReloadAddons,
-                    onDeleteAddon = onDeleteAddon,
-                    onOpenLuaEditor = onOpenLuaEditor,
-                    onLuaCodeChange = onLuaCodeChange,
-                    onSaveLuaScript = onSaveLuaScript,
-                    onCloseLuaEditor = onCloseLuaEditor,
-                )
-
-                SettingsTab.INSTANCES -> InstanceDefaultsSection(
-                    uiState = uiState,
-                    onSelectRam = onSelectRam,
-                    onJvmArgsChange = onJvmArgsChange,
-                    onJavaExecChange = onJavaExecChange,
-                    onWidthChange = onWidthChange,
-                    onHeightChange = onHeightChange,
-                    onToggleFullWindow = onToggleFullWindow,
-                )
-
-                SettingsTab.JAVA -> JavaRequirementsSection(
-                    requirements = uiState.javaRequirements,
-                    onDownloadJava = onDownloadJava,
-                )
-
-                SettingsTab.UPDATES -> UpdatesSection(
-                    uiState = uiState,
-                    onCheckUpdates = onCheckUpdates,
-                    onInstallUpdate = onInstallUpdate,
-                )
-            }
+            renderActiveSection()
         }
     }
 }
@@ -1050,14 +1169,93 @@ private fun InstanceDefaultsSection(
     onWidthChange: (String) -> Unit,
     onHeightChange: (String) -> Unit,
     onToggleFullWindow: (Boolean) -> Unit,
+    onOpenGameDirectory: () -> Unit = {},
 ) {
-    L4DSegmentedChoice(
-        label = "${tr("detail.ram_label")} (${uiState.settings.defaultRamGb} GB)",
-        options = listOf(MemoryRam.G2, MemoryRam.G4, MemoryRam.G6, MemoryRam.G8, MemoryRam.G12)
-            .map { it.gb.toString() to it.flagValue },
-        selectedKey = uiState.settings.defaultRamGb.toString(),
-        onSelect = { key -> key.toIntOrNull()?.let(onSelectRam) },
-    )
+    val cardShape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(cardShape)
+            .background(L4DColors.InputBg)
+            .border(1.dp, L4DColors.Border, cardShape)
+            .padding(14.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                text = tr("epic.settings_ram_slider").uppercase(),
+                color = L4DColors.TextSecondary,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.1.sp,
+            )
+            L4DBadge(
+                text = "${uiState.settings.defaultRamGb} GB",
+                accentColor = L4DColors.Accent,
+            )
+        }
+        Slider(
+            value = uiState.settings.defaultRamGb.coerceIn(2, 16).toFloat(),
+            onValueChange = { onSelectRam(it.roundToInt().coerceIn(2, 16)) },
+            valueRange = 2f..16f,
+            steps = 13,
+            colors = SliderDefaults.colors(
+                thumbColor = L4DColors.Accent,
+                activeTrackColor = L4DColors.Accent,
+                inactiveTrackColor = L4DColors.Border,
+            ),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        L4DSegmentedChoice(
+            label = tr("detail.ram_label"),
+            options = listOf(MemoryRam.G2, MemoryRam.G4, MemoryRam.G6, MemoryRam.G8, MemoryRam.G12)
+                .map { it.gb.toString() to it.flagValue },
+            selectedKey = uiState.settings.defaultRamGb.toString(),
+            onSelect = { key -> key.toIntOrNull()?.let(onSelectRam) },
+        )
+    }
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(cardShape)
+            .background(L4DColors.InputBg)
+            .border(1.dp, L4DColors.Border, cardShape)
+            .padding(12.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = tr("epic.settings_game_dir").uppercase(),
+                color = L4DColors.TextSecondary,
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.1.sp,
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = LauncherPaths.launcher.absolutePath,
+                color = L4DColors.TextPrimary,
+                fontSize = 11.5.sp,
+                fontFamily = FontFamily.Monospace,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        L4DButton(
+            text = tr("epic.settings_open_dir"),
+            icon = L4DIcons.Folder,
+            variant = L4DButtonVariant.Secondary,
+            onClick = onOpenGameDirectory,
+        )
+    }
 
     L4DDropdown(
         label = tr("detail.java_exec"),

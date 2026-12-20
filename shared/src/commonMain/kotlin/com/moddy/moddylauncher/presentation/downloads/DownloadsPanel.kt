@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -67,8 +68,18 @@ fun DownloadsPanel(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var filter by remember { mutableStateOf(DownloadsFilter.ALL) }
+    if (L4DTheme.isModern) {
+        EpicDownloadsManagerScreen(
+            tasks = tasks,
+            onCancelTask = onCancelTask,
+            onRetryTask = onRetryTask,
+            onClearCompleted = onClearCompleted,
+            modifier = modifier,
+        )
+        return
+    }
 
+    var filter by remember { mutableStateOf(DownloadsFilter.ALL) }
     val activeCount = tasks.count { it.isActive }
     val failedCount = tasks.count { it.status == DownloadTaskStatus.FAILED }
     val finishedCount = tasks.count {
@@ -108,7 +119,6 @@ fun DownloadsPanel(
         },
         modifier = modifier,
     ) {
-        // Summary strip + filter pills
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -143,53 +153,346 @@ fun DownloadsPanel(
         Spacer(Modifier.height(14.dp))
 
         if (filteredTasks.isEmpty()) {
-            val emptyShape = RoundedCornerShape(L4DTheme.style.panelCornerRadiusDp.dp)
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .clip(emptyShape)
-                    .background(L4DColors.InputBg)
-                    .border(1.dp, L4DColors.Border, emptyShape)
-                    .padding(28.dp),
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Icon(
-                        imageVector = L4DIcons.Download,
-                        contentDescription = null,
-                        tint = L4DColors.TextDim,
-                        modifier = Modifier.size(34.dp),
-                    )
-                    Text(
-                        text = tr("downloads.empty_title"),
-                        color = L4DColors.TextPrimary,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        text = tr("downloads.empty_desc"),
-                        color = L4DColors.TextSecondary,
-                        fontSize = 12.5.sp,
-                    )
-                }
-            }
+            EmptyDownloadsCard(modifier = Modifier.fillMaxWidth().weight(1f))
         } else {
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
                 items(filteredTasks, key = { it.id }) { task ->
-                    DownloadTaskCard(
+                    DownloadQueueItem(
                         task = task,
                         onCancel = { onCancelTask(task.id) },
                         onRetry = { onRetryTask(task.id) },
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * Epic Games Launcher-style Downloads Manager:
+ * - Active Download Hero Card at top (thumbnail, large blue progress bar, speed, bytes, ETA, Cancel)
+ * - Queued section below
+ * - Completed / Failed History section with Retry and Clear History actions
+ */
+@Composable
+private fun EpicDownloadsManagerScreen(
+    tasks: List<DownloadTask>,
+    onCancelTask: (String) -> Unit,
+    onRetryTask: (String) -> Unit,
+    onClearCompleted: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val activeHero = remember(tasks) { tasks.firstOrNull { it.status == DownloadTaskStatus.RUNNING } }
+    val queuedTasks = remember(tasks, activeHero) {
+        tasks.filter { it.isActive && it.id != activeHero?.id }
+    }
+    val historyTasks = remember(tasks) { tasks.filter { !it.isActive } }
+    val clearableCount = remember(historyTasks) {
+        historyTasks.count { it.status == DownloadTaskStatus.COMPLETED || it.status == DownloadTaskStatus.CANCELLED }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(horizontal = 28.dp, vertical = 20.dp),
+    ) {
+        // Header Row
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column {
+                Text(
+                    text = tr("downloads.title"),
+                    color = L4DColors.TextPrimary,
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = tr("downloads.subtitle"),
+                    color = L4DColors.TextSecondary,
+                    fontSize = 12.5.sp,
+                )
+            }
+            if (clearableCount > 0) {
+                L4DButton(
+                    text = tr("downloads.clear_completed"),
+                    variant = L4DButtonVariant.Secondary,
+                    onClick = onClearCompleted,
+                )
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
+
+        if (tasks.isEmpty()) {
+            EmptyDownloadsCard(modifier = Modifier.fillMaxWidth().weight(1f))
+            return
+        }
+
+        LazyColumn(
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+        ) {
+            // 1. Active Download Hero Card
+            if (activeHero != null) {
+                item(key = "hero_${activeHero.id}") {
+                    Text(
+                        text = tr("epic.downloads_active_now").uppercase(),
+                        color = L4DColors.TextSecondary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.sp,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    ActiveDownloadHeroCard(
+                        task = activeHero,
+                        onCancel = { onCancelTask(activeHero.id) },
+                    )
+                }
+            }
+
+            // 2. Queued Tasks
+            if (queuedTasks.isNotEmpty()) {
+                item(key = "queued_header") {
+                    Text(
+                        text = "${tr("epic.downloads_up_next").uppercase()} (${queuedTasks.size})",
+                        color = L4DColors.TextSecondary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.sp,
+                    )
+                }
+                items(queuedTasks, key = { it.id }) { task ->
+                    DownloadQueueItem(
+                        task = task,
+                        onCancel = { onCancelTask(task.id) },
+                        onRetry = { onRetryTask(task.id) },
+                    )
+                }
+            }
+
+            // 3. Completed & Failed History
+            if (historyTasks.isNotEmpty()) {
+                item(key = "history_header") {
+                    Text(
+                        text = "${tr("epic.downloads_history").uppercase()} (${historyTasks.size})",
+                        color = L4DColors.TextSecondary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.sp,
+                    )
+                }
+                items(historyTasks, key = { it.id }) { task ->
+                    DownloadQueueItem(
+                        task = task,
+                        onCancel = { onCancelTask(task.id) },
+                        onRetry = { onRetryTask(task.id) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActiveDownloadHeroCard(
+    task: DownloadTask,
+    onCancel: () -> Unit,
+) {
+    val shape = RoundedCornerShape(10.dp)
+    val animatedProgress by animateFloatAsState(
+        targetValue = task.progress.coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 160),
+        label = "hero_dl_progress",
+    )
+    val percent = (animatedProgress * 100).toInt().coerceIn(0, 100)
+    val bytesText = when {
+        task.totalBytes > 0L -> "${ByteFormatter.format(task.downloadedBytes)} / ${ByteFormatter.format(task.totalBytes)}"
+        task.downloadedBytes > 0L -> ByteFormatter.format(task.downloadedBytes)
+        else -> ""
+    }
+    val speedText = ByteFormatter.formatSpeed(task.speedBytesPerSec)
+    val etaText = formatEta(task.downloadedBytes, task.totalBytes, task.speedBytesPerSec)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(
+                Brush.horizontalGradient(
+                    colors = listOf(
+                        L4DColors.SurfaceElevated,
+                        L4DColors.PanelBg,
+                    ),
+                ),
+            )
+            .border(1.dp, L4DColors.Accent.copy(alpha = 0.55f), shape)
+            .padding(20.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            // Thumbnail badge
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(L4DColors.Accent.copy(alpha = 0.16f))
+                    .border(1.dp, L4DColors.Accent.copy(alpha = 0.45f), RoundedCornerShape(10.dp)),
+            ) {
+                Icon(
+                    imageVector = L4DIcons.Download,
+                    contentDescription = null,
+                    tint = L4DColors.AccentBright,
+                    modifier = Modifier.size(26.dp),
+                )
+            }
+
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = task.title,
+                        color = L4DColors.TextPrimary,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    L4DBadge(text = kindLabel(task.kind), accentColor = L4DColors.AccentBright)
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = listOf(task.stage, task.detail).filter { it.isNotBlank() }.joinToString("  •  "),
+                    color = L4DColors.TextSecondary,
+                    fontSize = 12.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            if (task.canCancel) {
+                L4DButton(
+                    text = tr("common.cancel"),
+                    icon = L4DIcons.Close,
+                    variant = L4DButtonVariant.Secondary,
+                    onClick = onCancel,
+                )
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        // Large Epic Vibrant Blue Progress Bar
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(8.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(L4DColors.InputBg),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(animatedProgress.coerceAtLeast(0.02f))
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(L4DColors.Accent, L4DColors.AccentBright),
+                        ),
+                    ),
+            )
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        // Telemetry Strip: % | Downloaded / Total | Speed | ETA
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                text = "$percent%",
+                color = L4DColors.AccentBright,
+                fontSize = 13.sp,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                if (bytesText.isNotBlank()) {
+                    Text(
+                        text = bytesText,
+                        color = L4DColors.TextSecondary,
+                        fontSize = 11.5.sp,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                }
+                if (speedText.isNotBlank()) {
+                    Text(
+                        text = speedText,
+                        color = L4DColors.TextPrimary,
+                        fontSize = 11.5.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                if (etaText.isNotBlank()) {
+                    Text(
+                        text = "${tr("epic.downloads_eta")}: $etaText",
+                        color = L4DColors.TextSecondary,
+                        fontSize = 11.5.sp,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyDownloadsCard(modifier: Modifier = Modifier) {
+    val emptyShape = RoundedCornerShape(L4DTheme.style.panelCornerRadiusDp.dp)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .clip(emptyShape)
+            .background(L4DColors.PanelBg)
+            .border(1.dp, L4DColors.Border, emptyShape)
+            .padding(28.dp),
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = L4DIcons.Download,
+                contentDescription = null,
+                tint = L4DColors.TextDim,
+                modifier = Modifier.size(36.dp),
+            )
+            Text(
+                text = tr("downloads.empty_title"),
+                color = L4DColors.TextPrimary,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = tr("downloads.empty_desc"),
+                color = L4DColors.TextSecondary,
+                fontSize = 12.5.sp,
+            )
         }
     }
 }
@@ -222,13 +525,14 @@ private fun DownloadsFilterChip(
 }
 
 @Composable
-private fun DownloadTaskCard(
+fun DownloadQueueItem(
     task: DownloadTask,
     onCancel: () -> Unit,
     onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val isModern = L4DTheme.isModern
-    val cardShape = RoundedCornerShape(L4DTheme.style.panelCornerRadiusDp.coerceAtMost(12f).dp)
+    val cardShape = RoundedCornerShape(L4DTheme.style.panelCornerRadiusDp.coerceAtMost(10f).dp)
     val animatedProgress by animateFloatAsState(
         targetValue = task.progress.coerceIn(0f, 1f),
         animationSpec = tween(durationMillis = 160),
@@ -251,14 +555,6 @@ private fun DownloadTaskCard(
         DownloadTaskStatus.CANCELLED -> tr("downloads.status.cancelled")
     }
 
-    val kindLabel = when (task.kind) {
-        DownloadTaskKind.INSTANCE_PREP -> tr("downloads.kind.instance")
-        DownloadTaskKind.JAVA_RUNTIME -> tr("downloads.kind.java")
-        DownloadTaskKind.MOD -> tr("downloads.kind.mod")
-        DownloadTaskKind.MODPACK -> tr("downloads.kind.modpack")
-        DownloadTaskKind.APP_UPDATE -> tr("downloads.kind.update")
-    }
-
     val percent = (animatedProgress * 100).toInt().coerceIn(0, 100)
     val bytesText = when {
         task.totalBytes > 0L -> "${ByteFormatter.format(task.downloadedBytes)} / ${ByteFormatter.format(task.totalBytes)}"
@@ -268,10 +564,10 @@ private fun DownloadTaskCard(
     val speedText = ByteFormatter.formatSpeed(task.speedBytesPerSec)
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .background(L4DColors.SurfaceElevated)
+            .background(L4DColors.PanelBg)
             .border(
                 width = 1.dp,
                 color = if (task.status == DownloadTaskStatus.FAILED) {
@@ -312,7 +608,7 @@ private fun DownloadTaskCard(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
-                L4DBadge(text = kindLabel, accentColor = L4DColors.TextSecondary)
+                L4DBadge(text = kindLabel(task.kind), accentColor = L4DColors.TextSecondary)
                 L4DBadge(text = statusLabel, accentColor = statusColor)
             }
 
@@ -435,5 +731,27 @@ private fun DownloadTaskCard(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun kindLabel(kind: DownloadTaskKind): String = when (kind) {
+    DownloadTaskKind.INSTANCE_PREP -> tr("downloads.kind.instance")
+    DownloadTaskKind.JAVA_RUNTIME -> tr("downloads.kind.java")
+    DownloadTaskKind.MOD -> tr("downloads.kind.mod")
+    DownloadTaskKind.MODPACK -> tr("downloads.kind.modpack")
+    DownloadTaskKind.APP_UPDATE -> tr("downloads.kind.update")
+}
+
+internal fun formatEta(downloadedBytes: Long, totalBytes: Long, speedBytesPerSec: Long): String {
+    if (totalBytes <= 0L || speedBytesPerSec <= 0L || downloadedBytes >= totalBytes) return ""
+    val remainingSeconds = ((totalBytes - downloadedBytes) / speedBytesPerSec).coerceAtLeast(1L)
+    val hours = remainingSeconds / 3600L
+    val minutes = (remainingSeconds % 3600L) / 60L
+    val seconds = remainingSeconds % 60L
+    return when {
+        hours > 0L -> "${hours}h ${minutes}m"
+        minutes > 0L -> "${minutes}m ${seconds}s"
+        else -> "${seconds}s"
     }
 }

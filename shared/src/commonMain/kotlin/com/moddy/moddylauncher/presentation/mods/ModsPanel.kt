@@ -160,85 +160,16 @@ fun ModsPanelContent(
 ) {
     val tabShape = RoundedCornerShape(L4DTheme.style.buttonCornerRadiusDp.coerceAtMost(12f).dp)
     Box(modifier = modifier.fillMaxSize()) {
-        L4DPanel(
-            title = tr("catalog.title"),
-            subtitle = tr("catalog.subtitle"),
-            modifier = Modifier.fillMaxSize(),
-            headerAction = {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    if (uiState.hasActiveFilters) {
-                        L4DButton(
-                            text = tr("catalog.clear_filters"),
-                            variant = L4DButtonVariant.Ghost,
-                            onClick = onClearFilters,
-                        )
-                    }
-                    Icon(
-                        imageVector = L4DIcons.Close,
-                        contentDescription = tr("common.close"),
-                        tint = L4DColors.TextSecondary,
-                        modifier = Modifier
-                            .size(20.dp)
-                            .clickable(onClick = onClose)
-                            .pointerHoverIcon(PointerIcon.Hand),
-                    )
-                }
-            },
-        ) {
-            // Resource Type Filter Bar: Mods / Modpacks / Shaders / Resource Packs / Datapacks
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                ResourceType.entries.forEach { type ->
-                    val active = type == uiState.resourceType
-                    val label = when (type) {
-                        ResourceType.MOD -> tr("catalog.type_mods")
-                        ResourceType.MODPACK -> tr("catalog.type_modpacks")
-                        ResourceType.SHADER -> tr("catalog.type_shaders")
-                        ResourceType.RESOURCE_PACK -> tr("catalog.type_resourcepacks")
-                        ResourceType.DATAPACK -> tr("catalog.type_datapacks")
-                    }
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(tabShape)
-                            .background(if (active) L4DColors.Accent.copy(alpha = 0.22f) else L4DColors.InputBg)
-                            .border(
-                                width = 1.dp,
-                                color = if (active) L4DColors.Accent else L4DColors.Border,
-                                shape = tabShape,
-                            )
-                            .clickable { onSelectResourceType(type) }
-                            .pointerHoverIcon(PointerIcon.Hand)
-                            .padding(horizontal = 2.dp, vertical = 7.dp),
-                    ) {
-                        Text(
-                            text = label.uppercase(),
-                            color = if (active) L4DColors.AccentBright else L4DColors.TextMenuIdle,
-                            fontSize = 9.sp,
-                            fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
-                            letterSpacing = 0.3.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(10.dp))
-
-            BrowseResourcesContent(
+        if (L4DTheme.isModern) {
+            EpicBrowseStorefront(
                 uiState = uiState,
+                onSelectResourceType = onSelectResourceType,
                 onSelectPlatform = onSelectPlatform,
                 onSelectSort = onSelectSort,
                 onSelectMcVersion = onSelectMcVersion,
                 onSelectLoader = onSelectLoader,
                 onSelectCategory = onSelectCategory,
+                onClearFilters = onClearFilters,
                 onQueryChange = onQueryChange,
                 onSearch = onSearch,
                 onPreviousPage = onPreviousPage,
@@ -247,6 +178,95 @@ fun ModsPanelContent(
                 onInspectResource = onInspectResource,
                 onOpenSettings = onOpenSettings,
             )
+        } else {
+            L4DPanel(
+                title = tr("catalog.title"),
+                subtitle = tr("catalog.subtitle"),
+                modifier = Modifier.fillMaxSize(),
+                headerAction = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (uiState.hasActiveFilters) {
+                            L4DButton(
+                                text = tr("catalog.clear_filters"),
+                                variant = L4DButtonVariant.Ghost,
+                                onClick = onClearFilters,
+                            )
+                        }
+                        Icon(
+                            imageVector = L4DIcons.Close,
+                            contentDescription = tr("common.close"),
+                            tint = L4DColors.TextSecondary,
+                            modifier = Modifier
+                                .size(20.dp)
+                                .clickable(onClick = onClose)
+                                .pointerHoverIcon(PointerIcon.Hand),
+                        )
+                    }
+                },
+            ) {
+                // Resource Type Filter Bar: Mods / Modpacks / Shaders / Resource Packs / Datapacks
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    ResourceType.entries.forEach { type ->
+                        val active = type == uiState.resourceType
+                        val label = when (type) {
+                            ResourceType.MOD -> tr("catalog.type_mods")
+                            ResourceType.MODPACK -> tr("catalog.type_modpacks")
+                            ResourceType.SHADER -> tr("catalog.type_shaders")
+                            ResourceType.RESOURCE_PACK -> tr("catalog.type_resourcepacks")
+                            ResourceType.DATAPACK -> tr("catalog.type_datapacks")
+                        }
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(tabShape)
+                                .background(if (active) L4DColors.Accent.copy(alpha = 0.22f) else L4DColors.InputBg)
+                                .border(
+                                    width = 1.dp,
+                                    color = if (active) L4DColors.Accent else L4DColors.Border,
+                                    shape = tabShape,
+                                )
+                                .clickable { onSelectResourceType(type) }
+                                .pointerHoverIcon(PointerIcon.Hand)
+                                .padding(horizontal = 2.dp, vertical = 7.dp),
+                        ) {
+                            Text(
+                                text = label.uppercase(),
+                                color = if (active) L4DColors.AccentBright else L4DColors.TextMenuIdle,
+                                fontSize = 9.sp,
+                                fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                letterSpacing = 0.3.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                BrowseResourcesContent(
+                    uiState = uiState,
+                    onSelectPlatform = onSelectPlatform,
+                    onSelectSort = onSelectSort,
+                    onSelectMcVersion = onSelectMcVersion,
+                    onSelectLoader = onSelectLoader,
+                    onSelectCategory = onSelectCategory,
+                    onQueryChange = onQueryChange,
+                    onSearch = onSearch,
+                    onPreviousPage = onPreviousPage,
+                    onNextPage = onNextPage,
+                    onRequestInstall = onRequestInstall,
+                    onInspectResource = onInspectResource,
+                    onOpenSettings = onOpenSettings,
+                )
+            }
         }
 
         // Modal Overlay: Compatibility Check / Instance Picker / Auto Modpack Instance Creation
@@ -301,6 +321,239 @@ fun ModsPanelContent(
     }
 }
 
+/**
+ * Epic Games Storefront layout for Browse (Modrinth & CurseForge):
+ * Category tabs header + main search/results feed on the left + dedicated Filter Sidebar on the right.
+ */
+@Composable
+private fun EpicBrowseStorefront(
+    uiState: ModsUiState,
+    onSelectResourceType: (ResourceType) -> Unit,
+    onSelectPlatform: (ModPlatform) -> Unit,
+    onSelectSort: (ResourceSortOption) -> Unit,
+    onSelectMcVersion: (String) -> Unit,
+    onSelectLoader: (String) -> Unit,
+    onSelectCategory: (String) -> Unit,
+    onClearFilters: () -> Unit,
+    onQueryChange: (String) -> Unit,
+    onSearch: () -> Unit,
+    onPreviousPage: () -> Unit,
+    onNextPage: () -> Unit,
+    onRequestInstall: (ModSearchItem) -> Unit,
+    onInspectResource: (ModSearchItem) -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    val allLabel = tr("common.all")
+    val showLoaderFilter = uiState.resourceType == ResourceType.MOD || uiState.resourceType == ResourceType.MODPACK
+    val loaderOptions = listOf(allLabel, "Fabric", "Forge", "NeoForge", "Quilt")
+    val mcVersionOptions = listOf(allLabel) + uiState.availableMcVersions
+    val pillShape = RoundedCornerShape(8.dp)
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 28.dp, vertical = 20.dp),
+    ) {
+        // Storefront Header + Category Pills
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column {
+                Text(
+                    text = tr("epic.nav_browse"),
+                    color = L4DColors.TextPrimary,
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = tr("catalog.subtitle"),
+                    color = L4DColors.TextSecondary,
+                    fontSize = 12.5.sp,
+                )
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ResourceType.entries.forEach { type ->
+                    val active = type == uiState.resourceType
+                    val label = when (type) {
+                        ResourceType.MOD -> tr("catalog.type_mods")
+                        ResourceType.MODPACK -> tr("catalog.type_modpacks")
+                        ResourceType.SHADER -> tr("catalog.type_shaders")
+                        ResourceType.RESOURCE_PACK -> tr("catalog.type_resourcepacks")
+                        ResourceType.DATAPACK -> tr("catalog.type_datapacks")
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(if (active) L4DColors.Accent else L4DColors.PanelBg)
+                            .border(1.dp, if (active) L4DColors.Accent else L4DColors.Border, RoundedCornerShape(18.dp))
+                            .clickable { onSelectResourceType(type) }
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .padding(horizontal = 13.dp, vertical = 7.dp),
+                    ) {
+                        Text(
+                            text = label,
+                            color = if (active) Color.White else L4DColors.TextMenuIdle,
+                            fontSize = 12.sp,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        // Two-Column Epic Storefront Body: Results Feed + Right Filter Sidebar
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+        ) {
+            Column(modifier = Modifier.weight(1f).fillMaxSize()) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    L4DTextField(
+                        value = uiState.query,
+                        onValueChange = onQueryChange,
+                        label = "",
+                        placeholder = tr("catalog.search_placeholder"),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+                        modifier = Modifier.weight(1f),
+                    )
+                    L4DButton(
+                        text = tr("common.search"),
+                        icon = L4DIcons.Search,
+                        variant = L4DButtonVariant.Primary,
+                        enabled = !uiState.searching,
+                        onClick = onSearch,
+                    )
+                }
+
+                Spacer(Modifier.height(12.dp))
+
+                BrowseResultsFeed(
+                    uiState = uiState,
+                    onPreviousPage = onPreviousPage,
+                    onNextPage = onNextPage,
+                    onRequestInstall = onRequestInstall,
+                    onInspectResource = onInspectResource,
+                    onOpenSettings = onOpenSettings,
+                )
+            }
+
+            // Right Filter Sidebar
+            Column(
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier
+                    .width(236.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(L4DColors.PanelBg)
+                    .border(1.dp, L4DColors.Border, RoundedCornerShape(10.dp))
+                    .padding(16.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = tr("epic.filters_title"),
+                        color = L4DColors.TextPrimary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    if (uiState.hasActiveFilters) {
+                        Text(
+                            text = tr("catalog.clear_filters"),
+                            color = L4DColors.AccentBright,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .clickable(onClick = onClearFilters)
+                                .pointerHoverIcon(PointerIcon.Hand),
+                        )
+                    }
+                }
+
+                HorizontalDivider(color = L4DColors.Border)
+
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = tr("epic.filter_source").uppercase(),
+                        color = L4DColors.TextSecondary,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.8.sp,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                        ModPlatform.entries.forEach { platform ->
+                            val active = platform == uiState.platform
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(pillShape)
+                                    .background(if (active) L4DColors.Accent.copy(alpha = 0.2f) else L4DColors.InputBg)
+                                    .border(1.dp, if (active) L4DColors.Accent else L4DColors.Border, pillShape)
+                                    .clickable { onSelectPlatform(platform) }
+                                    .pointerHoverIcon(PointerIcon.Hand)
+                                    .padding(vertical = 8.dp),
+                            ) {
+                                Text(
+                                    text = if (platform == ModPlatform.MODRINTH) "Modrinth" else "CurseForge",
+                                    color = if (active) L4DColors.AccentBright else L4DColors.TextMenuIdle,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                L4DDropdown(
+                    label = tr("catalog.filter_sort"),
+                    options = ResourceSortOption.entries.map { it.displayName },
+                    selectedOption = uiState.sortOption.displayName,
+                    onSelect = { selectedLabel ->
+                        ResourceSortOption.entries.find { it.displayName == selectedLabel }?.let(onSelectSort)
+                    },
+                )
+
+                L4DDropdown(
+                    label = tr("catalog.filter_mc_version"),
+                    options = mcVersionOptions,
+                    selectedOption = uiState.filterMinecraftVersion.ifBlank { allLabel },
+                    onSelect = onSelectMcVersion,
+                )
+
+                if (showLoaderFilter) {
+                    L4DDropdown(
+                        label = tr("catalog.filter_loader"),
+                        options = loaderOptions,
+                        selectedOption = uiState.filterLoader?.displayName ?: allLabel,
+                        onSelect = onSelectLoader,
+                    )
+                }
+
+                if (uiState.platform == ModPlatform.MODRINTH) {
+                    L4DDropdown(
+                        label = tr("catalog.filter_category"),
+                        options = ResourceCategoryOption.entries.map { it.displayName },
+                        selectedOption = uiState.filterCategory.displayName,
+                        onSelect = onSelectCategory,
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun BrowseResourcesContent(
     uiState: ModsUiState,
@@ -324,7 +577,6 @@ private fun BrowseResourcesContent(
     val platShape = RoundedCornerShape(L4DTheme.style.buttonCornerRadiusDp.coerceAtMost(12f).dp)
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // Row 1: Platform + Search Query + Search Button
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.Bottom,
@@ -378,7 +630,6 @@ private fun BrowseResourcesContent(
 
         Spacer(Modifier.height(8.dp))
 
-        // Row 2: Modrinth-style Facet Filters (MC Version, Modloader, Category, Sort)
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth(),
@@ -423,6 +674,27 @@ private fun BrowseResourcesContent(
         }
 
         Spacer(Modifier.height(8.dp))
+
+        BrowseResultsFeed(
+            uiState = uiState,
+            onPreviousPage = onPreviousPage,
+            onNextPage = onNextPage,
+            onRequestInstall = onRequestInstall,
+            onInspectResource = onInspectResource,
+            onOpenSettings = onOpenSettings,
+        )
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.ColumnScope.BrowseResultsFeed(
+    uiState: ModsUiState,
+    onPreviousPage: () -> Unit,
+    onNextPage: () -> Unit,
+    onRequestInstall: (ModSearchItem) -> Unit,
+    onInspectResource: (ModSearchItem) -> Unit,
+    onOpenSettings: () -> Unit,
+) {
 
         if (uiState.searching) {
             LinearProgressIndicator(
@@ -555,7 +827,6 @@ private fun BrowseResourcesContent(
             }
         }
     }
-}
 
 @Composable
 private fun ResourceResultRow(

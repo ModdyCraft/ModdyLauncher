@@ -402,6 +402,10 @@ class SettingsViewModel(
         openFolder(LauncherPaths.addonsDir)
     }
 
+    fun openGameDirectory() {
+        openFolder(LauncherPaths.launcher)
+    }
+
     private fun openFolder(dir: File) {
         viewModelScope.launch(Dispatchers.IO) {
             runCatching {

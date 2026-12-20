@@ -118,12 +118,13 @@ class ModsViewModel(
         val hasKey = hasCurseForgeKeyUseCase()
         _uiState.update { it.copy(hasCurseForgeKey = hasKey) }
 
-        if (preset != null && (preset.minecraftVersion.isNotBlank() || preset.loader != null || preset.resourceType != null)) {
+        if (preset != null && (preset.minecraftVersion.isNotBlank() || preset.loader != null || preset.resourceType != null || preset.initialQuery.isNotBlank())) {
             _uiState.update {
                 it.copy(
                     resourceType = preset.resourceType ?: it.resourceType,
                     filterMinecraftVersion = preset.minecraftVersion,
                     filterLoader = preset.loader?.takeIf { l -> l != ClientType.vanilla },
+                    query = preset.initialQuery.ifBlank { it.query },
                     page = 0,
                 )
             }

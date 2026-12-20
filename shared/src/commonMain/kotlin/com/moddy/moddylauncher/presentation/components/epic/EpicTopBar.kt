@@ -1,0 +1,523 @@
+package com.moddy.moddylauncher.presentation.components.epic
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.moddy.moddylauncher.domain.model.InstanceData
+import com.moddy.moddylauncher.domain.model.MinecraftAccount
+import com.moddy.moddylauncher.presentation.components.L4DBadge
+import com.moddy.moddylauncher.presentation.components.L4DIcons
+import com.moddy.moddylauncher.presentation.components.RemoteResourceLogo
+import com.moddy.moddylauncher.presentation.components.drawableForInstanceIcon
+import com.moddy.moddylauncher.presentation.theme.L4DColors
+import com.moddy.moddylauncher.presentation.theme.contrastOn
+import com.moddy.moddylauncher.presentation.theme.tr
+import org.jetbrains.compose.resources.painterResource
+
+/**
+ * Epic Games Launcher-style slim top bar with draggable title zone,
+ * global search bar (instances + Modrinth/CurseForge), Downloads live badge,
+ * quick Account switcher dropdown, Settings shortcut, and native window controls.
+ */
+@Composable
+fun EpicTopBar(
+    globalQuery: String,
+    onGlobalQueryChange: (String) -> Unit,
+    onSubmitGlobalSearch: (String) -> Unit,
+    matchingInstances: List<InstanceData>,
+    onSelectInstance: (Int) -> Unit,
+    activeDownloadCount: Int,
+    onOpenDownloads: () -> Unit,
+    accounts: List<MinecraftAccount>,
+    activeAccount: MinecraftAccount?,
+    fallbackUsername: String,
+    onSwitchAccount: (String) -> Unit,
+    onOpenAccounts: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onExitApp: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val chrome = LocalWindowFrameController.current
+    var accountMenuOpen by remember { mutableStateOf(false) }
+    var searchMenuOpen by remember { mutableStateOf(false) }
+    val searchShape = RoundedCornerShape(20.dp)
+    val username = activeAccount?.username ?: fallbackUsername
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .fillMaxWidth()
+            .height(54.dp)
+            .background(L4DColors.Background)
+            .padding(start = 20.dp, end = if (chrome.isCustomChrome) 0.dp else 16.dp),
+    ) {
+        // Global Search Bar (Epic Store / Library unified search)
+        Box(modifier = Modifier.width(340.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(9.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(36.dp)
+                    .clip(searchShape)
+                    .background(L4DColors.SurfaceElevated)
+                    .border(
+                        width = 1.dp,
+                        color = if (globalQuery.isNotBlank()) L4DColors.Accent else L4DColors.Border,
+                        shape = searchShape,
+                    )
+                    .padding(horizontal = 13.dp),
+            ) {
+                Icon(
+                    imageVector = L4DIcons.Search,
+                    contentDescription = tr("common.search"),
+                    tint = L4DColors.TextSecondary,
+                    modifier = Modifier.size(15.dp),
+                )
+                Box(
+                    contentAlignment = Alignment.CenterStart,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    if (globalQuery.isEmpty()) {
+                        Text(
+                            text = tr("epic.global_search_placeholder"),
+                            color = L4DColors.TextSecondary,
+                            fontSize = 12.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    BasicTextField(
+                        value = globalQuery,
+                        onValueChange = {
+                            onGlobalQueryChange(it)
+                            searchMenuOpen = it.isNotBlank()
+                        },
+                        singleLine = true,
+                        cursorBrush = SolidColor(L4DColors.AccentBright),
+                        textStyle = TextStyle(
+                            color = L4DColors.TextPrimary,
+                            fontSize = 12.5.sp,
+                        ),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(
+                            onSearch = {
+                                searchMenuOpen = false
+                                onSubmitGlobalSearch(globalQuery)
+                            },
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (globalQuery.isNotBlank()) {
+                    Icon(
+                        imageVector = L4DIcons.Close,
+                        contentDescription = tr("common.close"),
+                        tint = L4DColors.TextSecondary,
+                        modifier = Modifier
+                            .size(14.dp)
+                            .clickable {
+                                onGlobalQueryChange("")
+                                searchMenuOpen = false
+                            }
+                            .pointerHoverIcon(PointerIcon.Hand),
+                    )
+                }
+            }
+
+            DropdownMenu(
+                expanded = searchMenuOpen && globalQuery.isNotBlank(),
+                onDismissRequest = { searchMenuOpen = false },
+                modifier = Modifier
+                    .width(340.dp)
+                    .background(L4DColors.SurfaceElevated)
+                    .border(1.dp, L4DColors.BorderStrong),
+            ) {
+                if (matchingInstances.isNotEmpty()) {
+                    Text(
+                        text = tr("epic.nav_library").uppercase(),
+                        color = L4DColors.TextSecondary,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.8.sp,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                    matchingInstances.take(4).forEach { inst ->
+                        DropdownMenuItem(
+                            text = {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Image(
+                                        painter = painterResource(drawableForInstanceIcon(inst.iconKey)),
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(22.dp)
+                                            .clip(RoundedCornerShape(4.dp)),
+                                    )
+                                    Column {
+                                        Text(
+                                            text = inst.instanceName,
+                                            color = L4DColors.TextPrimary,
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            text = "${inst.version} • ${inst.clientFilter}",
+                                            color = L4DColors.TextSecondary,
+                                            fontSize = 10.5.sp,
+                                        )
+                                    }
+                                }
+                            },
+                            onClick = {
+                                searchMenuOpen = false
+                                onGlobalQueryChange("")
+                                onSelectInstance(inst.id)
+                            },
+                        )
+                    }
+                    HorizontalDivider(color = L4DColors.Border)
+                }
+                DropdownMenuItem(
+                    text = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = L4DIcons.Explore,
+                                contentDescription = null,
+                                tint = L4DColors.AccentBright,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = tr("epic.search_store_action", globalQuery),
+                                color = L4DColors.AccentBright,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    },
+                    onClick = {
+                        searchMenuOpen = false
+                        onSubmitGlobalSearch(globalQuery)
+                    },
+                )
+            }
+        }
+
+        // Draggable flexible middle space (moves window smoothly)
+        Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+            chrome.draggableArea {
+                Box(modifier = Modifier.fillMaxWidth().fillMaxHeight())
+            }
+        }
+
+        // Right utility icons: Downloads (with live badge), Settings, Account Dropdown
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(end = 10.dp),
+        ) {
+            TopBarIconButton(
+                icon = L4DIcons.Download,
+                contentDescription = tr("menu.downloads"),
+                badgeCount = activeDownloadCount,
+                onClick = onOpenDownloads,
+            )
+
+            TopBarIconButton(
+                icon = L4DIcons.Settings,
+                contentDescription = tr("menu.settings"),
+                onClick = onOpenSettings,
+            )
+
+            // Account Avatar Pill + Switcher Dropdown
+            Box {
+                val pillShape = RoundedCornerShape(18.dp)
+                val interaction = remember { MutableInteractionSource() }
+                val hovered by interaction.collectIsHoveredAsState()
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .height(34.dp)
+                        .clip(pillShape)
+                        .background(if (hovered || accountMenuOpen) L4DColors.SurfaceHover else L4DColors.SurfaceElevated)
+                        .border(1.dp, L4DColors.Border, pillShape)
+                        .clickable(interactionSource = interaction, indication = null) {
+                            accountMenuOpen = true
+                        }
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .padding(start = 4.dp, end = 10.dp),
+                ) {
+                    RemoteResourceLogo(
+                        url = if (activeAccount?.isOfficial == true) activeAccount.avatarUrl else null,
+                        fallbackLetter = username,
+                        modifier = Modifier.size(26.dp).clip(CircleShape),
+                    )
+                    Text(
+                        text = username,
+                        color = L4DColors.TextPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Icon(
+                        imageVector = L4DIcons.ChevronDown,
+                        contentDescription = null,
+                        tint = L4DColors.TextSecondary,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
+
+                DropdownMenu(
+                    expanded = accountMenuOpen,
+                    onDismissRequest = { accountMenuOpen = false },
+                    modifier = Modifier
+                        .width(240.dp)
+                        .background(L4DColors.SurfaceElevated)
+                        .border(1.dp, L4DColors.BorderStrong),
+                ) {
+                    Text(
+                        text = tr("accounts.title").uppercase(),
+                        color = L4DColors.TextSecondary,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.8.sp,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                    accounts.forEach { acc ->
+                        val isCurrent = acc.id == activeAccount?.id
+                        DropdownMenuItem(
+                            text = {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    RemoteResourceLogo(
+                                        url = if (acc.isOfficial) acc.avatarUrl else null,
+                                        fallbackLetter = acc.username,
+                                        modifier = Modifier.size(22.dp).clip(CircleShape),
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = acc.username,
+                                            color = if (isCurrent) L4DColors.AccentBright else L4DColors.TextPrimary,
+                                            fontSize = 12.5.sp,
+                                            fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
+                                        )
+                                    }
+                                    L4DBadge(
+                                        text = if (acc.isOfficial) tr("common.official") else tr("common.offline"),
+                                        accentColor = if (acc.isOfficial) L4DColors.StatusReady else L4DColors.TextSecondary,
+                                    )
+                                }
+                            },
+                            onClick = {
+                                accountMenuOpen = false
+                                if (!isCurrent) onSwitchAccount(acc.id)
+                            },
+                        )
+                    }
+                    HorizontalDivider(color = L4DColors.Border)
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = tr("epic.manage_accounts"),
+                                color = L4DColors.TextPrimary,
+                                fontSize = 12.5.sp,
+                            )
+                        },
+                        onClick = {
+                            accountMenuOpen = false
+                            onOpenAccounts()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = tr("menu.exit"),
+                                color = L4DColors.DangerBright,
+                                fontSize = 12.5.sp,
+                            )
+                        },
+                        onClick = {
+                            accountMenuOpen = false
+                            onExitApp()
+                        },
+                    )
+                }
+            }
+        }
+
+        // Integrated Desktop Window Controls (Minimize, Maximize/Restore, Close)
+        if (chrome.isCustomChrome) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxHeight(),
+            ) {
+                WindowCaptionButton(
+                    icon = L4DIcons.Minimize,
+                    contentDescription = "Minimize",
+                    isClose = false,
+                    onClick = chrome.onMinimize,
+                )
+                WindowCaptionButton(
+                    icon = L4DIcons.Maximize,
+                    contentDescription = if (chrome.isMaximized) "Restore" else "Maximize",
+                    isClose = false,
+                    onClick = chrome.onToggleMaximize,
+                )
+                WindowCaptionButton(
+                    icon = L4DIcons.Close,
+                    contentDescription = tr("common.close"),
+                    isClose = true,
+                    onClick = chrome.onClose,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TopBarIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    badgeCount: Int = 0,
+    onClick: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val bg by animateColorAsState(
+        targetValue = if (hovered) L4DColors.SurfaceHover else Color.Transparent,
+        animationSpec = tween(110),
+        label = "topbar_icon_bg",
+    )
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(34.dp)
+            .clip(CircleShape)
+            .background(bg)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .pointerHoverIcon(PointerIcon.Hand),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = if (hovered || badgeCount > 0) L4DColors.TextPrimary else L4DColors.TextSecondary,
+            modifier = Modifier.size(17.dp),
+        )
+        if (badgeCount > 0) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .clip(CircleShape)
+                    .background(L4DColors.Accent)
+                    .padding(horizontal = 4.dp, vertical = 1.dp),
+            ) {
+                Text(
+                    text = badgeCount.coerceAtMost(9).toString(),
+                    color = contrastOn(L4DColors.Accent),
+                    fontSize = 8.5.sp,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WindowCaptionButton(
+    icon: ImageVector,
+    contentDescription: String,
+    isClose: Boolean,
+    onClick: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val bg by animateColorAsState(
+        targetValue = when {
+            hovered && isClose -> L4DColors.Danger
+            hovered -> L4DColors.SurfaceHover
+            else -> Color.Transparent
+        },
+        animationSpec = tween(100),
+        label = "caption_bg",
+    )
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .width(44.dp)
+            .fillMaxHeight()
+            .background(bg)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .pointerHoverIcon(PointerIcon.Hand),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = if (hovered && isClose) Color.White else if (hovered) L4DColors.TextPrimary else L4DColors.TextSecondary,
+            modifier = Modifier.size(14.dp),
+        )
+    }
+}

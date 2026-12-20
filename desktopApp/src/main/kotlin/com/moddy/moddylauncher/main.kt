@@ -1,15 +1,18 @@
 package com.moddy.moddylauncher
 
+import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.moddy.moddylauncher.core.config.AppConfig
 import com.moddy.moddylauncher.core.config.LauncherPaths
 import com.moddy.moddylauncher.di.initKoin
+import com.moddy.moddylauncher.presentation.components.epic.WindowFrameController
 import java.awt.Dimension
 import javax.imageio.ImageIO
 
@@ -24,16 +27,41 @@ fun main() = application {
     LauncherPaths.initBaseStructure()
     initKoin()
 
+    val windowState = rememberWindowState(
+        width = 1260.dp,
+        height = 780.dp,
+    )
+
     Window(
         onCloseRequest = ::exitApplication,
         title = AppConfig.APP_NAME,
-        state = rememberWindowState(
-            width = 1040.dp,
-            height = 660.dp,
-        ),
+        state = windowState,
+        undecorated = true,
+        resizable = true,
         icon = loadWindowIcon(),
     ) {
-        window.minimumSize = Dimension(900, 580)
-        App(onExitApp = ::exitApplication)
+        window.minimumSize = Dimension(980, 620)
+        val chrome = WindowFrameController(
+            isCustomChrome = true,
+            isMaximized = windowState.placement == WindowPlacement.Maximized,
+            onMinimize = { windowState.isMinimized = true },
+            onToggleMaximize = {
+                windowState.placement = if (windowState.placement == WindowPlacement.Maximized) {
+                    WindowPlacement.Floating
+                } else {
+                    WindowPlacement.Maximized
+                }
+            },
+            onClose = ::exitApplication,
+            draggableArea = { content ->
+                WindowDraggableArea {
+                    content()
+                }
+            },
+        )
+        App(
+            windowFrameController = chrome,
+            onExitApp = ::exitApplication,
+        )
     }
 }

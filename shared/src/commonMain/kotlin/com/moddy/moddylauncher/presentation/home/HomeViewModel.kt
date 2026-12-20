@@ -14,7 +14,11 @@ import com.moddy.moddylauncher.domain.model.InstancePlayStats
 import com.moddy.moddylauncher.domain.model.InstanceViewMode
 import com.moddy.moddylauncher.domain.model.MicrosoftAuthStep
 import com.moddy.moddylauncher.domain.model.MinecraftAccount
+import com.moddy.moddylauncher.domain.model.ModPlatform
+import com.moddy.moddylauncher.domain.model.ModSearchItem
 import com.moddy.moddylauncher.domain.model.RecentWorldInfo
+import com.moddy.moddylauncher.domain.model.ResourceSortOption
+import com.moddy.moddylauncher.domain.model.ResourceType
 import com.moddy.moddylauncher.domain.repository.AccountRepository
 import com.moddy.moddylauncher.domain.repository.DownloadStateTracker
 import com.moddy.moddylauncher.domain.repository.InstanceStatsRepository
@@ -28,6 +32,7 @@ import com.moddy.moddylauncher.domain.usecase.GetRecentWorldsUseCase
 import com.moddy.moddylauncher.domain.usecase.ImportMrpackUseCase
 import com.moddy.moddylauncher.domain.usecase.ObserveSettingsUseCase
 import com.moddy.moddylauncher.domain.usecase.PrepareInstanceUseCase
+import com.moddy.moddylauncher.domain.usecase.SearchResourcesUseCase
 import com.moddy.moddylauncher.domain.usecase.UpdateSettingsUseCase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -47,7 +52,14 @@ import javax.swing.filechooser.FileNameExtensionFilter
 enum class InstanceSortMode {
     RECENT,
     NAME,
+    CREATED,
     PLAYTIME,
+}
+
+enum class InstanceStatusFilter {
+    ALL,
+    INSTALLED,
+    RUNNING,
 }
 
 sealed interface MenuPanel {
@@ -68,12 +80,16 @@ data class HomeUiState(
     val msCodeCopied: Boolean = false,
     val instances: List<InstanceData> = emptyList(),
     val recentWorlds: List<RecentWorldInfo> = emptyList(),
+    val featuredModpacks: List<ModSearchItem> = emptyList(),
     val readyInstanceIds: Set<Int> = emptySet(),
     val diskSummaries: Map<Int, InstanceDiskSummary> = emptyMap(),
     val playStats: Map<Int, InstancePlayStats> = emptyMap(),
-    val instanceViewMode: InstanceViewMode = InstanceViewMode.LIST,
+    val instanceViewMode: InstanceViewMode = InstanceViewMode.GRID,
+    val globalSearchQuery: String = "",
     val instanceSearchQuery: String = "",
     val instanceLoaderFilter: ClientType? = null,
+    val instanceVersionFilter: String? = null,
+    val instanceStatusFilter: InstanceStatusFilter = InstanceStatusFilter.ALL,
     val instanceSortMode: InstanceSortMode = InstanceSortMode.RECENT,
     val selectedInstanceId: Int? = null,
     val activePanel: MenuPanel = MenuPanel.Overview,
@@ -98,17 +114,38 @@ data class HomeUiState(
     val activeDownloadCount: Int
         get() = downloadTasks.count { it.isActive }
 
+    val availableInstanceVersions: List<String>
+        get() = instances.map { it.version }.filter { it.isNotBlank() }.distinct().sortedDescending()
+
+    val globalSearchMatchingInstances: List<InstanceData>
+        get() {
+            val q = globalSearchQuery.trim().lowercase()
+            if (q.isBlank()) return emptyList()
+            return instances.filter {
+                it.instanceName.lowercase().contains(q) ||
+                    it.version.lowercase().contains(q) ||
+                    it.clientFilter.lowercase().contains(q)
+            }
+        }
+
     val filteredInstances: List<InstanceData>
         get() {
             val q = instanceSearchQuery.trim().lowercase()
             val loader = instanceLoaderFilter
+            val ver = instanceVersionFilter
             val filtered = instances.filter { inst ->
                 val matchesQuery = q.isBlank() ||
                     inst.instanceName.lowercase().contains(q) ||
                     inst.version.lowercase().contains(q) ||
                     inst.clientFilter.lowercase().contains(q)
                 val matchesLoader = loader == null || ClientType.fromName(inst.clientFilter) == loader
-                matchesQuery && matchesLoader
+                val matchesVersion = ver == null || inst.version == ver
+                val matchesStatus = when (instanceStatusFilter) {
+                    InstanceStatusFilter.ALL -> true
+                    InstanceStatusFilter.INSTALLED -> inst.id in readyInstanceIds
+                    InstanceStatusFilter.RUNNING -> inst.id == consoleInstanceId
+                }
+                matchesQuery && matchesLoader && matchesVersion && matchesStatus
             }
             return when (instanceSortMode) {
                 InstanceSortMode.RECENT -> filtered.sortedByDescending { inst ->
@@ -117,6 +154,7 @@ data class HomeUiState(
                         ?: inst.id.toLong()
                 }
                 InstanceSortMode.NAME -> filtered.sortedBy { it.instanceName.lowercase() }
+                InstanceSortMode.CREATED -> filtered.sortedByDescending { it.id }
                 InstanceSortMode.PLAYTIME -> filtered.sortedByDescending { inst ->
                     playStats[inst.id]?.playTimeSeconds ?: 0L
                 }
@@ -135,6 +173,7 @@ class HomeViewModel(
     private val importMrpackUseCase: ImportMrpackUseCase,
     private val deleteInstanceUseCase: DeleteInstanceUseCase,
     private val prepareInstanceUseCase: PrepareInstanceUseCase,
+    private val searchResourcesUseCase: SearchResourcesUseCase,
     private val observeSettings: ObserveSettingsUseCase,
     private val updateSettings: UpdateSettingsUseCase,
     private val downloadTracker: DownloadStateTracker,
@@ -150,8 +189,29 @@ class HomeViewModel(
         observeAccounts()
         observePlayStats()
         loadInstances()
+        loadFeaturedModpacks()
         observeDownloads()
         observeViewModePreference()
+    }
+
+    private fun loadFeaturedModpacks() {
+        viewModelScope.launch {
+            val page = runCatching {
+                withContext(Dispatchers.IO) {
+                    searchResourcesUseCase(
+                        platform = ModPlatform.MODRINTH,
+                        resourceType = ResourceType.MODPACK,
+                        query = "",
+                        sort = ResourceSortOption.DOWNLOADS,
+                        page = 0,
+                        pageSize = 8,
+                    )
+                }
+            }.getOrNull()
+            if (page != null && page.items.isNotEmpty()) {
+                _uiState.update { it.copy(featuredModpacks = page.items) }
+            }
+        }
     }
 
     private fun observeAccounts() {
@@ -199,12 +259,36 @@ class HomeViewModel(
         }
     }
 
+    fun onGlobalSearchChange(query: String) {
+        _uiState.update { it.copy(globalSearchQuery = query) }
+    }
+
+    fun submitGlobalSearch(query: String) {
+        val trimmed = query.trim()
+        if (trimmed.isBlank()) return
+        _uiState.update {
+            it.copy(
+                globalSearchQuery = "",
+                activePanel = MenuPanel.Resources(CatalogFilterPreset(initialQuery = trimmed)),
+                pendingDeleteId = null,
+            )
+        }
+    }
+
     fun onInstanceSearchChange(query: String) {
         _uiState.update { it.copy(instanceSearchQuery = query) }
     }
 
     fun onInstanceLoaderFilterChange(loader: ClientType?) {
         _uiState.update { it.copy(instanceLoaderFilter = loader) }
+    }
+
+    fun onInstanceVersionFilterChange(version: String?) {
+        _uiState.update { it.copy(instanceVersionFilter = version) }
+    }
+
+    fun onInstanceStatusFilterChange(status: InstanceStatusFilter) {
+        _uiState.update { it.copy(instanceStatusFilter = status) }
     }
 
     fun onInstanceSortModeChange(mode: InstanceSortMode) {
@@ -216,6 +300,8 @@ class HomeViewModel(
             it.copy(
                 instanceSearchQuery = "",
                 instanceLoaderFilter = null,
+                instanceVersionFilter = null,
+                instanceStatusFilter = InstanceStatusFilter.ALL,
             )
         }
     }

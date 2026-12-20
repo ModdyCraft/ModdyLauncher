@@ -94,6 +94,34 @@
     <string name="account.microsoft_official">Microsoft Official</string>
     <string name="account.offline_mode">Offline Mode</string>
 
+    <!-- Epic Games Layout Shell & Storefront -->
+    <string name="epic.nav_discover">Discover</string>
+    <string name="epic.nav_library">Library</string>
+    <string name="epic.nav_browse">Browse</string>
+    <string name="epic.global_search_placeholder">Search instances, Modrinth &amp; CurseForge...</string>
+    <string name="epic.search_store_action">Search Browse for "%1$s"</string>
+    <string name="epic.manage_accounts">Manage accounts</string>
+    <string name="epic.welcome_kicker">Minecraft Launcher</string>
+    <string name="epic.featured_modpack_kicker">Featured Modpack</string>
+    <string name="epic.view_in_browse">View in Browse</string>
+    <string name="epic.shelf_recently_played">Recently Played</string>
+    <string name="epic.shelf_quick_launch">Quick Launch</string>
+    <string name="epic.shelf_featured_modpacks">Featured Modpacks</string>
+    <string name="epic.view_library">View Library</string>
+    <string name="epic.browse_all">Browse All</string>
+    <string name="epic.sort_created">Created</string>
+    <string name="epic.filter_installed">Installed</string>
+    <string name="epic.filters_title">Filters</string>
+    <string name="epic.filter_source">Source</string>
+    <string name="epic.downloads_active_now">Active Download</string>
+    <string name="epic.downloads_up_next">Up Next</string>
+    <string name="epic.downloads_history">History</string>
+    <string name="epic.downloads_eta">ETA</string>
+    <string name="epic.game_directory">Game Directory</string>
+    <string name="epic.settings_ram_slider">Memory Allocation</string>
+    <string name="epic.settings_game_dir">Game Directory</string>
+    <string name="epic.settings_open_dir">Open Folder</string>
+
     <!-- Home hero & Play Hub -->
     <string name="hero.active_instance">Active Instance</string>
     <string name="hero.playtime">Playtime: %1$s</string>

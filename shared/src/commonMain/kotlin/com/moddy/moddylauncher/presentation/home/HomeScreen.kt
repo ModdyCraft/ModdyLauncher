@@ -80,6 +80,12 @@ import com.moddy.moddylauncher.presentation.components.RemoteResourceLogo
 import com.moddy.moddylauncher.presentation.components.drawableForInstanceIcon
 import com.moddy.moddylauncher.presentation.components.loaderAccentColor
 import com.moddy.moddylauncher.presentation.components.openUrlInSystemBrowser
+import com.moddy.moddylauncher.presentation.components.epic.EpicDiscoverHub
+import com.moddy.moddylauncher.presentation.components.epic.EpicLibraryScreen
+import com.moddy.moddylauncher.presentation.components.epic.EpicNavSection
+import com.moddy.moddylauncher.presentation.components.epic.EpicSidebar
+import com.moddy.moddylauncher.presentation.components.epic.EpicTopBar
+import com.moddy.moddylauncher.presentation.components.epic.LocalWindowFrameController
 import com.moddy.moddylauncher.presentation.console.ConsoleDialog
 import com.moddy.moddylauncher.presentation.downloads.DownloadsPanel
 import com.moddy.moddylauncher.presentation.instance.InstanceDetailPanel
@@ -108,14 +114,26 @@ fun HomeScreen(
         uiState = uiState,
         onOpenPlay = { viewModel.openPanel(MenuPanel.Play) },
         onOpenResources = { viewModel.openPanel(MenuPanel.Resources(null)) },
+        onOpenBrowseModpacks = { query ->
+            viewModel.openResourcesWithPreset(
+                CatalogFilterPreset(
+                    resourceType = com.moddy.moddylauncher.domain.model.ResourceType.MODPACK,
+                    initialQuery = query,
+                ),
+            )
+        },
         onOpenDownloads = { viewModel.openPanel(MenuPanel.Downloads) },
         onOpenCreateInstance = { viewModel.openCreateInstance(null) },
         onImportMrpack = viewModel::importLocalMrpack,
         onOpenInstanceDetail = viewModel::openInstanceDetail,
         onDuplicateInstance = viewModel::duplicateInstance,
         onChangeViewMode = viewModel::setInstanceViewMode,
+        onGlobalSearchChange = viewModel::onGlobalSearchChange,
+        onSubmitGlobalSearch = viewModel::submitGlobalSearch,
         onSearchQueryChange = viewModel::onInstanceSearchChange,
         onLoaderFilterChange = viewModel::onInstanceLoaderFilterChange,
+        onVersionFilterChange = viewModel::onInstanceVersionFilterChange,
+        onStatusFilterChange = viewModel::onInstanceStatusFilterChange,
         onSortModeChange = viewModel::onInstanceSortModeChange,
         onClearInstanceFilters = viewModel::clearInstanceFilters,
         onCancelDownloadTask = viewModel::cancelDownloadTask,
@@ -193,14 +211,19 @@ fun HomeScreenContent(
     uiState: HomeUiState,
     onOpenPlay: () -> Unit,
     onOpenResources: () -> Unit,
+    onOpenBrowseModpacks: (String) -> Unit = {},
     onOpenDownloads: () -> Unit = {},
     onOpenCreateInstance: () -> Unit,
     onImportMrpack: () -> Unit = {},
     onOpenInstanceDetail: (Int) -> Unit,
     onDuplicateInstance: (Int) -> Unit = {},
     onChangeViewMode: (InstanceViewMode) -> Unit,
+    onGlobalSearchChange: (String) -> Unit = {},
+    onSubmitGlobalSearch: (String) -> Unit = {},
     onSearchQueryChange: (String) -> Unit = {},
     onLoaderFilterChange: (ClientType?) -> Unit = {},
+    onVersionFilterChange: (String?) -> Unit = {},
+    onStatusFilterChange: (InstanceStatusFilter) -> Unit = {},
     onSortModeChange: (InstanceSortMode) -> Unit = {},
     onClearInstanceFilters: () -> Unit = {},
     onCancelDownloadTask: (String) -> Unit = {},
@@ -235,51 +258,305 @@ fun HomeScreenContent(
     val selectedReady = selected != null && selected.id in uiState.readyInstanceIds
     val activeAccount = uiState.activeAccount
 
+    // =========================================================================
+    // MODERN MODE: Exact Epic Games Launcher Frame (Sidebar + Slim Top Bar + Stage)
+    // =========================================================================
+    if (isModern) {
+        val activeSection = when (uiState.activePanel) {
+            MenuPanel.Overview -> EpicNavSection.DISCOVER
+            MenuPanel.Play,
+            is MenuPanel.InstanceDetail,
+            is MenuPanel.CreateInstance,
+            -> EpicNavSection.LIBRARY
+            is MenuPanel.Resources -> EpicNavSection.BROWSE
+            MenuPanel.Downloads -> EpicNavSection.DOWNLOADS
+            MenuPanel.Settings -> EpicNavSection.SETTINGS
+            MenuPanel.Profile -> EpicNavSection.ACCOUNTS
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(L4DColors.Background),
+        ) {
+            Row(modifier = Modifier.fillMaxSize()) {
+                // Fixed-width Persistent Epic Sidebar
+                EpicSidebar(
+                    activeSection = activeSection,
+                    instanceCount = uiState.instances.size,
+                    downloadState = uiState.downloadState,
+                    activeDownloadCount = uiState.activeDownloadCount,
+                    activeAccount = activeAccount,
+                    fallbackUsername = uiState.username,
+                    onSelectDiscover = onClosePanel,
+                    onSelectLibrary = onOpenPlay,
+                    onSelectBrowse = onOpenResources,
+                    onSelectDownloads = onOpenDownloads,
+                    onSelectSettings = onOpenSettings,
+                    onSelectAccounts = onOpenProfile,
+                )
+
+                Box(
+                    modifier = Modifier
+                        .width(1.dp)
+                        .fillMaxHeight()
+                        .background(L4DColors.Border),
+                )
+
+                // Right Column: Custom Slim Top Bar + Full-Bleed Screen Stage
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                ) {
+                    EpicTopBar(
+                        globalQuery = uiState.globalSearchQuery,
+                        onGlobalQueryChange = onGlobalSearchChange,
+                        onSubmitGlobalSearch = onSubmitGlobalSearch,
+                        matchingInstances = uiState.globalSearchMatchingInstances,
+                        onSelectInstance = onOpenInstanceDetail,
+                        activeDownloadCount = uiState.activeDownloadCount,
+                        onOpenDownloads = onOpenDownloads,
+                        accounts = uiState.accounts,
+                        activeAccount = activeAccount,
+                        fallbackUsername = uiState.username,
+                        onSwitchAccount = onSwitchAccount,
+                        onOpenAccounts = onOpenProfile,
+                        onOpenSettings = onOpenSettings,
+                        onExitApp = onExitApp,
+                    )
+
+                    HorizontalDivider(thickness = 1.dp, color = L4DColors.Border)
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .background(L4DColors.Background),
+                    ) {
+                        AnimatedContent(
+                            targetState = uiState.activePanel,
+                            transitionSpec = { fadeIn() togetherWith fadeOut() },
+                            label = "epic_stage_transition",
+                            modifier = Modifier.fillMaxSize(),
+                        ) { panel ->
+                            when (panel) {
+                                MenuPanel.Overview -> EpicDiscoverHub(
+                                    instances = uiState.instances,
+                                    recentWorlds = uiState.recentWorlds,
+                                    featuredModpacks = uiState.featuredModpacks,
+                                    readyIds = uiState.readyInstanceIds,
+                                    playStats = uiState.playStats,
+                                    runningInstanceId = uiState.consoleInstanceId,
+                                    isDownloading = isDownloading,
+                                    onLaunchInstance = onLaunchInstance,
+                                    onOpenInstanceDetail = onOpenInstanceDetail,
+                                    onCreateInstance = onOpenCreateInstance,
+                                    onImportMrpack = onImportMrpack,
+                                    onOpenLibrary = onOpenPlay,
+                                    onOpenBrowseModpacks = onOpenBrowseModpacks,
+                                )
+
+                                MenuPanel.Play -> EpicLibraryScreen(
+                                    allInstancesCount = uiState.instances.size,
+                                    instances = uiState.filteredInstances,
+                                    availableVersions = uiState.availableInstanceVersions,
+                                    searchQuery = uiState.instanceSearchQuery,
+                                    loaderFilter = uiState.instanceLoaderFilter,
+                                    versionFilter = uiState.instanceVersionFilter,
+                                    statusFilter = uiState.instanceStatusFilter,
+                                    sortMode = uiState.instanceSortMode,
+                                    viewMode = uiState.instanceViewMode,
+                                    readyIds = uiState.readyInstanceIds,
+                                    diskSummaries = uiState.diskSummaries,
+                                    playStats = uiState.playStats,
+                                    runningInstanceId = uiState.consoleInstanceId,
+                                    pendingDeleteId = uiState.pendingDeleteId,
+                                    isDownloading = isDownloading,
+                                    downloadingInstanceId = uiState.downloadState.instanceId,
+                                    downloadProgress = uiState.downloadState.progress,
+                                    statusMessage = uiState.hubStatusMessage,
+                                    onSearchQueryChange = onSearchQueryChange,
+                                    onLoaderFilterChange = onLoaderFilterChange,
+                                    onVersionFilterChange = onVersionFilterChange,
+                                    onStatusFilterChange = onStatusFilterChange,
+                                    onSortModeChange = onSortModeChange,
+                                    onClearFilters = onClearInstanceFilters,
+                                    onChangeViewMode = onChangeViewMode,
+                                    onOpenInstanceDetail = onOpenInstanceDetail,
+                                    onLaunchInstance = onLaunchInstance,
+                                    onPrepareInstance = onPrepareInstance,
+                                    onDuplicateInstance = onDuplicateInstance,
+                                    onRequestDelete = onRequestDelete,
+                                    onCancelDelete = onCancelDelete,
+                                    onConfirmDelete = onConfirmDelete,
+                                    onCreateNew = onOpenCreateInstance,
+                                    onImportMrpack = onImportMrpack,
+                                )
+
+                                MenuPanel.Downloads -> DownloadsPanel(
+                                    tasks = uiState.downloadTasks,
+                                    onCancelTask = onCancelDownloadTask,
+                                    onRetryTask = onRetryDownloadTask,
+                                    onClearCompleted = onClearCompletedDownloads,
+                                    onClose = onClosePanel,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+
+                                is MenuPanel.InstanceDetail -> Box(
+                                    modifier = Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 20.dp),
+                                ) {
+                                    instanceDetailContent(panel.instanceId)
+                                }
+
+                                is MenuPanel.CreateInstance -> Box(
+                                    contentAlignment = Alignment.TopCenter,
+                                    modifier = Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 20.dp),
+                                ) {
+                                    createInstanceContent(panel.preset)
+                                }
+
+                                is MenuPanel.Resources -> resourcesContent(panel.filterPreset)
+
+                                MenuPanel.Settings -> settingsContent()
+
+                                MenuPanel.Profile -> Box(
+                                    modifier = Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 20.dp),
+                                ) {
+                                    AccountsManagerPanel(
+                                        accounts = uiState.accounts,
+                                        activeAccount = uiState.activeAccount,
+                                        msAuthStep = uiState.msAuthStep,
+                                        msCodeCopied = uiState.msCodeCopied,
+                                        offlineInput = uiState.profileInput,
+                                        error = uiState.profileError,
+                                        savedMessage = uiState.profileSavedMessage,
+                                        onOfflineInputChange = onProfileInputChange,
+                                        onAddOffline = onAddOfflineAccount,
+                                        onSwitchAccount = onSwitchAccount,
+                                        onRemoveAccount = onRemoveAccount,
+                                        onStartMicrosoft = onStartMicrosoftLogin,
+                                        onCopyMsCode = onCopyMsCode,
+                                        onCancelMicrosoft = onCancelMicrosoftLogin,
+                                        onClose = onClosePanel,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Floating In-App Download Toast (only when not already viewing Downloads)
+            if (uiState.activePanel != MenuPanel.Downloads) {
+                DownloadNotificationHud(
+                    state = uiState.downloadState,
+                    onDismiss = onDismissNotification,
+                    onOpenDownloads = onOpenDownloads,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(bottom = 20.dp, end = 24.dp),
+                )
+            }
+        }
+        return
+    }
+
+    // =========================================================================
+    // OLD (LEGACY) MODE: Classic Left 4 Dead Atmospheric Split Menu
+    // =========================================================================
+    val chrome = LocalWindowFrameController.current
     L4DBackground(
         showMascotSilhouette = true,
         dimForOverlay = showDim,
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // Dual-mode shell:
-            // - Modern: sleek Epic Games docked matte sidebar rail + spacious main stage
-            // - Old: iconic Left 4 Dead open split menu over nocturnal fog
+            // Slim draggable window strip in custom-chrome mode so Old theme keeps window controls
+            if (chrome.isCustomChrome) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(32.dp)
+                        .background(L4DColors.PanelBg.copy(alpha = 0.92f)),
+                ) {
+                    Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                        chrome.draggableArea {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                            ) {
+                                Text(
+                                    text = "${tr("app.name").uppercase()}  v${AppConfig.APP_VERSION}",
+                                    color = L4DColors.TextDim,
+                                    fontSize = 10.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    letterSpacing = 1.4.sp,
+                                )
+                            }
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxHeight()) {
+                        Icon(
+                            imageVector = L4DIcons.Minimize,
+                            contentDescription = "Minimize",
+                            tint = L4DColors.TextSecondary,
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clickable(onClick = chrome.onMinimize)
+                                .pointerHoverIcon(PointerIcon.Hand)
+                                .padding(9.dp),
+                        )
+                        Icon(
+                            imageVector = L4DIcons.Maximize,
+                            contentDescription = "Maximize",
+                            tint = L4DColors.TextSecondary,
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clickable(onClick = chrome.onToggleMaximize)
+                                .pointerHoverIcon(PointerIcon.Hand)
+                                .padding(9.dp),
+                        )
+                        Icon(
+                            imageVector = L4DIcons.Close,
+                            contentDescription = tr("common.close"),
+                            tint = L4DColors.DangerBright,
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clickable(onClick = chrome.onClose)
+                                .pointerHoverIcon(PointerIcon.Hand)
+                                .padding(9.dp),
+                        )
+                    }
+                }
+                HorizontalDivider(thickness = 1.dp, color = L4DColors.Border.copy(alpha = 0.5f))
+            }
+
+            // Classic Left 4 Dead split menu over nocturnal fog
             Row(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(
-                        horizontal = if (isModern) 0.dp else 46.dp,
-                        vertical = if (isModern) 0.dp else 30.dp,
-                    ),
+                    .padding(horizontal = 46.dp, vertical = 26.dp),
             ) {
-                // LEFT NAVIGATION SIDEBAR
                 Column(
                     modifier = Modifier
-                        .width(if (isModern) 256.dp else 305.dp)
-                        .fillMaxHeight()
-                        .then(
-                            if (isModern) {
-                                Modifier
-                                    .background(L4DColors.PanelBg)
-                                    .padding(horizontal = 16.dp, vertical = 20.dp)
-                            } else {
-                                Modifier
-                            },
-                        ),
+                        .width(305.dp)
+                        .fillMaxHeight(),
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
-                            .padding(start = if (isModern) 6.dp else 15.dp)
+                            .padding(start = 15.dp)
                             .clickable(onClick = onClosePanel)
                             .pointerHoverIcon(PointerIcon.Hand),
                     ) {
-                        val logoShape = RoundedCornerShape(if (isModern) 8.dp else 3.dp)
+                        val logoShape = RoundedCornerShape(3.dp)
                         Image(
                             painter = painterResource(Res.drawable.INSTANCE_DEFAULT),
                             contentDescription = "ModdyLauncher",
                             modifier = Modifier
-                                .size(if (isModern) 36.dp else 40.dp)
+                                .size(40.dp)
                                 .clip(logoShape)
                                 .border(1.dp, L4DColors.BorderStrong, logoShape),
                         )
@@ -288,23 +565,22 @@ fun HomeScreenContent(
                             Text(
                                 text = tr("app.brand"),
                                 color = L4DColors.TextPrimary,
-                                fontSize = if (isModern) 20.sp else 30.sp,
+                                fontSize = 30.sp,
                                 fontWeight = FontWeight.Black,
-                                letterSpacing = if (isModern) 1.2.sp else 4.5.sp,
+                                letterSpacing = 4.5.sp,
                             )
                             Text(
                                 text = tr("app.brand_sub"),
                                 color = L4DColors.AccentBright,
-                                fontSize = if (isModern) 9.5.sp else 11.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = if (isModern) 2.5.sp else 5.5.sp,
+                                letterSpacing = 5.5.sp,
                             )
                         }
                     }
 
-                    Spacer(Modifier.height(if (isModern) 24.dp else 42.dp))
+                    Spacer(Modifier.height(38.dp))
 
-                    // 1. PLAY / LIBRARY
                     L4DMenuItem(
                         label = tr("menu.play"),
                         subtitle = when {
@@ -320,9 +596,8 @@ fun HomeScreenContent(
                         onClick = onOpenPlay,
                     )
 
-                    Spacer(Modifier.height(if (isModern) 6.dp else 10.dp))
+                    Spacer(Modifier.height(10.dp))
 
-                    // 2. ADDITIONAL CONTENT / DISCOVER
                     L4DMenuItem(
                         label = tr("menu.additional_content"),
                         subtitle = tr("menu.additional_content_sub"),
@@ -333,7 +608,6 @@ fun HomeScreenContent(
 
                     Spacer(Modifier.height(6.dp))
 
-                    // 3. DOWNLOADS & QUEUE
                     L4DMenuItem(
                         label = tr("menu.downloads"),
                         subtitle = if (uiState.activeDownloadCount > 0) {
@@ -349,7 +623,6 @@ fun HomeScreenContent(
 
                     Spacer(Modifier.height(6.dp))
 
-                    // 4. SETTINGS
                     L4DMenuItem(
                         label = tr("menu.settings"),
                         icon = L4DIcons.Settings,
@@ -359,7 +632,6 @@ fun HomeScreenContent(
 
                     Spacer(Modifier.height(6.dp))
 
-                    // 5. ACCOUNTS / PROFILE
                     L4DMenuItem(
                         label = tr("menu.accounts"),
                         subtitle = if (activeAccount?.isOfficial == true) {
@@ -374,27 +646,19 @@ fun HomeScreenContent(
 
                     Spacer(Modifier.weight(1f))
 
-                    // Compact Active Account Card
                     SidebarAccountCard(
                         account = activeAccount,
                         fallbackUsername = uiState.username,
                         onClick = onOpenProfile,
-                        modifier = Modifier.padding(
-                            start = if (isModern) 0.dp else 15.dp,
-                            end = if (isModern) 0.dp else 10.dp,
-                        ),
+                        modifier = Modifier.padding(start = 15.dp, end = 10.dp),
                     )
 
                     Spacer(Modifier.height(12.dp))
 
                     HorizontalDivider(
                         thickness = 1.dp,
-                        color = L4DColors.Border.copy(alpha = if (isModern) 1f else 0.6f),
-                        modifier = if (isModern) {
-                            Modifier.fillMaxWidth()
-                        } else {
-                            Modifier.padding(start = 15.dp).width(200.dp)
-                        },
+                        color = L4DColors.Border.copy(alpha = 0.6f),
+                        modifier = Modifier.padding(start = 15.dp).width(200.dp),
                     )
 
                     Spacer(Modifier.height(8.dp))
@@ -407,23 +671,12 @@ fun HomeScreenContent(
                     )
                 }
 
-                if (isModern) {
-                    Box(
-                        modifier = Modifier
-                            .width(1.dp)
-                            .fillMaxHeight()
-                            .background(L4DColors.Border),
-                    )
-                } else {
-                    Spacer(Modifier.width(34.dp))
-                }
+                Spacer(Modifier.width(34.dp))
 
-                // RIGHT COLUMN — Clean Contextual Stage
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxHeight()
-                        .padding(if (isModern) 24.dp else 0.dp),
+                        .fillMaxHeight(),
                 ) {
                     AnimatedContent(
                         targetState = uiState.activePanel,
@@ -524,18 +777,17 @@ fun HomeScreenContent(
 
             HorizontalDivider(
                 thickness = 1.dp,
-                color = L4DColors.Border.copy(alpha = if (isModern) 1f else 0.55f),
+                color = L4DColors.Border.copy(alpha = 0.55f),
             )
 
-            // BOTTOM STATUS STRIP
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(34.dp)
-                    .background(if (isModern) L4DColors.PanelBg else L4DColors.PanelBg.copy(alpha = 0.88f))
-                    .padding(horizontal = if (isModern) 20.dp else 46.dp),
+                    .background(L4DColors.PanelBg.copy(alpha = 0.88f))
+                    .padding(horizontal = 46.dp),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -548,15 +800,11 @@ fun HomeScreenContent(
                             .background(if (isDownloading) L4DColors.Accent else L4DColors.StatusReady),
                     )
                     Text(
-                        text = if (isModern) {
-                            tr("footer.player", uiState.username)
-                        } else {
-                            tr("footer.player", uiState.username.uppercase()).uppercase()
-                        },
+                        text = tr("footer.player", uiState.username.uppercase()).uppercase(),
                         color = L4DColors.TextSecondary,
                         fontSize = 11.sp,
-                        fontFamily = if (isModern) FontFamily.SansSerif else FontFamily.Monospace,
-                        letterSpacing = if (isModern) 0.1.sp else 1.2.sp,
+                        fontFamily = FontFamily.Monospace,
+                        letterSpacing = 1.2.sp,
                     )
                     L4DBadge(
                         text = if (activeAccount?.isOfficial == true) tr("common.official") else tr("common.offline"),
@@ -569,20 +817,15 @@ fun HomeScreenContent(
                 }
 
                 Text(
-                    text = if (isModern) {
-                        "${tr("app.name")}  v${AppConfig.APP_VERSION}"
-                    } else {
-                        "${tr("app.name").uppercase()}  v${AppConfig.APP_VERSION}"
-                    },
+                    text = "${tr("app.name").uppercase()}  v${AppConfig.APP_VERSION}",
                     color = L4DColors.TextDim,
                     fontSize = 11.sp,
                     fontFamily = FontFamily.Monospace,
-                    letterSpacing = if (isModern) 0.3.sp else 1.2.sp,
+                    letterSpacing = 1.2.sp,
                 )
             }
         }
 
-        // Floating In-App Download Notification HUD (click opens Downloads queue)
         DownloadNotificationHud(
             state = uiState.downloadState,
             onDismiss = onDismissNotification,

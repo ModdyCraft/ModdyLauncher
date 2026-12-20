@@ -277,6 +277,7 @@ data class CatalogFilterPreset(
     val minecraftVersion: String = "",
     val loader: ClientType? = null,
     val resourceType: ResourceType? = null,
+    val initialQuery: String = "",
 )
 
 data class BulkUpdateSummary(

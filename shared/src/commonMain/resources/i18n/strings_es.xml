@@ -77,6 +77,34 @@
     <string name="account.microsoft_official">Microsoft Oficial</string>
     <string name="account.offline_mode">Modo Offline</string>
 
+    <!-- Interfaz estilo Epic Games y Tienda -->
+    <string name="epic.nav_discover">Inicio</string>
+    <string name="epic.nav_library">Biblioteca</string>
+    <string name="epic.nav_browse">Explorar</string>
+    <string name="epic.global_search_placeholder">Buscar instancias, Modrinth y CurseForge...</string>
+    <string name="epic.search_store_action">Buscar "%1$s" en Explorar</string>
+    <string name="epic.manage_accounts">Administrar cuentas</string>
+    <string name="epic.welcome_kicker">Launcher de Minecraft</string>
+    <string name="epic.featured_modpack_kicker">Modpack Destacado</string>
+    <string name="epic.view_in_browse">Ver en Explorar</string>
+    <string name="epic.shelf_recently_played">Jugados Recientemente</string>
+    <string name="epic.shelf_quick_launch">Inicio Rapido</string>
+    <string name="epic.shelf_featured_modpacks">Modpacks Destacados</string>
+    <string name="epic.view_library">Ver Biblioteca</string>
+    <string name="epic.browse_all">Explorar Todo</string>
+    <string name="epic.sort_created">Creacion</string>
+    <string name="epic.filter_installed">Instaladas</string>
+    <string name="epic.filters_title">Filtros</string>
+    <string name="epic.filter_source">Fuente</string>
+    <string name="epic.downloads_active_now">Descarga Activa</string>
+    <string name="epic.downloads_up_next">En Cola</string>
+    <string name="epic.downloads_history">Historial</string>
+    <string name="epic.downloads_eta">Restante</string>
+    <string name="epic.game_directory">Directorio del Juego</string>
+    <string name="epic.settings_ram_slider">Asignacion de Memoria</string>
+    <string name="epic.settings_game_dir">Directorio del Juego</string>
+    <string name="epic.settings_open_dir">Abrir Carpeta</string>
+
     <!-- Inicio y Play Hub -->
     <string name="hero.active_instance">Instancia activa</string>
     <string name="hero.playtime">Tiempo jugado: %1$s</string>

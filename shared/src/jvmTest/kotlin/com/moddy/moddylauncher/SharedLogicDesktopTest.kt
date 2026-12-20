@@ -939,6 +939,129 @@ class SharedLogicDesktopTest {
         }
     }
 
+    @Test
+    fun epicOverhaulFiltersEtaAndLocalizationKeysWorkCleanly() {
+        // 1. Download ETA formatting
+        assertEquals(
+            "30s",
+            com.moddy.moddylauncher.presentation.downloads.formatEta(
+                downloadedBytes = 70L * 1024 * 1024,
+                totalBytes = 100L * 1024 * 1024,
+                speedBytesPerSec = 1L * 1024 * 1024,
+            ),
+        )
+        assertEquals(
+            "2m 5s",
+            com.moddy.moddylauncher.presentation.downloads.formatEta(
+                downloadedBytes = 0L,
+                totalBytes = 125L * 1024 * 1024,
+                speedBytesPerSec = 1L * 1024 * 1024,
+            ),
+        )
+        assertEquals(
+            "1h 5m",
+            com.moddy.moddylauncher.presentation.downloads.formatEta(
+                downloadedBytes = 0L,
+                totalBytes = 3900L * 1024 * 1024,
+                speedBytesPerSec = 1L * 1024 * 1024,
+            ),
+        )
+        assertEquals(
+            "",
+            com.moddy.moddylauncher.presentation.downloads.formatEta(
+                downloadedBytes = 10L,
+                totalBytes = 100L,
+                speedBytesPerSec = 0L,
+            ),
+        )
+
+        // 2. HomeUiState Library filtering, sorting, and global search
+        val inst1 = InstanceData(
+            id = 1,
+            instanceName = "Alpha Fabric",
+            versionFilter = "release",
+            clientFilter = ClientType.fabric.name,
+            version = "1.21.4",
+        )
+        val inst2 = InstanceData(
+            id = 2,
+            instanceName = "Retro Forge",
+            versionFilter = "release",
+            clientFilter = ClientType.forge.name,
+            version = "1.20.1",
+        )
+        val state = com.moddy.moddylauncher.presentation.home.HomeUiState(
+            instances = listOf(inst1, inst2),
+            readyInstanceIds = setOf(1),
+            consoleInstanceId = 2,
+            instanceVersionFilter = "1.21.4",
+            instanceStatusFilter = com.moddy.moddylauncher.presentation.home.InstanceStatusFilter.INSTALLED,
+            globalSearchQuery = "forge",
+        )
+        assertEquals(listOf(1), state.filteredInstances.map { it.id })
+        assertEquals(listOf(2), state.globalSearchMatchingInstances.map { it.id })
+
+        val runningOnly = state.copy(
+            instanceVersionFilter = null,
+            instanceStatusFilter = com.moddy.moddylauncher.presentation.home.InstanceStatusFilter.RUNNING,
+        )
+        assertEquals(listOf(2), runningOnly.filteredInstances.map { it.id })
+
+        val sortedByCreated = state.copy(
+            instanceVersionFilter = null,
+            instanceStatusFilter = com.moddy.moddylauncher.presentation.home.InstanceStatusFilter.ALL,
+            instanceSortMode = com.moddy.moddylauncher.presentation.home.InstanceSortMode.CREATED,
+        )
+        assertEquals(listOf(2, 1), sortedByCreated.filteredInstances.map { it.id })
+
+        // 3. New Epic EN & ES XML localization keys
+        val tempDir = Files.createTempDirectory("moddy-epic-i18n-test").toFile()
+        try {
+            val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+            val settingsRepo = SettingsRepositoryImpl(json, File(tempDir, "settings.json"))
+            val translationRepo = TranslationRepositoryImpl(settingsRepo, File(tempDir, "languages"))
+            val requiredKeys = listOf(
+                "epic.nav_discover",
+                "epic.nav_library",
+                "epic.nav_browse",
+                "epic.global_search_placeholder",
+                "epic.search_store_action",
+                "epic.manage_accounts",
+                "epic.welcome_kicker",
+                "epic.featured_modpack_kicker",
+                "epic.view_in_browse",
+                "epic.shelf_recently_played",
+                "epic.shelf_quick_launch",
+                "epic.shelf_featured_modpacks",
+                "epic.view_library",
+                "epic.browse_all",
+                "epic.sort_created",
+                "epic.filter_installed",
+                "epic.filters_title",
+                "epic.filter_source",
+                "epic.downloads_active_now",
+                "epic.downloads_up_next",
+                "epic.downloads_history",
+                "epic.downloads_eta",
+                "epic.settings_ram_slider",
+                "epic.settings_game_dir",
+                "epic.settings_open_dir",
+            )
+            translationRepo.setLanguage("en")
+            val enCatalog = translationRepo.getCurrentCatalog()
+            requiredKeys.forEach { key ->
+                assertTrue(enCatalog.get(key) != key, "Missing EN key: $key")
+            }
+            translationRepo.setLanguage("es")
+            val esCatalog = translationRepo.getCurrentCatalog()
+            requiredKeys.forEach { key ->
+                assertTrue(esCatalog.get(key) != key, "Missing ES key: $key")
+            }
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
     private class FakeMicrosoftAuthRepository : MicrosoftAuthRepository {
         override suspend fun requestDeviceCode(): MicrosoftDeviceCodeInfo =
             MicrosoftDeviceCodeInfo("ABCD-1234", "dev", "https://microsoft.com/link", 900, 5, "")

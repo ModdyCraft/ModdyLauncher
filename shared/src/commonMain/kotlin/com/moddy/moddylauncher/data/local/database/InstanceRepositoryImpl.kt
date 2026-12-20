@@ -32,6 +32,7 @@ class InstanceRepositoryImpl(
             javaExecutable = entity.javaExecutable,
             clienteFIlter = entity.clienteFIlter,
             iconKey = entity.iconKey,
+            loaderVersion = entity.loaderVersion,
         )
     }
 
@@ -49,6 +50,7 @@ class InstanceRepositoryImpl(
             javaExecutable = entity.javaExecutable,
             clienteFIlter = entity.clienteFIlter,
             iconKey = entity.iconKey,
+            loaderVersion = entity.loaderVersion,
             id = entity.id,
         )
     }

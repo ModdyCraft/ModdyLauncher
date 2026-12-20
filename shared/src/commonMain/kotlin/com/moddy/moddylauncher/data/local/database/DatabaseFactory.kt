@@ -22,28 +22,34 @@ class DatabaseFactory : DatabaseDriverFactory {
     }
 
     private fun migrateIfNeeded(driver: SqlDriver) {
-        val hasIconKey = driver.executeQuery(
+        val existingColumns = driver.executeQuery(
             identifier = null,
             sql = "PRAGMA table_info(Instance);",
             mapper = { cursor ->
-                var found = false
+                val cols = mutableSetOf<String>()
                 while (cursor.next().value) {
-                    val colName = cursor.getString(1)
-                    if (colName.equals("iconKey", ignoreCase = true)) {
-                        found = true
-                        break
-                    }
+                    cursor.getString(1)?.lowercase()?.let(cols::add)
                 }
-                QueryResult.Value(found)
+                QueryResult.Value(cols)
             },
             parameters = 0,
         ).value
 
-        if (!hasIconKey) {
+        if ("iconkey" !in existingColumns) {
             runCatching {
                 driver.execute(
                     identifier = null,
                     sql = "ALTER TABLE Instance ADD COLUMN iconKey TEXT NOT NULL DEFAULT 'default';",
+                    parameters = 0,
+                )
+            }
+        }
+
+        if ("loaderversion" !in existingColumns) {
+            runCatching {
+                driver.execute(
+                    identifier = null,
+                    sql = "ALTER TABLE Instance ADD COLUMN loaderVersion TEXT NOT NULL DEFAULT '';",
                     parameters = 0,
                 )
             }

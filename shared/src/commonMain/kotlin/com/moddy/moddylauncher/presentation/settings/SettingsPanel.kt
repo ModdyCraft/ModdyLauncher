@@ -75,6 +75,7 @@ fun SettingsPanel(
         onToggleSnapshots = viewModel::toggleSnapshots,
         onToggleOldVersions = viewModel::toggleOldVersions,
         onToggleAutoUpdates = viewModel::toggleAutoCheckUpdates,
+        onCurseForgeApiKeyChange = viewModel::setCurseForgeApiKey,
         onDownloadJava = viewModel::downloadRequiredJava,
         onCheckUpdates = viewModel::checkUpdatesNow,
         onInstallUpdate = viewModel::installAvailableUpdate,
@@ -97,6 +98,7 @@ fun SettingsPanelContent(
     onToggleSnapshots: (Boolean) -> Unit,
     onToggleOldVersions: (Boolean) -> Unit,
     onToggleAutoUpdates: (Boolean) -> Unit,
+    onCurseForgeApiKeyChange: (String) -> Unit = {},
     onDownloadJava: (Int) -> Unit,
     onCheckUpdates: () -> Unit,
     onInstallUpdate: () -> Unit,
@@ -172,6 +174,7 @@ fun SettingsPanelContent(
                     onToggleSnapshots = onToggleSnapshots,
                     onToggleOldVersions = onToggleOldVersions,
                     onToggleAutoUpdates = onToggleAutoUpdates,
+                    onCurseForgeApiKeyChange = onCurseForgeApiKeyChange,
                 )
 
                 SettingsTab.INSTANCES -> InstanceDefaultsSection(
@@ -206,6 +209,7 @@ private fun GeneralSettingsSection(
     onToggleSnapshots: (Boolean) -> Unit,
     onToggleOldVersions: (Boolean) -> Unit,
     onToggleAutoUpdates: (Boolean) -> Unit,
+    onCurseForgeApiKeyChange: (String) -> Unit,
 ) {
     Text(
         text = "TEMA DE LA APLICACION",
@@ -296,6 +300,16 @@ private fun GeneralSettingsSection(
         subtitle = "Comprueba GitHub Releases al abrir el launcher (estilo Discord).",
         checked = uiState.settings.autoCheckUpdates,
         onCheckedChange = onToggleAutoUpdates,
+    )
+
+    Spacer(Modifier.height(4.dp))
+
+    L4DTextField(
+        value = uiState.settings.curseForgeApiKey,
+        onValueChange = onCurseForgeApiKeyChange,
+        label = "CurseForge API Key (console.curseforge.com)",
+        placeholder = "Pega tu x-api-key para buscar mods en CurseForge (Modrinth no requiere clave)",
+        monospace = true,
     )
 }
 

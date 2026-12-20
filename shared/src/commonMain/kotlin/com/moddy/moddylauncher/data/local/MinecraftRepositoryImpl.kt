@@ -2,13 +2,17 @@ package com.moddy.moddylauncher.data.local
 
 import com.moddy.moddylauncher.core.config.LauncherPaths
 import com.moddy.moddylauncher.core.util.ByteFormatter
+import com.moddy.moddylauncher.domain.model.ClientType
 import com.moddy.moddylauncher.domain.model.InstanceData
+import com.moddy.moddylauncher.domain.model.ModLoaderProfile
 import com.moddy.moddylauncher.domain.repository.AdoptiumRepository
 import com.moddy.moddylauncher.domain.repository.DownloadRepository
 import com.moddy.moddylauncher.domain.repository.DownloadStateTracker
 import com.moddy.moddylauncher.domain.repository.MinecraftApi
 import com.moddy.moddylauncher.domain.repository.MinecraftLauncher
 import com.moddy.moddylauncher.domain.repository.MinecraftRepository
+import com.moddy.moddylauncher.domain.repository.ModLoaderRepository
+import com.moddy.moddylauncher.domain.version.Arguments
 import com.moddy.moddylauncher.domain.version.Library
 import com.moddy.moddylauncher.domain.version.VersionManifest
 import io.ktor.client.HttpClient
@@ -27,6 +31,7 @@ class MinecraftRepositoryImpl(
     private val client: HttpClient,
     private val launcher: MinecraftLauncher,
     private val jreRepository: AdoptiumRepository,
+    private val modLoaderRepository: ModLoaderRepository,
     private val downloadTracker: DownloadStateTracker,
     private val json: Json,
 ) : MinecraftRepository {
@@ -48,7 +53,15 @@ class MinecraftRepositoryImpl(
         }.getOrNull() ?: return false
 
         val targetJava = resolveJavaMajorVersion(instance, manifest).toIntOrNull() ?: 8
-        return LauncherPaths.isManagedJreInstalled(targetJava)
+        if (!LauncherPaths.isManagedJreInstalled(targetJava)) return false
+
+        val loader = ClientType.fromName(instance.clientFilter)
+        if (loader != ClientType.vanilla && loader != ClientType.optifine) {
+            if (!modLoaderRepository.isModLoaderReady(loader, instance.version, instance.loaderVersion)) {
+                return false
+            }
+        }
+        return true
     }
 
     override suspend fun prepareInstance(instance: InstanceData, output: (String) -> Unit) {
@@ -58,7 +71,6 @@ class MinecraftRepositoryImpl(
     override suspend fun playVersion(instance: InstanceData, output: (String) -> Unit): Process {
         val prepared = downloadAndVerifyAll(instance, output)
 
-        // Verify critical files before allowing game execution
         val clientJar = File(LauncherPaths.versions, "${prepared.version.id}.jar")
         require(clientJar.exists() && clientJar.length() > 0L) {
             "El archivo cliente de Minecraft (${clientJar.name}) no se descargo correctamente."
@@ -88,19 +100,19 @@ class MinecraftRepositoryImpl(
 
         try {
             output("[MANIFEST] Fetching Minecraft ${instance.version}...")
-            val version = api.getVersion(instance.version)
-            output("[MANIFEST] Loaded version ${version.id} (${version.type})")
+            val baseVersion = api.getVersion(instance.version)
+            output("[MANIFEST] Loaded version ${baseVersion.id} (${baseVersion.type})")
 
-            // 1. Client JAR (0.05 -> 0.25)
+            // 1. Client JAR (0.05 -> 0.22)
             downloadTracker.updateProgress(
-                stage = "Descargando cliente Minecraft ${version.id}...",
+                stage = "Descargando cliente Minecraft ${baseVersion.id}...",
                 detail = "Verificando JAR del cliente",
-                progress = 0.08f,
+                progress = 0.06f,
             )
             output("[CLIENT] Checking Minecraft client JAR...")
-            val clientJar = File(LauncherPaths.versions, "${version.id}.jar")
+            val clientJar = File(LauncherPaths.versions, "${baseVersion.id}.jar")
             downloader.downloadFile(
-                url = version.downloads.client.url,
+                url = baseVersion.downloads.client.url,
                 destination = clientJar,
                 output = output,
                 onProgress = { downloaded, total ->
@@ -111,26 +123,25 @@ class MinecraftRepositoryImpl(
                         ByteFormatter.format(downloaded)
                     }
                     downloadTracker.updateProgress(
-                        stage = "Descargando cliente Minecraft ${version.id}...",
+                        stage = "Descargando cliente Minecraft ${baseVersion.id}...",
                         detail = detail,
-                        progress = 0.08f + ratio * 0.17f,
+                        progress = 0.06f + ratio * 0.16f,
                     )
                 },
             )
 
-            // 2. Resolve Libraries & Legacy Natives
+            // 2. Resolve Vanilla Libraries & Legacy Natives
             output("[LIBRARIES] Resolving platform libraries...")
-            val libraries = mutableListOf<Pair<String, File>>()
+            val vanillaLibraries = mutableListOf<Pair<String, File>>()
             val nativeJars = mutableListOf<Pair<String, File>>()
             val currentOs = LauncherPaths.currentMojangOs()
 
-            for (library in version.libraries) {
+            for (library in baseVersion.libraries) {
                 if (!isLibraryAllowed(library)) continue
                 library.downloads?.artifact?.let { artifact ->
-                    libraries += artifact.url to File(LauncherPaths.libraries, artifact.path)
+                    vanillaLibraries += artifact.url to File(LauncherPaths.libraries, artifact.path)
                 }
 
-                // Legacy natives classifier support (for old versions like 1.8.9 / 1.12.2 / b1.7.3)
                 val classifierKey = library.natives?.get(currentOs)?.replace("\${arch}", "64")
                 if (classifierKey != null) {
                     val nativeArtifact = library.downloads?.classifiers?.get(classifierKey)
@@ -139,14 +150,14 @@ class MinecraftRepositoryImpl(
                     }
                 }
             }
-            output("[LIBRARIES] Resolved ${libraries.size} libraries and ${nativeJars.size} natives.")
+            output("[LIBRARIES] Resolved ${vanillaLibraries.size} libraries and ${nativeJars.size} natives.")
 
-            // 3. Java Runtime (0.25 -> 0.45)
-            val targetJavaVersion = resolveJavaMajorVersion(instance, version)
+            // 3. Java Runtime (0.22 -> 0.38)
+            val targetJavaVersion = resolveJavaMajorVersion(instance, baseVersion)
             downloadTracker.updateProgress(
                 stage = "Verificando Java $targetJavaVersion...",
                 detail = "Preparando entorno de ejecucion",
-                progress = 0.28f,
+                progress = 0.24f,
             )
             output("[JRE] Preparing Java $targetJavaVersion runtime...")
             val jre = jreRepository.downloadAdoptium(targetJavaVersion) { jreLog ->
@@ -154,20 +165,20 @@ class MinecraftRepositoryImpl(
                 downloadTracker.updateProgress(
                     stage = "Preparando Java $targetJavaVersion...",
                     detail = jreLog.removePrefix("[JRE] ").removePrefix("[DOWNLOAD] "),
-                    progress = 0.36f,
+                    progress = 0.32f,
                 )
             }
 
-            // 4. Libraries + Natives (0.45 -> 0.72)
-            val allLibFiles = libraries + nativeJars
+            // 4. Vanilla Libraries + Natives (0.38 -> 0.58)
+            val allVanillaFiles = vanillaLibraries + nativeJars
             downloadTracker.updateProgress(
                 stage = "Descargando librerias...",
-                detail = "0 / ${allLibFiles.size} archivos",
-                progress = 0.45f,
+                detail = "0 / ${allVanillaFiles.size} archivos",
+                progress = 0.38f,
             )
             output("[LIBRARIES] Downloading libraries...")
             downloader.downloadFilesInParallel(
-                files = allLibFiles,
+                files = allVanillaFiles,
                 maxParallelDownloads = 6,
                 output = output,
                 onBatchProgress = { done, total ->
@@ -175,7 +186,7 @@ class MinecraftRepositoryImpl(
                     downloadTracker.updateProgress(
                         stage = "Descargando librerias...",
                         detail = "$done / $total archivos",
-                        progress = 0.45f + ratio * 0.25f,
+                        progress = 0.38f + ratio * 0.20f,
                     )
                 },
             )
@@ -184,26 +195,97 @@ class MinecraftRepositoryImpl(
                 extractLegacyNatives(nativeJars.map { it.second }, output)
             }
 
-            // 5. Assets (0.72 -> 0.96)
+            // 5. Save Vanilla Manifest (needed by Forge/NeoForge installers too!)
+            LauncherPaths.versions.mkdirs()
+            File(LauncherPaths.versions, "${baseVersion.id}.json").writeText(json.encodeToString(baseVersion))
+
+            // 6. Modloader Preparation (Fabric / Forge / NeoForge) (0.58 -> 0.74)
+            val loader = ClientType.fromName(instance.clientFilter)
+            var effectiveVersion = baseVersion
+            var mergedLibraries: List<Pair<String, File>> = vanillaLibraries
+
+            if (loader != ClientType.vanilla && loader != ClientType.optifine) {
+                downloadTracker.updateProgress(
+                    stage = "Instalando ${loader.displayName} ${instance.loaderVersion}...",
+                    detail = "Descargando perfil y librerias del modloader",
+                    progress = 0.60f,
+                )
+                val loaderProfile = modLoaderRepository.prepareModLoader(
+                    loader = loader,
+                    minecraftVersion = baseVersion.id,
+                    loaderVersion = instance.loaderVersion,
+                    jre = jre,
+                    output = output,
+                )
+                if (loaderProfile != null) {
+                    effectiveVersion = mergeModLoaderManifest(baseVersion, loaderProfile)
+                    mergedLibraries = mergeModLoaderLibraries(vanillaLibraries, loaderProfile)
+                    output("[${loader.displayName.uppercase()}] Merged ${loaderProfile.libraries.size} loader libraries (mainClass=${effectiveVersion.mainClass})")
+                }
+            }
+
+            // 7. Assets (0.74 -> 0.98)
             downloadTracker.updateProgress(
                 stage = "Descargando recursos (assets)...",
                 detail = "Verificando indice de assets",
-                progress = 0.72f,
+                progress = 0.74f,
             )
             output("[ASSETS] Checking game assets...")
-            downloadAssets(version, output)
+            downloadAssets(baseVersion, output)
 
-            // 6. Save local manifest (0.96 -> 1.0)
-            output("[MANIFEST] Saving local version manifest...")
-            LauncherPaths.versions.mkdirs()
-            File(LauncherPaths.versions, "${version.id}.json").writeText(json.encodeToString(version))
-
-            downloadTracker.complete("${instance.instanceName} (${version.id}) listo para jugar.")
-            return PreparedArtifacts(version = version, jre = jre, libraries = libraries)
+            downloadTracker.complete("${instance.instanceName} (${baseVersion.id}) listo para jugar.")
+            return PreparedArtifacts(version = effectiveVersion, jre = jre, libraries = mergedLibraries)
         } catch (e: Exception) {
             downloadTracker.fail(e.message ?: "Error preparando ${instance.instanceName}")
             throw e
         }
+    }
+
+    private fun mergeModLoaderManifest(
+        vanilla: VersionManifest,
+        profile: ModLoaderProfile,
+    ): VersionManifest {
+        val mergedMainClass = profile.mainClass.ifBlank { vanilla.mainClass }
+        val mergedArguments = when {
+            profile.arguments != null && vanilla.arguments != null -> Arguments(
+                defaultUserJvm = vanilla.arguments.defaultUserJvm,
+                game = vanilla.arguments.game + profile.arguments.game,
+                jvm = vanilla.arguments.jvm + profile.arguments.jvm,
+            )
+
+            profile.arguments != null -> profile.arguments
+            else -> vanilla.arguments
+        }
+        val mergedLegacyArgs = profile.minecraftArguments ?: vanilla.minecraftArguments
+
+        return vanilla.copy(
+            mainClass = mergedMainClass,
+            arguments = mergedArguments,
+            minecraftArguments = mergedLegacyArgs,
+        )
+    }
+
+    private fun mergeModLoaderLibraries(
+        vanillaLibraries: List<Pair<String, File>>,
+        profile: ModLoaderProfile,
+    ): List<Pair<String, File>> {
+        val loaderEntries = profile.libraries.map { lib ->
+            "" to ModLoaderRepositoryImpl.resolveLibraryFile(lib)
+        }
+        // Deduplicate by group/artifact folder so modloader overrides older vanilla libraries (e.g. ASM)
+        val loaderArtifactKeys = profile.libraries
+            .map { it.name.split(":").take(2).joinToString("/") }
+            .toSet()
+
+        val filteredVanilla = vanillaLibraries.filterNot { (_, file) ->
+            val normalized = file.absolutePath.replace('\\', '/')
+            loaderArtifactKeys.any { key ->
+                val pathKey = key.replace('.', '/')
+                normalized.contains("/$pathKey/")
+            }
+        }
+
+        return (loaderEntries + filteredVanilla).distinctBy { it.second.absolutePath }
     }
 
     private fun resolveJavaMajorVersion(instance: InstanceData, version: VersionManifest): String {
@@ -246,7 +328,7 @@ class MinecraftRepositoryImpl(
                 downloadTracker.updateProgress(
                     stage = "Descargando recursos (assets)...",
                     detail = "$done / $total archivos",
-                    progress = 0.72f + ratio * 0.24f,
+                    progress = 0.74f + ratio * 0.24f,
                 )
             },
         )

@@ -6,6 +6,7 @@ data class InstanceData(
     val versionFilter: String,
     val clientFilter: String,
     val version: String,
+    val loaderVersion: String = "",
     val directory: String = "",
     val javaExec: String = "Default",
     val jvmArgs: String = "",

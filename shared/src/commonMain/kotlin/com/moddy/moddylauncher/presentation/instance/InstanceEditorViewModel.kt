@@ -9,10 +9,12 @@ import com.moddy.moddylauncher.domain.model.InstanceIcon
 import com.moddy.moddylauncher.domain.model.VersionType
 import com.moddy.moddylauncher.domain.usecase.GetInstanceByIdUseCase
 import com.moddy.moddylauncher.domain.usecase.GetJreListUseCase
+import com.moddy.moddylauncher.domain.usecase.GetLoaderVersionsUseCase
 import com.moddy.moddylauncher.domain.usecase.GetMinecraftVersionsUseCase
 import com.moddy.moddylauncher.domain.usecase.ObserveSettingsUseCase
 import com.moddy.moddylauncher.domain.usecase.SaveInstanceUseCase
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,11 +27,19 @@ data class InstanceEditorUiState(
     val instanceName: String = "",
     val instanceNamePlaceholder: String = "Nueva Instancia",
     val iconKey: String = InstanceIcon.DEFAULT.key,
-    val availableVersionTypes: List<VersionType> = listOf(VersionType.release, VersionType.snapshot, VersionType.old_beta, VersionType.old_alpha),
+    val availableVersionTypes: List<VersionType> = listOf(
+        VersionType.release,
+        VersionType.snapshot,
+        VersionType.old_beta,
+        VersionType.old_alpha,
+    ),
     val versionFilter: VersionType = VersionType.release,
     val clientFilter: ClientType = ClientType.vanilla,
     val version: String = "",
     val versions: List<String> = emptyList(),
+    val loaderVersion: String = "",
+    val loaderVersions: List<String> = emptyList(),
+    val loadingLoaderVersions: Boolean = false,
     val javaExecutable: String = "Default",
     val jreList: List<String> = listOf("Default"),
     val jvmArgs: String = AppConfig.DEFAULT_JVM_ARGS,
@@ -41,10 +51,12 @@ data class InstanceEditorUiState(
     val error: String? = null,
 ) {
     val isEditing: Boolean get() = editingId != null
+    val needsLoaderVersion: Boolean get() = clientFilter != ClientType.vanilla
 }
 
 class InstanceEditorViewModel(
     private val getVersions: GetMinecraftVersionsUseCase,
+    private val getLoaderVersions: GetLoaderVersionsUseCase,
     private val getJreList: GetJreListUseCase,
     private val getInstanceById: GetInstanceByIdUseCase,
     private val saveInstance: SaveInstanceUseCase,
@@ -55,6 +67,7 @@ class InstanceEditorViewModel(
     val uiState: StateFlow<InstanceEditorUiState> = _uiState.asStateFlow()
 
     private var loadedInstance: InstanceData? = null
+    private var loaderFetchJob: Job? = null
 
     fun load(instanceId: Int?) {
         viewModelScope.launch {
@@ -112,6 +125,7 @@ class InstanceEditorViewModel(
                     clientFilter = targetClient,
                     version = selectedVersion,
                     versions = versionIds.ifEmpty { listOfNotNull(selectedVersion.takeIf { v -> v.isNotBlank() }) },
+                    loaderVersion = existing?.loaderVersion.orEmpty(),
                     javaExecutable = existing?.javaExec?.ifBlank { globalSettings.defaultJavaExec }
                         ?: globalSettings.defaultJavaExec,
                     jreList = jreOptions,
@@ -129,6 +143,54 @@ class InstanceEditorViewModel(
                     },
                 )
             }
+
+            if (targetClient != ClientType.vanilla && selectedVersion.isNotBlank()) {
+                refreshLoaderVersions(targetClient, selectedVersion, preferred = existing?.loaderVersion.orEmpty())
+            }
+        }
+    }
+
+    private fun refreshLoaderVersions(
+        loader: ClientType,
+        mcVersion: String,
+        preferred: String = "",
+    ) {
+        loaderFetchJob?.cancel()
+        if (loader == ClientType.vanilla || mcVersion.isBlank()) {
+            _uiState.update {
+                it.copy(
+                    loaderVersions = emptyList(),
+                    loaderVersion = "",
+                    loadingLoaderVersions = false,
+                )
+            }
+            return
+        }
+
+        _uiState.update { it.copy(loadingLoaderVersions = true, error = null) }
+        loaderFetchJob = viewModelScope.launch {
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    getLoaderVersions(loader, mcVersion).map { it.version }
+                }
+            }
+            val list = result.getOrDefault(emptyList())
+            val selected = preferred.takeIf { it.isNotBlank() && it in list }
+                ?: list.firstOrNull()
+                ?: preferred
+
+            _uiState.update {
+                it.copy(
+                    loaderVersions = list,
+                    loaderVersion = selected,
+                    loadingLoaderVersions = false,
+                    error = when {
+                        result.isFailure -> "No se pudieron cargar versiones de ${loader.displayName}."
+                        list.isEmpty() -> "${loader.displayName} no tiene builds publicados para Minecraft $mcVersion."
+                        else -> null
+                    },
+                )
+            }
         }
     }
 
@@ -138,6 +200,17 @@ class InstanceEditorViewModel(
 
     fun setIconKey(iconKey: String) {
         _uiState.update { it.copy(iconKey = iconKey) }
+    }
+
+    fun setClientFilter(clientName: String) {
+        val loader = ClientType.fromName(clientName)
+        if (loader == _uiState.value.clientFilter) return
+        _uiState.update { it.copy(clientFilter = loader, error = null) }
+        refreshLoaderVersions(loader, _uiState.value.version)
+    }
+
+    fun setLoaderVersion(loaderVer: String) {
+        _uiState.update { it.copy(loaderVersion = loaderVer) }
     }
 
     fun setVersionFilter(filterName: String) {
@@ -150,15 +223,19 @@ class InstanceEditorViewModel(
                 withContext(Dispatchers.IO) { getVersions(filter).map { it.id } }
             }
             val versionIds = versionsResult.getOrDefault(emptyList())
+            var chosenVersion = ""
             _uiState.update { state ->
-                val chosen = state.version.takeIf(versionIds::contains) ?: versionIds.firstOrNull().orEmpty()
+                chosenVersion = state.version.takeIf(versionIds::contains) ?: versionIds.firstOrNull().orEmpty()
                 state.copy(
                     versions = versionIds,
-                    version = chosen,
-                    instanceNamePlaceholder = chosen.ifBlank { "Minecraft" },
+                    version = chosenVersion,
+                    instanceNamePlaceholder = chosenVersion.ifBlank { "Minecraft" },
                     loading = false,
                     error = if (versionsResult.isFailure) "Error cargando lista de versiones." else null,
                 )
+            }
+            if (_uiState.value.clientFilter != ClientType.vanilla) {
+                refreshLoaderVersions(_uiState.value.clientFilter, chosenVersion)
             }
         }
     }
@@ -169,6 +246,9 @@ class InstanceEditorViewModel(
                 version = version,
                 instanceNamePlaceholder = version.ifBlank { "Minecraft" },
             )
+        }
+        if (_uiState.value.clientFilter != ClientType.vanilla) {
+            refreshLoaderVersions(_uiState.value.clientFilter, version)
         }
     }
 
@@ -202,6 +282,12 @@ class InstanceEditorViewModel(
             _uiState.update { it.copy(error = "Selecciona una version de Minecraft.") }
             return
         }
+        if (state.needsLoaderVersion && state.loaderVersion.isBlank()) {
+            _uiState.update {
+                it.copy(error = "Selecciona una version compatible de ${state.clientFilter.displayName}.")
+            }
+            return
+        }
 
         _uiState.update { it.copy(loading = true, error = null) }
 
@@ -212,12 +298,14 @@ class InstanceEditorViewModel(
                 versionFilter = state.versionFilter.name,
                 clientFilter = state.clientFilter.name,
                 version = state.version,
+                loaderVersion = if (state.needsLoaderVersion) state.loaderVersion else "",
                 iconKey = state.iconKey,
             )).copy(
                 instanceName = finalName,
                 versionFilter = state.versionFilter.name,
                 clientFilter = state.clientFilter.name,
                 version = state.version,
+                loaderVersion = if (state.needsLoaderVersion) state.loaderVersion else "",
                 javaExec = state.javaExecutable.ifBlank { "Default" },
                 jvmArgs = state.jvmArgs,
                 width = state.width.toLongOrNull() ?: 0L,

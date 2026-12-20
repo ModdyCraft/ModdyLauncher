@@ -35,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.moddy.moddylauncher.domain.model.ClientType
 import com.moddy.moddylauncher.presentation.components.InstanceIconPicker
 import com.moddy.moddylauncher.presentation.components.L4DButton
 import com.moddy.moddylauncher.presentation.components.L4DButtonVariant
@@ -45,6 +46,13 @@ import com.moddy.moddylauncher.presentation.components.L4DSegmentedChoice
 import com.moddy.moddylauncher.presentation.components.L4DTextField
 import com.moddy.moddylauncher.presentation.theme.L4DColors
 import org.koin.compose.viewmodel.koinViewModel
+
+private val SupportedModLoaders = listOf(
+    ClientType.vanilla,
+    ClientType.fabric,
+    ClientType.forge,
+    ClientType.neo_forge,
+)
 
 @Composable
 fun InstanceEditorPanel(
@@ -64,6 +72,8 @@ fun InstanceEditorPanel(
         uiState = uiState,
         onNameChange = viewModel::setInstanceName,
         onIconSelect = viewModel::setIconKey,
+        onClientFilterChange = viewModel::setClientFilter,
+        onLoaderVersionChange = viewModel::setLoaderVersion,
         onVersionFilterChange = viewModel::setVersionFilter,
         onVersionChange = viewModel::setVersion,
         onJavaChange = viewModel::setJavaExecutable,
@@ -83,6 +93,8 @@ fun InstanceEditorPanelContent(
     uiState: InstanceEditorUiState,
     onNameChange: (String) -> Unit,
     onIconSelect: (String) -> Unit,
+    onClientFilterChange: (String) -> Unit,
+    onLoaderVersionChange: (String) -> Unit,
     onVersionFilterChange: (String) -> Unit,
     onVersionChange: (String) -> Unit,
     onJavaChange: (String) -> Unit,
@@ -99,7 +111,7 @@ fun InstanceEditorPanelContent(
 
     L4DPanel(
         title = if (uiState.isEditing) "Editar instancia" else "Nueva instancia",
-        subtitle = "Elige un icono, version y empieza a jugar.",
+        subtitle = "Elige icono, modloader (Vanilla, Fabric, Forge o NeoForge) y version.",
         modifier = modifier,
         headerAction = {
             Icon(
@@ -113,13 +125,13 @@ fun InstanceEditorPanelContent(
             )
         },
     ) {
-        if (uiState.loading) {
+        if (uiState.loading || uiState.loadingLoaderVersions) {
             LinearProgressIndicator(
                 color = L4DColors.Accent,
                 trackColor = L4DColors.SurfaceElevated,
                 modifier = Modifier.fillMaxWidth().height(2.dp),
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
         }
 
         Column(
@@ -142,7 +154,15 @@ fun InstanceEditorPanelContent(
                 placeholder = uiState.instanceNamePlaceholder,
             )
 
-            // 3. Version Type (filtered by global compatibility settings)
+            // 3. Modloader Selector (Vanilla / Fabric / Forge / NeoForge)
+            L4DSegmentedChoice(
+                label = "Modloader",
+                options = SupportedModLoaders.map { it.name to it.displayName },
+                selectedKey = uiState.clientFilter.name,
+                onSelect = onClientFilterChange,
+            )
+
+            // 4. Version Type + Version (side-by-side / compact)
             L4DSegmentedChoice(
                 label = "Tipo de version",
                 options = uiState.availableVersionTypes.map { it.name to it.displayName },
@@ -150,14 +170,34 @@ fun InstanceEditorPanelContent(
                 onSelect = onVersionFilterChange,
             )
 
-            // 4. Minecraft Version
-            L4DDropdown(
-                label = "Version de Minecraft",
-                options = uiState.versions,
-                selectedOption = uiState.version,
-                onSelect = onVersionChange,
-                enabled = !uiState.loading && uiState.versions.isNotEmpty(),
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                L4DDropdown(
+                    label = "Version de Minecraft",
+                    options = uiState.versions,
+                    selectedOption = uiState.version,
+                    onSelect = onVersionChange,
+                    enabled = !uiState.loading && uiState.versions.isNotEmpty(),
+                    modifier = Modifier.weight(1f),
+                )
+
+                if (uiState.needsLoaderVersion) {
+                    L4DDropdown(
+                        label = "Version ${uiState.clientFilter.displayName}",
+                        options = uiState.loaderVersions.ifEmpty {
+                            listOf(if (uiState.loadingLoaderVersions) "Cargando..." else "Sin builds")
+                        },
+                        selectedOption = uiState.loaderVersion.ifBlank {
+                            if (uiState.loadingLoaderVersions) "Cargando..." else "Sin builds"
+                        },
+                        onSelect = onLoaderVersionChange,
+                        enabled = !uiState.loadingLoaderVersions && uiState.loaderVersions.isNotEmpty(),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
 
             if (!uiState.error.isNullOrBlank()) {
                 Text(
@@ -167,7 +207,7 @@ fun InstanceEditorPanelContent(
                 )
             }
 
-            // Collapsible Advanced Settings (pre-filled from global defaults)
+            // Collapsible Advanced Settings
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -270,7 +310,12 @@ fun InstanceEditorPanelContent(
             }
         }
 
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(14.dp))
+
+        val canSave = !uiState.loading &&
+            !uiState.loadingLoaderVersions &&
+            uiState.version.isNotBlank() &&
+            (!uiState.needsLoaderVersion || uiState.loaderVersion.isNotBlank())
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -284,7 +329,7 @@ fun InstanceEditorPanelContent(
             L4DButton(
                 text = if (uiState.isEditing) "Guardar cambios" else "Crear instancia",
                 variant = L4DButtonVariant.Primary,
-                enabled = !uiState.loading && uiState.version.isNotBlank(),
+                enabled = canSave,
                 onClick = onSave,
             )
         }

@@ -15,6 +15,7 @@ data class LauncherSettings(
     val enableSnapshots: Boolean = true,
     val enableOldVersions: Boolean = true,
     val autoCheckUpdates: Boolean = true,
+    val curseForgeApiKey: String = "",
 )
 
 data class JavaRequirementInfo(

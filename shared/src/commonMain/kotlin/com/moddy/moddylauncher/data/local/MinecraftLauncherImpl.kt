@@ -66,6 +66,7 @@ class MinecraftLauncherImpl(
                 args = version.arguments.jvm,
                 launcherName = AppConfig.APP_NAME,
                 launcherVersion = AppConfig.APP_VERSION,
+                versionId = version.id,
             )
         } else {
             // Legacy Minecraft (pre-1.13 / old_beta / old_alpha) requires explicit natives path
@@ -243,6 +244,7 @@ class MinecraftLauncherImpl(
         args: List<JsonElement>,
         launcherName: String,
         launcherVersion: String,
+        versionId: String,
     ): List<String> {
         val ignoredArgs = setOf("-cp", "\${classpath}")
 
@@ -257,6 +259,7 @@ class MinecraftLauncherImpl(
                     argument = arg,
                     launcherName = launcherName,
                     launcherVersion = launcherVersion,
+                    versionId = versionId,
                 )
             }
     }

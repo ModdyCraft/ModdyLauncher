@@ -10,6 +10,7 @@ internal fun Instance.toDomain(): InstanceData = InstanceData(
     versionFilter = versionFilter,
     clientFilter = clienteFIlter,
     version = version,
+    loaderVersion = loaderVersion,
     directory = directory,
     javaExec = javaExecutable,
     jvmArgs = JVMARGS,
@@ -32,4 +33,5 @@ internal fun InstanceData.toEntity(): Instance = Instance(
     height = height,
     fullWindow = if (fullWindow) 1L else 0L,
     iconKey = iconKey.ifBlank { InstanceIcon.DEFAULT.key },
+    loaderVersion = loaderVersion,
 )

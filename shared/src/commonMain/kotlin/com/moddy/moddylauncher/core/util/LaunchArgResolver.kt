@@ -118,11 +118,15 @@ object LaunchArgResolver {
         argument: String,
         launcherName: String = AppConfig.APP_NAME,
         launcherVersion: String = AppConfig.APP_VERSION,
+        versionId: String = "",
     ): String {
         val variables = mapOf(
             "\${natives_directory}" to LauncherPaths.nativeDirectory.absolutePath,
+            "\${library_directory}" to LauncherPaths.libraries.absolutePath,
+            "\${classpath_separator}" to java.io.File.pathSeparator,
             "\${launcher_name}" to launcherName,
             "\${launcher_version}" to launcherVersion,
+            "\${version_name}" to versionId,
         )
 
         var result = argument

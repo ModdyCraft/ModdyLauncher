@@ -21,6 +21,7 @@ import kotlinx.coroutines.withContext
 sealed interface MenuPanel {
     data object Overview : MenuPanel
     data object Instances : MenuPanel
+    data object Mods : MenuPanel
     data class Editor(val instanceId: Int? = null) : MenuPanel
     data object Settings : MenuPanel
     data object Profile : MenuPanel

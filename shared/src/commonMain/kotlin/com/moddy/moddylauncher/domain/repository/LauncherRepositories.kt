@@ -95,6 +95,7 @@ interface MinecraftLauncher {
         args: List<JsonElement>,
         launcherName: String,
         launcherVersion: String,
+        versionId: String = "",
     ): List<String>
 
     fun buildClasspath(libraries: List<Pair<String, File>>, versionId: String): String

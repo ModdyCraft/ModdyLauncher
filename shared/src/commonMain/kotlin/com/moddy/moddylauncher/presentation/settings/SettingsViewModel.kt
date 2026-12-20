@@ -151,6 +151,10 @@ class SettingsViewModel(
         updateSettings { it.copy(autoCheckUpdates = enabled) }
     }
 
+    fun setCurseForgeApiKey(key: String) {
+        updateSettings { it.copy(curseForgeApiKey = key.trim()) }
+    }
+
     fun downloadRequiredJava(majorVersion: Int) {
         _uiState.update { state ->
             state.copy(

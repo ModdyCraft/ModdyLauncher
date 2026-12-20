@@ -64,6 +64,7 @@ import com.moddy.moddylauncher.presentation.components.L4DTextField
 import com.moddy.moddylauncher.presentation.components.drawableForInstanceIcon
 import com.moddy.moddylauncher.presentation.console.ConsoleDialog
 import com.moddy.moddylauncher.presentation.instance.InstanceEditorPanel
+import com.moddy.moddylauncher.presentation.mods.ModsPanel
 import com.moddy.moddylauncher.presentation.settings.SettingsPanel
 import com.moddy.moddylauncher.presentation.theme.L4DColors
 import moddylauncher.shared.generated.resources.INSTANCE_DEFAULT
@@ -82,6 +83,7 @@ fun HomeScreen(
         uiState = uiState,
         onPlayPrimary = viewModel::playSelectedOrCreate,
         onOpenInstances = { viewModel.openPanel(MenuPanel.Instances) },
+        onOpenMods = { viewModel.openPanel(MenuPanel.Mods) },
         onOpenCreateInstance = { viewModel.openPanel(MenuPanel.Editor(null)) },
         onOpenEditInstance = { id -> viewModel.openPanel(MenuPanel.Editor(id)) },
         onOpenSettings = { viewModel.openPanel(MenuPanel.Settings) },
@@ -105,6 +107,15 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
         },
+        modsContent = { selectedInstance ->
+            ModsPanel(
+                instance = selectedInstance,
+                onEditInstance = { id -> viewModel.openPanel(MenuPanel.Editor(id)) },
+                onOpenSettings = { viewModel.openPanel(MenuPanel.Settings) },
+                onClose = viewModel::closePanel,
+                modifier = Modifier.fillMaxSize(),
+            )
+        },
         settingsContent = {
             SettingsPanel(
                 onClose = viewModel::closePanel,
@@ -126,6 +137,7 @@ fun HomeScreenContent(
     uiState: HomeUiState,
     onPlayPrimary: () -> Unit,
     onOpenInstances: () -> Unit,
+    onOpenMods: () -> Unit = {},
     onOpenCreateInstance: () -> Unit,
     onOpenEditInstance: (Int) -> Unit,
     onOpenSettings: () -> Unit,
@@ -142,6 +154,7 @@ fun HomeScreenContent(
     onSaveProfile: () -> Unit,
     onExitApp: () -> Unit,
     editorContent: @Composable (editingId: Int?) -> Unit = {},
+    modsContent: @Composable (selected: InstanceData?) -> Unit = {},
     settingsContent: @Composable () -> Unit = {},
 ) {
     val selected = uiState.selectedInstance
@@ -233,6 +246,15 @@ fun HomeScreenContent(
                     Spacer(Modifier.height(2.dp))
 
                     L4DMenuItem(
+                        label = "Mods",
+                        subtitle = "Modrinth y CurseForge",
+                        selected = uiState.activePanel == MenuPanel.Mods,
+                        onClick = onOpenMods,
+                    )
+
+                    Spacer(Modifier.height(2.dp))
+
+                    L4DMenuItem(
                         label = "Nueva instancia",
                         selected = uiState.activePanel.let { panel ->
                             panel is MenuPanel.Editor && panel.instanceId == null
@@ -318,6 +340,8 @@ fun HomeScreenContent(
                                 onCreateNew = onOpenCreateInstance,
                                 onClose = onClosePanel,
                             )
+
+                            MenuPanel.Mods -> modsContent(selected)
 
                             is MenuPanel.Editor -> Box(
                                 contentAlignment = Alignment.TopCenter,
@@ -470,11 +494,18 @@ private fun OverviewLobbyStage(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Spacer(Modifier.height(3.dp))
+                            val loaderTag = if (selectedInstance.loaderVersion.isNotBlank()) {
+                                "$clientDisplay ${selectedInstance.loaderVersion}"
+                            } else {
+                                clientDisplay
+                            }
                             Text(
-                                text = "Minecraft ${selectedInstance.version}  •  $clientDisplay",
+                                text = "Minecraft ${selectedInstance.version}  •  $loaderTag",
                                 color = L4DColors.TextSecondary,
                                 fontSize = 12.sp,
                                 fontFamily = FontFamily.Monospace,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }

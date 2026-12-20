@@ -5,10 +5,13 @@ import com.moddy.moddylauncher.core.util.ByteFormatter
 import com.moddy.moddylauncher.core.util.LaunchArgResolver
 import com.moddy.moddylauncher.data.download.DownloadStateTrackerImpl
 import com.moddy.moddylauncher.data.local.MinecraftLauncherImpl
+import com.moddy.moddylauncher.data.local.ModLoaderRepositoryImpl
 import com.moddy.moddylauncher.data.local.SettingsRepositoryImpl
 import com.moddy.moddylauncher.data.remote.GitHubUpdaterRepositoryImpl
+import com.moddy.moddylauncher.data.remote.ModCatalogRepositoryImpl
 import com.moddy.moddylauncher.domain.model.AppTheme
 import com.moddy.moddylauncher.domain.model.ClientType
+import com.moddy.moddylauncher.domain.model.CurseForgeFile
 import com.moddy.moddylauncher.domain.model.GitHubReleaseAsset
 import com.moddy.moddylauncher.domain.model.InstanceData
 import com.moddy.moddylauncher.domain.model.InstanceIcon
@@ -168,6 +171,52 @@ class SharedLogicDesktopTest {
         assertTrue(legacyArgs.contains("legacy"))
         assertTrue(legacyArgs.contains("--width"))
         assertTrue(legacyArgs.contains("1280"))
+    }
+
+    @Test
+    fun modLoaderHelpersResolveMavenNeoForgeAndForgeMetadata() {
+        assertEquals(
+            "net/fabricmc/fabric-loader/0.16.10/fabric-loader-0.16.10.jar",
+            ModLoaderRepositoryImpl.mavenCoordinateToPath("net.fabricmc:fabric-loader:0.16.10"),
+        )
+        assertEquals(
+            "net/neoforged/neoforge/21.4.80/neoforge-21.4.80-universal.jar",
+            ModLoaderRepositoryImpl.mavenCoordinateToPath("net.neoforged:neoforge:21.4.80:universal"),
+        )
+        assertEquals("21.4.", ModLoaderRepositoryImpl.neoForgePrefixFor("1.21.4"))
+        assertEquals("21.0.", ModLoaderRepositoryImpl.neoForgePrefixFor("1.21"))
+        assertEquals("20.4.", ModLoaderRepositoryImpl.neoForgePrefixFor("1.20.4"))
+        assertEquals(null, ModLoaderRepositoryImpl.neoForgePrefixFor("1.19.4"))
+
+        val xml = """
+            <metadata><versioning><versions>
+                <version>1.20.1-47.3.0</version>
+                <version>1.21.4-54.0.20</version>
+            </versions></versioning></metadata>
+        """.trimIndent()
+        assertEquals(listOf("1.20.1-47.3.0", "1.21.4-54.0.20"), ModLoaderRepositoryImpl.parseForgeMetadataXml(xml))
+    }
+
+    @Test
+    fun modrinthAndCurseForgeHelpersBuildCorrectQueriesAndUrls() {
+        assertEquals(
+            """[["project_type:mod"],["versions:1.21.4"],["categories:fabric"]]""",
+            ModCatalogRepositoryImpl.buildModrinthFacets("1.21.4", ClientType.fabric),
+        )
+        assertEquals(
+            """[["project_type:mod"],["versions:1.21.1"],["categories:neoforge"]]""",
+            ModCatalogRepositoryImpl.buildModrinthFacets("1.21.1", ClientType.neo_forge),
+        )
+        assertEquals(1, ModCatalogRepositoryImpl.curseForgeLoaderId(ClientType.forge))
+        assertEquals(4, ModCatalogRepositoryImpl.curseForgeLoaderId(ClientType.fabric))
+        assertEquals(6, ModCatalogRepositoryImpl.curseForgeLoaderId(ClientType.neo_forge))
+        assertEquals(null, ModCatalogRepositoryImpl.curseForgeLoaderId(ClientType.vanilla))
+
+        val directFile = CurseForgeFile(id = 5123456, fileName = "jei.jar", downloadUrl = "https://cdn.example/jei.jar")
+        assertEquals("https://cdn.example/jei.jar", ModCatalogRepositoryImpl.resolveCurseForgeDownloadUrl(directFile))
+
+        val fallbackFile = CurseForgeFile(id = 5123456, fileName = "jei.jar", downloadUrl = null)
+        assertEquals("https://edge.forgecdn.net/files/5123/456/jei.jar", ModCatalogRepositoryImpl.resolveCurseForgeDownloadUrl(fallbackFile))
     }
 
     @Test

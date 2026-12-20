@@ -1,0 +1,61 @@
+package com.moddy.moddylauncher.data.local.database
+
+import com.moddy.moddylauncher.cache.AppDatabase
+import com.moddy.moddylauncher.domain.model.InstanceData
+import com.moddy.moddylauncher.domain.repository.InstanceRepository
+
+class InstanceRepositoryImpl(
+    database: AppDatabase,
+) : InstanceRepository {
+
+    private val queries = database.instanceQueries
+
+    override fun getAll(): List<InstanceData> {
+        return queries.getInstances().executeAsList().map { it.toDomain() }
+    }
+
+    override fun getById(id: Int): InstanceData? {
+        return queries.getInstanceByID(id.toLong()).executeAsOneOrNull()?.toDomain()
+    }
+
+    override fun insert(instance: InstanceData) {
+        val entity = instance.toEntity()
+        queries.insertInstance(
+            instanceName = entity.instanceName,
+            versionFilter = entity.versionFilter,
+            version = entity.version,
+            directory = entity.directory,
+            JVMARGS = entity.JVMARGS,
+            width = entity.width,
+            height = entity.height,
+            fullWindow = entity.fullWindow,
+            javaExecutable = entity.javaExecutable,
+            clienteFIlter = entity.clienteFIlter,
+            iconKey = entity.iconKey,
+            loaderVersion = entity.loaderVersion,
+        )
+    }
+
+    override fun update(instance: InstanceData) {
+        val entity = instance.toEntity()
+        queries.updateInstance(
+            instanceName = entity.instanceName,
+            versionFilter = entity.versionFilter,
+            version = entity.version,
+            directory = entity.directory,
+            JVMARGS = entity.JVMARGS,
+            width = entity.width,
+            height = entity.height,
+            fullWindow = entity.fullWindow,
+            javaExecutable = entity.javaExecutable,
+            clienteFIlter = entity.clienteFIlter,
+            iconKey = entity.iconKey,
+            loaderVersion = entity.loaderVersion,
+            id = entity.id,
+        )
+    }
+
+    override fun delete(id: Int) {
+        queries.deleteInstance(id.toLong())
+    }
+}

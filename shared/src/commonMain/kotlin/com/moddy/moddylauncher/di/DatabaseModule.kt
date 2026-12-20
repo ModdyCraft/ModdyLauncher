@@ -1,16 +1,22 @@
 package com.moddy.moddylauncher.di
 
-import com.moddy.moddylauncher.database.DatabaseDriverFactory
-import com.moddy.moddylauncher.database.DatabaseFactory
-import com.moddy.moddylauncher.database.instance.InstanceDTO
-import com.moddy.moddylauncher.database.user.UserDTO
-import org.koin.core.module.dsl.factoryOf
+import app.cash.sqldelight.db.SqlDriver
+import com.moddy.moddylauncher.cache.AppDatabase
+import com.moddy.moddylauncher.data.local.database.DatabaseDriverFactory
+import com.moddy.moddylauncher.data.local.database.DatabaseFactory
+import com.moddy.moddylauncher.data.local.database.InstanceRepositoryImpl
+import com.moddy.moddylauncher.data.local.database.UserRepositoryImpl
+import com.moddy.moddylauncher.domain.repository.InstanceRepository
+import com.moddy.moddylauncher.domain.repository.UserRepository
+import org.koin.core.module.dsl.singleOf
+import org.koin.dsl.bind
 import org.koin.dsl.module
 
 val DatabaseModule = module {
-    factory<DatabaseDriverFactory> { DatabaseFactory() }
+    single<DatabaseDriverFactory> { DatabaseFactory() }
+    single<SqlDriver> { get<DatabaseDriverFactory>().createDriver() }
+    single<AppDatabase> { AppDatabase(get()) }
 
-    factoryOf(::UserDTO)
-
-    factoryOf(::InstanceDTO)
+    singleOf(::UserRepositoryImpl) bind UserRepository::class
+    singleOf(::InstanceRepositoryImpl) bind InstanceRepository::class
 }

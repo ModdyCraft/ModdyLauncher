@@ -5,5 +5,5 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class Downloads(
     val client: Client,
-    val server: Server
+    val server: Server? = null,
 )

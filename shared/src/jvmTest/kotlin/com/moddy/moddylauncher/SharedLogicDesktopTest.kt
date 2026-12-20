@@ -1,12 +1,862 @@
 package com.moddy.moddylauncher
 
+import com.moddy.moddylauncher.core.config.AppConfig
+import com.moddy.moddylauncher.core.i18n.TranslationXmlCodec
+import com.moddy.moddylauncher.core.lua.VisualLuaEngine
+import com.moddy.moddylauncher.core.util.ByteFormatter
+import com.moddy.moddylauncher.core.util.ColorHexUtil
+import com.moddy.moddylauncher.core.util.LaunchArgResolver
+import com.moddy.moddylauncher.core.util.MarkdownToHtmlConverter
+import com.moddy.moddylauncher.data.download.DownloadStateTrackerImpl
+import com.moddy.moddylauncher.data.local.AccountRepositoryImpl
+import com.moddy.moddylauncher.data.local.AddonRepositoryImpl
+import com.moddy.moddylauncher.data.local.InstanceStatsRepositoryImpl
+import com.moddy.moddylauncher.data.local.MinecraftLauncherImpl
+import com.moddy.moddylauncher.data.local.ModLoaderRepositoryImpl
+import com.moddy.moddylauncher.data.local.SettingsRepositoryImpl
+import com.moddy.moddylauncher.data.local.TranslationRepositoryImpl
+import com.moddy.moddylauncher.data.remote.GitHubUpdaterRepositoryImpl
+import com.moddy.moddylauncher.data.remote.MicrosoftAuthRepositoryImpl
+import com.moddy.moddylauncher.data.remote.ModCatalogRepositoryImpl
+import com.moddy.moddylauncher.domain.model.AccountType
+import com.moddy.moddylauncher.domain.model.AppTheme
+import com.moddy.moddylauncher.domain.model.ButtonStyleVariant
+import com.moddy.moddylauncher.domain.model.ClientType
+import com.moddy.moddylauncher.domain.model.CurseForgeFile
+import com.moddy.moddylauncher.domain.model.GitHubReleaseAsset
+import com.moddy.moddylauncher.domain.model.InstanceData
+import com.moddy.moddylauncher.domain.model.InstanceIcon
+import com.moddy.moddylauncher.domain.model.InstanceViewMode
+import com.moddy.moddylauncher.domain.model.LauncherSettings
+import com.moddy.moddylauncher.domain.model.LauncherVisualStyle
+import com.moddy.moddylauncher.domain.model.MicrosoftAuthStep
+import com.moddy.moddylauncher.domain.model.MicrosoftDeviceCodeInfo
+import com.moddy.moddylauncher.domain.model.MinecraftAccount
+import com.moddy.moddylauncher.domain.model.ModPlatform
+import com.moddy.moddylauncher.domain.model.ModSearchItem
+import com.moddy.moddylauncher.domain.model.ResourceCompatibilityInfo
+import com.moddy.moddylauncher.domain.model.ResourceSearchPage
+import com.moddy.moddylauncher.domain.model.ResourceType
+import com.moddy.moddylauncher.domain.model.UserData
+import com.moddy.moddylauncher.domain.model.VersionType
+import com.moddy.moddylauncher.domain.repository.InstanceRepository
+import com.moddy.moddylauncher.domain.repository.MicrosoftAuthRepository
+import com.moddy.moddylauncher.domain.repository.UserRepository
+import com.moddy.moddylauncher.domain.usecase.CreateUserUseCase
+import com.moddy.moddylauncher.domain.usecase.DeleteInstanceScreenshotUseCase
+import com.moddy.moddylauncher.domain.usecase.DeleteInstanceUseCase
+import com.moddy.moddylauncher.domain.usecase.DeleteInstanceWorldUseCase
+import com.moddy.moddylauncher.domain.usecase.DuplicateInstanceUseCase
+import com.moddy.moddylauncher.domain.usecase.ExportMrpackUseCase
+import com.moddy.moddylauncher.domain.usecase.GetInstanceDiskSummaryUseCase
+import com.moddy.moddylauncher.domain.usecase.GetInstanceLogsUseCase
+import com.moddy.moddylauncher.domain.usecase.GetInstanceScreenshotsUseCase
+import com.moddy.moddylauncher.domain.usecase.GetInstanceWorldsUseCase
+import com.moddy.moddylauncher.domain.usecase.GetInstancesUseCase
+import com.moddy.moddylauncher.domain.usecase.GetRecentWorldsUseCase
+import com.moddy.moddylauncher.domain.usecase.ImportMrpackUseCase
+import com.moddy.moddylauncher.domain.usecase.PlaytimeFormatter
+import com.moddy.moddylauncher.domain.usecase.ResourceCompatibilityMatcher
+import com.moddy.moddylauncher.domain.usecase.SaveInstanceUseCase
+import kotlinx.serialization.json.Json
+import java.io.File
+import java.nio.file.Files
+import java.util.zip.ZipFile
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class SharedLogicDesktopTest {
 
     @Test
-    fun example() {
-        assertEquals(3, 1 + 2)
+    fun sanitizeUsernameTrimsReplacesSpacesAndEnforcesMaxLength() {
+        assertEquals("Moddy_Player_01", CreateUserUseCase.sanitizeUsername("  Moddy  Player 01  "))
+        assertEquals("SixteenCharsMax1", CreateUserUseCase.sanitizeUsername("SixteenCharsMax123456789"))
+        assertEquals("Clean_Name", CreateUserUseCase.sanitizeUsername("Clean!@# Name$%"))
+    }
+
+    @Test
+    fun createUserPreservesUuidOnRenameAndRejectsBlank() {
+        val repo = InMemoryUserRepository()
+        val createUser = CreateUserUseCase(repo)
+
+        val first = createUser("Alex")
+        val renamed = createUser("Alex_Pro")
+
+        assertEquals("Alex_Pro", renamed.username)
+        assertEquals(first.uuid, renamed.uuid)
+        assertFailsWith<IllegalArgumentException> { createUser("   ") }
+    }
+
+    @Test
+    fun instanceUseCasesSaveListIconAndDelete() {
+        val repo = InMemoryInstanceRepository()
+        val save = SaveInstanceUseCase(repo)
+        val getAll = GetInstancesUseCase(repo)
+        val delete = DeleteInstanceUseCase(repo)
+
+        save(
+            InstanceData(
+                instanceName = "Survival",
+                versionFilter = VersionType.release.name,
+                clientFilter = ClientType.vanilla.name,
+                version = "1.21.4",
+                iconKey = InstanceIcon.SURVIVAL.key,
+            ),
+        )
+        assertEquals(1, getAll().size)
+        assertEquals("survival", getAll().first().iconKey)
+
+        val created = getAll().first()
+        save(created.copy(instanceName = "Hardcore", iconKey = InstanceIcon.HARDCORE.key))
+        assertEquals("Hardcore", getAll().first().instanceName)
+        assertEquals("hardcore", getAll().first().iconKey)
+
+        delete(created.id)
+        assertEquals(0, getAll().size)
+    }
+
+    @Test
+    fun settingsRepositoryPersistsThemeRamAndCompatibilityFlags() {
+        val tempDir = Files.createTempDirectory("moddy-settings-test").toFile()
+        val settingsFile = File(tempDir, "settings.json")
+        val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
+
+        val repo = SettingsRepositoryImpl(json = json, file = settingsFile)
+        repo.updateSettings {
+            it.copy(
+                theme = AppTheme.BLOOD_HARVEST,
+                defaultRamGb = 8,
+                defaultJvmArgs = AppConfig.buildDefaultJvmArgs(8),
+                enableSnapshots = false,
+                enableOldVersions = true,
+            )
+        }
+
+        val reloaded = SettingsRepositoryImpl(json = json, file = settingsFile).getSettings()
+        assertEquals(AppTheme.BLOOD_HARVEST, reloaded.theme)
+        assertEquals(8, reloaded.defaultRamGb)
+        assertFalse(reloaded.enableSnapshots)
+        assertTrue(reloaded.enableOldVersions)
+
+        val allowed = VersionType.availableFor(reloaded.enableSnapshots, reloaded.enableOldVersions)
+        assertEquals(listOf(VersionType.release, VersionType.old_beta, VersionType.old_alpha), allowed)
+
+        tempDir.deleteRecursively()
+    }
+
+    @Test
+    fun githubUpdaterVersionComparisonAndPlatformAssetSelection() {
+        assertTrue(GitHubUpdaterRepositoryImpl.isNewerVersion("v1.0.2", "1.0.2-beta"))
+        assertTrue(GitHubUpdaterRepositoryImpl.isNewerVersion("v1.1.0", "1.0.9"))
+        assertTrue(GitHubUpdaterRepositoryImpl.isNewerVersion("1.0.10", "1.0.2"))
+        assertFalse(GitHubUpdaterRepositoryImpl.isNewerVersion("v1.0.2-beta", "1.0.2"))
+        assertFalse(GitHubUpdaterRepositoryImpl.isNewerVersion("v1.0.2", "1.0.2"))
+
+        val assets = listOf(
+            GitHubReleaseAsset("ModdyLauncher-1.1.0.msi", "https://example/win.msi", 100),
+            GitHubReleaseAsset("ModdyLauncher-1.1.0.deb", "https://example/linux.deb", 100),
+            GitHubReleaseAsset("ModdyLauncher-1.1.0.dmg", "https://example/mac.dmg", 100),
+        )
+        assertEquals("ModdyLauncher-1.1.0.msi", GitHubUpdaterRepositoryImpl.selectPlatformAsset(assets, isWindows = true, isMac = false)?.name)
+        assertEquals("ModdyLauncher-1.1.0.dmg", GitHubUpdaterRepositoryImpl.selectPlatformAsset(assets, isWindows = false, isMac = true)?.name)
+        assertEquals("ModdyLauncher-1.1.0.deb", GitHubUpdaterRepositoryImpl.selectPlatformAsset(assets, isWindows = false, isMac = false)?.name)
+    }
+
+    @Test
+    fun downloadStateTrackerTransitionsCleanly() {
+        val tracker = DownloadStateTrackerImpl()
+        assertFalse(tracker.state.value.isActive)
+
+        tracker.start(instanceId = 5, title = "Survival", stage = "Descargando...")
+        assertTrue(tracker.state.value.isActive)
+        assertEquals(5, tracker.state.value.instanceId)
+
+        tracker.updateProgress("Librerias", "10 / 20", 0.5f)
+        assertEquals(0.5f, tracker.state.value.progress)
+
+        tracker.complete("Listo")
+        assertFalse(tracker.state.value.isActive)
+        assertTrue(tracker.state.value.completed)
+    }
+
+    @Test
+    fun launchArgResolverAndLegacyArgsWorkForOldVersions() {
+        assertEquals(-1, LaunchArgResolver.compareVersions("10.0.1", "10.0.2"))
+        assertEquals(0, LaunchArgResolver.compareVersions("1.21", "1.21.0"))
+        assertEquals(1, LaunchArgResolver.compareVersions("11.0", "10.0.19045"))
+
+        val userRepo = InMemoryUserRepository().apply {
+            saveUser(UserData(username = "Zoey", uuid = "uuid-zoey"))
+        }
+        val launcher = MinecraftLauncherImpl(userRepo)
+        val legacyArgs = launcher.buildLegacyGameArgs(
+            minecraftArguments = "--username \${auth_player_name} --version \${version_name} --userProperties \${user_properties} --userType \${user_type}",
+            assetIndex = "1.8",
+            versionId = "1.8.9",
+            directory = "legacy-test",
+            versionType = "release",
+            width = "1280",
+            height = "720",
+        )
+        assertTrue(legacyArgs.contains("Zoey"))
+        assertTrue(legacyArgs.contains("1.8.9"))
+        assertTrue(legacyArgs.contains("{}"))
+        assertTrue(legacyArgs.contains("legacy"))
+        assertTrue(legacyArgs.contains("--width"))
+        assertTrue(legacyArgs.contains("1280"))
+    }
+
+    @Test
+    fun modLoaderHelpersResolveMavenNeoForgeAndForgeMetadata() {
+        assertEquals(
+            "net/fabricmc/fabric-loader/0.16.10/fabric-loader-0.16.10.jar",
+            ModLoaderRepositoryImpl.mavenCoordinateToPath("net.fabricmc:fabric-loader:0.16.10"),
+        )
+        assertEquals(
+            "net/neoforged/neoforge/21.4.80/neoforge-21.4.80-universal.jar",
+            ModLoaderRepositoryImpl.mavenCoordinateToPath("net.neoforged:neoforge:21.4.80:universal"),
+        )
+        assertEquals("21.4.", ModLoaderRepositoryImpl.neoForgePrefixFor("1.21.4"))
+        assertEquals("21.0.", ModLoaderRepositoryImpl.neoForgePrefixFor("1.21"))
+        assertEquals("20.4.", ModLoaderRepositoryImpl.neoForgePrefixFor("1.20.4"))
+        assertEquals(null, ModLoaderRepositoryImpl.neoForgePrefixFor("1.19.4"))
+
+        val xml = """
+            <metadata><versioning><versions>
+                <version>1.20.1-47.3.0</version>
+                <version>1.21.4-54.0.20</version>
+            </versions></versioning></metadata>
+        """.trimIndent()
+        assertEquals(listOf("1.20.1-47.3.0", "1.21.4-54.0.20"), ModLoaderRepositoryImpl.parseForgeMetadataXml(xml))
+    }
+
+    @Test
+    fun modrinthAndCurseForgeHelpersBuildCorrectQueriesAndUrls() {
+        assertEquals(
+            """[["project_type:mod"],["versions:1.21.4"],["categories:fabric"]]""",
+            ModCatalogRepositoryImpl.buildModrinthFacets(ResourceType.MOD, "1.21.4", ClientType.fabric),
+        )
+        assertEquals(
+            """[["project_type:mod"],["versions:1.21.1"],["categories:neoforge"]]""",
+            ModCatalogRepositoryImpl.buildModrinthFacets(ResourceType.MOD, "1.21.1", ClientType.neo_forge),
+        )
+        assertEquals(
+            """[["project_type:modpack"],["versions:1.21.4"],["categories:fabric"]]""",
+            ModCatalogRepositoryImpl.buildModrinthFacets(ResourceType.MODPACK, "1.21.4", ClientType.fabric),
+        )
+        assertEquals(
+            """[["project_type:shader"],["versions:1.21.4"]]""",
+            ModCatalogRepositoryImpl.buildModrinthFacets(ResourceType.SHADER, "1.21.4", ClientType.fabric),
+        )
+        assertEquals(
+            """[["project_type:resourcepack"],["versions:1.21.4"]]""",
+            ModCatalogRepositoryImpl.buildModrinthFacets(ResourceType.RESOURCE_PACK, "1.21.4", ClientType.vanilla),
+        )
+        assertEquals(1, ModCatalogRepositoryImpl.curseForgeLoaderId(ClientType.forge))
+        assertEquals(4, ModCatalogRepositoryImpl.curseForgeLoaderId(ClientType.fabric))
+        assertEquals(6, ModCatalogRepositoryImpl.curseForgeLoaderId(ClientType.neo_forge))
+        assertEquals(null, ModCatalogRepositoryImpl.curseForgeLoaderId(ClientType.vanilla))
+
+        val directFile = CurseForgeFile(id = 5123456, fileName = "jei.jar", downloadUrl = "https://cdn.example/jei.jar")
+        assertEquals("https://cdn.example/jei.jar", ModCatalogRepositoryImpl.resolveCurseForgeDownloadUrl(directFile))
+
+        val fallbackFile = CurseForgeFile(id = 5123456, fileName = "jei.jar", downloadUrl = null)
+        assertEquals("https://edge.forgecdn.net/files/5123/456/jei.jar", ModCatalogRepositoryImpl.resolveCurseForgeDownloadUrl(fallbackFile))
+    }
+
+    @Test
+    fun resourceSearchPageComputesPaginationBounds() {
+        val firstPage = ResourceSearchPage(items = emptyList(), page = 0, pageSize = 12, totalHits = 30)
+        assertEquals(3, firstPage.totalPages)
+        assertFalse(firstPage.hasPrevious)
+        assertTrue(firstPage.hasNext)
+
+        val lastPage = ResourceSearchPage(items = emptyList(), page = 2, pageSize = 12, totalHits = 30)
+        assertTrue(lastPage.hasPrevious)
+        assertFalse(lastPage.hasNext)
+
+        val emptyPage = ResourceSearchPage(items = emptyList(), page = 0, pageSize = 12, totalHits = 0)
+        assertEquals(1, emptyPage.totalPages)
+        assertFalse(emptyPage.hasPrevious)
+        assertFalse(emptyPage.hasNext)
+    }
+
+    @Test
+    fun getRecentWorldsReturnsTopTwoMostRecentlyModifiedWorlds() {
+        val tempProfiles = Files.createTempDirectory("moddy-worlds-test").toFile()
+        try {
+            val inst1 = InstanceData(id = 1, instanceName = "Survival", versionFilter = "release", clientFilter = "vanilla", version = "1.21.4")
+            val inst2 = InstanceData(id = 2, instanceName = "Fabric Modded", versionFilter = "release", clientFilter = "fabric", version = "1.21.1")
+
+            fun createWorld(instanceId: Int, folder: String, modifiedAt: Long, withIcon: Boolean = false) {
+                val dir = File(tempProfiles, "$instanceId/saves/$folder").apply { mkdirs() }
+                File(dir, "level.dat").apply {
+                    writeBytes(byteArrayOf(1, 2, 3))
+                    setLastModified(modifiedAt)
+                }
+                if (withIcon) {
+                    File(dir, "icon.png").writeBytes(byteArrayOf(9, 9, 9))
+                }
+            }
+
+            createWorld(1, "Old_World", 1_700_000_000_000L)
+            createWorld(2, "New_Survival", 1_700_000_200_000L, withIcon = true)
+            createWorld(1, "Latest_Base", 1_700_000_500_000L)
+            // Folder without level.dat must be ignored
+            File(tempProfiles, "1/saves/Invalid_Folder").mkdirs()
+
+            val recent = GetRecentWorldsUseCase()(listOf(inst1, inst2), limit = 2, profilesDir = tempProfiles)
+            assertEquals(2, recent.size)
+            assertEquals("Latest Base", recent[0].worldDisplayName)
+            assertEquals(1, recent[0].instanceId)
+            assertEquals(null, recent[0].worldIconPath)
+
+            assertEquals("New Survival", recent[1].worldDisplayName)
+            assertEquals(2, recent[1].instanceId)
+            assertTrue(recent[1].worldIconPath?.endsWith("icon.png") == true)
+        } finally {
+            tempProfiles.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun markdownToHtmlConverterFormatsAndSanitizesSafely() {
+        val md = """
+            # Sodium
+            Mejora **FPS** con *renderizado moderno* y [wiki](https://modrinth.com/mod/sodium).
+            - Rapido
+            - Compatible con `Fabric`
+            <script>alert('xss')</script>
+        """.trimIndent()
+
+        val html = MarkdownToHtmlConverter.toHtml(md)
+        assertTrue(html.contains("<h1>Sodium</h1>"))
+        assertTrue(html.contains("<b>FPS</b>"))
+        assertTrue(html.contains("<i>renderizado moderno</i>"))
+        assertTrue(html.contains("""<a href="https://modrinth.com/mod/sodium">wiki</a>"""))
+        assertTrue(html.contains("<ul>"))
+        assertTrue(html.contains("<code>Fabric</code>"))
+        assertFalse(html.contains("<script>"))
+
+        val wrapped = MarkdownToHtmlConverter.wrapThemedDocument(
+            bodyHtml = html,
+            backgroundHex = "#0C100D",
+            surfaceHex = "#171D19",
+            borderHex = "#2A322C",
+            textHex = "#F0F3EC",
+            mutedHex = "#838C80",
+            accentHex = "#FF9636",
+        )
+        assertTrue(wrapped.contains("background-color: #0C100D"))
+        assertTrue(wrapped.contains("<h1>Sodium</h1>"))
+    }
+
+    @Test
+    fun byteFormatterFormatsHumanReadableSizes() {
+        assertEquals("512 B", ByteFormatter.format(512))
+        assertEquals("1.00 KB", ByteFormatter.format(1024))
+        assertEquals("2.00 MB", ByteFormatter.format(2L * 1024 * 1024))
+        assertEquals("Unknown", ByteFormatter.format(-1))
+    }
+
+    @Test
+    fun globalSearchFacetsSupportDatapacksAndUnfilteredQueries() {
+        assertEquals(
+            """[["project_type:mod"]]""",
+            ModCatalogRepositoryImpl.buildModrinthFacets(ResourceType.MOD),
+        )
+        assertEquals(
+            """[["project_type:datapack"]]""",
+            ModCatalogRepositoryImpl.buildModrinthFacets(ResourceType.DATAPACK),
+        )
+        assertEquals(
+            """[["project_type:datapack"],["versions:1.21.4"]]""",
+            ModCatalogRepositoryImpl.buildModrinthFacets(ResourceType.DATAPACK, "1.21.4", ClientType.fabric),
+        )
+    }
+
+    @Test
+    fun resourceCompatibilityMatcherFiltersByLoaderAndVersion() {
+        val vanilla1214 = InstanceData(id = 1, instanceName = "Vanilla", versionFilter = "release", clientFilter = "vanilla", version = "1.21.4")
+        val fabric1214 = InstanceData(id = 2, instanceName = "Fabric 21.4", versionFilter = "release", clientFilter = "fabric", version = "1.21.4")
+        val forge1214 = InstanceData(id = 3, instanceName = "Forge 21.4", versionFilter = "release", clientFilter = "forge", version = "1.21.4")
+        val fabric1201 = InstanceData(id = 4, instanceName = "Fabric 20.1", versionFilter = "release", clientFilter = "fabric", version = "1.20.1")
+        val all = listOf(vanilla1214, fabric1214, forge1214, fabric1201)
+
+        val modItem = ModSearchItem(
+            id = "sodium",
+            slug = "sodium",
+            title = "Sodium",
+            description = "",
+            author = "jellysquid3",
+            downloads = 1000,
+            platform = ModPlatform.MODRINTH,
+            resourceType = ResourceType.MOD,
+        )
+        val modCompat = ResourceCompatibilityInfo(
+            resource = modItem,
+            supportedGameVersions = setOf("1.21.4"),
+            supportedLoaders = setOf(ClientType.fabric, ClientType.neo_forge),
+        )
+        val matchedMod = ResourceCompatibilityMatcher.filterCompatibleInstances(all, modCompat)
+        assertEquals(listOf(2), matchedMod.map { it.id })
+
+        val shaderItem = modItem.copy(id = "bsl", title = "BSL Shaders", resourceType = ResourceType.SHADER)
+        val shaderCompat = ResourceCompatibilityInfo(
+            resource = shaderItem,
+            supportedGameVersions = setOf("1.21.4"),
+            supportedLoaders = emptySet(),
+        )
+        val matchedShader = ResourceCompatibilityMatcher.filterCompatibleInstances(all, shaderCompat)
+        assertEquals(listOf(1, 2, 3), matchedShader.map { it.id })
+    }
+
+    @Test
+    fun ramJvmArgHelpersParseAndUpdateWithoutLosingCustomFlags() {
+        val initial = "-Xms2G -Xmx4G -XX:+AlwaysPreTouch -XX:+UseStringDeduplication"
+        assertEquals(4, ResourceCompatibilityMatcher.parseRamGb(initial))
+
+        val updated = ResourceCompatibilityMatcher.applyRamGb(initial, 8)
+        assertEquals(8, ResourceCompatibilityMatcher.parseRamGb(updated))
+        assertTrue(updated.contains("-Xms4G"))
+        assertTrue(updated.contains("-Xmx8G"))
+        assertTrue(updated.contains("-XX:+AlwaysPreTouch"))
+    }
+
+    @Test
+    fun settingsRepositoryPersistsInstanceViewModePreference() {
+        val tempDir = Files.createTempDirectory("moddy-viewmode-test").toFile()
+        try {
+            val file = File(tempDir, "settings.json")
+            val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
+            val repo = SettingsRepositoryImpl(json = json, file = file)
+            assertEquals(InstanceViewMode.LIST, repo.getSettings().instanceViewMode)
+
+            repo.updateSettings { it.copy(instanceViewMode = InstanceViewMode.GRID) }
+            val reloaded = SettingsRepositoryImpl(json = json, file = file).getSettings()
+            assertEquals(InstanceViewMode.GRID, reloaded.instanceViewMode)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun instanceWorldsAndDiskSummaryInspectAndDeleteSafely() {
+        val tempProfiles = Files.createTempDirectory("moddy-detail-test").toFile()
+        try {
+            val inst = InstanceData(id = 7, instanceName = "Modded", versionFilter = "release", clientFilter = "fabric", version = "1.21.4")
+            val worldDir = File(tempProfiles, "7/saves/My_Castle").apply { mkdirs() }
+            File(worldDir, "level.dat").writeBytes(ByteArray(256))
+            File(tempProfiles, "7/mods").apply { mkdirs() }
+            File(tempProfiles, "7/mods/sodium.jar").writeBytes(ByteArray(512))
+
+            val worlds = GetInstanceWorldsUseCase()(inst, profilesDir = tempProfiles)
+            assertEquals(1, worlds.size)
+            assertEquals("My Castle", worlds.first().displayName)
+            assertEquals(256L, worlds.first().sizeBytes)
+
+            val summary = GetInstanceDiskSummaryUseCase()(listOf(inst), profilesDir = tempProfiles)[7]
+            assertTrue(summary != null)
+            assertEquals(1, summary.modCount)
+            assertTrue(summary.totalSizeBytes >= 768L)
+
+            assertFalse(DeleteInstanceWorldUseCase()(inst, "../mods", profilesDir = tempProfiles))
+            assertTrue(DeleteInstanceWorldUseCase()(inst, "My_Castle", profilesDir = tempProfiles))
+            assertEquals(0, GetInstanceWorldsUseCase()(inst, profilesDir = tempProfiles).size)
+        } finally {
+            tempProfiles.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun microsoftAuthHelpersMultiAccountStoreAndMsaLaunchArgs() {
+        assertEquals(
+            "069a79f4-44e9-4726-a5be-fca90e38aaf5",
+            MicrosoftAuthRepositoryImpl.formatUuid("069a79f444e94726a5befca90e38aaf5"),
+        )
+        assertTrue(MicrosoftAuthRepositoryImpl.describeXstsError(2148916233L, null).contains("Xbox Live"))
+        assertTrue(MicrosoftAuthRepositoryImpl.describeXstsError(2148916238L, null).contains("menor"))
+
+        val tempDir = Files.createTempDirectory("moddy-accounts-test").toFile()
+        try {
+            val userRepo = InMemoryUserRepository()
+            val accountsFile = File(tempDir, "accounts.json")
+            val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
+            val repo = AccountRepositoryImpl(userRepo, FakeMicrosoftAuthRepository(), json, accountsFile)
+
+            val offline = repo.addOfflineAccount("Offline_Hero")
+            assertEquals("Offline_Hero", repo.getActiveAccount()?.username)
+            assertEquals("Offline_Hero", userRepo.getUser()?.username)
+
+            val official = MinecraftAccount(
+                id = "069a79f4-44e9-4726-a5be-fca90e38aaf5",
+                username = "Notch",
+                type = AccountType.MICROSOFT,
+                mcAccessToken = "eyJ.valid.token",
+                msRefreshToken = "refresh-tok",
+                xuid = "xuid123",
+                expiresAtEpochSeconds = (System.currentTimeMillis() / 1000L) + 7200L,
+            )
+            assertFalse(official.isTokenExpired())
+            repo.saveAccount(official, makeActive = true)
+            assertEquals(2, repo.observeAccounts().value.size)
+            assertEquals("Notch", repo.getActiveAccount()?.username)
+            assertEquals("Notch", userRepo.getUser()?.username)
+
+            val resolvedToken = LaunchArgResolver.resolveGameArgument(
+                argument = "--accessToken \${auth_access_token} --userType \${user_type} --xuid \${auth_xuid}",
+                versionId = "1.21.4",
+                assetIndex = "1.21",
+                versionType = "release",
+                directory = tempDir.absolutePath,
+                width = "1280",
+                height = "720",
+                userData = official.toUserData(),
+                accessToken = official.mcAccessToken,
+                userType = "msa",
+                xuid = official.xuid,
+            )
+            assertTrue(resolvedToken.contains("eyJ.valid.token"))
+            assertTrue(resolvedToken.contains("--userType msa"))
+            assertTrue(resolvedToken.contains("--xuid xuid123"))
+
+            repo.setActiveAccount(offline.id)
+            assertEquals("Offline_Hero", repo.getActiveAccount()?.username)
+
+            val reloaded = AccountRepositoryImpl(userRepo, FakeMicrosoftAuthRepository(), json, accountsFile)
+            assertEquals(2, reloaded.observeAccounts().value.size)
+            assertEquals("Offline_Hero", reloaded.getActiveAccount()?.username)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun quiltFacetsCategoryFilterDuplicateExportMrpackLogsAndScreenshots() {
+        assertEquals(
+            """[["project_type:mod"],["versions:1.21.4"],["categories:quilt"],["categories:optimization"]]""",
+            ModCatalogRepositoryImpl.buildModrinthFacets(ResourceType.MOD, "1.21.4", ClientType.quilt, "optimization"),
+        )
+        assertEquals(5, ModCatalogRepositoryImpl.curseForgeLoaderId(ClientType.quilt))
+        assertEquals(
+            ClientType.quilt to "0.26.0",
+            ImportMrpackUseCase.resolveLoaderFromDependencies(mapOf("minecraft" to "1.21.1", "quilt-loader" to "0.26.0")),
+        )
+
+        val tempDir = Files.createTempDirectory("moddy-power-test").toFile()
+        try {
+            val profilesDir = File(tempDir, "profiles").apply { mkdirs() }
+            val instanceRepo = InMemoryInstanceRepository()
+            val saveUseCase = SaveInstanceUseCase(instanceRepo)
+            val original = saveUseCase(
+                InstanceData(
+                    instanceName = "Alpha Pack",
+                    versionFilter = "release",
+                    clientFilter = ClientType.fabric.name,
+                    version = "1.21.4",
+                    loaderVersion = "0.16.10",
+                ),
+            )
+
+            val origRoot = File(profilesDir, original.id.toString()).apply { mkdirs() }
+            File(origRoot, "mods").apply { mkdirs() }
+            File(origRoot, "mods/sodium.jar").writeText("jar-bytes")
+            File(origRoot, "options.txt").writeText("fov:90")
+            File(origRoot, "logs").apply { mkdirs() }
+            File(origRoot, "logs/latest.log").writeText("[INFO] Hello\n[ERROR] Crash line")
+            File(origRoot, "screenshots").apply { mkdirs() }
+            File(origRoot, "screenshots/shot1.png").writeBytes(byteArrayOf(1, 2, 3, 4))
+
+            // Duplicate
+            val copy = DuplicateInstanceUseCase(saveUseCase)(original, profilesDir = profilesDir)
+            assertEquals("Alpha Pack (Copia)", copy.instanceName)
+            assertTrue(File(profilesDir, "${copy.id}/mods/sodium.jar").exists())
+            assertTrue(File(profilesDir, "${copy.id}/options.txt").exists())
+
+            // Export .mrpack
+            val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
+            val mrpack = ExportMrpackUseCase(json)(original, File(tempDir, "exported.mrpack"), profilesDir = profilesDir)
+            assertTrue(mrpack.exists())
+            ZipFile(mrpack).use { zip ->
+                assertTrue(zip.getEntry("modrinth.index.json") != null)
+                assertTrue(zip.getEntry("overrides/mods/sodium.jar") != null)
+                assertTrue(zip.getEntry("overrides/options.txt") != null)
+            }
+
+            // Logs & Screenshots
+            val logsUseCase = GetInstanceLogsUseCase()
+            val logs = logsUseCase(original, profilesDir = profilesDir)
+            assertEquals(1, logs.size)
+            assertTrue(logsUseCase.readTail(logs.first().path).contains("[ERROR] Crash line"))
+
+            val shots = GetInstanceScreenshotsUseCase()(original, profilesDir = profilesDir)
+            assertEquals(1, shots.size)
+            assertTrue(DeleteInstanceScreenshotUseCase()(original, "shot1.png", profilesDir = profilesDir))
+            assertEquals(0, GetInstanceScreenshotsUseCase()(original, profilesDir = profilesDir).size)
+
+            // Playtime stats
+            val statsFile = File(tempDir, "stats.json")
+            val statsRepo = InstanceStatsRepositoryImpl(json, statsFile)
+            statsRepo.recordPlaySession(original.id, 3725L)
+            assertEquals("1h 2m", PlaytimeFormatter.format(statsRepo.getStats(original.id).playTimeSeconds))
+            assertEquals("Sin jugar", PlaytimeFormatter.format(0L))
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun deleteInstanceAlsoDeletesProfileDirectoryAndStatsSafely() {
+        val tempDir = Files.createTempDirectory("moddy-delete-folder-test").toFile()
+        try {
+            val profilesRoot = File(tempDir, "profiles").apply { mkdirs() }
+            val outsideFile = File(tempDir, "do-not-delete.txt").apply { writeText("keep") }
+            val json = Json { ignoreUnknownKeys = true }
+            val statsRepo = InstanceStatsRepositoryImpl(json, File(tempDir, "stats.json"))
+            val instanceRepo = InMemoryInstanceRepository()
+            val saveUseCase = SaveInstanceUseCase(instanceRepo)
+
+            val created = saveUseCase(
+                InstanceData(
+                    instanceName = "TempWorld",
+                    versionFilter = "release",
+                    clientFilter = ClientType.fabric.name,
+                    version = "1.21.4",
+                ),
+            )
+            val profileDir = File(profilesRoot, created.id.toString()).apply { mkdirs() }
+            File(profileDir, "mods").apply { mkdirs() }
+            File(profileDir, "mods/example.jar").writeText("data")
+            statsRepo.recordPlaySession(created.id, 600L)
+
+            val deleteUseCase = DeleteInstanceUseCase(instanceRepo, statsRepo, profilesRoot)
+            deleteUseCase(created.id)
+
+            assertEquals(0, instanceRepo.getAll().size)
+            assertFalse(profileDir.exists(), "Profile directory must be deleted on disk")
+            assertEquals(0L, statsRepo.getStats(created.id).playTimeSeconds)
+            assertTrue(outsideFile.exists(), "Files outside profilesRoot must never be touched")
+
+            // Path traversal guard: an instance pointing outside profilesRoot must NOT delete external dirs
+            val rogue = saveUseCase(
+                InstanceData(
+                    instanceName = "Rogue",
+                    versionFilter = "release",
+                    clientFilter = ClientType.vanilla.name,
+                    version = "1.21.4",
+                    directory = tempDir.absolutePath,
+                ),
+            )
+            deleteUseCase(rogue.id)
+            assertTrue(outsideFile.exists(), "External directory must be protected from deletion")
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun addonsExportBuiltInThemesRunVisualOnlyLuaSandboxAndSupportRoundness() {
+        val tempDir = Files.createTempDirectory("moddy-addons-test").toFile()
+        try {
+            val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; isLenient = true }
+            val addonsDir = File(tempDir, "addons")
+            val repo = AddonRepositoryImpl(json, addonsDir)
+
+            val addons = repo.observeAddons().value
+            // 5 built-in themes exported as addons + 1 bundled Lua sample addon
+            assertTrue(addons.size >= 6)
+            assertTrue(File(addonsDir, "l4d_classic/addon.json").exists())
+            assertTrue(File(addonsDir, "modrinth_nocturne/addon.json").exists())
+            assertTrue(File(addonsDir, "blood_harvest/addon.json").exists())
+            assertTrue(File(addonsDir, "dark_carnival/addon.json").exists())
+            assertTrue(File(addonsDir, "dead_center/addon.json").exists())
+            assertTrue(File(addonsDir, "neon_pill_lua/visual.lua").exists())
+
+            // Resolve base theme + bundled Lua visual addon
+            val withLua = repo.resolveAppearance(
+                LauncherSettings(
+                    activeThemeAddonId = "l4d_classic",
+                    enabledVisualAddonIds = listOf(AddonRepositoryImpl.SAMPLE_LUA_ADDON_ID),
+                ),
+            )
+            assertTrue(withLua.luaErrors.isEmpty())
+            assertEquals(ButtonStyleVariant.GRADIENT, withLua.style.buttonStyle)
+            assertEquals(18f, withLua.style.buttonCornerRadiusDp)
+            assertEquals(12f, withLua.style.panelCornerRadiusDp)
+            assertFalse(withLua.style.showScanlines)
+            assertEquals("LUA VISUAL MODE", withLua.style.bannerText)
+            assertEquals("#A855F7", ColorHexUtil.toHex(withLua.palette.accent))
+
+            // Export current style as custom addon and import standalone .lua file
+            val exported = repo.exportStyleAsAddon(
+                name = "Ocean Pill",
+                description = "Custom rounded style",
+                palette = withLua.palette,
+                style = LauncherVisualStyle(buttonStyle = ButtonStyleVariant.SOFT, buttonCornerRadiusDp = 22f),
+            )
+            assertFalse(exported.manifest.builtIn)
+            assertTrue(File(exported.folderPath, "addon.json").exists())
+
+            val luaFile = File(tempDir, "sharp_gold.lua").apply {
+                writeText(
+                    """
+                    ui.setColor("accent", "#FFD700")
+                    ui.setButtonStyle("OUTLINE")
+                    ui.setButtonRadius(0)
+                    print("gold ready")
+                    """.trimIndent(),
+                )
+            }
+            val importedLua = repo.importAddon(luaFile)
+            assertTrue(importedLua.hasLua)
+
+            val resolvedImported = repo.resolveAppearance(
+                LauncherSettings(
+                    activeThemeAddonId = "l4d_classic",
+                    enabledVisualAddonIds = listOf(importedLua.id),
+                ),
+            )
+            assertEquals("#FFD700", ColorHexUtil.toHex(resolvedImported.palette.accent))
+            assertEquals(ButtonStyleVariant.OUTLINE, resolvedImported.style.buttonStyle)
+            assertEquals(0f, resolvedImported.style.buttonCornerRadiusDp)
+            assertEquals(listOf("gold ready"), resolvedImported.luaLogs[importedLua.id])
+
+            // Built-in addons cannot be deleted; custom addons can be deleted
+            assertFalse(repo.deleteAddon("l4d_classic"))
+            assertTrue(repo.deleteAddon(exported.id))
+
+            // Lua Sandbox security checks: no os/io/package/debug and infinite loops blocked
+            val sandboxTest = VisualLuaEngine.evaluate(
+                """
+                if os == nil and io == nil and package == nil and debug == nil then
+                    ui.setBannerText("SANDBOX_OK")
+                end
+                """.trimIndent(),
+            )
+            assertEquals("SANDBOX_OK", sandboxTest.bannerText)
+            assertEquals(null, sandboxTest.error)
+
+            val infiniteLoop = VisualLuaEngine.evaluate("while true do end")
+            assertTrue(infiniteLoop.error?.contains("limit", ignoreCase = true) == true)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun xmlTranslationsDefaultToEnglishRespectUntranslatableAndLoadCustomXml() {
+        val tempDir = Files.createTempDirectory("moddy-i18n-test").toFile()
+        try {
+            val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+            val settingsRepo = SettingsRepositoryImpl(json, File(tempDir, "settings.json"))
+            val langDir = File(tempDir, "languages")
+
+            // Default language in LauncherSettings must be English ("en")
+            assertEquals("en", settingsRepo.getSettings().language)
+
+            val repo = TranslationRepositoryImpl(settingsRepo, langDir)
+            assertTrue(File(langDir, "strings_en.xml").exists())
+            assertTrue(File(langDir, "strings_es.xml").exists())
+
+            val en = repo.getCurrentCatalog()
+            assertEquals("en", en.languageCode)
+            assertEquals("Play", en.get("menu.play"))
+            assertEquals("MODDY", en.get("app.brand"))
+            assertTrue("app.brand" in en.untranslatableKeys)
+
+            // Switch to Spanish
+            repo.setLanguage("es")
+            val es = repo.getCurrentCatalog()
+            assertEquals("es", es.languageCode)
+            assertEquals("Jugar", es.get("menu.play"))
+            assertEquals("MODDY", es.get("app.brand"))
+
+            // Custom XML attempting to override an untranslatable key must NOT override it
+            File(langDir, "strings_fr.xml").writeText(
+                """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <resources lang="fr" name="Français">
+                    <string name="app.brand">SHOULD_NOT_CHANGE</string>
+                    <string name="menu.play">Jouer</string>
+                </resources>
+                """.trimIndent(),
+            )
+            repo.reloadLanguages()
+            repo.setLanguage("fr")
+            val fr = repo.getCurrentCatalog()
+            assertEquals("Jouer", fr.get("menu.play"))
+            assertEquals("MODDY", fr.get("app.brand"), "Untranslatable keys must remain locked")
+
+            // Exported translation template omits translatable="false" entries
+            val templateFile = repo.exportTranslationTemplate(File(langDir, "strings_template.xml"))
+            val parsedTemplate = TranslationXmlCodec.parse(templateFile.readText(), "custom")
+            assertTrue(parsedTemplate.entries.any { it.key == "menu.play" })
+            assertFalse(parsedTemplate.entries.any { it.key == "app.brand" })
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun updaterSelectPlatformAssetAvoidsOppositeOsArchives() {
+        val mixedAssets = listOf(
+            GitHubReleaseAsset("ModdyLauncher-1.0.9-linux-x64.zip", "https://example.com/linux.zip", 10L),
+            GitHubReleaseAsset("ModdyLauncher-1.0.9-windows-x64.zip", "https://example.com/win.zip", 10L),
+            GitHubReleaseAsset("ModdyLauncher-1.0.9-linux-x64.deb", "https://example.com/linux.deb", 10L),
+        )
+        assertEquals(
+            "ModdyLauncher-1.0.9-windows-x64.zip",
+            GitHubUpdaterRepositoryImpl.selectPlatformAsset(mixedAssets, isWindows = true, isMac = false)?.name,
+        )
+        assertEquals(
+            "ModdyLauncher-1.0.9-linux-x64.deb",
+            GitHubUpdaterRepositoryImpl.selectPlatformAsset(mixedAssets, isWindows = false, isMac = false)?.name,
+        )
+        assertEquals(
+            null,
+            GitHubUpdaterRepositoryImpl.selectPlatformAsset(mixedAssets, isWindows = false, isMac = true),
+        )
+    }
+
+    private class FakeMicrosoftAuthRepository : MicrosoftAuthRepository {
+        override suspend fun requestDeviceCode(): MicrosoftDeviceCodeInfo =
+            MicrosoftDeviceCodeInfo("ABCD-1234", "dev", "https://microsoft.com/link", 900, 5, "")
+
+        override suspend fun completeDeviceCodeLogin(
+            codeInfo: MicrosoftDeviceCodeInfo,
+            onStep: (MicrosoftAuthStep) -> Unit,
+        ): MinecraftAccount = error("Not used in unit test")
+
+        override suspend fun refreshAccount(account: MinecraftAccount): MinecraftAccount = account
+    }
+
+    private class InMemoryUserRepository : UserRepository {
+        private var stored: UserData? = null
+        override fun getUser(): UserData? = stored
+        override fun saveUser(user: UserData) { stored = user }
+        override fun deleteUser() { stored = null }
+    }
+
+    private class InMemoryInstanceRepository : InstanceRepository {
+        private val items = mutableListOf<InstanceData>()
+        private var nextId = 1
+
+        override fun getAll(): List<InstanceData> = items.toList()
+        override fun getById(id: Int): InstanceData? = items.find { it.id == id }
+        override fun insert(instance: InstanceData) {
+            items += instance.copy(id = nextId++)
+        }
+
+        override fun update(instance: InstanceData) {
+            val idx = items.indexOfFirst { it.id == instance.id }
+            if (idx >= 0) items[idx] = instance
+        }
+
+        override fun delete(id: Int) {
+            items.removeAll { it.id == id }
+        }
     }
 }

@@ -1,0 +1,98 @@
+name: Build & Publish Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to attach binaries to (e.g. v1.0.9-beta)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install Debian packaging tools
+        run: sudo apt-get update && sudo apt-get install -y fakeroot binutils
+
+      - name: Run unit tests
+        run: bash ./gradlew :shared:jvmTest --no-daemon
+
+      - name: Build Linux .deb and portable .tar.gz
+        run: |
+          bash ./gradlew :desktopApp:packageDeb :desktopApp:createDistributable --no-daemon
+          mkdir -p release-assets
+          cp desktopApp/build/compose/binaries/main/deb/*.deb release-assets/
+          tar -czf "release-assets/ModdyLauncher-linux-x64.tar.gz" \
+            -C desktopApp/build/compose/binaries/main/app ModdyLauncher
+
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-release-assets
+          path: release-assets/*
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Build Windows .msi and portable .zip
+        shell: pwsh
+        run: |
+          ./gradlew.bat :desktopApp:packageMsi :desktopApp:createDistributable --no-daemon
+          New-Item -ItemType Directory -Force -Path release-assets | Out-Null
+          Copy-Item desktopApp/build/compose/binaries/main/msi/*.msi release-assets/
+          Compress-Archive -Path desktopApp/build/compose/binaries/main/app/ModdyLauncher/* `
+            -DestinationPath release-assets/ModdyLauncher-windows-x64.zip -Force
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-release-assets
+          path: release-assets/*
+
+  publish-release:
+    needs: [build-linux, build-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: all-assets
+          merge-multiple: true
+
+      - name: Upload assets to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ inputs.tag || github.ref_name }}
+        run: |
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" all-assets/* --clobber
+          else
+            gh release create "$TAG_NAME" all-assets/* \
+              --title "ModdyLauncher $TAG_NAME" \
+              --generate-notes
+          fi

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,6 +44,7 @@ import com.moddy.moddylauncher.presentation.components.L4DButton
 import com.moddy.moddylauncher.presentation.components.L4DButtonVariant
 import com.moddy.moddylauncher.presentation.components.L4DHtmlWebView
 import com.moddy.moddylauncher.presentation.components.L4DIcons
+import com.moddy.moddylauncher.presentation.components.RemoteResourceLogo
 import com.moddy.moddylauncher.presentation.components.openUrlInSystemBrowser
 import com.moddy.moddylauncher.presentation.theme.L4DColors
 import com.moddy.moddylauncher.presentation.theme.ModdyL4DTheme
@@ -54,6 +56,7 @@ fun ModDetailDialog(
     mod: ModSearchItem,
     isInstalling: Boolean,
     isInstalled: Boolean,
+    canInstall: Boolean,
     onInstall: () -> Unit,
     onCloseRequest: () -> Unit,
     viewModel: ModDetailViewModel = koinViewModel(),
@@ -68,9 +71,9 @@ fun ModDetailDialog(
 
     DialogWindow(
         onCloseRequest = onCloseRequest,
-        title = "${mod.title} — ${mod.platform.displayName}",
+        title = "${mod.title} — ${mod.resourceType.displayName}",
         state = rememberDialogState(
-            size = DpSize(width = 920.dp, height = 640.dp),
+            size = DpSize(width = 880.dp, height = 640.dp),
         ),
     ) {
         ModdyL4DTheme(appTheme = settings.theme) {
@@ -79,9 +82,8 @@ fun ModDetailDialog(
                 uiState = uiState,
                 isInstalling = isInstalling,
                 isInstalled = isInstalled,
+                canInstall = canInstall,
                 onInstall = onInstall,
-                onToggleWebMode = viewModel::setDirectWebMode,
-                onReload = viewModel::reload,
                 onOpenExternal = { openUrlInSystemBrowser(uiState.effectiveUrl) },
                 onClose = onCloseRequest,
             )
@@ -95,9 +97,8 @@ fun ModDetailWindowContent(
     uiState: ModDetailUiState,
     isInstalling: Boolean,
     isInstalled: Boolean,
+    canInstall: Boolean,
     onInstall: () -> Unit,
-    onToggleWebMode: (Boolean) -> Unit,
-    onReload: () -> Unit,
     onOpenExternal: () -> Unit,
     onClose: () -> Unit,
 ) {
@@ -105,13 +106,14 @@ fun ModDetailWindowContent(
     val title = detail?.title ?: mod.title
     val author = detail?.author?.ifBlank { mod.author } ?: mod.author
     val downloads = detail?.downloads ?: mod.downloads
+    val logoUrl = detail?.iconUrl ?: mod.iconUrl
 
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = L4DColors.Background,
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // 1. Top Header with Mod Info + Install Button
+            // 1. Clean Top Header with Resource Logo + Metadata + Install
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -120,44 +122,55 @@ fun ModDetailWindowContent(
                     .background(L4DColors.PanelBg)
                     .padding(horizontal = 20.dp, vertical = 14.dp),
             ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(L4DColors.Accent.copy(alpha = 0.22f))
-                                .border(1.dp, L4DColors.Accent, RoundedCornerShape(2.dp))
-                                .padding(horizontal = 6.dp, vertical = 2.dp),
-                        ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f).padding(end = 14.dp),
+                ) {
+                    RemoteResourceLogo(
+                        url = logoUrl,
+                        fallbackLetter = title,
+                        modifier = Modifier.size(48.dp),
+                    )
+                    Spacer(Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(L4DColors.Accent.copy(alpha = 0.22f))
+                                    .border(1.dp, L4DColors.Accent, RoundedCornerShape(2.dp))
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                            ) {
+                                Text(
+                                    text = "${mod.resourceType.displayName} • ${mod.platform.displayName}".uppercase(),
+                                    color = L4DColors.AccentBright,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = 1.1.sp,
+                                )
+                            }
+                            Spacer(Modifier.width(10.dp))
                             Text(
-                                text = mod.platform.displayName.uppercase(),
-                                color = L4DColors.AccentBright,
-                                fontSize = 9.sp,
+                                text = title,
+                                color = L4DColors.TextPrimary,
+                                fontSize = 18.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = 1.2.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        Spacer(Modifier.width(10.dp))
+                        Spacer(Modifier.height(4.dp))
                         Text(
-                            text = title,
-                            color = L4DColors.TextPrimary,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            text = buildString {
+                                if (author.isNotBlank()) append("por $author  •  ")
+                                append(formatResourceDownloads(downloads))
+                                if (detail != null && detail.license.isNotBlank()) append("  •  ${detail.license}")
+                            },
+                            color = L4DColors.TextSecondary,
+                            fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace,
                         )
                     }
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = buildString {
-                            if (author.isNotBlank()) append("por $author  •  ")
-                            append(formatModDownloads(downloads))
-                            if (detail != null && detail.license.isNotBlank()) append("  •  ${detail.license}")
-                        },
-                        color = L4DColors.TextSecondary,
-                        fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace,
-                    )
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -165,76 +178,27 @@ fun ModDetailWindowContent(
                         text = when {
                             isInstalling -> "Instalando..."
                             isInstalled -> "Instalado"
-                            else -> "Instalar mod"
+                            else -> "Instalar"
                         },
                         icon = if (isInstalled) L4DIcons.Check else L4DIcons.Download,
                         variant = if (isInstalled) L4DButtonVariant.Secondary else L4DButtonVariant.Primary,
-                        enabled = !isInstalling && !isInstalled,
+                        enabled = canInstall && !isInstalling && !isInstalled,
                         onClick = onInstall,
                     )
                     L4DButton(
-                        text = "Cerrar",
+                        text = "Web",
                         variant = L4DButtonVariant.Secondary,
+                        onClick = onOpenExternal,
+                    )
+                    L4DButton(
+                        text = "Cerrar",
+                        variant = L4DButtonVariant.Ghost,
                         onClick = onClose,
                     )
                 }
             }
 
-            HorizontalDivider(thickness = 1.dp, color = L4DColors.Border)
-
-            // 2. Simple Browser / WebView Address Bar
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(L4DColors.SurfaceElevated.copy(alpha = 0.7f))
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-            ) {
-                ModeChip(
-                    text = "Descripcion HTML",
-                    active = !uiState.useDirectWebMode,
-                    onClick = { onToggleWebMode(false) },
-                )
-                ModeChip(
-                    text = "WebView URL",
-                    active = uiState.useDirectWebMode,
-                    onClick = { onToggleWebMode(true) },
-                )
-
-                Box(
-                    contentAlignment = Alignment.CenterStart,
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(L4DColors.InputBg)
-                        .border(1.dp, L4DColors.Border, RoundedCornerShape(2.dp))
-                        .padding(horizontal = 10.dp, vertical = 7.dp),
-                ) {
-                    Text(
-                        text = uiState.effectiveUrl.ifBlank { "Sin URL" },
-                        color = L4DColors.TextSecondary,
-                        fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-
-                L4DButton(
-                    text = "Recargar",
-                    icon = L4DIcons.Refresh,
-                    variant = L4DButtonVariant.Secondary,
-                    onClick = onReload,
-                )
-                L4DButton(
-                    text = "Navegador",
-                    variant = L4DButtonVariant.Secondary,
-                    onClick = onOpenExternal,
-                )
-            }
-
-            // 3. Optional Quick Links & Categories Strip
+            // 2. Compact Categories & Quick External Links Strip (NO URL bar!)
             if (detail != null) {
                 val externalLinks = listOfNotNull(
                     detail.wikiUrl?.takeIf { it.isNotBlank() }?.let { "Wiki" to it },
@@ -244,14 +208,15 @@ fun ModDetailWindowContent(
                 )
 
                 if (detail.categories.isNotEmpty() || externalLinks.isNotEmpty()) {
+                    HorizontalDivider(thickness = 1.dp, color = L4DColors.Border)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(L4DColors.PanelBg.copy(alpha = 0.7f))
+                            .background(L4DColors.SurfaceElevated.copy(alpha = 0.55f))
                             .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                            .padding(horizontal = 20.dp, vertical = 7.dp),
                     ) {
                         detail.categories.take(6).forEach { cat ->
                             Box(
@@ -306,7 +271,7 @@ fun ModDetailWindowContent(
                 )
             }
 
-            // 4. Embedded HTML WebView Body
+            // 3. Responsive Embedded HTML WebView (Images strictly clamped to viewport width)
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -330,9 +295,6 @@ fun ModDetailWindowContent(
 
                 L4DHtmlWebView(
                     bodyHtml = htmlContent,
-                    directUrl = uiState.effectiveUrl,
-                    useDirectWebMode = uiState.useDirectWebMode,
-                    reloadNonce = uiState.reloadNonce,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -340,37 +302,7 @@ fun ModDetailWindowContent(
     }
 }
 
-@Composable
-private fun ModeChip(
-    text: String,
-    active: Boolean,
-    onClick: () -> Unit,
-) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .clip(RoundedCornerShape(2.dp))
-            .background(if (active) L4DColors.Accent.copy(alpha = 0.22f) else L4DColors.InputBg)
-            .border(
-                width = 1.dp,
-                color = if (active) L4DColors.Accent else L4DColors.Border,
-                shape = RoundedCornerShape(2.dp),
-            )
-            .clickable(onClick = onClick)
-            .pointerHoverIcon(PointerIcon.Hand)
-            .padding(horizontal = 10.dp, vertical = 7.dp),
-    ) {
-        Text(
-            text = text.uppercase(),
-            color = if (active) L4DColors.AccentBright else L4DColors.TextMenuIdle,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.sp,
-        )
-    }
-}
-
-private fun formatModDownloads(count: Long): String = when {
+private fun formatResourceDownloads(count: Long): String = when {
     count >= 1_000_000L -> "%.1fM descargas".format(count / 1_000_000.0)
     count >= 1_000L -> "%.1fK descargas".format(count / 1_000.0)
     else -> "$count descargas"

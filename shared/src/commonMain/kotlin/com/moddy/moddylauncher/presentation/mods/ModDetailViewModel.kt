@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.moddy.moddylauncher.domain.model.ModDetailInfo
 import com.moddy.moddylauncher.domain.model.ModPlatform
 import com.moddy.moddylauncher.domain.model.ModSearchItem
+import com.moddy.moddylauncher.domain.model.ResourceType
 import com.moddy.moddylauncher.domain.usecase.GetModDetailsUseCase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,14 +19,21 @@ data class ModDetailUiState(
     val mod: ModSearchItem? = null,
     val detail: ModDetailInfo? = null,
     val loading: Boolean = false,
-    val useDirectWebMode: Boolean = false,
-    val reloadNonce: Int = 0,
     val error: String? = null,
 ) {
     val effectiveUrl: String
         get() = detail?.webUrl?.takeIf { it.isNotBlank() } ?: mod?.let { item ->
             when (item.platform) {
-                ModPlatform.MODRINTH -> "https://modrinth.com/mod/${item.slug.ifBlank { item.id }}"
+                ModPlatform.MODRINTH -> {
+                    val section = when (item.resourceType) {
+                        ResourceType.MOD -> "mod"
+                        ResourceType.MODPACK -> "modpack"
+                        ResourceType.SHADER -> "shader"
+                        ResourceType.RESOURCE_PACK -> "resourcepack"
+                    }
+                    "https://modrinth.com/$section/${item.slug.ifBlank { item.id }}"
+                }
+
                 ModPlatform.CURSEFORGE -> "https://www.curseforge.com/minecraft/mc-mods/${item.slug}"
             }
         }.orEmpty()
@@ -42,8 +50,6 @@ class ModDetailViewModel(
         _uiState.value = ModDetailUiState(
             mod = mod,
             loading = true,
-            useDirectWebMode = false,
-            reloadNonce = 0,
         )
 
         viewModelScope.launch {
@@ -61,23 +67,10 @@ class ModDetailViewModel(
                 } else {
                     state.copy(
                         loading = false,
-                        error = result.exceptionOrNull()?.message ?: "No se pudieron cargar los detalles del mod.",
+                        error = result.exceptionOrNull()?.message ?: "No se pudieron cargar los detalles.",
                     )
                 }
             }
-        }
-    }
-
-    fun setDirectWebMode(enabled: Boolean) {
-        _uiState.update { it.copy(useDirectWebMode = enabled) }
-    }
-
-    fun reload() {
-        val currentMod = _uiState.value.mod ?: return
-        if (_uiState.value.useDirectWebMode) {
-            _uiState.update { it.copy(reloadNonce = it.reloadNonce + 1) }
-        } else {
-            load(currentMod)
         }
     }
 }

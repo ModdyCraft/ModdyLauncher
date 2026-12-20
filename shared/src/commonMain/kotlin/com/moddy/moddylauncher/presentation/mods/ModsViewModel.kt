@@ -7,12 +7,14 @@ import com.moddy.moddylauncher.domain.model.InstalledModFile
 import com.moddy.moddylauncher.domain.model.InstanceData
 import com.moddy.moddylauncher.domain.model.ModPlatform
 import com.moddy.moddylauncher.domain.model.ModSearchItem
-import com.moddy.moddylauncher.domain.usecase.DeleteInstalledModUseCase
-import com.moddy.moddylauncher.domain.usecase.GetInstalledModsUseCase
+import com.moddy.moddylauncher.domain.model.ResourceSortOption
+import com.moddy.moddylauncher.domain.model.ResourceType
+import com.moddy.moddylauncher.domain.usecase.DeleteInstalledResourceUseCase
+import com.moddy.moddylauncher.domain.usecase.GetInstalledResourcesUseCase
 import com.moddy.moddylauncher.domain.usecase.HasCurseForgeKeyUseCase
-import com.moddy.moddylauncher.domain.usecase.InstallModUseCase
-import com.moddy.moddylauncher.domain.usecase.SearchModsUseCase
-import com.moddy.moddylauncher.domain.usecase.ToggleModUseCase
+import com.moddy.moddylauncher.domain.usecase.InstallResourceUseCase
+import com.moddy.moddylauncher.domain.usecase.SearchResourcesUseCase
+import com.moddy.moddylauncher.domain.usecase.ToggleResourceUseCase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -29,13 +31,18 @@ enum class ModsTab(val title: String) {
 data class ModsUiState(
     val instance: InstanceData? = null,
     val activeTab: ModsTab = ModsTab.BROWSE,
+    val resourceType: ResourceType = ResourceType.MOD,
     val platform: ModPlatform = ModPlatform.MODRINTH,
+    val sortOption: ResourceSortOption = ResourceSortOption.RELEVANCE,
     val query: String = "",
+    val page: Int = 0,
+    val pageSize: Int = 12,
+    val totalHits: Int = 0,
     val searching: Boolean = false,
-    val installingModId: String? = null,
+    val installingId: String? = null,
     val installedIdsThisSession: Set<String> = emptySet(),
     val results: List<ModSearchItem> = emptyList(),
-    val installedMods: List<InstalledModFile> = emptyList(),
+    val installedItems: List<InstalledModFile> = emptyList(),
     val hasCurseForgeKey: Boolean = false,
     val error: String? = null,
     val statusMessage: String? = null,
@@ -43,16 +50,25 @@ data class ModsUiState(
     val loader: ClientType
         get() = instance?.let { ClientType.fromName(it.clientFilter) } ?: ClientType.vanilla
 
-    val isModdable: Boolean
-        get() = instance != null && loader != ClientType.vanilla
+    val totalPages: Int
+        get() = if (totalHits <= 0) 1 else ((totalHits + pageSize - 1) / pageSize).coerceAtLeast(1)
+
+    val hasPreviousPage: Boolean get() = page > 0
+    val hasNextPage: Boolean get() = (page + 1) < totalPages
+
+    val requiresModLoaderWarning: Boolean
+        get() = instance != null && resourceType == ResourceType.MOD && loader == ClientType.vanilla
+
+    val canInstallCurrentType: Boolean
+        get() = instance != null && !requiresModLoaderWarning
 }
 
 class ModsViewModel(
-    private val searchModsUseCase: SearchModsUseCase,
-    private val installModUseCase: InstallModUseCase,
-    private val getInstalledModsUseCase: GetInstalledModsUseCase,
-    private val toggleModUseCase: ToggleModUseCase,
-    private val deleteInstalledModUseCase: DeleteInstalledModUseCase,
+    private val searchResourcesUseCase: SearchResourcesUseCase,
+    private val installResourceUseCase: InstallResourceUseCase,
+    private val getInstalledResourcesUseCase: GetInstalledResourcesUseCase,
+    private val toggleResourceUseCase: ToggleResourceUseCase,
+    private val deleteInstalledResourceUseCase: DeleteInstalledResourceUseCase,
     private val hasCurseForgeKeyUseCase: HasCurseForgeKeyUseCase,
 ) : ViewModel() {
 
@@ -60,35 +76,53 @@ class ModsViewModel(
     val uiState: StateFlow<ModsUiState> = _uiState.asStateFlow()
 
     fun bindInstance(instance: InstanceData?) {
-        val currentId = _uiState.value.instance?.id
-        val currentLoader = _uiState.value.instance?.clientFilter
-        val currentVer = _uiState.value.instance?.version
-        val changed = currentId != instance?.id || currentLoader != instance?.clientFilter || currentVer != instance?.version
+        val prev = _uiState.value.instance
+        val changed = prev?.id != instance?.id || prev?.clientFilter != instance?.clientFilter || prev?.version != instance?.version
 
+        // If user opens Contenido Adicional on a Vanilla instance, default smoothly to Shaders or keep Mods with hint
         _uiState.update {
             it.copy(
                 instance = instance,
                 hasCurseForgeKey = hasCurseForgeKeyUseCase(),
                 installedIdsThisSession = if (changed) emptySet() else it.installedIdsThisSession,
+                page = if (changed) 0 else it.page,
                 error = null,
                 statusMessage = null,
             )
         }
 
         if (instance != null) {
-            refreshInstalledMods(instance)
-            if (changed && ClientType.fromName(instance.clientFilter) != ClientType.vanilla) {
-                search()
+            refreshInstalled(instance, _uiState.value.resourceType)
+            if (changed || _uiState.value.results.isEmpty()) {
+                searchPage(0)
             }
         } else {
-            _uiState.update { it.copy(results = emptyList(), installedMods = emptyList()) }
+            _uiState.update { it.copy(results = emptyList(), installedItems = emptyList(), totalHits = 0) }
         }
     }
 
     fun selectTab(tab: ModsTab) {
         _uiState.update { it.copy(activeTab = tab, error = null) }
         if (tab == ModsTab.INSTALLED) {
-            _uiState.value.instance?.let(::refreshInstalledMods)
+            _uiState.value.instance?.let { refreshInstalled(it, _uiState.value.resourceType) }
+        }
+    }
+
+    fun selectResourceType(type: ResourceType) {
+        if (type == _uiState.value.resourceType) return
+        _uiState.update {
+            it.copy(
+                resourceType = type,
+                page = 0,
+                results = emptyList(),
+                totalHits = 0,
+                error = null,
+                statusMessage = null,
+            )
+        }
+        _uiState.value.instance?.let { refreshInstalled(it, type) }
+        if (_uiState.value.activeTab == ModsTab.BROWSE) {
+            searchPage(0)
         }
     }
 
@@ -99,25 +133,48 @@ class ModsViewModel(
             it.copy(
                 platform = platform,
                 hasCurseForgeKey = hasKey,
+                page = 0,
                 results = emptyList(),
+                totalHits = 0,
                 error = null,
                 statusMessage = null,
             )
         }
         if (platform == ModPlatform.MODRINTH || hasKey) {
-            search()
+            searchPage(0)
         }
+    }
+
+    fun selectSortOption(sort: ResourceSortOption) {
+        if (sort == _uiState.value.sortOption) return
+        _uiState.update { it.copy(sortOption = sort, page = 0) }
+        searchPage(0)
     }
 
     fun onQueryChange(value: String) {
         _uiState.update { it.copy(query = value) }
     }
 
-    fun search() {
+    fun search() = searchPage(0)
+
+    fun nextPage() {
+        val state = _uiState.value
+        if (state.hasNextPage && !state.searching) {
+            searchPage(state.page + 1)
+        }
+    }
+
+    fun previousPage() {
+        val state = _uiState.value
+        if (state.hasPreviousPage && !state.searching) {
+            searchPage(state.page - 1)
+        }
+    }
+
+    private fun searchPage(targetPage: Int) {
         val state = _uiState.value
         val instance = state.instance ?: return
         val loader = ClientType.fromName(instance.clientFilter)
-        if (loader == ClientType.vanilla) return
 
         val hasKey = hasCurseForgeKeyUseCase()
         if (state.platform == ModPlatform.CURSEFORGE && !hasKey) {
@@ -125,6 +182,7 @@ class ModsViewModel(
                 it.copy(
                     hasCurseForgeKey = false,
                     results = emptyList(),
+                    totalHits = 0,
                     error = null,
                 )
             }
@@ -134,6 +192,7 @@ class ModsViewModel(
         _uiState.update {
             it.copy(
                 searching = true,
+                page = targetPage.coerceAtLeast(0),
                 hasCurseForgeKey = hasKey,
                 error = null,
                 statusMessage = null,
@@ -143,40 +202,48 @@ class ModsViewModel(
         viewModelScope.launch {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
-                    searchModsUseCase(
+                    searchResourcesUseCase(
                         platform = state.platform,
+                        resourceType = state.resourceType,
                         query = state.query,
                         minecraftVersion = instance.version,
                         loader = loader,
+                        sort = state.sortOption,
+                        page = targetPage.coerceAtLeast(0),
+                        pageSize = state.pageSize,
                     )
                 }
             }
 
             _uiState.update { current ->
                 if (result.isSuccess) {
+                    val pageData = result.getOrThrow()
                     current.copy(
                         searching = false,
-                        results = result.getOrDefault(emptyList()),
+                        results = pageData.items,
+                        page = pageData.page,
+                        totalHits = pageData.totalHits,
                         error = null,
                     )
                 } else {
                     current.copy(
                         searching = false,
                         results = emptyList(),
-                        error = result.exceptionOrNull()?.message ?: "Error buscando mods.",
+                        totalHits = 0,
+                        error = result.exceptionOrNull()?.message ?: "Error buscando contenido.",
                     )
                 }
             }
         }
     }
 
-    fun installMod(mod: ModSearchItem) {
+    fun installResource(resource: ModSearchItem) {
         val instance = _uiState.value.instance ?: return
-        if (_uiState.value.installingModId != null) return
+        if (_uiState.value.installingId != null) return
 
         _uiState.update {
             it.copy(
-                installingModId = mod.id,
+                installingId = resource.id,
                 error = null,
                 statusMessage = null,
             )
@@ -185,56 +252,58 @@ class ModsViewModel(
         viewModelScope.launch {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
-                    installModUseCase(instance, mod)
+                    installResourceUseCase(instance, resource)
                 }
             }
 
             if (result.isSuccess) {
-                refreshInstalledMods(instance)
+                refreshInstalled(instance, resource.resourceType)
                 _uiState.update {
                     it.copy(
-                        installingModId = null,
-                        installedIdsThisSession = it.installedIdsThisSession + mod.id,
-                        statusMessage = "${mod.title} instalado correctamente.",
+                        installingId = null,
+                        installedIdsThisSession = it.installedIdsThisSession + resource.id,
+                        statusMessage = "${resource.title} instalado en ${instance.instanceName}.",
                     )
                 }
             } else {
                 _uiState.update {
                     it.copy(
-                        installingModId = null,
-                        error = result.exceptionOrNull()?.message ?: "No se pudo instalar ${mod.title}.",
+                        installingId = null,
+                        error = result.exceptionOrNull()?.message ?: "No se pudo instalar ${resource.title}.",
                     )
                 }
             }
         }
     }
 
-    fun toggleInstalledMod(fileName: String) {
-        val instance = _uiState.value.instance ?: return
+    fun toggleInstalled(fileName: String) {
+        val state = _uiState.value
+        val instance = state.instance ?: return
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
-                toggleModUseCase(instance, fileName)
+                toggleResourceUseCase(instance, state.resourceType, fileName)
             }
-            refreshInstalledMods(instance)
+            refreshInstalled(instance, state.resourceType)
         }
     }
 
-    fun deleteInstalledMod(fileName: String) {
-        val instance = _uiState.value.instance ?: return
+    fun deleteInstalled(fileName: String) {
+        val state = _uiState.value
+        val instance = state.instance ?: return
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
-                deleteInstalledModUseCase(instance, fileName)
+                deleteInstalledResourceUseCase(instance, state.resourceType, fileName)
             }
-            refreshInstalledMods(instance)
+            refreshInstalled(instance, state.resourceType)
         }
     }
 
-    private fun refreshInstalledMods(instance: InstanceData) {
+    private fun refreshInstalled(instance: InstanceData, type: ResourceType) {
         viewModelScope.launch {
-            val mods = withContext(Dispatchers.IO) {
-                getInstalledModsUseCase(instance)
+            val items = withContext(Dispatchers.IO) {
+                getInstalledResourcesUseCase(instance, type)
             }
-            _uiState.update { it.copy(installedMods = mods) }
+            _uiState.update { it.copy(installedItems = items) }
         }
     }
 }

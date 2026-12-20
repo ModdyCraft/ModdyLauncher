@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import com.moddy.moddylauncher.core.config.AppConfig
 import com.moddy.moddylauncher.domain.model.ClientType
 import com.moddy.moddylauncher.domain.model.InstanceData
+import com.moddy.moddylauncher.domain.model.RecentWorldInfo
 import com.moddy.moddylauncher.presentation.components.DownloadNotificationHud
 import com.moddy.moddylauncher.presentation.components.L4DBackground
 import com.moddy.moddylauncher.presentation.components.L4DButton
@@ -61,6 +62,7 @@ import com.moddy.moddylauncher.presentation.components.L4DIcons
 import com.moddy.moddylauncher.presentation.components.L4DMenuItem
 import com.moddy.moddylauncher.presentation.components.L4DPanel
 import com.moddy.moddylauncher.presentation.components.L4DTextField
+import com.moddy.moddylauncher.presentation.components.LocalFileBitmap
 import com.moddy.moddylauncher.presentation.components.drawableForInstanceIcon
 import com.moddy.moddylauncher.presentation.console.ConsoleDialog
 import com.moddy.moddylauncher.presentation.instance.InstanceEditorPanel
@@ -81,9 +83,8 @@ fun HomeScreen(
 
     HomeScreenContent(
         uiState = uiState,
-        onPlayPrimary = viewModel::playSelectedOrCreate,
-        onOpenInstances = { viewModel.openPanel(MenuPanel.Instances) },
-        onOpenMods = { viewModel.openPanel(MenuPanel.Mods) },
+        onOpenPlay = { viewModel.openPanel(MenuPanel.Play) },
+        onOpenResources = { viewModel.openPanel(MenuPanel.Resources) },
         onOpenCreateInstance = { viewModel.openPanel(MenuPanel.Editor(null)) },
         onOpenEditInstance = { id -> viewModel.openPanel(MenuPanel.Editor(id)) },
         onOpenSettings = { viewModel.openPanel(MenuPanel.Settings) },
@@ -102,12 +103,12 @@ fun HomeScreen(
         editorContent = { editingId ->
             InstanceEditorPanel(
                 instanceId = editingId,
-                onCancel = viewModel::closePanel,
+                onCancel = { viewModel.openPanel(MenuPanel.Play) },
                 onSaved = { viewModel.onInstanceSaved(wasNew = editingId == null) },
                 modifier = Modifier.fillMaxWidth(),
             )
         },
-        modsContent = { selectedInstance ->
+        resourcesContent = { selectedInstance ->
             ModsPanel(
                 instance = selectedInstance,
                 onEditInstance = { id -> viewModel.openPanel(MenuPanel.Editor(id)) },
@@ -135,9 +136,8 @@ fun HomeScreen(
 @Composable
 fun HomeScreenContent(
     uiState: HomeUiState,
-    onPlayPrimary: () -> Unit,
-    onOpenInstances: () -> Unit,
-    onOpenMods: () -> Unit = {},
+    onOpenPlay: () -> Unit,
+    onOpenResources: () -> Unit,
     onOpenCreateInstance: () -> Unit,
     onOpenEditInstance: (Int) -> Unit,
     onOpenSettings: () -> Unit,
@@ -154,7 +154,7 @@ fun HomeScreenContent(
     onSaveProfile: () -> Unit,
     onExitApp: () -> Unit,
     editorContent: @Composable (editingId: Int?) -> Unit = {},
-    modsContent: @Composable (selected: InstanceData?) -> Unit = {},
+    resourcesContent: @Composable (selected: InstanceData?) -> Unit = {},
     settingsContent: @Composable () -> Unit = {},
 ) {
     val selected = uiState.selectedInstance
@@ -174,10 +174,10 @@ fun HomeScreenContent(
                     .fillMaxWidth()
                     .padding(horizontal = 48.dp, vertical = 34.dp),
             ) {
-                // LEFT COLUMN — Left 4 Dead Vertical Menu
+                // LEFT COLUMN — Classic Ultra-Simple Left 4 Dead Menu (4 Items + Salir)
                 Column(
                     modifier = Modifier
-                        .width(300.dp)
+                        .width(305.dp)
                         .fillMaxHeight(),
                 ) {
                     // Brand Title
@@ -215,63 +215,43 @@ fun HomeScreenContent(
                         }
                     }
 
-                    Spacer(Modifier.height(42.dp))
+                    Spacer(Modifier.height(48.dp))
 
-                    // Primary Menu Actions (Clean, Bold, Uncluttered)
+                    // 1. JUGAR — Opens Play Hub (Recent Worlds + Instances + New Instance)
                     L4DMenuItem(
-                        label = if (isDownloading) "Descargando..." else "Jugar",
+                        label = "Jugar",
                         subtitle = when {
-                            isDownloading -> "${(uiState.downloadState.progress * 100).toInt()}% • Espera a completar"
-                            selected != null -> "${selected.instanceName}  •  ${selected.version}"
-                            else -> "Crea tu primera instancia"
+                            isDownloading -> "Descargando ${(uiState.downloadState.progress * 100).toInt()}%..."
+                            uiState.instances.isEmpty() -> "Crea tu primera instancia"
+                            else -> "${uiState.instances.size} ${if (uiState.instances.size == 1) "instancia" else "instancias"}"
                         },
                         isPrimary = true,
-                        enabled = !isDownloading,
-                        onClick = onPlayPrimary,
+                        selected = uiState.activePanel == MenuPanel.Play || uiState.activePanel is MenuPanel.Editor,
+                        onClick = onOpenPlay,
                     )
 
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(10.dp))
 
+                    // 2. CONTENIDO ADICIONAL — Mods, Modpacks, Shaders, Resource Packs
                     L4DMenuItem(
-                        label = "Instancias",
-                        subtitle = when (uiState.instances.size) {
-                            0 -> "Ninguna creada"
-                            1 -> "1 instancia"
-                            else -> "${uiState.instances.size} instancias"
-                        },
-                        selected = uiState.activePanel == MenuPanel.Instances,
-                        onClick = onOpenInstances,
+                        label = "Contenido adicional",
+                        subtitle = "Mods, modpacks, shaders y packs",
+                        selected = uiState.activePanel == MenuPanel.Resources,
+                        onClick = onOpenResources,
                     )
 
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(6.dp))
 
-                    L4DMenuItem(
-                        label = "Mods",
-                        subtitle = "Modrinth y CurseForge",
-                        selected = uiState.activePanel == MenuPanel.Mods,
-                        onClick = onOpenMods,
-                    )
-
-                    Spacer(Modifier.height(2.dp))
-
-                    L4DMenuItem(
-                        label = "Nueva instancia",
-                        selected = uiState.activePanel.let { panel ->
-                            panel is MenuPanel.Editor && panel.instanceId == null
-                        },
-                        onClick = onOpenCreateInstance,
-                    )
-
-                    Spacer(Modifier.height(2.dp))
-
+                    // 3. CONFIGURACION
                     L4DMenuItem(
                         label = "Configuracion",
                         selected = uiState.activePanel == MenuPanel.Settings,
                         onClick = onOpenSettings,
                     )
 
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(6.dp))
 
+                    // 4. PERFIL
                     L4DMenuItem(
                         label = "Perfil",
                         subtitle = uiState.username,
@@ -298,7 +278,7 @@ fun HomeScreenContent(
                     )
                 }
 
-                Spacer(Modifier.width(40.dp))
+                Spacer(Modifier.width(36.dp))
 
                 // RIGHT COLUMN — Clean Contextual Stage
                 Box(
@@ -317,13 +297,13 @@ fun HomeScreenContent(
                                 selectedInstance = selected,
                                 isReady = selectedReady,
                                 isDownloading = isDownloading,
-                                onPlay = onPlayPrimary,
-                                onChangeInstance = onOpenInstances,
-                                onEditInstance = { selected?.let { onOpenEditInstance(it.id) } },
+                                onOpenPlayHub = onOpenPlay,
+                                onLaunchSelected = { selected?.let { onLaunchInstance(it.id) } },
                                 onCreateFirst = onOpenCreateInstance,
                             )
 
-                            MenuPanel.Instances -> InstancesDrawerPanel(
+                            MenuPanel.Play -> PlayHubPanel(
+                                recentWorlds = uiState.recentWorlds,
                                 instances = uiState.instances,
                                 readyIds = uiState.readyInstanceIds,
                                 selectedId = selected?.id,
@@ -331,9 +311,9 @@ fun HomeScreenContent(
                                 isDownloading = isDownloading,
                                 downloadingInstanceId = uiState.downloadState.instanceId,
                                 onSelect = onSelectInstance,
-                                onPlay = onLaunchInstance,
-                                onPrepare = onPrepareInstance,
-                                onEdit = onOpenEditInstance,
+                                onPlayInstance = onLaunchInstance,
+                                onPrepareInstance = onPrepareInstance,
+                                onEditInstance = onOpenEditInstance,
                                 onRequestDelete = onRequestDelete,
                                 onCancelDelete = onCancelDelete,
                                 onConfirmDelete = onConfirmDelete,
@@ -341,7 +321,7 @@ fun HomeScreenContent(
                                 onClose = onClosePanel,
                             )
 
-                            MenuPanel.Mods -> modsContent(selected)
+                            MenuPanel.Resources -> resourcesContent(selected)
 
                             is MenuPanel.Editor -> Box(
                                 contentAlignment = Alignment.TopCenter,
@@ -424,9 +404,8 @@ private fun OverviewLobbyStage(
     selectedInstance: InstanceData?,
     isReady: Boolean,
     isDownloading: Boolean,
-    onPlay: () -> Unit,
-    onChangeInstance: () -> Unit,
-    onEditInstance: () -> Unit,
+    onOpenPlayHub: () -> Unit,
+    onLaunchSelected: () -> Unit,
     onCreateFirst: () -> Unit,
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
@@ -441,6 +420,12 @@ private fun OverviewLobbyStage(
         ) {
             if (selectedInstance != null) {
                 val clientDisplay = ClientType.fromName(selectedInstance.clientFilter).displayName
+                val loaderTag = if (selectedInstance.loaderVersion.isNotBlank()) {
+                    "$clientDisplay ${selectedInstance.loaderVersion}"
+                } else {
+                    clientDisplay
+                }
+
                 Column {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -494,11 +479,6 @@ private fun OverviewLobbyStage(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Spacer(Modifier.height(3.dp))
-                            val loaderTag = if (selectedInstance.loaderVersion.isNotBlank()) {
-                                "$clientDisplay ${selectedInstance.loaderVersion}"
-                            } else {
-                                clientDisplay
-                            }
                             Text(
                                 text = "Minecraft ${selectedInstance.version}  •  $loaderTag",
                                 color = L4DColors.TextSecondary,
@@ -517,26 +497,17 @@ private fun OverviewLobbyStage(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         L4DButton(
-                            text = when {
-                                isDownloading -> "Descargando..."
-                                isReady -> "Jugar"
-                                else -> "Descargar y jugar"
-                            },
-                            icon = if (isReady) L4DIcons.Play else L4DIcons.Download,
+                            text = "Ver mundos e instancias",
+                            icon = L4DIcons.Play,
                             variant = L4DButtonVariant.Primary,
-                            enabled = !isDownloading,
-                            onClick = onPlay,
+                            onClick = onOpenPlayHub,
                             modifier = Modifier.weight(1f),
                         )
                         L4DButton(
-                            text = "Cambiar",
+                            text = if (isDownloading) "..." else "Iniciar",
                             variant = L4DButtonVariant.Secondary,
-                            onClick = onChangeInstance,
-                        )
-                        L4DButton(
-                            text = "Editar",
-                            variant = L4DButtonVariant.Ghost,
-                            onClick = onEditInstance,
+                            enabled = !isDownloading,
+                            onClick = onLaunchSelected,
                         )
                     }
                 }
@@ -558,7 +529,7 @@ private fun OverviewLobbyStage(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "Crea una instancia eligiendo tu version de Minecraft para empezar a jugar.",
+                        text = "Crea una instancia eligiendo tu version de Minecraft y modloader para empezar a jugar.",
                         color = L4DColors.TextSecondary,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
@@ -577,8 +548,13 @@ private fun OverviewLobbyStage(
     }
 }
 
+/**
+ * Play Hub shown when clicking JUGAR in the main menu:
+ * displays the 2 most recently played worlds, all created instances, and the + Nueva instancia button.
+ */
 @Composable
-private fun InstancesDrawerPanel(
+private fun PlayHubPanel(
+    recentWorlds: List<RecentWorldInfo>,
     instances: List<InstanceData>,
     readyIds: Set<Int>,
     selectedId: Int?,
@@ -586,9 +562,9 @@ private fun InstancesDrawerPanel(
     isDownloading: Boolean,
     downloadingInstanceId: Int?,
     onSelect: (Int) -> Unit,
-    onPlay: (Int) -> Unit,
-    onPrepare: (Int) -> Unit,
-    onEdit: (Int) -> Unit,
+    onPlayInstance: (Int) -> Unit,
+    onPrepareInstance: (Int) -> Unit,
+    onEditInstance: (Int) -> Unit,
     onRequestDelete: (Int) -> Unit,
     onCancelDelete: () -> Unit,
     onConfirmDelete: (Int) -> Unit,
@@ -596,8 +572,8 @@ private fun InstancesDrawerPanel(
     onClose: () -> Unit,
 ) {
     L4DPanel(
-        title = "Instancias",
-        subtitle = "Selecciona una instancia, descarga sus archivos o haz clic en Jugar.",
+        title = "Jugar",
+        subtitle = "Continua tus ultimos mundos o elige una instancia.",
         modifier = Modifier.fillMaxSize(),
         headerAction = {
             Row(
@@ -605,9 +581,9 @@ private fun InstancesDrawerPanel(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 L4DButton(
-                    text = "Nueva",
+                    text = "Nueva instancia",
                     icon = L4DIcons.Add,
-                    variant = L4DButtonVariant.Secondary,
+                    variant = L4DButtonVariant.Primary,
                     onClick = onCreateNew,
                 )
                 Icon(
@@ -622,22 +598,85 @@ private fun InstancesDrawerPanel(
             }
         },
     ) {
+        // Section 1: Last 2 Played Worlds
+        Text(
+            text = "ULTIMOS MUNDOS JUGADOS",
+            color = L4DColors.TextSecondary,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.4.sp,
+        )
+        Spacer(Modifier.height(8.dp))
+
+        if (recentWorlds.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(L4DColors.InputBg.copy(alpha = 0.65f))
+                    .border(1.dp, L4DColors.Border.copy(alpha = 0.7f), RoundedCornerShape(2.dp))
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+            ) {
+                Text(
+                    text = "Aun no hay mundos recientes. Inicia una instancia para empezar una partida.",
+                    color = L4DColors.TextDim,
+                    fontSize = 12.sp,
+                )
+            }
+        } else {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                recentWorlds.take(2).forEach { world ->
+                    RecentWorldCard(
+                        world = world,
+                        enabled = !isDownloading,
+                        onPlay = { onPlayInstance(world.instanceId) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (recentWorlds.size == 1) {
+                    Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        // Section 2: Created Instances
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "INSTANCIAS CREADAS (${instances.size})",
+                color = L4DColors.TextSecondary,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.4.sp,
+            )
+        }
+
+        Spacer(Modifier.height(8.dp))
+
         if (instances.isEmpty()) {
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.weight(1f).fillMaxWidth(),
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "SIN INSTANCIAS INSTALADAS",
+                        text = "SIN INSTANCIAS CREADAS",
                         color = L4DColors.TextMenuIdle,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.6.sp,
                     )
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(10.dp))
                     L4DButton(
-                        text = "Crear instancia",
+                        text = "Crear primera instancia",
                         icon = L4DIcons.Add,
                         variant = L4DButtonVariant.Primary,
                         onClick = onCreateNew,
@@ -647,7 +686,7 @@ private fun InstancesDrawerPanel(
         } else {
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.weight(1f).fillMaxWidth(),
             ) {
                 items(
                     items = instances,
@@ -663,9 +702,9 @@ private fun InstancesDrawerPanel(
                         isAnyDownloading = isDownloading,
                         isConfirmingDelete = instance.id == pendingDeleteId,
                         onSelect = { onSelect(instance.id) },
-                        onPlay = { onPlay(instance.id) },
-                        onPrepare = { onPrepare(instance.id) },
-                        onEdit = { onEdit(instance.id) },
+                        onPlay = { onPlayInstance(instance.id) },
+                        onPrepare = { onPrepareInstance(instance.id) },
+                        onEdit = { onEditInstance(instance.id) },
                         onRequestDelete = { onRequestDelete(instance.id) },
                         onCancelDelete = onCancelDelete,
                         onConfirmDelete = { onConfirmDelete(instance.id) },
@@ -673,6 +712,87 @@ private fun InstancesDrawerPanel(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun RecentWorldCard(
+    world: RecentWorldInfo,
+    enabled: Boolean,
+    onPlay: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val hovered by interactionSource.collectIsHoveredAsState()
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .clip(RoundedCornerShape(3.dp))
+            .background(if (hovered && enabled) L4DColors.SurfaceHover else L4DColors.InputBg.copy(alpha = 0.88f))
+            .border(
+                width = 1.dp,
+                color = if (hovered && enabled) L4DColors.Accent else L4DColors.Border,
+                shape = RoundedCornerShape(3.dp),
+            )
+            .clickable(
+                enabled = enabled,
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onPlay,
+            )
+            .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default)
+            .padding(10.dp),
+    ) {
+        LocalFileBitmap(
+            filePath = world.worldIconPath,
+            modifier = Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .border(1.dp, L4DColors.BorderStrong, RoundedCornerShape(2.dp)),
+            fallback = {
+                Image(
+                    painter = painterResource(drawableForInstanceIcon(world.instanceIconKey)),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .border(1.dp, L4DColors.BorderStrong, RoundedCornerShape(2.dp)),
+                )
+            },
+        )
+
+        Spacer(Modifier.width(12.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = world.worldDisplayName,
+                color = L4DColors.TextPrimary,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = "${world.instanceName}  •  ${world.minecraftVersion}",
+                color = L4DColors.TextSecondary,
+                fontSize = 10.sp,
+                fontFamily = FontFamily.Monospace,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        Spacer(Modifier.width(8.dp))
+
+        Icon(
+            imageVector = L4DIcons.Play,
+            contentDescription = "Jugar mundo",
+            tint = if (hovered && enabled) L4DColors.AccentBright else L4DColors.Accent,
+            modifier = Modifier.size(18.dp),
+        )
     }
 }
 
@@ -695,6 +815,7 @@ private fun InstanceListRow(
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
     val clientDisplay = ClientType.fromName(instance.clientFilter).displayName
+    val loaderLabel = if (instance.loaderVersion.isNotBlank()) "$clientDisplay ${instance.loaderVersion}" else clientDisplay
 
     ContextMenuArea(
         items = {
@@ -764,7 +885,7 @@ private fun InstanceListRow(
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "${instance.version}  •  $clientDisplay  •  ${if (isReady) "Listo" else "Sin descargar"}",
+                    text = "${instance.version}  •  $loaderLabel  •  ${if (isReady) "Listo" else "Sin descargar"}",
                     color = if (isReady) L4DColors.TextSecondary else L4DColors.AccentBright.copy(alpha = 0.85f),
                     fontSize = 11.sp,
                     fontFamily = FontFamily.Monospace,

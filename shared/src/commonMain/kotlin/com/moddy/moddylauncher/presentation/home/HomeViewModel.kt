@@ -4,10 +4,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moddy.moddylauncher.domain.model.DownloadNotificationState
 import com.moddy.moddylauncher.domain.model.InstanceData
+import com.moddy.moddylauncher.domain.model.RecentWorldInfo
 import com.moddy.moddylauncher.domain.repository.DownloadStateTracker
 import com.moddy.moddylauncher.domain.usecase.CreateUserUseCase
 import com.moddy.moddylauncher.domain.usecase.DeleteInstanceUseCase
 import com.moddy.moddylauncher.domain.usecase.GetInstancesUseCase
+import com.moddy.moddylauncher.domain.usecase.GetRecentWorldsUseCase
 import com.moddy.moddylauncher.domain.usecase.GetUserUseCase
 import com.moddy.moddylauncher.domain.usecase.PrepareInstanceUseCase
 import kotlinx.coroutines.Dispatchers
@@ -20,8 +22,8 @@ import kotlinx.coroutines.withContext
 
 sealed interface MenuPanel {
     data object Overview : MenuPanel
-    data object Instances : MenuPanel
-    data object Mods : MenuPanel
+    data object Play : MenuPanel
+    data object Resources : MenuPanel
     data class Editor(val instanceId: Int? = null) : MenuPanel
     data object Settings : MenuPanel
     data object Profile : MenuPanel
@@ -31,6 +33,7 @@ data class HomeUiState(
     val username: String = "Jugador",
     val userUuid: String = "",
     val instances: List<InstanceData> = emptyList(),
+    val recentWorlds: List<RecentWorldInfo> = emptyList(),
     val readyInstanceIds: Set<Int> = emptySet(),
     val selectedInstanceId: Int? = null,
     val activePanel: MenuPanel = MenuPanel.Overview,
@@ -52,6 +55,7 @@ class HomeViewModel(
     private val getUser: GetUserUseCase,
     private val createUser: CreateUserUseCase,
     private val getInstances: GetInstancesUseCase,
+    private val getRecentWorlds: GetRecentWorldsUseCase,
     private val deleteInstanceUseCase: DeleteInstanceUseCase,
     private val prepareInstanceUseCase: PrepareInstanceUseCase,
     private val downloadTracker: DownloadStateTracker,
@@ -71,7 +75,7 @@ class HomeViewModel(
             downloadTracker.state.collect { dlState ->
                 _uiState.update { it.copy(downloadState = dlState) }
                 if (dlState.completed) {
-                    refreshReadiness()
+                    refreshReadinessAndWorlds()
                 }
             }
         }
@@ -98,6 +102,9 @@ class HomeViewModel(
             val readyIds = withContext(Dispatchers.IO) {
                 list.filter { prepareInstanceUseCase.isReady(it) }.map { it.id }.toSet()
             }
+            val recent = withContext(Dispatchers.IO) {
+                getRecentWorlds(list, limit = 2)
+            }
             _uiState.update { state ->
                 val resolvedSelection = when {
                     selectLatest && list.isNotEmpty() -> list.last().id
@@ -106,6 +113,7 @@ class HomeViewModel(
                 }
                 state.copy(
                     instances = list,
+                    recentWorlds = recent,
                     readyInstanceIds = readyIds,
                     selectedInstanceId = resolvedSelection,
                     pendingDeleteId = null,
@@ -114,13 +122,16 @@ class HomeViewModel(
         }
     }
 
-    private fun refreshReadiness() {
+    private fun refreshReadinessAndWorlds() {
         viewModelScope.launch {
             val list = _uiState.value.instances
             val readyIds = withContext(Dispatchers.IO) {
                 list.filter { prepareInstanceUseCase.isReady(it) }.map { it.id }.toSet()
             }
-            _uiState.update { it.copy(readyInstanceIds = readyIds) }
+            val recent = withContext(Dispatchers.IO) {
+                getRecentWorlds(list, limit = 2)
+            }
+            _uiState.update { it.copy(readyInstanceIds = readyIds, recentWorlds = recent) }
         }
     }
 
@@ -133,6 +144,9 @@ class HomeViewModel(
                 profileSavedMessage = null,
                 profileInput = it.username,
             )
+        }
+        if (panel == MenuPanel.Play) {
+            refreshReadinessAndWorlds()
         }
     }
 
@@ -147,16 +161,6 @@ class HomeViewModel(
 
     fun selectInstance(id: Int) {
         _uiState.update { it.copy(selectedInstanceId = id, pendingDeleteId = null) }
-    }
-
-    fun playSelectedOrCreate() {
-        if (_uiState.value.isDownloading) return
-        val selected = _uiState.value.selectedInstance
-        if (selected != null) {
-            launchInstance(selected.id)
-        } else {
-            openPanel(MenuPanel.Editor(null))
-        }
     }
 
     /**
@@ -176,7 +180,6 @@ class HomeViewModel(
                 return@launch
             }
 
-            // Download required files first; game execution remains blocked until 100% complete
             val prepResult = runCatching {
                 withContext(Dispatchers.IO) {
                     prepareInstanceUseCase(instance)
@@ -186,7 +189,7 @@ class HomeViewModel(
             if (prepResult.isSuccess) {
                 val verifiedReady = withContext(Dispatchers.IO) { prepareInstanceUseCase.isReady(instance) }
                 if (verifiedReady) {
-                    refreshReadiness()
+                    refreshReadinessAndWorlds()
                     _uiState.update { it.copy(consoleInstanceId = id) }
                 }
             }
@@ -204,7 +207,7 @@ class HomeViewModel(
                     prepareInstanceUseCase(instance)
                 }
             }
-            refreshReadiness()
+            refreshReadinessAndWorlds()
         }
     }
 
@@ -214,7 +217,7 @@ class HomeViewModel(
 
     fun closeConsole() {
         _uiState.update { it.copy(consoleInstanceId = null) }
-        refreshReadiness()
+        refreshReadinessAndWorlds()
     }
 
     fun requestDeleteInstance(id: Int) {
@@ -234,7 +237,7 @@ class HomeViewModel(
 
     fun onInstanceSaved(wasNew: Boolean) {
         loadInstances(selectLatest = wasNew)
-        _uiState.update { it.copy(activePanel = MenuPanel.Instances) }
+        _uiState.update { it.copy(activePanel = MenuPanel.Play) }
     }
 
     fun onProfileInputChange(value: String) {

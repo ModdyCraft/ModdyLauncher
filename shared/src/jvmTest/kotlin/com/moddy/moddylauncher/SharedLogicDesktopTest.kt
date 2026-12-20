@@ -16,6 +16,8 @@ import com.moddy.moddylauncher.domain.model.CurseForgeFile
 import com.moddy.moddylauncher.domain.model.GitHubReleaseAsset
 import com.moddy.moddylauncher.domain.model.InstanceData
 import com.moddy.moddylauncher.domain.model.InstanceIcon
+import com.moddy.moddylauncher.domain.model.ResourceSearchPage
+import com.moddy.moddylauncher.domain.model.ResourceType
 import com.moddy.moddylauncher.domain.model.UserData
 import com.moddy.moddylauncher.domain.model.VersionType
 import com.moddy.moddylauncher.domain.repository.InstanceRepository
@@ -23,6 +25,7 @@ import com.moddy.moddylauncher.domain.repository.UserRepository
 import com.moddy.moddylauncher.domain.usecase.CreateUserUseCase
 import com.moddy.moddylauncher.domain.usecase.DeleteInstanceUseCase
 import com.moddy.moddylauncher.domain.usecase.GetInstancesUseCase
+import com.moddy.moddylauncher.domain.usecase.GetRecentWorldsUseCase
 import com.moddy.moddylauncher.domain.usecase.SaveInstanceUseCase
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -202,11 +205,23 @@ class SharedLogicDesktopTest {
     fun modrinthAndCurseForgeHelpersBuildCorrectQueriesAndUrls() {
         assertEquals(
             """[["project_type:mod"],["versions:1.21.4"],["categories:fabric"]]""",
-            ModCatalogRepositoryImpl.buildModrinthFacets("1.21.4", ClientType.fabric),
+            ModCatalogRepositoryImpl.buildModrinthFacets(ResourceType.MOD, "1.21.4", ClientType.fabric),
         )
         assertEquals(
             """[["project_type:mod"],["versions:1.21.1"],["categories:neoforge"]]""",
-            ModCatalogRepositoryImpl.buildModrinthFacets("1.21.1", ClientType.neo_forge),
+            ModCatalogRepositoryImpl.buildModrinthFacets(ResourceType.MOD, "1.21.1", ClientType.neo_forge),
+        )
+        assertEquals(
+            """[["project_type:modpack"],["versions:1.21.4"],["categories:fabric"]]""",
+            ModCatalogRepositoryImpl.buildModrinthFacets(ResourceType.MODPACK, "1.21.4", ClientType.fabric),
+        )
+        assertEquals(
+            """[["project_type:shader"],["versions:1.21.4"]]""",
+            ModCatalogRepositoryImpl.buildModrinthFacets(ResourceType.SHADER, "1.21.4", ClientType.fabric),
+        )
+        assertEquals(
+            """[["project_type:resourcepack"],["versions:1.21.4"]]""",
+            ModCatalogRepositoryImpl.buildModrinthFacets(ResourceType.RESOURCE_PACK, "1.21.4", ClientType.vanilla),
         )
         assertEquals(1, ModCatalogRepositoryImpl.curseForgeLoaderId(ClientType.forge))
         assertEquals(4, ModCatalogRepositoryImpl.curseForgeLoaderId(ClientType.fabric))
@@ -218,6 +233,61 @@ class SharedLogicDesktopTest {
 
         val fallbackFile = CurseForgeFile(id = 5123456, fileName = "jei.jar", downloadUrl = null)
         assertEquals("https://edge.forgecdn.net/files/5123/456/jei.jar", ModCatalogRepositoryImpl.resolveCurseForgeDownloadUrl(fallbackFile))
+    }
+
+    @Test
+    fun resourceSearchPageComputesPaginationBounds() {
+        val firstPage = ResourceSearchPage(items = emptyList(), page = 0, pageSize = 12, totalHits = 30)
+        assertEquals(3, firstPage.totalPages)
+        assertFalse(firstPage.hasPrevious)
+        assertTrue(firstPage.hasNext)
+
+        val lastPage = ResourceSearchPage(items = emptyList(), page = 2, pageSize = 12, totalHits = 30)
+        assertTrue(lastPage.hasPrevious)
+        assertFalse(lastPage.hasNext)
+
+        val emptyPage = ResourceSearchPage(items = emptyList(), page = 0, pageSize = 12, totalHits = 0)
+        assertEquals(1, emptyPage.totalPages)
+        assertFalse(emptyPage.hasPrevious)
+        assertFalse(emptyPage.hasNext)
+    }
+
+    @Test
+    fun getRecentWorldsReturnsTopTwoMostRecentlyModifiedWorlds() {
+        val tempProfiles = Files.createTempDirectory("moddy-worlds-test").toFile()
+        try {
+            val inst1 = InstanceData(id = 1, instanceName = "Survival", versionFilter = "release", clientFilter = "vanilla", version = "1.21.4")
+            val inst2 = InstanceData(id = 2, instanceName = "Fabric Modded", versionFilter = "release", clientFilter = "fabric", version = "1.21.1")
+
+            fun createWorld(instanceId: Int, folder: String, modifiedAt: Long, withIcon: Boolean = false) {
+                val dir = File(tempProfiles, "$instanceId/saves/$folder").apply { mkdirs() }
+                File(dir, "level.dat").apply {
+                    writeBytes(byteArrayOf(1, 2, 3))
+                    setLastModified(modifiedAt)
+                }
+                if (withIcon) {
+                    File(dir, "icon.png").writeBytes(byteArrayOf(9, 9, 9))
+                }
+            }
+
+            createWorld(1, "Old_World", 1_700_000_000_000L)
+            createWorld(2, "New_Survival", 1_700_000_200_000L, withIcon = true)
+            createWorld(1, "Latest_Base", 1_700_000_500_000L)
+            // Folder without level.dat must be ignored
+            File(tempProfiles, "1/saves/Invalid_Folder").mkdirs()
+
+            val recent = GetRecentWorldsUseCase()(listOf(inst1, inst2), limit = 2, profilesDir = tempProfiles)
+            assertEquals(2, recent.size)
+            assertEquals("Latest Base", recent[0].worldDisplayName)
+            assertEquals(1, recent[0].instanceId)
+            assertEquals(null, recent[0].worldIconPath)
+
+            assertEquals("New Survival", recent[1].worldDisplayName)
+            assertEquals(2, recent[1].instanceId)
+            assertTrue(recent[1].worldIconPath?.endsWith("icon.png") == true)
+        } finally {
+            tempProfiles.deleteRecursively()
+        }
     }
 
     @Test

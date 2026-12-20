@@ -9,6 +9,9 @@ import com.moddy.moddylauncher.domain.model.ModLoaderProfile
 import com.moddy.moddylauncher.domain.model.ModLoaderVersion
 import com.moddy.moddylauncher.domain.model.ModPlatform
 import com.moddy.moddylauncher.domain.model.ModSearchItem
+import com.moddy.moddylauncher.domain.model.ResourceSearchPage
+import com.moddy.moddylauncher.domain.model.ResourceSortOption
+import com.moddy.moddylauncher.domain.model.ResourceType
 import java.io.File
 
 interface ModLoaderRepository {
@@ -25,12 +28,16 @@ interface ModLoaderRepository {
 
 interface ModCatalogRepository {
     fun hasCurseForgeApiKey(): Boolean
-    suspend fun searchMods(
+    suspend fun searchResources(
         platform: ModPlatform,
+        resourceType: ResourceType,
         query: String,
         minecraftVersion: String,
         loader: ClientType,
-    ): List<ModSearchItem>
+        sort: ResourceSortOption = ResourceSortOption.RELEVANCE,
+        page: Int = 0,
+        pageSize: Int = 12,
+    ): ResourceSearchPage
 
     suspend fun getModDetails(mod: ModSearchItem): ModDetailInfo
 
@@ -40,12 +47,12 @@ interface ModCatalogRepository {
         loader: ClientType,
     ): ModFileDownload
 
-    suspend fun installMod(
+    suspend fun installResource(
         instance: InstanceData,
-        mod: ModSearchItem,
+        resource: ModSearchItem,
     ): File
 
-    fun getInstalledMods(instance: InstanceData): List<InstalledModFile>
-    fun toggleModEnabled(instance: InstanceData, fileName: String)
-    fun deleteInstalledMod(instance: InstanceData, fileName: String)
+    fun getInstalledResources(instance: InstanceData, resourceType: ResourceType): List<InstalledModFile>
+    fun toggleResourceEnabled(instance: InstanceData, resourceType: ResourceType, fileName: String)
+    fun deleteInstalledResource(instance: InstanceData, resourceType: ResourceType, fileName: String)
 }

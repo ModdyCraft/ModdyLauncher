@@ -8,10 +8,44 @@ enum class ModPlatform(val displayName: String) {
     CURSEFORGE("CurseForge"),
 }
 
+enum class ResourceType(
+    val displayName: String,
+    val modrinthProjectType: String,
+    val curseForgeClassId: Int,
+    val requiresModLoader: Boolean,
+) {
+    MOD("Mods", "mod", 6, true),
+    MODPACK("Modpacks", "modpack", 4471, false),
+    SHADER("Shaders", "shader", 6552, false),
+    RESOURCE_PACK("Resource Packs", "resourcepack", 12, false),
+}
+
+enum class ResourceSortOption(
+    val displayName: String,
+    val modrinthIndex: String,
+    val curseForgeSortField: Int,
+) {
+    RELEVANCE("Relevancia", "relevance", 1),
+    DOWNLOADS("Descargas", "downloads", 6),
+    UPDATED("Actualizados", "updated", 3),
+    NEWEST("Nuevos", "newest", 11),
+}
+
 data class ModLoaderVersion(
     val loader: ClientType,
     val version: String,
     val stable: Boolean = true,
+)
+
+data class RecentWorldInfo(
+    val worldFolderName: String,
+    val worldDisplayName: String,
+    val instanceId: Int,
+    val instanceName: String,
+    val minecraftVersion: String,
+    val instanceIconKey: String,
+    val worldIconPath: String?,
+    val lastPlayedMillis: Long,
 )
 
 data class ModSearchItem(
@@ -22,8 +56,23 @@ data class ModSearchItem(
     val author: String,
     val downloads: Long,
     val platform: ModPlatform,
+    val resourceType: ResourceType = ResourceType.MOD,
+    val iconUrl: String? = null,
     val categories: List<String> = emptyList(),
 )
+
+data class ResourceSearchPage(
+    val items: List<ModSearchItem>,
+    val page: Int,
+    val pageSize: Int,
+    val totalHits: Int,
+) {
+    val totalPages: Int
+        get() = if (totalHits <= 0) 1 else ((totalHits + pageSize - 1) / pageSize).coerceAtLeast(1)
+
+    val hasPrevious: Boolean get() = page > 0
+    val hasNext: Boolean get() = (page + 1) < totalPages
+}
 
 data class ModFileDownload(
     val fileName: String,
@@ -37,6 +86,7 @@ data class InstalledModFile(
     val displayName: String,
     val sizeBytes: Long,
     val enabled: Boolean,
+    val resourceType: ResourceType = ResourceType.MOD,
 )
 
 /**
@@ -91,6 +141,10 @@ data class NeoForgeVersionsResponse(
 @Serializable
 data class ModrinthSearchResponse(
     val hits: List<ModrinthHit> = emptyList(),
+    @SerialName("total_hits")
+    val totalHits: Int = 0,
+    val offset: Int = 0,
+    val limit: Int = 15,
 )
 
 @Serializable
@@ -102,6 +156,8 @@ data class ModrinthHit(
     val description: String = "",
     val author: String = "",
     val downloads: Long = 0L,
+    @SerialName("icon_url")
+    val iconUrl: String? = null,
     val categories: List<String> = emptyList(),
 )
 
@@ -121,6 +177,18 @@ data class ModrinthVersionFile(
     val size: Long = 0L,
 )
 
+@Serializable
+data class ModrinthModpackIndex(
+    val name: String = "",
+    val files: List<ModrinthModpackFile> = emptyList(),
+)
+
+@Serializable
+data class ModrinthModpackFile(
+    val path: String,
+    val downloads: List<String> = emptyList(),
+)
+
 // ==============================
 // CurseForge API v1 DTOs
 // ==============================
@@ -128,6 +196,15 @@ data class ModrinthVersionFile(
 @Serializable
 data class CurseForgeSearchResponse(
     val data: List<CurseForgeMod> = emptyList(),
+    val pagination: CurseForgePagination? = null,
+)
+
+@Serializable
+data class CurseForgePagination(
+    val index: Int = 0,
+    val pageSize: Int = 15,
+    val resultCount: Int = 0,
+    val totalCount: Int = 0,
 )
 
 @Serializable
@@ -142,7 +219,15 @@ data class CurseForgeMod(
     val name: String,
     val summary: String = "",
     val downloadCount: Long = 0L,
+    val logo: CurseForgeLogo? = null,
     val authors: List<CurseForgeAuthor> = emptyList(),
+    val categories: List<CurseForgeCategory> = emptyList(),
+)
+
+@Serializable
+data class CurseForgeLogo(
+    val thumbnailUrl: String? = null,
+    val url: String? = null,
 )
 
 @Serializable
@@ -160,7 +245,7 @@ data class CurseForgeFile(
 )
 
 // ==============================
-// Full Mod Details (Modrinth & CurseForge)
+// Full Resource Details (Modrinth & CurseForge)
 // ==============================
 
 data class ModDetailInfo(
@@ -169,6 +254,8 @@ data class ModDetailInfo(
     val summary: String,
     val author: String,
     val platform: ModPlatform,
+    val resourceType: ResourceType = ResourceType.MOD,
+    val iconUrl: String? = null,
     val downloads: Long,
     val webUrl: String,
     val bodyHtml: String,
@@ -189,6 +276,8 @@ data class ModrinthProjectDetail(
     val title: String = "",
     val description: String = "",
     val body: String = "",
+    @SerialName("icon_url")
+    val iconUrl: String? = null,
     val downloads: Long = 0L,
     val categories: List<String> = emptyList(),
     val loaders: List<String> = emptyList(),
@@ -223,6 +312,7 @@ data class CurseForgeModDetail(
     val name: String = "",
     val summary: String = "",
     val downloadCount: Long = 0L,
+    val logo: CurseForgeLogo? = null,
     val authors: List<CurseForgeAuthor> = emptyList(),
     val links: CurseForgeLinks? = null,
     val categories: List<CurseForgeCategory> = emptyList(),
@@ -245,4 +335,3 @@ data class CurseForgeCategory(
 data class CurseForgeDescriptionResponse(
     val data: String = "",
 )
-

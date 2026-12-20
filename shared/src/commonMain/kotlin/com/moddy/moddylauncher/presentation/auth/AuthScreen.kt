@@ -43,6 +43,8 @@ import com.moddy.moddylauncher.presentation.components.L4DPanel
 import com.moddy.moddylauncher.presentation.components.L4DTextField
 import com.moddy.moddylauncher.presentation.components.openUrlInSystemBrowser
 import com.moddy.moddylauncher.presentation.theme.L4DColors
+import com.moddy.moddylauncher.presentation.theme.L4DTheme
+import com.moddy.moddylauncher.presentation.theme.tr
 import moddylauncher.shared.generated.resources.INSTANCE_DEFAULT
 import moddylauncher.shared.generated.resources.Res
 import org.jetbrains.compose.resources.painterResource
@@ -78,6 +80,8 @@ fun AuthScreenContent(
     onOpenMicrosoftLink: (String) -> Unit,
     onCancelMicrosoft: () -> Unit,
 ) {
+    val tabShape = RoundedCornerShape(L4DTheme.style.buttonCornerRadiusDp.coerceAtMost(14f).dp)
+
     L4DBackground(showMascotSilhouette = true) {
         Column(
             modifier = Modifier
@@ -97,14 +101,14 @@ fun AuthScreenContent(
                 Spacer(Modifier.width(14.dp))
                 Column {
                     Text(
-                        text = "MODDY",
+                        text = tr("app.brand"),
                         color = L4DColors.TextPrimary,
                         fontSize = 32.sp,
                         fontWeight = FontWeight.Black,
                         letterSpacing = 5.sp,
                     )
                     Text(
-                        text = "LAUNCHER",
+                        text = tr("app.brand_sub"),
                         color = L4DColors.Accent,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.ExtraBold,
@@ -116,34 +120,34 @@ fun AuthScreenContent(
             Spacer(Modifier.height(28.dp))
 
             L4DPanel(
-                title = "Iniciar sesion",
-                subtitle = "Cuenta oficial de Microsoft / Minecraft o modo sin conexion.",
+                title = tr("auth.title"),
+                subtitle = tr("auth.subtitle"),
                 modifier = Modifier.width(460.dp),
             ) {
-                // Mode Switcher: Cuenta Oficial | Sin Conexion
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     AuthMode.entries.forEach { mode ->
                         val active = mode == uiState.mode
+                        val label = if (mode == AuthMode.MICROSOFT) tr("auth.tab_official") else tr("auth.tab_offline")
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(3.dp))
+                                .clip(tabShape)
                                 .background(if (active) L4DColors.Accent.copy(alpha = 0.22f) else L4DColors.InputBg)
                                 .border(
                                     width = 1.dp,
                                     color = if (active) L4DColors.Accent else L4DColors.Border,
-                                    shape = RoundedCornerShape(3.dp),
+                                    shape = tabShape,
                                 )
                                 .clickable { onSelectMode(mode) }
                                 .pointerHoverIcon(PointerIcon.Hand)
                                 .padding(vertical = 8.dp),
                         ) {
                             Text(
-                                text = mode.title.uppercase(),
+                                text = label.uppercase(),
                                 color = if (active) L4DColors.AccentBright else L4DColors.TextMenuIdle,
                                 fontSize = 11.sp,
                                 fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
@@ -169,8 +173,8 @@ fun AuthScreenContent(
                         L4DTextField(
                             value = uiState.username,
                             onValueChange = onUsernameChange,
-                            label = "Nombre de jugador",
-                            placeholder = "Ej. Steve_01",
+                            label = tr("auth.offline_label"),
+                            placeholder = tr("auth.offline_placeholder"),
                             errorText = uiState.error,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                             keyboardActions = KeyboardActions(onDone = { onSubmitOffline() }),
@@ -178,7 +182,7 @@ fun AuthScreenContent(
 
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            text = "Ideal para mundos en solitario o servidores LAN/no-premium. Podras agregar cuentas oficiales despues en Perfil.",
+                            text = tr("auth.offline_hint"),
                             color = L4DColors.TextDim,
                             fontSize = 11.sp,
                             lineHeight = 16.sp,
@@ -187,7 +191,7 @@ fun AuthScreenContent(
                         Spacer(Modifier.height(18.dp))
 
                         L4DButton(
-                            text = "Entrar sin conexion",
+                            text = tr("auth.offline_enter"),
                             icon = L4DIcons.Play,
                             enabled = !uiState.loading,
                             onClick = onSubmitOffline,
@@ -209,6 +213,7 @@ fun MicrosoftAuthSection(
     onOpenLink: (String) -> Unit,
     onCancel: () -> Unit,
 ) {
+    val cardShape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
     when (step) {
         MicrosoftAuthStep.Idle, is MicrosoftAuthStep.Success -> {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -217,16 +222,16 @@ fun MicrosoftAuthSection(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     L4DBadge(text = "MICROSOFT OAUTH2", accentColor = L4DColors.StatusReady)
-                    L4DBadge(text = "SERVIDORES OFICIALES", accentColor = L4DColors.Info)
+                    L4DBadge(text = tr("common.official"), accentColor = L4DColors.Info)
                 }
                 Text(
-                    text = "Conecta tu cuenta oficial de Minecraft Java Edition para acceder a servidores premium, skins oficiales y Realms con renovacion automatica de sesion.",
+                    text = tr("auth.ms_intro"),
                     color = L4DColors.TextSecondary,
                     fontSize = 12.sp,
                     lineHeight = 17.sp,
                 )
                 L4DButton(
-                    text = "Iniciar sesion con Microsoft",
+                    text = tr("auth.ms_button"),
                     icon = L4DIcons.Account,
                     variant = L4DButtonVariant.Primary,
                     onClick = onStart,
@@ -239,9 +244,9 @@ fun MicrosoftAuthSection(
         MicrosoftAuthStep.AuthenticatingXbox,
         MicrosoftAuthStep.FetchingMinecraftProfile -> {
             val statusText = when (step) {
-                MicrosoftAuthStep.RequestingCode -> "Generando codigo seguro con Microsoft..."
-                MicrosoftAuthStep.AuthenticatingXbox -> "Autenticando con Xbox Live y XSTS..."
-                MicrosoftAuthStep.FetchingMinecraftProfile -> "Verificando licencia y perfil de Minecraft Java..."
+                MicrosoftAuthStep.RequestingCode -> tr("auth.ms_requesting")
+                MicrosoftAuthStep.AuthenticatingXbox,
+                MicrosoftAuthStep.FetchingMinecraftProfile -> tr("auth.ms_exchanging")
             }
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
@@ -256,7 +261,7 @@ fun MicrosoftAuthSection(
                     modifier = Modifier.fillMaxWidth().height(3.dp),
                 )
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    L4DButton(text = "Cancelar", variant = L4DButtonVariant.Ghost, onClick = onCancel)
+                    L4DButton(text = tr("common.cancel"), variant = L4DButtonVariant.Ghost, onClick = onCancel)
                 }
             }
         }
@@ -267,13 +272,13 @@ fun MicrosoftAuthSection(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(3.dp))
+                    .clip(cardShape)
                     .background(L4DColors.InputBg)
-                    .border(1.dp, L4DColors.Accent.copy(alpha = 0.65f), RoundedCornerShape(3.dp))
+                    .border(1.dp, L4DColors.Accent.copy(alpha = 0.65f), cardShape)
                     .padding(14.dp),
             ) {
                 Text(
-                    text = "1. COPIA ESTE CODIGO E INGRESALO EN MICROSOFT",
+                    text = tr("auth.ms_step1").uppercase(),
                     color = L4DColors.TextSecondary,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
@@ -285,9 +290,9 @@ fun MicrosoftAuthSection(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(3.dp))
+                        .clip(cardShape)
                         .background(L4DColors.PanelBg)
-                        .border(1.dp, L4DColors.BorderStrong, RoundedCornerShape(3.dp))
+                        .border(1.dp, L4DColors.BorderStrong, cardShape)
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                 ) {
                     Text(
@@ -299,7 +304,7 @@ fun MicrosoftAuthSection(
                         letterSpacing = 3.sp,
                     )
                     L4DButton(
-                        text = if (codeCopied) "Copiado" else "Copiar",
+                        text = if (codeCopied) tr("common.copied") else tr("common.copy"),
                         icon = if (codeCopied) L4DIcons.Check else L4DIcons.Copy,
                         variant = L4DButtonVariant.Secondary,
                         onClick = { onCopyCode(codeInfo.userCode) },
@@ -307,7 +312,7 @@ fun MicrosoftAuthSection(
                 }
 
                 Text(
-                    text = "2. Abre ${codeInfo.verificationUri} en tu navegador y autoriza ModdyLauncher. Esperando confirmacion...",
+                    text = tr("auth.ms_step2", codeInfo.verificationUri),
                     color = L4DColors.TextSecondary,
                     fontSize = 11.sp,
                     lineHeight = 16.sp,
@@ -324,14 +329,14 @@ fun MicrosoftAuthSection(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     L4DButton(
-                        text = "Abrir navegador",
+                        text = tr("auth.ms_open_browser"),
                         icon = L4DIcons.Play,
                         variant = L4DButtonVariant.Primary,
                         onClick = { onOpenLink(codeInfo.verificationUri) },
                         modifier = Modifier.weight(1f),
                     )
                     L4DButton(
-                        text = "Cancelar",
+                        text = tr("common.cancel"),
                         variant = L4DButtonVariant.Secondary,
                         onClick = onCancel,
                     )
@@ -344,9 +349,9 @@ fun MicrosoftAuthSection(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(3.dp))
+                        .clip(cardShape)
                         .background(L4DColors.Danger.copy(alpha = 0.14f))
-                        .border(1.dp, L4DColors.Danger.copy(alpha = 0.6f), RoundedCornerShape(3.dp))
+                        .border(1.dp, L4DColors.Danger.copy(alpha = 0.6f), cardShape)
                         .padding(12.dp),
                 ) {
                     Text(
@@ -357,7 +362,7 @@ fun MicrosoftAuthSection(
                     )
                 }
                 L4DButton(
-                    text = "Reintentar con Microsoft",
+                    text = tr("auth.ms_button"),
                     icon = L4DIcons.Refresh,
                     variant = L4DButtonVariant.Primary,
                     onClick = onStart,

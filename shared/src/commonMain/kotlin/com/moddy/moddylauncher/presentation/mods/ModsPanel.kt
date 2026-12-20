@@ -66,6 +66,8 @@ import com.moddy.moddylauncher.presentation.components.L4DTextField
 import com.moddy.moddylauncher.presentation.components.RemoteResourceLogo
 import com.moddy.moddylauncher.presentation.components.drawableForInstanceIcon
 import com.moddy.moddylauncher.presentation.theme.L4DColors
+import com.moddy.moddylauncher.presentation.theme.L4DTheme
+import com.moddy.moddylauncher.presentation.theme.tr
 import org.jetbrains.compose.resources.painterResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -156,10 +158,11 @@ fun ModsPanelContent(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val tabShape = RoundedCornerShape(L4DTheme.style.buttonCornerRadiusDp.coerceAtMost(12f).dp)
     Box(modifier = modifier.fillMaxSize()) {
         L4DPanel(
-            title = "Contenido adicional",
-            subtitle = "Modrinth y CurseForge  •  resolucion automatica de dependencias.",
+            title = tr("catalog.title"),
+            subtitle = tr("catalog.subtitle"),
             modifier = Modifier.fillMaxSize(),
             headerAction = {
                 Row(
@@ -168,14 +171,14 @@ fun ModsPanelContent(
                 ) {
                     if (uiState.hasActiveFilters) {
                         L4DButton(
-                            text = "Limpiar filtros",
+                            text = tr("catalog.clear_filters"),
                             variant = L4DButtonVariant.Ghost,
                             onClick = onClearFilters,
                         )
                     }
                     Icon(
                         imageVector = L4DIcons.Close,
-                        contentDescription = "Cerrar",
+                        contentDescription = tr("common.close"),
                         tint = L4DColors.TextSecondary,
                         modifier = Modifier
                             .size(20.dp)
@@ -192,23 +195,30 @@ fun ModsPanelContent(
             ) {
                 ResourceType.entries.forEach { type ->
                     val active = type == uiState.resourceType
+                    val label = when (type) {
+                        ResourceType.MOD -> tr("catalog.type_mods")
+                        ResourceType.MODPACK -> tr("catalog.type_modpacks")
+                        ResourceType.SHADER -> tr("catalog.type_shaders")
+                        ResourceType.RESOURCE_PACK -> tr("catalog.type_resourcepacks")
+                        ResourceType.DATAPACK -> tr("catalog.type_datapacks")
+                    }
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(3.dp))
+                            .clip(tabShape)
                             .background(if (active) L4DColors.Accent.copy(alpha = 0.22f) else L4DColors.InputBg)
                             .border(
                                 width = 1.dp,
                                 color = if (active) L4DColors.Accent else L4DColors.Border,
-                                shape = RoundedCornerShape(3.dp),
+                                shape = tabShape,
                             )
                             .clickable { onSelectResourceType(type) }
                             .pointerHoverIcon(PointerIcon.Hand)
                             .padding(horizontal = 2.dp, vertical = 7.dp),
                     ) {
                         Text(
-                            text = type.displayName.uppercase(),
+                            text = label.uppercase(),
                             color = if (active) L4DColors.AccentBright else L4DColors.TextMenuIdle,
                             fontSize = 9.sp,
                             fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
@@ -310,6 +320,7 @@ private fun BrowseResourcesContent(
     val showLoaderFilter = uiState.resourceType == ResourceType.MOD || uiState.resourceType == ResourceType.MODPACK
     val loaderOptions = listOf("Todos", "Fabric", "Forge", "NeoForge", "Quilt")
     val mcVersionOptions = listOf("Todas") + uiState.availableMcVersions
+    val platShape = RoundedCornerShape(L4DTheme.style.buttonCornerRadiusDp.coerceAtMost(12f).dp)
 
     Column(modifier = Modifier.fillMaxSize()) {
         // Row 1: Platform + Search Query + Search Button
@@ -324,12 +335,12 @@ private fun BrowseResourcesContent(
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(3.dp))
+                            .clip(platShape)
                             .background(if (active) L4DColors.Accent.copy(alpha = 0.22f) else L4DColors.InputBg)
                             .border(
                                 width = 1.dp,
                                 color = if (active) L4DColors.Accent else L4DColors.Border,
-                                shape = RoundedCornerShape(3.dp),
+                                shape = platShape,
                             )
                             .clickable { onSelectPlatform(platform) }
                             .pointerHoverIcon(PointerIcon.Hand)
@@ -349,15 +360,15 @@ private fun BrowseResourcesContent(
             L4DTextField(
                 value = uiState.query,
                 onValueChange = onQueryChange,
-                label = "Buscar ${uiState.resourceType.displayName.lowercase()}",
-                placeholder = "Nombre, autor o palabra clave...",
+                label = tr("catalog.search_label", uiState.resourceType.displayName.lowercase()),
+                placeholder = tr("catalog.search_placeholder"),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { onSearch() }),
                 modifier = Modifier.weight(1f),
             )
 
             L4DButton(
-                text = "Buscar",
+                text = tr("common.search"),
                 variant = L4DButtonVariant.Primary,
                 enabled = !uiState.searching,
                 onClick = onSearch,
@@ -366,13 +377,13 @@ private fun BrowseResourcesContent(
 
         Spacer(Modifier.height(8.dp))
 
-        // Row 2: Modrinth-style Facet Filters (Version MC, Modloader, Categoria, Ordenar)
+        // Row 2: Modrinth-style Facet Filters (MC Version, Modloader, Category, Sort)
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
             L4DDropdown(
-                label = "Version MC",
+                label = tr("catalog.filter_mc_version"),
                 options = mcVersionOptions,
                 selectedOption = uiState.filterMinecraftVersion.ifBlank { "Todas" },
                 onSelect = onSelectMcVersion,
@@ -381,7 +392,7 @@ private fun BrowseResourcesContent(
 
             if (showLoaderFilter) {
                 L4DDropdown(
-                    label = "Loader",
+                    label = tr("catalog.filter_loader"),
                     options = loaderOptions,
                     selectedOption = uiState.filterLoader?.displayName ?: "Todos",
                     onSelect = onSelectLoader,
@@ -391,7 +402,7 @@ private fun BrowseResourcesContent(
 
             if (uiState.platform == ModPlatform.MODRINTH) {
                 L4DDropdown(
-                    label = "Categoria",
+                    label = tr("catalog.filter_category"),
                     options = ResourceCategoryOption.entries.map { it.displayName },
                     selectedOption = uiState.filterCategory.displayName,
                     onSelect = onSelectCategory,
@@ -400,7 +411,7 @@ private fun BrowseResourcesContent(
             }
 
             L4DDropdown(
-                label = "Ordenar",
+                label = tr("catalog.filter_sort"),
                 options = ResourceSortOption.entries.map { it.displayName },
                 selectedOption = uiState.sortOption.displayName,
                 onSelect = { selectedLabel ->
@@ -520,14 +531,14 @@ private fun BrowseResourcesContent(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 L4DButton(
-                    text = "Anterior",
+                    text = tr("common.previous"),
                     variant = L4DButtonVariant.Secondary,
                     enabled = uiState.hasPreviousPage && !uiState.searching,
                     onClick = onPreviousPage,
                 )
 
                 Text(
-                    text = "PAGINA ${uiState.page + 1} / ${uiState.totalPages}  •  ${uiState.totalHits} RESULTADOS",
+                    text = tr("catalog.page_info", uiState.page + 1, uiState.totalPages, uiState.totalHits).uppercase(),
                     color = L4DColors.TextSecondary,
                     fontSize = 11.sp,
                     fontFamily = FontFamily.Monospace,
@@ -535,7 +546,7 @@ private fun BrowseResourcesContent(
                 )
 
                 L4DButton(
-                    text = "Siguiente",
+                    text = tr("common.next"),
                     variant = L4DButtonVariant.Secondary,
                     enabled = uiState.hasNextPage && !uiState.searching,
                     onClick = onNextPage,
@@ -554,14 +565,15 @@ private fun ResourceResultRow(
     onInspect: () -> Unit,
     onInstall: () -> Unit,
 ) {
+    val rowShape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(3.dp))
+            .clip(rowShape)
             .background(L4DColors.InputBg.copy(alpha = 0.88f))
-            .border(1.dp, L4DColors.Border, RoundedCornerShape(3.dp))
+            .border(1.dp, L4DColors.Border, rowShape)
             .clickable(onClick = onInspect)
             .pointerHoverIcon(PointerIcon.Hand)
             .padding(horizontal = 10.dp, vertical = 9.dp),
@@ -600,7 +612,7 @@ private fun ResourceResultRow(
             ) {
                 if (item.author.isNotBlank()) {
                     Text(
-                        text = "por ${item.author}",
+                        text = tr("catalog.by_author", item.author),
                         color = L4DColors.AccentBright.copy(alpha = 0.85f),
                         fontSize = 10.sp,
                         fontFamily = FontFamily.Monospace,
@@ -626,16 +638,15 @@ private fun ResourceResultRow(
 
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             L4DButton(
-                text = "Info",
+                text = tr("common.info"),
                 variant = L4DButtonVariant.Secondary,
                 onClick = onInspect,
             )
             L4DButton(
                 text = when {
-                    isInstalling -> "Bajando..."
-                    item.resourceType == ResourceType.MODPACK -> "Instalar"
-                    isInstalled -> "Instalar +"
-                    else -> "Instalar"
+                    isInstalling -> tr("common.installing")
+                    isInstalled -> "${tr("common.install")} +"
+                    else -> tr("common.install")
                 },
                 icon = if (isInstalled) L4DIcons.Check else L4DIcons.Download,
                 variant = L4DButtonVariant.Primary,

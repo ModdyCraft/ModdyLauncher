@@ -123,7 +123,8 @@ fun L4DBackground(
             )
         }
 
-        if (showMascotSilhouette) {
+        val visualStyle = L4DTheme.style
+        if (showMascotSilhouette && visualStyle.showMascotSilhouette) {
             val desaturateMatrix = ColorMatrix().apply { setToSaturation(0.35f) }
             Image(
                 painter = painterResource(Res.drawable.INSTANCE_DEFAULT),
@@ -153,16 +154,18 @@ fun L4DBackground(
                 ),
             )
 
-            val step = 4.dp.toPx()
-            var y = 0f
-            while (y < h) {
-                drawLine(
-                    color = Color.Black.copy(alpha = 0.11f),
-                    start = Offset(0f, y),
-                    end = Offset(w, y),
-                    strokeWidth = 1f,
-                )
-                y += step
+            if (visualStyle.showScanlines) {
+                val step = 4.dp.toPx()
+                var y = 0f
+                while (y < h) {
+                    drawLine(
+                        color = Color.Black.copy(alpha = 0.11f),
+                        start = Offset(0f, y),
+                        end = Offset(w, y),
+                        strokeWidth = 1f,
+                    )
+                    y += step
+                }
             }
 
             if (dimForOverlay) {

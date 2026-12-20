@@ -64,6 +64,8 @@ import com.moddy.moddylauncher.presentation.components.L4DTextField
 import com.moddy.moddylauncher.presentation.components.LocalFileBitmap
 import com.moddy.moddylauncher.presentation.components.drawableForInstanceIcon
 import com.moddy.moddylauncher.presentation.theme.L4DColors
+import com.moddy.moddylauncher.presentation.theme.L4DTheme
+import com.moddy.moddylauncher.presentation.theme.tr
 import org.jetbrains.compose.resources.painterResource
 import org.koin.compose.viewmodel.koinViewModel
 import java.text.SimpleDateFormat
@@ -218,12 +220,13 @@ fun InstanceDetailPanelContent(
         uiState.clientFilter.displayName
     }
 
+    val tabShape = RoundedCornerShape(L4DTheme.style.buttonCornerRadiusDp.coerceAtMost(12f).dp)
     L4DPanel(
-        title = instance?.instanceName ?: "Detalle de instancia",
+        title = instance?.instanceName ?: tr("detail.title_fallback"),
         subtitle = if (instance != null) {
-            "MC ${uiState.version}  •  $loaderLabel  •  Tiempo: ${uiState.playtimeLabel}"
+            "MC ${uiState.version}  •  $loaderLabel  •  ${tr("hero.playtime", uiState.playtimeLabel)}"
         } else {
-            "Cargando instancia..."
+            tr("detail.loading")
         },
         modifier = modifier.fillMaxSize(),
         headerAction = {
@@ -232,20 +235,20 @@ fun InstanceDetailPanelContent(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (isRunning) {
-                    L4DBadge(text = "EN EJECUCION", accentColor = L4DColors.StatusReady)
+                    L4DBadge(text = tr("common.running"), accentColor = L4DColors.StatusReady)
                 }
                 L4DButton(
-                    text = "Volver",
+                    text = tr("common.back"),
                     icon = L4DIcons.ArrowBack,
                     variant = L4DButtonVariant.Secondary,
                     onClick = onBack,
                 )
                 L4DButton(
                     text = when {
-                        isRunning -> "Consola"
-                        isDownloading -> "Bajando..."
-                        isReady -> "Jugar"
-                        else -> "Instalar"
+                        isRunning -> tr("common.console")
+                        isDownloading -> tr("common.downloading")
+                        isReady -> tr("common.play")
+                        else -> tr("common.install")
                     },
                     icon = if (isRunning) L4DIcons.Terminal else if (isReady) L4DIcons.Play else L4DIcons.Download,
                     variant = L4DButtonVariant.Primary,
@@ -267,7 +270,7 @@ fun InstanceDetailPanelContent(
         if (instance == null) {
             Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                 Text(
-                    text = uiState.error ?: "Cargando...",
+                    text = uiState.error ?: tr("common.loading"),
                     color = L4DColors.TextSecondary,
                     fontSize = 12.sp,
                 )
@@ -275,30 +278,36 @@ fun InstanceDetailPanelContent(
             return@L4DPanel
         }
 
-        // Main 4-Tab Bar (Modrinth App Style): Configuracion | Recursos | Registros | Capturas
+        // Main 4-Tab Bar (Modrinth App Style): Settings | Resources | Logs | Screenshots
         Row(
             horizontalArrangement = Arrangement.spacedBy(5.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
             InstanceDetailTab.entries.forEach { tab ->
                 val active = tab == uiState.activeTab
+                val tabLabel = when (tab) {
+                    InstanceDetailTab.CONFIG -> tr("detail.tab_config")
+                    InstanceDetailTab.RESOURCES -> tr("detail.tab_resources")
+                    InstanceDetailTab.LOGS -> tr("detail.tab_logs")
+                    InstanceDetailTab.SCREENSHOTS -> tr("detail.tab_screenshots")
+                }
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(3.dp))
+                        .clip(tabShape)
                         .background(if (active) L4DColors.Accent.copy(alpha = 0.22f) else L4DColors.InputBg)
                         .border(
                             width = 1.dp,
                             color = if (active) L4DColors.Accent else L4DColors.Border,
-                            shape = RoundedCornerShape(3.dp),
+                            shape = tabShape,
                         )
                         .clickable { onSelectTab(tab) }
                         .pointerHoverIcon(PointerIcon.Hand)
                         .padding(vertical = 8.dp),
                 ) {
                     Text(
-                        text = tab.title.uppercase(),
+                        text = tabLabel.uppercase(),
                         color = if (active) L4DColors.AccentBright else L4DColors.TextMenuIdle,
                         fontSize = 10.5.sp,
                         fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
@@ -637,19 +646,19 @@ private fun InstanceConfigSection(
             if (uiState.confirmingDeleteInstance) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     L4DButton(
-                        text = "Confirmar eliminar",
+                        text = tr("detail.confirm_delete"),
                         variant = L4DButtonVariant.Danger,
                         onClick = onConfirmDeleteInstance,
                     )
                     L4DButton(
-                        text = "Cancelar",
+                        text = tr("common.cancel"),
                         variant = L4DButtonVariant.Secondary,
                         onClick = onCancelDeleteInstance,
                     )
                 }
             } else {
                 L4DButton(
-                    text = "Eliminar",
+                    text = tr("common.delete"),
                     icon = L4DIcons.Delete,
                     variant = L4DButtonVariant.Ghost,
                     onClick = onRequestDeleteInstance,
@@ -657,7 +666,7 @@ private fun InstanceConfigSection(
             }
 
             L4DButton(
-                text = if (uiState.saving) "Guardando..." else "Guardar cambios",
+                text = if (uiState.saving) tr("common.saving") else tr("common.save_changes"),
                 icon = L4DIcons.Check,
                 variant = L4DButtonVariant.Primary,
                 enabled = canSave,
@@ -682,6 +691,7 @@ private fun InstanceResourcesSection(
     onCancelDeleteWorld: () -> Unit,
     onConfirmDeleteWorld: (String) -> Unit,
 ) {
+    val catShape = RoundedCornerShape(L4DTheme.style.buttonCornerRadiusDp.coerceAtMost(12f).dp)
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -689,23 +699,30 @@ private fun InstanceResourcesSection(
         ) {
             InstanceResourceCategory.entries.forEach { category ->
                 val active = category == uiState.resourceCategory
+                val catLabel = when (category) {
+                    InstanceResourceCategory.MODS -> tr("detail.cat_mods")
+                    InstanceResourceCategory.SHADERS -> tr("detail.cat_shaders")
+                    InstanceResourceCategory.RESOURCE_PACKS -> tr("detail.cat_resourcepacks")
+                    InstanceResourceCategory.DATAPACKS -> tr("detail.cat_datapacks")
+                    InstanceResourceCategory.WORLDS -> tr("detail.cat_worlds")
+                }
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(3.dp))
+                        .clip(catShape)
                         .background(if (active) L4DColors.Accent.copy(alpha = 0.22f) else L4DColors.InputBg)
                         .border(
                             width = 1.dp,
                             color = if (active) L4DColors.Accent else L4DColors.Border,
-                            shape = RoundedCornerShape(3.dp),
+                            shape = catShape,
                         )
                         .clickable { onSelectCategory(category) }
                         .pointerHoverIcon(PointerIcon.Hand)
                         .padding(horizontal = 2.dp, vertical = 6.dp),
                 ) {
                     Text(
-                        text = category.title.uppercase(),
+                        text = catLabel.uppercase(),
                         color = if (active) L4DColors.AccentBright else L4DColors.TextMenuIdle,
                         fontSize = 9.sp,
                         fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
@@ -729,8 +746,15 @@ private fun InstanceResourcesSection(
             } else {
                 uiState.installedResources.size
             }
+            val activeCatLabel = when (uiState.resourceCategory) {
+                InstanceResourceCategory.MODS -> tr("detail.cat_mods")
+                InstanceResourceCategory.SHADERS -> tr("detail.cat_shaders")
+                InstanceResourceCategory.RESOURCE_PACKS -> tr("detail.cat_resourcepacks")
+                InstanceResourceCategory.DATAPACKS -> tr("detail.cat_datapacks")
+                InstanceResourceCategory.WORLDS -> tr("detail.cat_worlds")
+            }
             Text(
-                text = "${uiState.resourceCategory.title.uppercase()} ($count)",
+                text = "${activeCatLabel.uppercase()} ($count)",
                 color = L4DColors.TextSecondary,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
@@ -739,7 +763,7 @@ private fun InstanceResourcesSection(
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (uiState.resourceCategory != InstanceResourceCategory.WORLDS && uiState.installedResources.isNotEmpty()) {
                     L4DButton(
-                        text = if (uiState.updatingAll) "Actualizando..." else "Actualizar todo",
+                        text = if (uiState.updatingAll) tr("common.loading") else tr("common.update_all"),
                         icon = L4DIcons.Refresh,
                         variant = L4DButtonVariant.Secondary,
                         enabled = !uiState.updatingAll && uiState.updatingFileName == null,
@@ -747,21 +771,21 @@ private fun InstanceResourcesSection(
                     )
                 } else {
                     L4DButton(
-                        text = "Recargar",
+                        text = tr("common.refresh"),
                         icon = L4DIcons.Refresh,
                         variant = L4DButtonVariant.Ghost,
                         onClick = onRefresh,
                     )
                 }
                 L4DButton(
-                    text = "Carpeta",
+                    text = tr("common.folder"),
                     icon = L4DIcons.Folder,
                     variant = L4DButtonVariant.Secondary,
                     onClick = onOpenFolder,
                 )
                 if (uiState.resourceCategory != InstanceResourceCategory.WORLDS) {
                     L4DButton(
-                        text = "Añadir",
+                        text = tr("common.add"),
                         icon = L4DIcons.Add,
                         variant = L4DButtonVariant.Primary,
                         onClick = onOpenCatalog,

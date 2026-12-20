@@ -1,26 +1,34 @@
 package com.moddy.moddylauncher
 
 import com.moddy.moddylauncher.core.config.AppConfig
+import com.moddy.moddylauncher.core.i18n.TranslationXmlCodec
+import com.moddy.moddylauncher.core.lua.VisualLuaEngine
 import com.moddy.moddylauncher.core.util.ByteFormatter
+import com.moddy.moddylauncher.core.util.ColorHexUtil
 import com.moddy.moddylauncher.core.util.LaunchArgResolver
 import com.moddy.moddylauncher.core.util.MarkdownToHtmlConverter
 import com.moddy.moddylauncher.data.download.DownloadStateTrackerImpl
 import com.moddy.moddylauncher.data.local.AccountRepositoryImpl
+import com.moddy.moddylauncher.data.local.AddonRepositoryImpl
 import com.moddy.moddylauncher.data.local.InstanceStatsRepositoryImpl
 import com.moddy.moddylauncher.data.local.MinecraftLauncherImpl
 import com.moddy.moddylauncher.data.local.ModLoaderRepositoryImpl
 import com.moddy.moddylauncher.data.local.SettingsRepositoryImpl
+import com.moddy.moddylauncher.data.local.TranslationRepositoryImpl
 import com.moddy.moddylauncher.data.remote.GitHubUpdaterRepositoryImpl
 import com.moddy.moddylauncher.data.remote.MicrosoftAuthRepositoryImpl
 import com.moddy.moddylauncher.data.remote.ModCatalogRepositoryImpl
 import com.moddy.moddylauncher.domain.model.AccountType
 import com.moddy.moddylauncher.domain.model.AppTheme
+import com.moddy.moddylauncher.domain.model.ButtonStyleVariant
 import com.moddy.moddylauncher.domain.model.ClientType
 import com.moddy.moddylauncher.domain.model.CurseForgeFile
 import com.moddy.moddylauncher.domain.model.GitHubReleaseAsset
 import com.moddy.moddylauncher.domain.model.InstanceData
 import com.moddy.moddylauncher.domain.model.InstanceIcon
 import com.moddy.moddylauncher.domain.model.InstanceViewMode
+import com.moddy.moddylauncher.domain.model.LauncherSettings
+import com.moddy.moddylauncher.domain.model.LauncherVisualStyle
 import com.moddy.moddylauncher.domain.model.MicrosoftAuthStep
 import com.moddy.moddylauncher.domain.model.MicrosoftDeviceCodeInfo
 import com.moddy.moddylauncher.domain.model.MinecraftAccount
@@ -595,6 +603,198 @@ class SharedLogicDesktopTest {
             statsRepo.recordPlaySession(original.id, 3725L)
             assertEquals("1h 2m", PlaytimeFormatter.format(statsRepo.getStats(original.id).playTimeSeconds))
             assertEquals("Sin jugar", PlaytimeFormatter.format(0L))
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun deleteInstanceAlsoDeletesProfileDirectoryAndStatsSafely() {
+        val tempDir = Files.createTempDirectory("moddy-delete-folder-test").toFile()
+        try {
+            val profilesRoot = File(tempDir, "profiles").apply { mkdirs() }
+            val outsideFile = File(tempDir, "do-not-delete.txt").apply { writeText("keep") }
+            val json = Json { ignoreUnknownKeys = true }
+            val statsRepo = InstanceStatsRepositoryImpl(json, File(tempDir, "stats.json"))
+            val instanceRepo = InMemoryInstanceRepository()
+            val saveUseCase = SaveInstanceUseCase(instanceRepo)
+
+            val created = saveUseCase(
+                InstanceData(
+                    instanceName = "TempWorld",
+                    versionFilter = "release",
+                    clientFilter = ClientType.fabric.name,
+                    version = "1.21.4",
+                ),
+            )
+            val profileDir = File(profilesRoot, created.id.toString()).apply { mkdirs() }
+            File(profileDir, "mods").apply { mkdirs() }
+            File(profileDir, "mods/example.jar").writeText("data")
+            statsRepo.recordPlaySession(created.id, 600L)
+
+            val deleteUseCase = DeleteInstanceUseCase(instanceRepo, statsRepo, profilesRoot)
+            deleteUseCase(created.id)
+
+            assertEquals(0, instanceRepo.getAll().size)
+            assertFalse(profileDir.exists(), "Profile directory must be deleted on disk")
+            assertEquals(0L, statsRepo.getStats(created.id).playTimeSeconds)
+            assertTrue(outsideFile.exists(), "Files outside profilesRoot must never be touched")
+
+            // Path traversal guard: an instance pointing outside profilesRoot must NOT delete external dirs
+            val rogue = saveUseCase(
+                InstanceData(
+                    instanceName = "Rogue",
+                    versionFilter = "release",
+                    clientFilter = ClientType.vanilla.name,
+                    version = "1.21.4",
+                    directory = tempDir.absolutePath,
+                ),
+            )
+            deleteUseCase(rogue.id)
+            assertTrue(outsideFile.exists(), "External directory must be protected from deletion")
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun addonsExportBuiltInThemesRunVisualOnlyLuaSandboxAndSupportRoundness() {
+        val tempDir = Files.createTempDirectory("moddy-addons-test").toFile()
+        try {
+            val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; isLenient = true }
+            val addonsDir = File(tempDir, "addons")
+            val repo = AddonRepositoryImpl(json, addonsDir)
+
+            val addons = repo.observeAddons().value
+            // 5 built-in themes exported as addons + 1 bundled Lua sample addon
+            assertTrue(addons.size >= 6)
+            assertTrue(File(addonsDir, "l4d_classic/addon.json").exists())
+            assertTrue(File(addonsDir, "modrinth_nocturne/addon.json").exists())
+            assertTrue(File(addonsDir, "blood_harvest/addon.json").exists())
+            assertTrue(File(addonsDir, "dark_carnival/addon.json").exists())
+            assertTrue(File(addonsDir, "dead_center/addon.json").exists())
+            assertTrue(File(addonsDir, "neon_pill_lua/visual.lua").exists())
+
+            // Resolve base theme + bundled Lua visual addon
+            val withLua = repo.resolveAppearance(
+                LauncherSettings(
+                    activeThemeAddonId = "l4d_classic",
+                    enabledVisualAddonIds = listOf(AddonRepositoryImpl.SAMPLE_LUA_ADDON_ID),
+                ),
+            )
+            assertTrue(withLua.luaErrors.isEmpty())
+            assertEquals(ButtonStyleVariant.GRADIENT, withLua.style.buttonStyle)
+            assertEquals(18f, withLua.style.buttonCornerRadiusDp)
+            assertEquals(12f, withLua.style.panelCornerRadiusDp)
+            assertFalse(withLua.style.showScanlines)
+            assertEquals("LUA VISUAL MODE", withLua.style.bannerText)
+            assertEquals("#A855F7", ColorHexUtil.toHex(withLua.palette.accent))
+
+            // Export current style as custom addon and import standalone .lua file
+            val exported = repo.exportStyleAsAddon(
+                name = "Ocean Pill",
+                description = "Custom rounded style",
+                palette = withLua.palette,
+                style = LauncherVisualStyle(buttonStyle = ButtonStyleVariant.SOFT, buttonCornerRadiusDp = 22f),
+            )
+            assertFalse(exported.manifest.builtIn)
+            assertTrue(File(exported.folderPath, "addon.json").exists())
+
+            val luaFile = File(tempDir, "sharp_gold.lua").apply {
+                writeText(
+                    """
+                    ui.setColor("accent", "#FFD700")
+                    ui.setButtonStyle("OUTLINE")
+                    ui.setButtonRadius(0)
+                    print("gold ready")
+                    """.trimIndent(),
+                )
+            }
+            val importedLua = repo.importAddon(luaFile)
+            assertTrue(importedLua.hasLua)
+
+            val resolvedImported = repo.resolveAppearance(
+                LauncherSettings(
+                    activeThemeAddonId = "l4d_classic",
+                    enabledVisualAddonIds = listOf(importedLua.id),
+                ),
+            )
+            assertEquals("#FFD700", ColorHexUtil.toHex(resolvedImported.palette.accent))
+            assertEquals(ButtonStyleVariant.OUTLINE, resolvedImported.style.buttonStyle)
+            assertEquals(0f, resolvedImported.style.buttonCornerRadiusDp)
+            assertEquals(listOf("gold ready"), resolvedImported.luaLogs[importedLua.id])
+
+            // Built-in addons cannot be deleted; custom addons can be deleted
+            assertFalse(repo.deleteAddon("l4d_classic"))
+            assertTrue(repo.deleteAddon(exported.id))
+
+            // Lua Sandbox security checks: no os/io/package/debug and infinite loops blocked
+            val sandboxTest = VisualLuaEngine.evaluate(
+                """
+                if os == nil and io == nil and package == nil and debug == nil then
+                    ui.setBannerText("SANDBOX_OK")
+                end
+                """.trimIndent(),
+            )
+            assertEquals("SANDBOX_OK", sandboxTest.bannerText)
+            assertEquals(null, sandboxTest.error)
+
+            val infiniteLoop = VisualLuaEngine.evaluate("while true do end")
+            assertTrue(infiniteLoop.error?.contains("limit", ignoreCase = true) == true)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun xmlTranslationsDefaultToEnglishRespectUntranslatableAndLoadCustomXml() {
+        val tempDir = Files.createTempDirectory("moddy-i18n-test").toFile()
+        try {
+            val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+            val settingsRepo = SettingsRepositoryImpl(json, File(tempDir, "settings.json"))
+            val langDir = File(tempDir, "languages")
+
+            // Default language in LauncherSettings must be English ("en")
+            assertEquals("en", settingsRepo.getSettings().language)
+
+            val repo = TranslationRepositoryImpl(settingsRepo, langDir)
+            assertTrue(File(langDir, "strings_en.xml").exists())
+            assertTrue(File(langDir, "strings_es.xml").exists())
+
+            val en = repo.getCurrentCatalog()
+            assertEquals("en", en.languageCode)
+            assertEquals("Play", en.get("menu.play"))
+            assertEquals("MODDY", en.get("app.brand"))
+            assertTrue("app.brand" in en.untranslatableKeys)
+
+            // Switch to Spanish
+            repo.setLanguage("es")
+            val es = repo.getCurrentCatalog()
+            assertEquals("es", es.languageCode)
+            assertEquals("Jugar", es.get("menu.play"))
+            assertEquals("MODDY", es.get("app.brand"))
+
+            // Custom XML attempting to override an untranslatable key must NOT override it
+            File(langDir, "strings_fr.xml").writeText(
+                """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <resources lang="fr" name="Français">
+                    <string name="app.brand">SHOULD_NOT_CHANGE</string>
+                    <string name="menu.play">Jouer</string>
+                </resources>
+                """.trimIndent(),
+            )
+            repo.reloadLanguages()
+            repo.setLanguage("fr")
+            val fr = repo.getCurrentCatalog()
+            assertEquals("Jouer", fr.get("menu.play"))
+            assertEquals("MODDY", fr.get("app.brand"), "Untranslatable keys must remain locked")
+
+            // Exported translation template omits translatable="false" entries
+            val templateFile = repo.exportTranslationTemplate(File(langDir, "strings_template.xml"))
+            val parsedTemplate = TranslationXmlCodec.parse(templateFile.readText(), "custom")
+            assertTrue(parsedTemplate.entries.any { it.key == "menu.play" })
+            assertFalse(parsedTemplate.entries.any { it.key == "app.brand" })
         } finally {
             tempDir.deleteRecursively()
         }

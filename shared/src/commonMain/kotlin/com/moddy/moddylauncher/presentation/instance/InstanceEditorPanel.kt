@@ -46,6 +46,7 @@ import com.moddy.moddylauncher.presentation.components.L4DPanel
 import com.moddy.moddylauncher.presentation.components.L4DSegmentedChoice
 import com.moddy.moddylauncher.presentation.components.L4DTextField
 import com.moddy.moddylauncher.presentation.theme.L4DColors
+import com.moddy.moddylauncher.presentation.theme.tr
 import org.koin.compose.viewmodel.koinViewModel
 
 private val SupportedModLoaders = listOf(
@@ -113,13 +114,13 @@ fun InstanceEditorPanelContent(
     val scrollState = rememberScrollState()
 
     L4DPanel(
-        title = if (uiState.isEditing) "Editar instancia" else "Nueva instancia",
-        subtitle = "Elige icono, modloader (Vanilla, Fabric, Forge o NeoForge) y version.",
+        title = if (uiState.isEditing) tr("editor.edit_title") else tr("editor.new_title"),
+        subtitle = tr("editor.subtitle"),
         modifier = modifier,
         headerAction = {
             Icon(
                 imageVector = L4DIcons.Close,
-                contentDescription = "Cerrar",
+                contentDescription = tr("common.close"),
                 tint = L4DColors.TextSecondary,
                 modifier = Modifier
                     .size(20.dp)
@@ -153,13 +154,13 @@ fun InstanceEditorPanelContent(
             L4DTextField(
                 value = uiState.instanceName,
                 onValueChange = onNameChange,
-                label = "Nombre",
+                label = tr("detail.instance_name"),
                 placeholder = uiState.instanceNamePlaceholder,
             )
 
-            // 3. Modloader Selector (Vanilla / Fabric / Forge / NeoForge)
+            // 3. Modloader Selector (Vanilla / Fabric / Forge / NeoForge / Quilt)
             L4DSegmentedChoice(
-                label = "Modloader",
+                label = tr("detail.modloader"),
                 options = SupportedModLoaders.map { it.name to it.displayName },
                 selectedKey = uiState.clientFilter.name,
                 onSelect = onClientFilterChange,
@@ -167,7 +168,7 @@ fun InstanceEditorPanelContent(
 
             // 4. Version Type + Version (side-by-side / compact)
             L4DSegmentedChoice(
-                label = "Tipo de version",
+                label = tr("detail.version_filter"),
                 options = uiState.availableVersionTypes.map { it.name to it.displayName },
                 selectedKey = uiState.versionFilter.name,
                 onSelect = onVersionFilterChange,

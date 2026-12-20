@@ -37,6 +37,7 @@ import com.moddy.moddylauncher.presentation.components.L4DButtonVariant
 import com.moddy.moddylauncher.presentation.components.L4DIcons
 import com.moddy.moddylauncher.presentation.navigation.Route
 import com.moddy.moddylauncher.presentation.theme.L4DColors
+import com.moddy.moddylauncher.presentation.theme.tr
 import moddylauncher.shared.generated.resources.INSTANCE_DEFAULT
 import moddylauncher.shared.generated.resources.Res
 import org.jetbrains.compose.resources.painterResource
@@ -99,14 +100,14 @@ fun SplashScreenContent(
                     Spacer(Modifier.width(14.dp))
                     Column {
                         Text(
-                            text = "MODDY",
+                            text = tr("app.brand"),
                             color = L4DColors.TextPrimary,
                             fontSize = 34.sp,
                             fontWeight = FontWeight.Black,
                             letterSpacing = 5.sp,
                         )
                         Text(
-                            text = "LAUNCHER",
+                            text = tr("app.brand_sub"),
                             color = L4DColors.Accent,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.ExtraBold,
@@ -128,7 +129,7 @@ fun SplashScreenContent(
                             .padding(16.dp),
                     ) {
                         Text(
-                            text = "ACTUALIZACION DISPONIBLE  •  v${update.latestVersion}",
+                            text = tr("updates.banner_available", update.latestVersion).uppercase(),
                             color = L4DColors.AccentBright,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold,
@@ -152,14 +153,14 @@ fun SplashScreenContent(
                         Spacer(Modifier.height(14.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             L4DButton(
-                                text = if (uiState.isDownloadingUpdate) "Descargando..." else "Actualizar ahora",
+                                text = if (uiState.isDownloadingUpdate) tr("common.downloading") else tr("updates.install_now"),
                                 icon = L4DIcons.Download,
                                 variant = L4DButtonVariant.Primary,
                                 enabled = !uiState.isDownloadingUpdate,
                                 onClick = onInstallUpdate,
                             )
                             L4DButton(
-                                text = "Omitir",
+                                text = tr("common.cancel"),
                                 variant = L4DButtonVariant.Secondary,
                                 enabled = !uiState.isDownloadingUpdate,
                                 onClick = onSkipUpdate,

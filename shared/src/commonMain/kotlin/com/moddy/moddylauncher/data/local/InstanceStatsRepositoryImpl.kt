@@ -33,10 +33,23 @@ class InstanceStatsRepositoryImpl(
             )
             val nextMap = _stats.value + (instanceId to updated)
             _stats.value = nextMap
-            runCatching {
-                file.parentFile?.mkdirs()
-                file.writeText(json.encodeToString(InstanceStatsStore(nextMap)))
-            }
+            persistStore(nextMap)
+        }
+    }
+
+    override fun deleteStats(instanceId: Int) {
+        synchronized(lock) {
+            if (!_stats.value.containsKey(instanceId)) return
+            val nextMap = _stats.value - instanceId
+            _stats.value = nextMap
+            persistStore(nextMap)
+        }
+    }
+
+    private fun persistStore(map: Map<Int, InstancePlayStats>) {
+        runCatching {
+            file.parentFile?.mkdirs()
+            file.writeText(json.encodeToString(InstanceStatsStore(map)))
         }
     }
 

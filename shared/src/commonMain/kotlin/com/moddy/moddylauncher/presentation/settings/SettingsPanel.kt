@@ -18,11 +18,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -32,17 +35,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moddy.moddylauncher.core.config.AppConfig
-import com.moddy.moddylauncher.domain.model.AppTheme
+import com.moddy.moddylauncher.core.util.ColorHexUtil
+import com.moddy.moddylauncher.domain.model.ButtonStyleVariant
+import com.moddy.moddylauncher.domain.model.InstalledLauncherAddon
 import com.moddy.moddylauncher.domain.model.JavaRequirementInfo
 import com.moddy.moddylauncher.domain.model.MemoryRam
+import com.moddy.moddylauncher.presentation.components.L4DBadge
 import com.moddy.moddylauncher.presentation.components.L4DButton
 import com.moddy.moddylauncher.presentation.components.L4DButtonVariant
 import com.moddy.moddylauncher.presentation.components.L4DDropdown
@@ -51,8 +60,10 @@ import com.moddy.moddylauncher.presentation.components.L4DPanel
 import com.moddy.moddylauncher.presentation.components.L4DSegmentedChoice
 import com.moddy.moddylauncher.presentation.components.L4DTextField
 import com.moddy.moddylauncher.presentation.theme.L4DColors
-import com.moddy.moddylauncher.presentation.theme.paletteFor
+import com.moddy.moddylauncher.presentation.theme.L4DTheme
+import com.moddy.moddylauncher.presentation.theme.tr
 import org.koin.compose.viewmodel.koinViewModel
+import kotlin.math.roundToInt
 
 @Composable
 fun SettingsPanel(
@@ -65,7 +76,26 @@ fun SettingsPanel(
     SettingsPanelContent(
         uiState = uiState,
         onSelectTab = viewModel::selectTab,
-        onSelectTheme = viewModel::setTheme,
+        onSelectLanguage = viewModel::setLanguage,
+        onOpenLanguagesFolder = viewModel::openLanguagesFolder,
+        onExportTranslationTemplate = viewModel::exportTranslationTemplate,
+        onReloadLanguages = viewModel::reloadLanguages,
+        onSelectThemeAddon = viewModel::selectThemeAddon,
+        onToggleVisualAddon = viewModel::toggleVisualAddon,
+        onToggleOverrideStyle = viewModel::toggleOverrideVisualStyle,
+        onSelectButtonStyle = viewModel::setButtonStyleVariant,
+        onButtonRadiusChange = viewModel::setButtonCornerRadius,
+        onPanelRadiusChange = viewModel::setPanelCornerRadius,
+        onExportAddonNameChange = viewModel::onExportAddonNameChange,
+        onExportStyleAsAddon = viewModel::exportCurrentStyleAsAddon,
+        onImportAddon = viewModel::importAddonFromChooser,
+        onOpenAddonsFolder = viewModel::openAddonsFolder,
+        onReloadAddons = viewModel::reloadAddons,
+        onDeleteAddon = viewModel::deleteAddon,
+        onOpenLuaEditor = viewModel::openLuaEditor,
+        onLuaCodeChange = viewModel::onLuaCodeChange,
+        onSaveLuaScript = viewModel::saveEditingLuaScript,
+        onCloseLuaEditor = viewModel::closeLuaEditor,
         onSelectRam = viewModel::setDefaultRam,
         onJvmArgsChange = viewModel::setDefaultJvmArgs,
         onJavaExecChange = viewModel::setDefaultJavaExec,
@@ -89,7 +119,26 @@ fun SettingsPanel(
 fun SettingsPanelContent(
     uiState: SettingsUiState,
     onSelectTab: (SettingsTab) -> Unit,
-    onSelectTheme: (AppTheme) -> Unit,
+    onSelectLanguage: (String) -> Unit = {},
+    onOpenLanguagesFolder: () -> Unit = {},
+    onExportTranslationTemplate: () -> Unit = {},
+    onReloadLanguages: () -> Unit = {},
+    onSelectThemeAddon: (String) -> Unit = {},
+    onToggleVisualAddon: (String, Boolean) -> Unit = { _, _ -> },
+    onToggleOverrideStyle: (Boolean) -> Unit = {},
+    onSelectButtonStyle: (ButtonStyleVariant) -> Unit = {},
+    onButtonRadiusChange: (Float) -> Unit = {},
+    onPanelRadiusChange: (Float) -> Unit = {},
+    onExportAddonNameChange: (String) -> Unit = {},
+    onExportStyleAsAddon: () -> Unit = {},
+    onImportAddon: () -> Unit = {},
+    onOpenAddonsFolder: () -> Unit = {},
+    onReloadAddons: () -> Unit = {},
+    onDeleteAddon: (String) -> Unit = {},
+    onOpenLuaEditor: (InstalledLauncherAddon) -> Unit = {},
+    onLuaCodeChange: (String) -> Unit = {},
+    onSaveLuaScript: () -> Unit = {},
+    onCloseLuaEditor: () -> Unit = {},
     onSelectRam: (Int) -> Unit,
     onJvmArgsChange: (String) -> Unit,
     onJavaExecChange: (String) -> Unit,
@@ -108,15 +157,16 @@ fun SettingsPanelContent(
     modifier: Modifier = Modifier,
 ) {
     val scrollState = rememberScrollState()
+    val tabShape = RoundedCornerShape(L4DTheme.style.buttonCornerRadiusDp.coerceAtMost(12f).dp)
 
     L4DPanel(
-        title = "Configuracion",
-        subtitle = "Ajustes globales del launcher, tema, Java y actualizaciones.",
+        title = tr("settings.title"),
+        subtitle = tr("settings.subtitle"),
         modifier = modifier.fillMaxSize(),
         headerAction = {
             Icon(
                 imageVector = L4DIcons.Close,
-                contentDescription = "Cerrar",
+                contentDescription = tr("common.close"),
                 tint = L4DColors.TextSecondary,
                 modifier = Modifier
                     .size(20.dp)
@@ -125,9 +175,9 @@ fun SettingsPanelContent(
             )
         },
     ) {
-        // Clean L4D Options Tab Strip
+        // 5-Tab Bar: General | Addons & Style | Instances | Java | Updates
         Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
             SettingsTab.entries.forEach { tab ->
@@ -136,48 +186,73 @@ fun SettingsPanelContent(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(2.dp))
+                        .clip(tabShape)
                         .background(
                             if (active) L4DColors.Accent.copy(alpha = 0.22f) else L4DColors.InputBg,
                         )
                         .border(
                             width = 1.dp,
                             color = if (active) L4DColors.Accent else L4DColors.Border,
-                            shape = RoundedCornerShape(2.dp),
+                            shape = tabShape,
                         )
                         .clickable { onSelectTab(tab) }
                         .pointerHoverIcon(PointerIcon.Hand)
-                        .padding(vertical = 8.dp),
+                        .padding(horizontal = 3.dp, vertical = 8.dp),
                 ) {
                     Text(
-                        text = tab.title.uppercase(),
+                        text = tr(tab.titleKey).uppercase(),
                         color = if (active) L4DColors.AccentBright else L4DColors.TextMenuIdle,
-                        fontSize = 11.sp,
+                        fontSize = 9.5.sp,
                         fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
-                        letterSpacing = 1.2.sp,
+                        letterSpacing = 0.6.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(14.dp))
 
         Column(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(scrollState),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             when (uiState.activeTab) {
                 SettingsTab.GENERAL -> GeneralSettingsSection(
                     uiState = uiState,
-                    onSelectTheme = onSelectTheme,
+                    onSelectLanguage = onSelectLanguage,
+                    onOpenLanguagesFolder = onOpenLanguagesFolder,
+                    onExportTranslationTemplate = onExportTranslationTemplate,
+                    onReloadLanguages = onReloadLanguages,
                     onToggleSnapshots = onToggleSnapshots,
                     onToggleOldVersions = onToggleOldVersions,
                     onToggleAutoUpdates = onToggleAutoUpdates,
                     onCurseForgeApiKeyChange = onCurseForgeApiKeyChange,
                     onMicrosoftClientIdChange = onMicrosoftClientIdChange,
+                )
+
+                SettingsTab.ADDONS -> AddonsAndStyleSection(
+                    uiState = uiState,
+                    onSelectThemeAddon = onSelectThemeAddon,
+                    onToggleVisualAddon = onToggleVisualAddon,
+                    onToggleOverrideStyle = onToggleOverrideStyle,
+                    onSelectButtonStyle = onSelectButtonStyle,
+                    onButtonRadiusChange = onButtonRadiusChange,
+                    onPanelRadiusChange = onPanelRadiusChange,
+                    onExportAddonNameChange = onExportAddonNameChange,
+                    onExportStyleAsAddon = onExportStyleAsAddon,
+                    onImportAddon = onImportAddon,
+                    onOpenAddonsFolder = onOpenAddonsFolder,
+                    onReloadAddons = onReloadAddons,
+                    onDeleteAddon = onDeleteAddon,
+                    onOpenLuaEditor = onOpenLuaEditor,
+                    onLuaCodeChange = onLuaCodeChange,
+                    onSaveLuaScript = onSaveLuaScript,
+                    onCloseLuaEditor = onCloseLuaEditor,
                 )
 
                 SettingsTab.INSTANCES -> InstanceDefaultsSection(
@@ -208,15 +283,211 @@ fun SettingsPanelContent(
 @Composable
 private fun GeneralSettingsSection(
     uiState: SettingsUiState,
-    onSelectTheme: (AppTheme) -> Unit,
+    onSelectLanguage: (String) -> Unit,
+    onOpenLanguagesFolder: () -> Unit,
+    onExportTranslationTemplate: () -> Unit,
+    onReloadLanguages: () -> Unit,
     onToggleSnapshots: (Boolean) -> Unit,
     onToggleOldVersions: (Boolean) -> Unit,
     onToggleAutoUpdates: (Boolean) -> Unit,
     onCurseForgeApiKeyChange: (String) -> Unit,
     onMicrosoftClientIdChange: (String) -> Unit,
 ) {
+    val cardShape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
+
+    // Language selector (XML i18n, default English)
     Text(
-        text = "TEMA DE LA APLICACION",
+        text = tr("settings.language_section").uppercase(),
+        color = L4DColors.TextSecondary,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 1.4.sp,
+    )
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(cardShape)
+            .background(L4DColors.InputBg)
+            .border(1.dp, L4DColors.Border, cardShape)
+            .padding(12.dp),
+    ) {
+        val languages = uiState.availableLanguages
+        val options = languages.map { "${it.displayName} (${it.code})" }
+        val activeLang = languages.firstOrNull { it.code.equals(uiState.settings.language, ignoreCase = true) }
+            ?: languages.firstOrNull()
+        val selectedLabel = activeLang?.let { "${it.displayName} (${it.code})" } ?: "English (en)"
+
+        L4DDropdown(
+            label = tr("settings.language_label"),
+            options = options.ifEmpty { listOf("English (en)", "Español (es)") },
+            selectedOption = selectedLabel,
+            onSelect = { chosen ->
+                val matched = languages.firstOrNull { "${it.displayName} (${it.code})" == chosen }
+                if (matched != null) onSelectLanguage(matched.code)
+            },
+        )
+
+        Text(
+            text = tr("settings.language_hint"),
+            color = L4DColors.TextDim,
+            fontSize = 11.sp,
+            lineHeight = 15.sp,
+        )
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            L4DButton(
+                text = tr("settings.language_open_folder"),
+                icon = L4DIcons.Folder,
+                variant = L4DButtonVariant.Secondary,
+                onClick = onOpenLanguagesFolder,
+                modifier = Modifier.weight(1f),
+            )
+            L4DButton(
+                text = tr("settings.language_export_template"),
+                icon = L4DIcons.Download,
+                variant = L4DButtonVariant.Secondary,
+                onClick = onExportTranslationTemplate,
+                modifier = Modifier.weight(1f),
+            )
+            L4DButton(
+                text = tr("settings.language_reload"),
+                icon = L4DIcons.Refresh,
+                variant = L4DButtonVariant.Ghost,
+                onClick = onReloadLanguages,
+            )
+        }
+
+        if (!uiState.languageFeedback.isNullOrBlank()) {
+            Text(
+                text = uiState.languageFeedback,
+                color = L4DColors.StatusReady,
+                fontSize = 11.sp,
+                fontFamily = FontFamily.Monospace,
+            )
+        }
+    }
+
+    Text(
+        text = tr("settings.version_filters").uppercase(),
+        color = L4DColors.TextSecondary,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 1.4.sp,
+    )
+
+    SettingsToggleRow(
+        title = tr("settings.enable_snapshots"),
+        subtitle = tr("settings.enable_snapshots_desc"),
+        checked = uiState.settings.enableSnapshots,
+        onCheckedChange = onToggleSnapshots,
+    )
+
+    SettingsToggleRow(
+        title = tr("settings.enable_old"),
+        subtitle = tr("settings.enable_old_desc"),
+        checked = uiState.settings.enableOldVersions,
+        onCheckedChange = onToggleOldVersions,
+    )
+
+    SettingsToggleRow(
+        title = tr("settings.auto_updates"),
+        subtitle = tr("settings.auto_updates_desc"),
+        checked = uiState.settings.autoCheckUpdates,
+        onCheckedChange = onToggleAutoUpdates,
+    )
+
+    Text(
+        text = tr("settings.integrations").uppercase(),
+        color = L4DColors.TextSecondary,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 1.4.sp,
+    )
+
+    L4DTextField(
+        value = uiState.settings.curseForgeApiKey,
+        onValueChange = onCurseForgeApiKeyChange,
+        label = tr("settings.curseforge_key"),
+        placeholder = "x-api-key (console.curseforge.com)",
+        monospace = true,
+    )
+
+    L4DTextField(
+        value = uiState.settings.microsoftClientId,
+        onValueChange = onMicrosoftClientIdChange,
+        label = tr("settings.ms_client_id"),
+        placeholder = "Azure Entra ID Application Client ID",
+        monospace = true,
+    )
+}
+
+@Composable
+private fun AddonsAndStyleSection(
+    uiState: SettingsUiState,
+    onSelectThemeAddon: (String) -> Unit,
+    onToggleVisualAddon: (String, Boolean) -> Unit,
+    onToggleOverrideStyle: (Boolean) -> Unit,
+    onSelectButtonStyle: (ButtonStyleVariant) -> Unit,
+    onButtonRadiusChange: (Float) -> Unit,
+    onPanelRadiusChange: (Float) -> Unit,
+    onExportAddonNameChange: (String) -> Unit,
+    onExportStyleAsAddon: () -> Unit,
+    onImportAddon: () -> Unit,
+    onOpenAddonsFolder: () -> Unit,
+    onReloadAddons: () -> Unit,
+    onDeleteAddon: (String) -> Unit,
+    onOpenLuaEditor: (InstalledLauncherAddon) -> Unit,
+    onLuaCodeChange: (String) -> Unit,
+    onSaveLuaScript: () -> Unit,
+    onCloseLuaEditor: () -> Unit,
+) {
+    val cardShape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
+    val themeAddons = uiState.installedAddons.filter { it.manifest.isTheme }
+    val visualOverlayAddons = uiState.installedAddons.filter { !it.manifest.isTheme }
+
+    // Top Addon Action Toolbar
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        L4DButton(
+            text = tr("addons.import"),
+            icon = L4DIcons.Upload,
+            variant = L4DButtonVariant.Primary,
+            onClick = onImportAddon,
+            modifier = Modifier.weight(1f),
+        )
+        L4DButton(
+            text = tr("addons.open_folder"),
+            icon = L4DIcons.Folder,
+            variant = L4DButtonVariant.Secondary,
+            onClick = onOpenAddonsFolder,
+        )
+        L4DButton(
+            text = tr("addons.reload"),
+            icon = L4DIcons.Refresh,
+            variant = L4DButtonVariant.Ghost,
+            onClick = onReloadAddons,
+        )
+    }
+
+    if (!uiState.addonFeedback.isNullOrBlank()) {
+        Text(
+            text = uiState.addonFeedback,
+            color = if (uiState.addonFeedback.contains("error", ignoreCase = true)) L4DColors.DangerBright else L4DColors.StatusReady,
+            fontSize = 11.sp,
+            fontFamily = FontFamily.Monospace,
+        )
+    }
+
+    // 1. Installed Theme Addons (includes exported built-in themes + custom theme addons)
+    Text(
+        text = tr("addons.themes_section").uppercase(),
         color = L4DColors.TextSecondary,
         fontSize = 11.sp,
         fontWeight = FontWeight.Bold,
@@ -224,108 +495,400 @@ private fun GeneralSettingsSection(
     )
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        AppTheme.entries.chunked(2).forEach { pair ->
+        themeAddons.chunked(2).forEach { pair ->
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                pair.forEach { theme ->
-                    val active = theme == uiState.settings.theme
-                    val preview = paletteFor(theme)
+                pair.forEach { addon ->
+                    val active = addon.id == uiState.activeThemeAddonId
+                    val swatchColor = ColorHexUtil.parseHexColor(addon.manifest.palette?.accent) ?: L4DColors.Accent
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(3.dp))
+                            .clip(cardShape)
                             .background(if (active) L4DColors.SurfaceHover else L4DColors.InputBg)
                             .border(
                                 width = if (active) 1.5.dp else 1.dp,
                                 color = if (active) L4DColors.Accent else L4DColors.Border,
-                                shape = RoundedCornerShape(3.dp),
+                                shape = cardShape,
                             )
-                            .clickable { onSelectTheme(theme) }
+                            .clickable { onSelectThemeAddon(addon.id) }
                             .pointerHoverIcon(PointerIcon.Hand)
                             .padding(10.dp),
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(18.dp)
+                                .size(20.dp)
                                 .clip(CircleShape)
-                                .background(preview.accent)
-                                .border(1.dp, preview.textPrimary.copy(alpha = 0.4f), CircleShape),
+                                .background(swatchColor)
+                                .border(1.dp, L4DColors.TextPrimary.copy(alpha = 0.4f), CircleShape),
                         )
-                        Spacer(Modifier.width(10.dp))
-                        Column {
-                            Text(
-                                text = theme.displayName.uppercase(),
-                                color = if (active) L4DColors.TextPrimary else L4DColors.TextMenuIdle,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = 1.sp,
-                            )
-                            Text(
-                                text = theme.subtitle,
-                                color = L4DColors.TextDim,
-                                fontSize = 10.sp,
+                        Spacer(Modifier.width(9.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                Text(
+                                    text = addon.manifest.name.uppercase(),
+                                    color = if (active) L4DColors.TextPrimary else L4DColors.TextMenuIdle,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = 0.9.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                )
+                                if (addon.hasLua) {
+                                    L4DBadge(text = tr("format.lua"), accentColor = L4DColors.Info)
+                                }
+                            }
+                            if (addon.manifest.description.isNotBlank()) {
+                                Text(
+                                    text = addon.manifest.description,
+                                    color = L4DColors.TextDim,
+                                    fontSize = 10.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        if (!addon.manifest.builtIn) {
+                            Icon(
+                                imageVector = L4DIcons.Delete,
+                                contentDescription = tr("common.delete"),
+                                tint = L4DColors.DangerBright,
+                                modifier = Modifier
+                                    .size(16.dp)
+                                    .clickable { onDeleteAddon(addon.id) }
+                                    .pointerHoverIcon(PointerIcon.Hand),
                             )
                         }
                     }
                 }
-                if (pair.size == 1) {
-                    Spacer(Modifier.weight(1f))
-                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }
 
-    Spacer(Modifier.height(4.dp))
-
+    // 2. Button Style & Corner Radius Customization
     Text(
-        text = "COMPATIBILIDAD DE VERSIONES",
+        text = tr("addons.button_style_section").uppercase(),
         color = L4DColors.TextSecondary,
         fontSize = 11.sp,
         fontWeight = FontWeight.Bold,
         letterSpacing = 1.4.sp,
     )
 
-    SettingsToggleRow(
-        title = "Habilitar Snapshots",
-        subtitle = "Muestra versiones experimentales de desarrollo al crear instancias.",
-        checked = uiState.settings.enableSnapshots,
-        onCheckedChange = onToggleSnapshots,
+    Column(
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(cardShape)
+            .background(L4DColors.InputBg)
+            .border(1.dp, L4DColors.Border, cardShape)
+            .padding(12.dp),
+    ) {
+        SettingsToggleRow(
+            title = tr("addons.override_toggle"),
+            subtitle = tr("addons.override_desc"),
+            checked = uiState.settings.overrideVisualStyle,
+            onCheckedChange = onToggleOverrideStyle,
+        )
+
+        L4DSegmentedChoice(
+            label = tr("addons.button_variant"),
+            options = listOf(
+                ButtonStyleVariant.SOLID.name to tr("addons.style_solid"),
+                ButtonStyleVariant.OUTLINE.name to tr("addons.style_outline"),
+                ButtonStyleVariant.GLASS.name to tr("addons.style_glass"),
+                ButtonStyleVariant.GRADIENT.name to tr("addons.style_gradient"),
+                ButtonStyleVariant.SOFT.name to tr("addons.style_soft"),
+            ),
+            selectedKey = L4DTheme.style.buttonStyle.name,
+            onSelect = { key -> onSelectButtonStyle(ButtonStyleVariant.fromName(key)) },
+        )
+
+        Column {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = tr("addons.button_radius", L4DTheme.style.buttonCornerRadiusDp.roundToInt()),
+                    color = L4DColors.TextPrimary,
+                    fontSize = 11.5.sp,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf(0, 3, 8, 16, 24).forEach { preset ->
+                        val active = L4DTheme.style.buttonCornerRadiusDp.roundToInt() == preset
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(if (active) L4DColors.Accent.copy(alpha = 0.25f) else L4DColors.SurfaceElevated)
+                                .border(1.dp, if (active) L4DColors.Accent else L4DColors.Border, RoundedCornerShape(3.dp))
+                                .clickable { onButtonRadiusChange(preset.toFloat()) }
+                                .pointerHoverIcon(PointerIcon.Hand)
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                        ) {
+                            Text(
+                                text = "${preset}dp",
+                                color = if (active) L4DColors.AccentBright else L4DColors.TextSecondary,
+                                fontSize = 9.5.sp,
+                                fontFamily = FontFamily.Monospace,
+                            )
+                        }
+                    }
+                }
+            }
+            Slider(
+                value = L4DTheme.style.buttonCornerRadiusDp,
+                onValueChange = { onButtonRadiusChange(it.roundToInt().toFloat()) },
+                valueRange = 0f..24f,
+                colors = SliderDefaults.colors(
+                    thumbColor = L4DColors.AccentBright,
+                    activeTrackColor = L4DColors.Accent,
+                    inactiveTrackColor = L4DColors.SurfaceElevated,
+                ),
+            )
+        }
+
+        Column {
+            Text(
+                text = tr("addons.panel_radius", L4DTheme.style.panelCornerRadiusDp.roundToInt()),
+                color = L4DColors.TextPrimary,
+                fontSize = 11.5.sp,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold,
+            )
+            Slider(
+                value = L4DTheme.style.panelCornerRadiusDp,
+                onValueChange = { onPanelRadiusChange(it.roundToInt().toFloat()) },
+                valueRange = 0f..24f,
+                colors = SliderDefaults.colors(
+                    thumbColor = L4DColors.AccentBright,
+                    activeTrackColor = L4DColors.Accent,
+                    inactiveTrackColor = L4DColors.SurfaceElevated,
+                ),
+            )
+        }
+
+        // Export current style as a reusable addon
+        Row(
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            L4DTextField(
+                value = uiState.exportAddonName,
+                onValueChange = onExportAddonNameChange,
+                label = tr("addons.export_name_label"),
+                placeholder = tr("addons.export_placeholder"),
+                modifier = Modifier.weight(1f),
+            )
+            L4DButton(
+                text = tr("addons.export_current"),
+                icon = L4DIcons.Check,
+                variant = L4DButtonVariant.Secondary,
+                onClick = onExportStyleAsAddon,
+            )
+        }
+    }
+
+    // 3. Visual & Lua Overlay Addons (Visual-only sandbox)
+    Text(
+        text = tr("addons.visual_section").uppercase(),
+        color = L4DColors.TextSecondary,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 1.4.sp,
     )
 
-    SettingsToggleRow(
-        title = "Habilitar versiones antiguas (Old Beta / Old Alpha)",
-        subtitle = "Activa compatibilidad con argumentos legacy y extraccion de natives.",
-        checked = uiState.settings.enableOldVersions,
-        onCheckedChange = onToggleOldVersions,
-    )
+    visualOverlayAddons.forEach { addon ->
+        val enabled = addon.id in uiState.settings.enabledVisualAddonIds
+        val luaError = uiState.luaErrors[addon.id]
+        val luaLogs = uiState.luaLogs[addon.id].orEmpty()
 
-    SettingsToggleRow(
-        title = "Auto-actualizar al iniciar",
-        subtitle = "Comprueba GitHub Releases al abrir el launcher (estilo Discord).",
-        checked = uiState.settings.autoCheckUpdates,
-        onCheckedChange = onToggleAutoUpdates,
-    )
+        Column(
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(cardShape)
+                .background(if (enabled) L4DColors.SurfaceHover.copy(alpha = 0.7f) else L4DColors.InputBg)
+                .border(1.dp, if (enabled) L4DColors.Accent else L4DColors.Border, cardShape)
+                .padding(12.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = addon.manifest.name,
+                            color = L4DColors.TextPrimary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        if (addon.hasLua) {
+                            L4DBadge(text = tr("addons.badge_lua"), accentColor = L4DColors.Info)
+                        }
+                        L4DBadge(
+                            text = if (addon.manifest.builtIn) tr("addons.badge_builtin") else tr("addons.badge_custom"),
+                            accentColor = L4DColors.TextSecondary,
+                        )
+                    }
+                    if (addon.manifest.description.isNotBlank()) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = addon.manifest.description,
+                            color = L4DColors.TextDim,
+                            fontSize = 11.sp,
+                        )
+                    }
+                }
 
-    Spacer(Modifier.height(4.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (addon.hasLua) {
+                        L4DButton(
+                            text = tr("addons.edit_lua"),
+                            variant = L4DButtonVariant.Secondary,
+                            onClick = { onOpenLuaEditor(addon) },
+                        )
+                    }
+                    if (!addon.manifest.builtIn) {
+                        Icon(
+                            imageVector = L4DIcons.Delete,
+                            contentDescription = tr("common.delete"),
+                            tint = L4DColors.DangerBright,
+                            modifier = Modifier
+                                .size(18.dp)
+                                .clickable { onDeleteAddon(addon.id) }
+                                .pointerHoverIcon(PointerIcon.Hand),
+                        )
+                    }
+                    Switch(
+                        checked = enabled,
+                        onCheckedChange = { onToggleVisualAddon(addon.id, it) },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = L4DColors.Background,
+                            checkedTrackColor = L4DColors.Accent,
+                            uncheckedThumbColor = L4DColors.TextSecondary,
+                            uncheckedTrackColor = L4DColors.SurfaceElevated,
+                            uncheckedBorderColor = L4DColors.BorderStrong,
+                        ),
+                    )
+                }
+            }
 
-    L4DTextField(
-        value = uiState.settings.curseForgeApiKey,
-        onValueChange = onCurseForgeApiKeyChange,
-        label = "CurseForge API Key (console.curseforge.com)",
-        placeholder = "Pega tu x-api-key para buscar mods en CurseForge (Modrinth no requiere clave)",
-        monospace = true,
-    )
+            if (!luaError.isNullOrBlank()) {
+                Text(
+                    text = "Lua Error: $luaError",
+                    color = L4DColors.DangerBright,
+                    fontSize = 10.5.sp,
+                    fontFamily = FontFamily.Monospace,
+                )
+            }
+            if (luaLogs.isNotEmpty()) {
+                Text(
+                    text = luaLogs.joinToString("\n"),
+                    color = L4DColors.StatusReady,
+                    fontSize = 10.sp,
+                    fontFamily = FontFamily.Monospace,
+                )
+            }
+        }
+    }
 
-    L4DTextField(
-        value = uiState.settings.microsoftClientId,
-        onValueChange = onMicrosoftClientIdChange,
-        label = "Microsoft Azure Client ID (Opcional)",
-        placeholder = "Vacio = usa el Client ID por defecto para cuentas oficiales Microsoft",
-        monospace = true,
-    )
+    // Inline Visual-Only Lua Editor when editing a Lua addon
+    if (uiState.editingLuaAddonId != null) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(cardShape)
+                .background(L4DColors.SurfaceElevated)
+                .border(1.dp, L4DColors.Accent, cardShape)
+                .padding(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "${tr("addons.lua_editor_title")} (${uiState.editingLuaAddonId})",
+                    color = L4DColors.AccentBright,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.sp,
+                )
+                Icon(
+                    imageVector = L4DIcons.Close,
+                    contentDescription = tr("common.close"),
+                    tint = L4DColors.TextSecondary,
+                    modifier = Modifier
+                        .size(18.dp)
+                        .clickable(onClick = onCloseLuaEditor)
+                        .pointerHoverIcon(PointerIcon.Hand),
+                )
+            }
+
+            Text(
+                text = tr("addons.lua_editor_hint"),
+                color = L4DColors.TextDim,
+                fontSize = 10.5.sp,
+                lineHeight = 14.sp,
+            )
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(170.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(L4DColors.Background)
+                    .border(1.dp, L4DColors.BorderStrong, RoundedCornerShape(4.dp))
+                    .padding(10.dp),
+            ) {
+                BasicTextField(
+                    value = uiState.editingLuaCode,
+                    onValueChange = onLuaCodeChange,
+                    cursorBrush = SolidColor(L4DColors.Accent),
+                    textStyle = TextStyle(
+                        color = L4DColors.TextPrimary,
+                        fontSize = 11.5.sp,
+                        fontFamily = FontFamily.Monospace,
+                        lineHeight = 16.sp,
+                    ),
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.End,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                L4DButton(
+                    text = tr("addons.lua_apply"),
+                    icon = L4DIcons.Check,
+                    variant = L4DButtonVariant.Primary,
+                    onClick = onSaveLuaScript,
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -338,16 +901,8 @@ private fun InstanceDefaultsSection(
     onHeightChange: (String) -> Unit,
     onToggleFullWindow: (Boolean) -> Unit,
 ) {
-    Text(
-        text = "VALORES POR DEFECTO PARA NUEVAS INSTANCIAS",
-        color = L4DColors.TextSecondary,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 1.4.sp,
-    )
-
     L4DSegmentedChoice(
-        label = "Memoria RAM asignada (${uiState.settings.defaultRamGb} GB)",
+        label = "${tr("detail.ram_label")} (${uiState.settings.defaultRamGb} GB)",
         options = listOf(MemoryRam.G2, MemoryRam.G4, MemoryRam.G6, MemoryRam.G8, MemoryRam.G12)
             .map { it.gb.toString() to it.flagValue },
         selectedKey = uiState.settings.defaultRamGb.toString(),
@@ -355,7 +910,7 @@ private fun InstanceDefaultsSection(
     )
 
     L4DDropdown(
-        label = "Java Runtime por defecto",
+        label = tr("detail.java_exec"),
         options = uiState.jreOptions,
         selectedOption = uiState.settings.defaultJavaExec,
         onSelect = onJavaExecChange,
@@ -364,7 +919,7 @@ private fun InstanceDefaultsSection(
     L4DTextField(
         value = uiState.settings.defaultJvmArgs,
         onValueChange = onJvmArgsChange,
-        label = "Argumentos JVM globales",
+        label = tr("detail.jvm_args"),
         monospace = true,
     )
 
@@ -375,7 +930,7 @@ private fun InstanceDefaultsSection(
         L4DTextField(
             value = uiState.widthInput,
             onValueChange = onWidthChange,
-            label = "Ancho por defecto",
+            label = "${tr("detail.resolution")} (W)",
             placeholder = "Auto",
             enabled = !uiState.settings.defaultFullWindow,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -384,7 +939,7 @@ private fun InstanceDefaultsSection(
         L4DTextField(
             value = uiState.heightInput,
             onValueChange = onHeightChange,
-            label = "Alto por defecto",
+            label = "${tr("detail.resolution")} (H)",
             placeholder = "Auto",
             enabled = !uiState.settings.defaultFullWindow,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -409,7 +964,7 @@ private fun InstanceDefaultsSection(
         )
         Spacer(Modifier.width(4.dp))
         Text(
-            text = "Pantalla completa por defecto",
+            text = tr("detail.fullscreen"),
             color = L4DColors.TextPrimary,
             fontSize = 13.sp,
         )
@@ -421,17 +976,14 @@ private fun JavaRequirementsSection(
     requirements: List<JavaRequirementInfo>,
     onDownloadJava: (Int) -> Unit,
 ) {
+    val cardShape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
+
     Text(
-        text = "VERSIONES DE JAVA NECESARIAS POR MINECRAFT",
+        text = tr("java.section_title").uppercase(),
         color = L4DColors.TextSecondary,
         fontSize = 11.sp,
         fontWeight = FontWeight.Bold,
         letterSpacing = 1.4.sp,
-    )
-    Text(
-        text = "ModdyLauncher gestiona Adoptium JRE automaticamente. Puedes pre-descargarlas aqui:",
-        color = L4DColors.TextDim,
-        fontSize = 12.sp,
     )
 
     requirements.forEach { req ->
@@ -440,9 +992,9 @@ private fun JavaRequirementsSection(
             horizontalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(2.dp))
+                .clip(cardShape)
                 .background(L4DColors.InputBg)
-                .border(1.dp, L4DColors.Border, RoundedCornerShape(2.dp))
+                .border(1.dp, L4DColors.Border, cardShape)
                 .padding(12.dp),
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -474,7 +1026,7 @@ private fun JavaRequirementsSection(
 
             if (req.installed) {
                 Text(
-                    text = "INSTALADO",
+                    text = tr("java.installed").uppercase(),
                     color = L4DColors.StatusReady,
                     fontSize = 11.sp,
                     fontFamily = FontFamily.Monospace,
@@ -483,7 +1035,7 @@ private fun JavaRequirementsSection(
                 )
             } else {
                 L4DButton(
-                    text = if (req.downloading) "Bajando..." else "Descargar",
+                    text = if (req.downloading) tr("common.downloading") else tr("java.install"),
                     icon = L4DIcons.Download,
                     variant = L4DButtonVariant.Secondary,
                     enabled = !req.downloading,
@@ -500,17 +1052,19 @@ private fun UpdatesSection(
     onCheckUpdates: () -> Unit,
     onInstallUpdate: () -> Unit,
 ) {
+    val cardShape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
+
     Column(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(2.dp))
+            .clip(cardShape)
             .background(L4DColors.InputBg)
-            .border(1.dp, L4DColors.Border, RoundedCornerShape(2.dp))
+            .border(1.dp, L4DColors.Border, cardShape)
             .padding(16.dp),
     ) {
         Text(
-            text = "ACTUALIZADOR DE GITHUB RELEASES",
+            text = tr("updates.section_title").uppercase(),
             color = L4DColors.Accent,
             fontSize = 11.sp,
             fontWeight = FontWeight.ExtraBold,
@@ -518,7 +1072,7 @@ private fun UpdatesSection(
         )
 
         Text(
-            text = "Repositorio: ${AppConfig.GITHUB_OWNER}/${AppConfig.GITHUB_REPO}  •  v${AppConfig.APP_VERSION}",
+            text = "${AppConfig.GITHUB_OWNER}/${AppConfig.GITHUB_REPO}  •  ${tr("updates.current_version", AppConfig.APP_VERSION)}",
             color = L4DColors.TextSecondary,
             fontSize = 12.sp,
             fontFamily = FontFamily.Monospace,
@@ -535,9 +1089,9 @@ private fun UpdatesSection(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(2.dp))
+                    .clip(cardShape)
                     .background(L4DColors.SurfaceElevated)
-                    .border(1.dp, L4DColors.Border, RoundedCornerShape(2.dp))
+                    .border(1.dp, L4DColors.Border, cardShape)
                     .padding(12.dp),
             ) {
                 Text(
@@ -583,7 +1137,7 @@ private fun UpdatesSection(
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             L4DButton(
-                text = if (uiState.checkingUpdate) "Buscando..." else "Buscar actualizaciones",
+                text = if (uiState.checkingUpdate) tr("common.loading") else tr("updates.check_now"),
                 icon = L4DIcons.Refresh,
                 variant = L4DButtonVariant.Secondary,
                 enabled = !uiState.checkingUpdate && !uiState.downloadingUpdate,
@@ -592,7 +1146,7 @@ private fun UpdatesSection(
 
             if (uiState.updateInfo != null) {
                 L4DButton(
-                    text = if (uiState.downloadingUpdate) "Actualizando..." else "Actualizar ahora",
+                    text = if (uiState.downloadingUpdate) tr("common.downloading") else tr("updates.install_now"),
                     icon = L4DIcons.Download,
                     variant = L4DButtonVariant.Primary,
                     enabled = !uiState.downloadingUpdate,
@@ -610,14 +1164,15 @@ private fun SettingsToggleRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    val rowShape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(2.dp))
+            .clip(rowShape)
             .background(L4DColors.InputBg)
-            .border(1.dp, L4DColors.Border, RoundedCornerShape(2.dp))
+            .border(1.dp, L4DColors.Border, rowShape)
             .clickable { onCheckedChange(!checked) }
             .pointerHoverIcon(PointerIcon.Hand)
             .padding(horizontal = 12.dp, vertical = 10.dp),

@@ -61,7 +61,7 @@ val UseCaseModule = module {
     factoryOf(::ExportMrpackUseCase)
     factoryOf(::ImportMrpackUseCase)
     factoryOf(::SaveInstanceUseCase)
-    factoryOf(::DeleteInstanceUseCase)
+    factory { DeleteInstanceUseCase(get(), get()) }
 
     // Minecraft & Modloaders
     factoryOf(::DownloadManifestUseCase)

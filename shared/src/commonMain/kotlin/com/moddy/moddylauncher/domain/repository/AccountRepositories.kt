@@ -32,4 +32,5 @@ interface InstanceStatsRepository {
     fun observeStats(): StateFlow<Map<Int, InstancePlayStats>>
     fun getStats(instanceId: Int): InstancePlayStats
     fun recordPlaySession(instanceId: Int, durationSeconds: Long)
+    fun deleteStats(instanceId: Int)
 }

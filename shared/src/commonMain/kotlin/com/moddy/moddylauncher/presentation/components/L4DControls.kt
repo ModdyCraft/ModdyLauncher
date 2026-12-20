@@ -48,12 +48,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.moddy.moddylauncher.domain.model.ButtonStyleVariant
 import com.moddy.moddylauncher.domain.model.ClientType
 import com.moddy.moddylauncher.presentation.theme.L4DColors
+import com.moddy.moddylauncher.presentation.theme.L4DTheme
 
 /**
  * Smoked translucent overlay panel styled like L4D campaign/options drawers
- * with a refined top accent bevel and crisp dark glass finish.
+ * with a refined top accent bevel, crisp dark glass finish, and dynamic corner radius.
  */
 @Composable
 fun L4DPanel(
@@ -63,9 +65,12 @@ fun L4DPanel(
     headerAction: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val visualStyle = L4DTheme.style
+    val panelShape = RoundedCornerShape(visualStyle.panelCornerRadiusDp.dp)
+
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(4.dp))
+            .clip(panelShape)
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
@@ -74,7 +79,7 @@ fun L4DPanel(
                     ),
                 ),
             )
-            .border(1.dp, L4DColors.BorderStrong.copy(alpha = 0.72f), RoundedCornerShape(4.dp))
+            .border(1.dp, L4DColors.BorderStrong.copy(alpha = 0.72f), panelShape)
             .padding(22.dp),
     ) {
         Row(
@@ -141,11 +146,12 @@ fun L4DBadge(
     accentColor: Color = L4DColors.AccentBright,
     modifier: Modifier = Modifier,
 ) {
+    val badgeShape = RoundedCornerShape(L4DTheme.style.badgeCornerRadiusDp.dp)
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(2.dp))
+            .clip(badgeShape)
             .background(accentColor.copy(alpha = 0.16f))
-            .border(1.dp, accentColor.copy(alpha = 0.45f), RoundedCornerShape(2.dp))
+            .border(1.dp, accentColor.copy(alpha = 0.45f), badgeShape)
             .padding(horizontal = 6.dp, vertical = 2.dp),
     ) {
         Text(
@@ -186,42 +192,88 @@ fun L4DButton(
     icon: ImageVector? = null,
     enabled: Boolean = true,
 ) {
+    val visualStyle = L4DTheme.style
+    val buttonShape = RoundedCornerShape(visualStyle.buttonCornerRadiusDp.dp)
+    val borderWidth = visualStyle.buttonBorderWidthDp.dp
+    val styleMode = visualStyle.buttonStyle
+
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
 
     val targetBg = when {
         !enabled -> L4DColors.SurfaceElevated.copy(alpha = 0.48f)
-        variant == L4DButtonVariant.Primary -> if (hovered) L4DColors.AccentBright else L4DColors.Accent
-        variant == L4DButtonVariant.Danger -> if (hovered) L4DColors.DangerBright else L4DColors.Danger.copy(alpha = 0.88f)
-        variant == L4DButtonVariant.Secondary -> if (hovered) L4DColors.SurfaceHover else L4DColors.SurfaceElevated
         variant == L4DButtonVariant.Ghost -> if (hovered) Color.White.copy(alpha = 0.09f) else Color.Transparent
-        else -> L4DColors.SurfaceElevated
+        variant == L4DButtonVariant.Danger -> when (styleMode) {
+            ButtonStyleVariant.OUTLINE -> if (hovered) L4DColors.Danger.copy(alpha = 0.24f) else Color.Transparent
+            ButtonStyleVariant.GLASS -> if (hovered) L4DColors.Danger.copy(alpha = 0.42f) else L4DColors.Danger.copy(alpha = 0.24f)
+            ButtonStyleVariant.SOFT -> if (hovered) L4DColors.Danger.copy(alpha = 0.34f) else L4DColors.Danger.copy(alpha = 0.20f)
+            else -> if (hovered) L4DColors.DangerBright else L4DColors.Danger.copy(alpha = 0.88f)
+        }
+        variant == L4DButtonVariant.Primary -> when (styleMode) {
+            ButtonStyleVariant.OUTLINE -> if (hovered) L4DColors.Accent.copy(alpha = 0.22f) else Color.Transparent
+            ButtonStyleVariant.GLASS -> if (hovered) L4DColors.Accent.copy(alpha = 0.38f) else L4DColors.Accent.copy(alpha = 0.22f)
+            ButtonStyleVariant.SOFT -> if (hovered) L4DColors.Accent.copy(alpha = 0.34f) else L4DColors.Accent.copy(alpha = 0.20f)
+            else -> if (hovered) L4DColors.AccentBright else L4DColors.Accent
+        }
+        else -> when (styleMode) {
+            ButtonStyleVariant.OUTLINE -> if (hovered) L4DColors.SurfaceHover.copy(alpha = 0.55f) else Color.Transparent
+            ButtonStyleVariant.GLASS -> if (hovered) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.06f)
+            ButtonStyleVariant.SOFT -> if (hovered) L4DColors.SurfaceHover else L4DColors.SurfaceElevated.copy(alpha = 0.72f)
+            else -> if (hovered) L4DColors.SurfaceHover else L4DColors.SurfaceElevated
+        }
     }
     val bgColor by animateColorAsState(targetBg, animationSpec = tween(120), label = "btn_bg")
 
     val targetBorder = when {
         !enabled -> L4DColors.Border.copy(alpha = 0.35f)
-        variant == L4DButtonVariant.Primary -> if (hovered) Color.White.copy(alpha = 0.22f) else Color.Transparent
-        variant == L4DButtonVariant.Danger -> L4DColors.DangerBright.copy(alpha = 0.65f)
-        variant == L4DButtonVariant.Secondary -> if (hovered) L4DColors.Accent.copy(alpha = 0.75f) else L4DColors.BorderStrong.copy(alpha = 0.7f)
         variant == L4DButtonVariant.Ghost -> if (hovered) L4DColors.Border else Color.Transparent
-        else -> L4DColors.Border
+        variant == L4DButtonVariant.Danger -> if (hovered) L4DColors.DangerBright else L4DColors.Danger.copy(alpha = 0.75f)
+        variant == L4DButtonVariant.Primary -> when (styleMode) {
+            ButtonStyleVariant.OUTLINE -> if (hovered) L4DColors.AccentBright else L4DColors.Accent
+            ButtonStyleVariant.GLASS -> L4DColors.AccentBright.copy(alpha = if (hovered) 0.85f else 0.55f)
+            ButtonStyleVariant.SOFT -> L4DColors.Accent.copy(alpha = if (hovered) 0.75f else 0.45f)
+            else -> if (hovered) Color.White.copy(alpha = 0.22f) else Color.Transparent
+        }
+        else -> when (styleMode) {
+            ButtonStyleVariant.GLASS -> Color.White.copy(alpha = if (hovered) 0.35f else 0.16f)
+            ButtonStyleVariant.OUTLINE -> if (hovered) L4DColors.Accent else L4DColors.BorderStrong
+            else -> if (hovered) L4DColors.Accent.copy(alpha = 0.75f) else L4DColors.BorderStrong.copy(alpha = 0.7f)
+        }
     }
     val borderColor by animateColorAsState(targetBorder, animationSpec = tween(120), label = "btn_border")
 
     val contentColor = when {
         !enabled -> L4DColors.TextDim
-        variant == L4DButtonVariant.Primary -> Color(0xFF0A0C0A)
+        variant == L4DButtonVariant.Primary -> when (styleMode) {
+            ButtonStyleVariant.OUTLINE, ButtonStyleVariant.GLASS, ButtonStyleVariant.SOFT -> L4DColors.AccentBright
+            else -> Color(0xFF0A0C0A)
+        }
+        variant == L4DButtonVariant.Danger && styleMode in setOf(ButtonStyleVariant.OUTLINE, ButtonStyleVariant.SOFT) -> L4DColors.DangerBright
         else -> L4DColors.TextPrimary
+    }
+
+    val useGradientBg = enabled && variant == L4DButtonVariant.Primary && styleMode == ButtonStyleVariant.GRADIENT
+    val backgroundModifier = if (useGradientBg) {
+        Modifier.background(
+            Brush.horizontalGradient(
+                colors = if (hovered) {
+                    listOf(L4DColors.AccentBright, L4DColors.Accent)
+                } else {
+                    listOf(L4DColors.Accent, L4DColors.AccentBright)
+                },
+            ),
+        )
+    } else {
+        Modifier.background(bgColor)
     }
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
         modifier = modifier
-            .clip(RoundedCornerShape(3.dp))
-            .background(bgColor)
-            .border(1.dp, borderColor, RoundedCornerShape(3.dp))
+            .clip(buttonShape)
+            .then(backgroundModifier)
+            .border(borderWidth, borderColor, buttonShape)
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
@@ -241,12 +293,13 @@ fun L4DButton(
             Spacer(Modifier.width(7.dp))
         }
         Text(
-            text = text.uppercase(),
+            text = if (visualStyle.buttonUppercase) text.uppercase() else text,
             color = contentColor,
             fontSize = 11.5.sp,
             fontWeight = FontWeight.ExtraBold,
-            letterSpacing = 1.4.sp,
+            letterSpacing = if (visualStyle.buttonUppercase) 1.4.sp else 0.4.sp,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -264,6 +317,7 @@ fun L4DTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
+    val inputShape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
     Column(modifier = modifier) {
         Text(
             text = label.uppercase(),
@@ -278,12 +332,12 @@ fun L4DTextField(
             contentAlignment = Alignment.CenterStart,
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(2.dp))
+                .clip(inputShape)
                 .background(if (enabled) L4DColors.InputBg else L4DColors.InputBg.copy(alpha = 0.5f))
                 .border(
                     width = 1.dp,
                     color = if (errorText != null) L4DColors.Danger else L4DColors.Border,
-                    shape = RoundedCornerShape(2.dp),
+                    shape = inputShape,
                 )
                 .padding(horizontal = 12.dp, vertical = 10.dp),
         ) {
@@ -336,6 +390,7 @@ fun L4DDropdown(
 ) {
     var expanded by remember { mutableStateOf(false) }
     val safeOptions = options.ifEmpty { listOf("Default") }
+    val inputShape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
 
     Column(modifier = modifier) {
         Text(
@@ -353,12 +408,12 @@ fun L4DDropdown(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(2.dp))
+                    .clip(inputShape)
                     .background(L4DColors.InputBg)
                     .border(
                         width = 1.dp,
                         color = if (expanded) L4DColors.Accent else L4DColors.Border,
-                        shape = RoundedCornerShape(2.dp),
+                        shape = inputShape,
                     )
                     .clickable(enabled = enabled) { expanded = true }
                     .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default)
@@ -423,6 +478,7 @@ fun L4DSegmentedChoice(
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val segShape = RoundedCornerShape(L4DTheme.style.buttonCornerRadiusDp.coerceAtMost(14f).dp)
     Column(modifier = modifier) {
         Text(
             text = label.uppercase(),
@@ -442,14 +498,14 @@ fun L4DSegmentedChoice(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(2.dp))
+                        .clip(segShape)
                         .background(
                             if (active) L4DColors.Accent.copy(alpha = 0.22f) else L4DColors.InputBg,
                         )
                         .border(
                             width = 1.dp,
                             color = if (active) L4DColors.Accent else L4DColors.Border,
-                            shape = RoundedCornerShape(2.dp),
+                            shape = segShape,
                         )
                         .clickable { onSelect(key) }
                         .pointerHoverIcon(PointerIcon.Hand)
@@ -461,6 +517,8 @@ fun L4DSegmentedChoice(
                         fontSize = 11.sp,
                         fontWeight = if (active) FontWeight.ExtraBold else FontWeight.Medium,
                         letterSpacing = 1.2.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }

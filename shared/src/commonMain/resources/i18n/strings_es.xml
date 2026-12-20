@@ -1,0 +1,236 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<resources lang="es" name="Español">
+    <!-- Las claves translatable="false" del archivo maestro siempre permanecen sin traducir -->
+
+    <!-- Acciones comunes y badges -->
+    <string name="common.close">Cerrar</string>
+    <string name="common.cancel">Cancelar</string>
+    <string name="common.confirm">Confirmar</string>
+    <string name="common.save">Guardar</string>
+    <string name="common.save_changes">Guardar cambios</string>
+    <string name="common.saving">Guardando...</string>
+    <string name="common.delete">Eliminar</string>
+    <string name="common.no">No</string>
+    <string name="common.back">Volver</string>
+    <string name="common.refresh">Recargar</string>
+    <string name="common.folder">Carpeta</string>
+    <string name="common.add">Añadir</string>
+    <string name="common.copy">Copiar</string>
+    <string name="common.copied">Copiado</string>
+    <string name="common.search">Buscar</string>
+    <string name="common.install">Instalar</string>
+    <string name="common.installing">Instalando...</string>
+    <string name="common.downloading">Descargando...</string>
+    <string name="common.loading">Cargando...</string>
+    <string name="common.previous">Anterior</string>
+    <string name="common.next">Siguiente</string>
+    <string name="common.info">Info</string>
+    <string name="common.play">Jugar</string>
+    <string name="common.console">Consola</string>
+    <string name="common.official">Oficial</string>
+    <string name="common.offline">Sin conexion</string>
+    <string name="common.active">Activo</string>
+    <string name="common.ready">Listo</string>
+    <string name="common.pending">Pendiente</string>
+    <string name="common.not_downloaded">Sin descargar</string>
+    <string name="common.running">En ejecucion</string>
+    <string name="common.disabled">Desactivado</string>
+    <string name="common.enabled">Activado</string>
+    <string name="common.update">Actualizar</string>
+    <string name="common.update_all">Actualizar todo</string>
+    <string name="common.all">Todas</string>
+
+    <!-- Pantalla de carga -->
+    <string name="splash.preparing">Preparando launcher...</string>
+
+    <!-- Pantalla de inicio de sesion -->
+    <string name="auth.title">Iniciar sesion</string>
+    <string name="auth.subtitle">Cuenta oficial de Microsoft / Minecraft o modo sin conexion.</string>
+    <string name="auth.tab_official">Cuenta oficial</string>
+    <string name="auth.tab_offline">Sin conexion</string>
+    <string name="auth.ms_intro">Inicia sesion con tu cuenta Microsoft para jugar en servidores oficiales con tu skin real, UUID y sesion de Xbox Live.</string>
+    <string name="auth.ms_button">Iniciar con Microsoft</string>
+    <string name="auth.ms_step1">1. Copia este codigo e ingresalo en Microsoft</string>
+    <string name="auth.ms_step2">2. Abre %1$s en tu navegador y autoriza ModdyLauncher. Esperando confirmacion...</string>
+    <string name="auth.ms_open_browser">Abrir navegador</string>
+    <string name="auth.ms_requesting">Solicitando codigo a Microsoft...</string>
+    <string name="auth.ms_exchanging">Verificando Xbox Live y licencia de Minecraft...</string>
+    <string name="auth.offline_label">Nombre de jugador</string>
+    <string name="auth.offline_placeholder">Hasta 16 caracteres</string>
+    <string name="auth.offline_hint">El modo sin conexion permite jugar mundos locales y servidores no-premium sin cuenta Microsoft.</string>
+    <string name="auth.offline_enter">Entrar al launcher</string>
+
+    <!-- Menu principal -->
+    <string name="menu.play">Jugar</string>
+    <string name="menu.play_count">%1$d instancias</string>
+    <string name="menu.play_empty">Sin instancias</string>
+    <string name="menu.additional_content">Contenido adicional</string>
+    <string name="menu.additional_content_sub">Mods, modpacks, shaders y packs</string>
+    <string name="menu.settings">Configuracion</string>
+    <string name="menu.accounts">Cuentas</string>
+    <string name="menu.console">Consola del juego</string>
+    <string name="menu.console_running">Minecraft en ejecucion</string>
+    <string name="menu.exit">Salir</string>
+    <string name="footer.player">Jugador: %1$s</string>
+    <string name="account.microsoft_official">Microsoft Oficial</string>
+    <string name="account.offline_mode">Modo Offline</string>
+
+    <!-- Inicio y Play Hub -->
+    <string name="hero.active_instance">Instancia activa</string>
+    <string name="hero.playtime">Tiempo jugado: %1$s</string>
+    <string name="hero.view_worlds_instances">Ver mundos e instancias</string>
+    <string name="hero.launch">Iniciar</string>
+    <string name="hero.ready_to_start">Listo para empezar</string>
+    <string name="hero.no_instances_title">Aun no tienes instancias</string>
+    <string name="hero.no_instances_desc">Crea una instancia eligiendo tu version de Minecraft y modloader, o importa un .mrpack desde Jugar.</string>
+    <string name="hero.create_first">Crear primera instancia</string>
+
+    <string name="playhub.title">Jugar</string>
+    <string name="playhub.subtitle">Haz clic en una instancia para administrarla o lanza directo.</string>
+    <string name="playhub.new_instance">Nueva instancia</string>
+    <string name="playhub.recent_worlds">Ultimos mundos jugados</string>
+    <string name="playhub.no_recent_worlds">Aun no hay mundos recientes. Inicia una instancia para empezar una partida.</string>
+    <string name="playhub.created_instances">Instancias creadas (%1$d)</string>
+    <string name="playhub.import_mrpack">Importar .mrpack</string>
+    <string name="playhub.view_list">Lista</string>
+    <string name="playhub.view_grid">Cuadricula</string>
+    <string name="playhub.empty_instances">Sin instancias creadas</string>
+    <string name="playhub.played_time">Jugado %1$s</string>
+    <string name="playhub.ctx_manage">Administrar instancia</string>
+    <string name="playhub.ctx_download_play">Descargar y jugar</string>
+    <string name="playhub.ctx_download_only">Solo descargar archivos</string>
+    <string name="playhub.ctx_duplicate">Duplicar instancia</string>
+    <string name="playhub.ctx_delete">Eliminar instancia y carpeta</string>
+
+    <!-- Gestor de cuentas -->
+    <string name="accounts.title">Cuentas</string>
+    <string name="accounts.subtitle">Alterna entre cuentas oficiales de Microsoft y perfiles sin conexion.</string>
+    <string name="accounts.add_official">Agregar Microsoft</string>
+    <string name="accounts.add_offline">Agregar Offline</string>
+    <string name="accounts.use">Usar</string>
+
+    <!-- Detalle de instancia -->
+    <string name="detail.title_fallback">Detalle de instancia</string>
+    <string name="detail.loading">Cargando instancia...</string>
+    <string name="detail.tab_config">Configuracion</string>
+    <string name="detail.tab_resources">Recursos</string>
+    <string name="detail.tab_logs">Registros</string>
+    <string name="detail.tab_screenshots">Capturas</string>
+    <string name="detail.cat_mods">Mods</string>
+    <string name="detail.cat_shaders">Shaders</string>
+    <string name="detail.cat_resourcepacks">Resource Packs</string>
+    <string name="detail.cat_datapacks">Datapacks</string>
+    <string name="detail.cat_worlds">Mundos</string>
+    <string name="detail.duplicate">Duplicar</string>
+    <string name="detail.export_mrpack">Exportar .mrpack</string>
+    <string name="detail.confirm_delete">Confirmar eliminar</string>
+    <string name="detail.delete_warning">Elimina la instancia y su carpeta en disco</string>
+    <string name="detail.open_folder">Abrir carpeta</string>
+    <string name="detail.instance_name">Nombre de instancia</string>
+    <string name="detail.instance_icon">Icono de instancia</string>
+    <string name="detail.modloader">Modloader</string>
+    <string name="detail.loader_version">Version del loader</string>
+    <string name="detail.version_filter">Tipo de version</string>
+    <string name="detail.mc_version">Version de Minecraft</string>
+    <string name="detail.ram_label">RAM asignada</string>
+    <string name="detail.java_exec">Ejecutable Java</string>
+    <string name="detail.jvm_args">Argumentos JVM</string>
+    <string name="detail.resolution">Resolucion</string>
+    <string name="detail.fullscreen">Pantalla completa</string>
+    <string name="detail.logs_filter">Filtrar lineas del registro...</string>
+    <string name="detail.logs_empty">Aun no hay registros ni reportes de crash.</string>
+    <string name="detail.screenshots_empty">Aun no hay capturas en esta instancia.</string>
+
+    <!-- Editor de instancias -->
+    <string name="editor.new_title">Nueva instancia</string>
+    <string name="editor.edit_title">Editar instancia</string>
+    <string name="editor.subtitle">Elige version de Minecraft, modloader, icono y memoria.</string>
+    <string name="editor.create_button">Crear instancia</string>
+
+    <!-- Contenido adicional / Catalogo -->
+    <string name="catalog.title">Contenido adicional</string>
+    <string name="catalog.subtitle">Modrinth y CurseForge • resolucion automatica de dependencias.</string>
+    <string name="catalog.clear_filters">Limpiar filtros</string>
+    <string name="catalog.type_mods">Mods</string>
+    <string name="catalog.type_modpacks">Modpacks</string>
+    <string name="catalog.type_shaders">Shaders</string>
+    <string name="catalog.type_resourcepacks">Resource Packs</string>
+    <string name="catalog.type_datapacks">Datapacks</string>
+    <string name="catalog.search_label">Buscar %1$s</string>
+    <string name="catalog.search_placeholder">Nombre, autor o palabra clave...</string>
+    <string name="catalog.filter_mc_version">Version MC</string>
+    <string name="catalog.filter_loader">Loader</string>
+    <string name="catalog.filter_category">Categoria</string>
+    <string name="catalog.filter_sort">Ordenar</string>
+    <string name="catalog.page_info">Pagina %1$d / %2$d • %3$d resultados</string>
+    <string name="catalog.by_author">por %1$s</string>
+    <string name="catalog.select_instance_title">Seleccionar instancia compatible</string>
+    <string name="catalog.no_compatible_instances">Ninguna instancia existente es compatible con este recurso.</string>
+    <string name="catalog.create_compatible">Crear instancia compatible</string>
+    <string name="catalog.create_modpack_title">Crear instancia desde Modpack</string>
+
+    <!-- Configuracion -->
+    <string name="settings.title">Configuracion</string>
+    <string name="settings.subtitle">Ajustes globales del launcher, idioma, addons visuales, Java y actualizaciones.</string>
+    <string name="settings.tab_general">General</string>
+    <string name="settings.tab_addons">Addons y Estilo</string>
+    <string name="settings.tab_instances">Instancias</string>
+    <string name="settings.tab_java">Java</string>
+    <string name="settings.tab_updates">Actualizaciones</string>
+
+    <string name="settings.language_section">Idioma del Launcher (XML)</string>
+    <string name="settings.language_label">Idioma activo</string>
+    <string name="settings.language_hint">Las traducciones se cargan desde archivos XML en ~/.ModdyLauncher/languages. Los textos intraducibles permanecen bloqueados.</string>
+    <string name="settings.language_open_folder">Carpeta idiomas</string>
+    <string name="settings.language_export_template">Exportar plantilla</string>
+    <string name="settings.language_reload">Recargar</string>
+
+    <string name="settings.version_filters">Filtros de versiones de Minecraft</string>
+    <string name="settings.enable_snapshots">Permitir Snapshots</string>
+    <string name="settings.enable_snapshots_desc">Mostrar versiones de desarrollo y pre-releases.</string>
+    <string name="settings.enable_old">Permitir versiones antiguas</string>
+    <string name="settings.enable_old_desc">Incluir versiones clasicas Alpha y Beta.</string>
+    <string name="settings.auto_updates">Buscar actualizaciones en GitHub</string>
+    <string name="settings.auto_updates_desc">Verificar nuevas releases automaticamente al iniciar.</string>
+    <string name="settings.integrations">Integraciones API</string>
+    <string name="settings.curseforge_key">API Key de CurseForge (opcional)</string>
+    <string name="settings.ms_client_id">Microsoft Azure Client ID (opcional)</string>
+
+    <!-- Pestana Addons y Estilo -->
+    <string name="addons.themes_section">Addons de Temas Instalados</string>
+    <string name="addons.visual_section">Addons Visuales y Lua (Sandbox Solo Visual)</string>
+    <string name="addons.import">Importar addon</string>
+    <string name="addons.open_folder">Carpeta addons</string>
+    <string name="addons.reload">Recargar</string>
+    <string name="addons.export_current">Guardar estilo como addon</string>
+    <string name="addons.button_style_section">Estilo de Botones y Redondez</string>
+    <string name="addons.override_toggle">Sobrescribir estilo y redondez del addon</string>
+    <string name="addons.override_desc">Personaliza el estilo y redondez de botones y paneles encima de cualquier tema.</string>
+    <string name="addons.button_variant">Estilo de boton</string>
+    <string name="addons.button_radius">Redondez de botones: %1$ddp</string>
+    <string name="addons.panel_radius">Redondez de paneles: %1$ddp</string>
+    <string name="addons.style_solid">Solido</string>
+    <string name="addons.style_outline">Contorno</string>
+    <string name="addons.style_glass">Cristal</string>
+    <string name="addons.style_gradient">Degradado</string>
+    <string name="addons.style_soft">Suave</string>
+    <string name="addons.badge_builtin">Integrado</string>
+    <string name="addons.badge_custom">Personalizado</string>
+    <string name="addons.badge_lua">Lua Visual</string>
+    <string name="addons.edit_lua">Editar Lua</string>
+    <string name="addons.lua_editor_title">Editor Lua Solo Visual</string>
+    <string name="addons.lua_editor_hint">API disponible: ui.setColor, ui.setPalette, ui.setButtonStyle, ui.setButtonRadius, ui.setPanelRadius, ui.setShowScanlines, ui.setBannerText, ui.lighten, ui.darken, ui.mixColor.</string>
+    <string name="addons.lua_apply">Guardar y aplicar Lua</string>
+    <string name="addons.export_name_label">Nombre del nuevo addon</string>
+    <string name="addons.export_placeholder">Mi Tema Personalizado</string>
+
+    <!-- Java y Actualizaciones -->
+    <string name="java.section_title">Runtimes de Java Requeridos</string>
+    <string name="java.installed">Instalado</string>
+    <string name="java.install">Instalar JRE</string>
+    <string name="updates.section_title">Actualizador automatico GitHub</string>
+    <string name="updates.current_version">Version actual: v%1$s</string>
+    <string name="updates.check_now">Buscar actualizaciones</string>
+    <string name="updates.install_now">Descargar e instalar actualizacion</string>
+    <string name="updates.banner_available">Actualizacion disponible: v%1$s</string>
+</resources>

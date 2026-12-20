@@ -153,12 +153,18 @@ fun paletteFor(theme: AppTheme): L4DPalette = when (theme) {
 }
 
 val LocalL4DPalette = staticCompositionLocalOf { ClassicPalette }
+val LocalL4DVisualStyle = staticCompositionLocalOf { com.moddy.moddylauncher.domain.model.LauncherVisualStyle() }
 
 object L4DTheme {
     val colors: L4DPalette
         @Composable
         @ReadOnlyComposable
         get() = LocalL4DPalette.current
+
+    val style: com.moddy.moddylauncher.domain.model.LauncherVisualStyle
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalL4DVisualStyle.current
 }
 
 /**
@@ -244,19 +250,23 @@ private fun typographyFor(p: L4DPalette) = Typography(
     ),
 )
 
-private val L4DShapes = Shapes(
-    extraSmall = RoundedCornerShape(2.dp),
-    small = RoundedCornerShape(3.dp),
-    medium = RoundedCornerShape(4.dp),
-    large = RoundedCornerShape(4.dp),
+private fun shapesFor(style: com.moddy.moddylauncher.domain.model.LauncherVisualStyle) = Shapes(
+    extraSmall = RoundedCornerShape(style.badgeCornerRadiusDp.dp),
+    small = RoundedCornerShape(style.buttonCornerRadiusDp.dp),
+    medium = RoundedCornerShape(style.panelCornerRadiusDp.dp),
+    large = RoundedCornerShape(style.panelCornerRadiusDp.dp),
 )
 
 @Composable
 fun ModdyL4DTheme(
     appTheme: AppTheme = AppTheme.L4D_CLASSIC,
+    paletteOverride: L4DPalette? = null,
+    visualStyle: com.moddy.moddylauncher.domain.model.LauncherVisualStyle = com.moddy.moddylauncher.domain.model.LauncherVisualStyle(),
+    strings: com.moddy.moddylauncher.domain.repository.TranslationCatalog? = null,
     content: @Composable () -> Unit,
 ) {
-    val palette = paletteFor(appTheme)
+    val palette = paletteOverride ?: paletteFor(appTheme)
+    val safeStyle = visualStyle.normalized()
     val colorScheme = darkColorScheme(
         primary = palette.accent,
         onPrimary = Color(0xFF0B0D0B),
@@ -275,11 +285,19 @@ fun ModdyL4DTheme(
         onError = palette.textPrimary,
     )
 
-    CompositionLocalProvider(LocalL4DPalette provides palette) {
+    val providedLocals = buildList {
+        add(LocalL4DPalette provides palette)
+        add(LocalL4DVisualStyle provides safeStyle)
+        if (strings != null) {
+            add(LocalStrings provides strings)
+        }
+    }.toTypedArray()
+
+    CompositionLocalProvider(*providedLocals) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = typographyFor(palette),
-            shapes = L4DShapes,
+            shapes = shapesFor(safeStyle),
             content = content,
         )
     }

@@ -12,6 +12,13 @@ enum class InstanceViewMode {
 @Serializable
 data class LauncherSettings(
     val theme: AppTheme = AppTheme.L4D_CLASSIC,
+    val activeThemeAddonId: String = "",
+    val enabledVisualAddonIds: List<String> = emptyList(),
+    val overrideVisualStyle: Boolean = false,
+    val buttonStyleVariant: ButtonStyleVariant = ButtonStyleVariant.SOLID,
+    val buttonCornerRadiusDp: Float = 3f,
+    val panelCornerRadiusDp: Float = 4f,
+    val language: String = "en",
     val defaultRamGb: Int = 4,
     val defaultJvmArgs: String = AppConfig.DEFAULT_JVM_ARGS,
     val defaultJavaExec: String = "Default",

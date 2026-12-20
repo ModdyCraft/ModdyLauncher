@@ -86,6 +86,8 @@ import com.moddy.moddylauncher.presentation.instance.InstanceEditorPanel
 import com.moddy.moddylauncher.presentation.mods.ModsPanel
 import com.moddy.moddylauncher.presentation.settings.SettingsPanel
 import com.moddy.moddylauncher.presentation.theme.L4DColors
+import com.moddy.moddylauncher.presentation.theme.L4DTheme
+import com.moddy.moddylauncher.presentation.theme.tr
 import moddylauncher.shared.generated.resources.INSTANCE_DEFAULT
 import moddylauncher.shared.generated.resources.Res
 import org.jetbrains.compose.resources.painterResource
@@ -251,14 +253,14 @@ fun HomeScreenContent(
                         Spacer(Modifier.width(12.dp))
                         Column {
                             Text(
-                                text = "MODDY",
+                                text = tr("app.brand"),
                                 color = L4DColors.TextPrimary,
                                 fontSize = 30.sp,
                                 fontWeight = FontWeight.Black,
                                 letterSpacing = 4.5.sp,
                             )
                             Text(
-                                text = "LAUNCHER",
+                                text = tr("app.brand_sub"),
                                 color = L4DColors.Accent,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.ExtraBold,
@@ -269,13 +271,13 @@ fun HomeScreenContent(
 
                     Spacer(Modifier.height(42.dp))
 
-                    // 1. JUGAR
+                    // 1. PLAY
                     L4DMenuItem(
-                        label = "Jugar",
+                        label = tr("menu.play"),
                         subtitle = when {
-                            isDownloading -> "Descargando ${(uiState.downloadState.progress * 100).toInt()}%..."
-                            uiState.instances.isEmpty() -> "Crea tu primera instancia"
-                            else -> "${uiState.instances.size} ${if (uiState.instances.size == 1) "instancia" else "instancias"}"
+                            isDownloading -> "${tr("common.downloading")} ${(uiState.downloadState.progress * 100).toInt()}%"
+                            uiState.instances.isEmpty() -> tr("menu.play_empty")
+                            else -> tr("menu.play_count", uiState.instances.size)
                         },
                         isPrimary = true,
                         selected = uiState.activePanel == MenuPanel.Play ||
@@ -286,29 +288,33 @@ fun HomeScreenContent(
 
                     Spacer(Modifier.height(10.dp))
 
-                    // 2. CONTENIDO ADICIONAL
+                    // 2. ADDITIONAL CONTENT
                     L4DMenuItem(
-                        label = "Contenido adicional",
-                        subtitle = "Mods, modpacks, shaders y packs",
+                        label = tr("menu.additional_content"),
+                        subtitle = tr("menu.additional_content_sub"),
                         selected = uiState.activePanel is MenuPanel.Resources,
                         onClick = onOpenResources,
                     )
 
                     Spacer(Modifier.height(6.dp))
 
-                    // 3. CONFIGURACION
+                    // 3. SETTINGS
                     L4DMenuItem(
-                        label = "Configuracion",
+                        label = tr("menu.settings"),
                         selected = uiState.activePanel == MenuPanel.Settings,
                         onClick = onOpenSettings,
                     )
 
                     Spacer(Modifier.height(6.dp))
 
-                    // 4. CUENTAS / PERFIL
+                    // 4. ACCOUNTS / PROFILE
                     L4DMenuItem(
-                        label = "Cuentas",
-                        subtitle = if (activeAccount?.isOfficial == true) "${uiState.username} • Oficial" else "${uiState.username} • Offline",
+                        label = tr("menu.accounts"),
+                        subtitle = if (activeAccount?.isOfficial == true) {
+                            "${uiState.username} • ${tr("common.official")}"
+                        } else {
+                            "${uiState.username} • ${tr("common.offline")}"
+                        },
                         selected = uiState.activePanel == MenuPanel.Profile,
                         onClick = onOpenProfile,
                     )
@@ -336,7 +342,7 @@ fun HomeScreenContent(
                     Spacer(Modifier.height(8.dp))
 
                     L4DMenuItem(
-                        label = "Salir",
+                        label = tr("menu.exit"),
                         isDanger = true,
                         onClick = onExitApp,
                     )
@@ -455,20 +461,24 @@ fun HomeScreenContent(
                             .background(if (isDownloading) L4DColors.Accent else L4DColors.StatusReady),
                     )
                     Text(
-                        text = "JUGADOR: ${uiState.username.uppercase()}",
+                        text = tr("footer.player", uiState.username.uppercase()).uppercase(),
                         color = L4DColors.TextSecondary,
                         fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
                         letterSpacing = 1.2.sp,
                     )
                     L4DBadge(
-                        text = if (activeAccount?.isOfficial == true) "OFICIAL" else "OFFLINE",
+                        text = if (activeAccount?.isOfficial == true) tr("common.official") else tr("common.offline"),
                         accentColor = if (activeAccount?.isOfficial == true) L4DColors.StatusReady else L4DColors.TextSecondary,
                     )
+                    val luaBanner = L4DTheme.style.bannerText
+                    if (luaBanner.isNotBlank()) {
+                        L4DBadge(text = luaBanner, accentColor = L4DColors.AccentBright)
+                    }
                 }
 
                 Text(
-                    text = "${AppConfig.APP_NAME.uppercase()}  v${AppConfig.APP_VERSION}",
+                    text = "${tr("app.name").uppercase()}  v${AppConfig.APP_VERSION}",
                     color = L4DColors.TextDim,
                     fontSize = 11.sp,
                     fontFamily = FontFamily.Monospace,
@@ -499,17 +509,18 @@ private fun SidebarAccountCard(
     val hovered by interactionSource.collectIsHoveredAsState()
     val name = account?.username ?: fallbackUsername
     val isOfficial = account?.isOfficial == true
+    val cardShape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(3.dp))
+            .clip(cardShape)
             .background(if (hovered) L4DColors.SurfaceHover.copy(alpha = 0.88f) else L4DColors.PanelBg.copy(alpha = 0.78f))
             .border(
                 width = 1.dp,
                 color = if (hovered) L4DColors.Accent.copy(alpha = 0.8f) else L4DColors.Border,
-                shape = RoundedCornerShape(3.dp),
+                shape = cardShape,
             )
             .clickable(
                 interactionSource = interactionSource,
@@ -536,7 +547,7 @@ private fun SidebarAccountCard(
             )
             Spacer(Modifier.height(2.dp))
             L4DBadge(
-                text = if (isOfficial) "MICROSOFT OFICIAL" else "SIN CONEXION",
+                text = if (isOfficial) tr("account.microsoft_official") else tr("account.offline_mode"),
                 accentColor = if (isOfficial) L4DColors.StatusReady else L4DColors.TextSecondary,
             )
         }
@@ -554,14 +565,15 @@ private fun OverviewLobbyStage(
     onLaunchSelected: () -> Unit,
     onCreateFirst: () -> Unit,
 ) {
+    val heroShape = RoundedCornerShape(L4DTheme.style.panelCornerRadiusDp.dp)
     Box(modifier = Modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .width(410.dp)
-                .clip(RoundedCornerShape(4.dp))
+                .clip(heroShape)
                 .background(L4DColors.PanelBg.copy(alpha = 0.88f))
-                .border(1.dp, L4DColors.BorderStrong.copy(alpha = 0.7f), RoundedCornerShape(4.dp))
+                .border(1.dp, L4DColors.BorderStrong.copy(alpha = 0.7f), heroShape)
                 .padding(20.dp),
         ) {
             if (selectedInstance != null) {
@@ -579,7 +591,7 @@ private fun OverviewLobbyStage(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "INSTANCIA ACTIVA",
+                            text = tr("hero.active_instance").uppercase(),
                             color = L4DColors.Accent,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.ExtraBold,
@@ -587,9 +599,9 @@ private fun OverviewLobbyStage(
                         )
                         L4DBadge(
                             text = when {
-                                isDownloading -> "DESCARGANDO"
-                                isReady -> "LISTO"
-                                else -> "PENDIENTE"
+                                isDownloading -> tr("common.downloading")
+                                isReady -> tr("common.ready")
+                                else -> tr("common.pending")
                             },
                             accentColor = when {
                                 isDownloading -> L4DColors.AccentBright
@@ -638,7 +650,7 @@ private fun OverviewLobbyStage(
                             if ((playStats?.playTimeSeconds ?: 0L) > 0L) {
                                 Spacer(Modifier.height(3.dp))
                                 Text(
-                                    text = "Tiempo jugado: ${PlaytimeFormatter.format(playStats!!.playTimeSeconds)}",
+                                    text = tr("hero.playtime", PlaytimeFormatter.format(playStats!!.playTimeSeconds)),
                                     color = L4DColors.TextDim,
                                     fontSize = 10.sp,
                                     fontFamily = FontFamily.Monospace,
@@ -654,14 +666,14 @@ private fun OverviewLobbyStage(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         L4DButton(
-                            text = "Ver mundos e instancias",
+                            text = tr("hero.view_worlds_instances"),
                             icon = L4DIcons.Play,
                             variant = L4DButtonVariant.Primary,
                             onClick = onOpenPlayHub,
                             modifier = Modifier.weight(1f),
                         )
                         L4DButton(
-                            text = if (isDownloading) "..." else "Iniciar",
+                            text = if (isDownloading) "..." else tr("hero.launch"),
                             variant = L4DButtonVariant.Secondary,
                             enabled = !isDownloading,
                             onClick = onLaunchSelected,
@@ -671,7 +683,7 @@ private fun OverviewLobbyStage(
             } else {
                 Column {
                     Text(
-                        text = "LISTO PARA EMPEZAR",
+                        text = tr("hero.ready_to_start").uppercase(),
                         color = L4DColors.Accent,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold,
@@ -679,21 +691,21 @@ private fun OverviewLobbyStage(
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "Aun no tienes instancias",
+                        text = tr("hero.no_instances_title"),
                         color = L4DColors.TextPrimary,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "Crea una instancia eligiendo tu version de Minecraft y modloader, o importa un .mrpack desde Jugar.",
+                        text = tr("hero.no_instances_desc"),
                         color = L4DColors.TextSecondary,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
                     )
                     Spacer(Modifier.height(14.dp))
                     L4DButton(
-                        text = "Crear primera instancia",
+                        text = tr("hero.create_first"),
                         icon = L4DIcons.Add,
                         variant = L4DButtonVariant.Primary,
                         onClick = onCreateFirst,
@@ -731,9 +743,10 @@ private fun PlayHubPanel(
     onImportMrpack: () -> Unit,
     onClose: () -> Unit,
 ) {
+    val pillShape = RoundedCornerShape(L4DTheme.style.buttonCornerRadiusDp.coerceAtMost(12f).dp)
     L4DPanel(
-        title = "Jugar",
-        subtitle = "Haz clic en una instancia para administrarla o lanza directo.",
+        title = tr("playhub.title"),
+        subtitle = tr("playhub.subtitle"),
         modifier = Modifier.fillMaxSize(),
         headerAction = {
             Row(
@@ -741,14 +754,14 @@ private fun PlayHubPanel(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 L4DButton(
-                    text = "Nueva instancia",
+                    text = tr("playhub.new_instance"),
                     icon = L4DIcons.Add,
                     variant = L4DButtonVariant.Primary,
                     onClick = onCreateNew,
                 )
                 Icon(
                     imageVector = L4DIcons.Close,
-                    contentDescription = "Cerrar",
+                    contentDescription = tr("common.close"),
                     tint = L4DColors.TextSecondary,
                     modifier = Modifier
                         .size(20.dp)
@@ -770,7 +783,7 @@ private fun PlayHubPanel(
 
         // Section 1: Last 2 Played Worlds
         Text(
-            text = "ULTIMOS MUNDOS JUGADOS",
+            text = tr("playhub.recent_worlds").uppercase(),
             color = L4DColors.TextSecondary,
             fontSize = 10.5.sp,
             fontWeight = FontWeight.Bold,
@@ -782,13 +795,13 @@ private fun PlayHubPanel(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(3.dp))
+                    .clip(pillShape)
                     .background(L4DColors.InputBg.copy(alpha = 0.65f))
-                    .border(1.dp, L4DColors.Border.copy(alpha = 0.7f), RoundedCornerShape(3.dp))
+                    .border(1.dp, L4DColors.Border.copy(alpha = 0.7f), pillShape)
                     .padding(horizontal = 14.dp, vertical = 9.dp),
             ) {
                 Text(
-                    text = "Aun no hay mundos recientes. Inicia una instancia para empezar una partida.",
+                    text = tr("playhub.no_recent_worlds"),
                     color = L4DColors.TextDim,
                     fontSize = 11.5.sp,
                 )
@@ -821,7 +834,7 @@ private fun PlayHubPanel(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "INSTANCIAS CREADAS (${instances.size})",
+                text = tr("playhub.created_instances", instances.size).uppercase(),
                 color = L4DColors.TextSecondary,
                 fontSize = 10.5.sp,
                 fontWeight = FontWeight.Bold,
@@ -836,21 +849,21 @@ private fun PlayHubPanel(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                     modifier = Modifier
-                        .clip(RoundedCornerShape(3.dp))
+                        .clip(pillShape)
                         .background(L4DColors.InputBg)
-                        .border(1.dp, L4DColors.Border, RoundedCornerShape(3.dp))
+                        .border(1.dp, L4DColors.Border, pillShape)
                         .clickable(enabled = !isDownloading, onClick = onImportMrpack)
                         .pointerHoverIcon(if (!isDownloading) PointerIcon.Hand else PointerIcon.Default)
                         .padding(horizontal = 9.dp, vertical = 6.dp),
                 ) {
                     Icon(
                         imageVector = L4DIcons.Upload,
-                        contentDescription = "Importar .mrpack",
+                        contentDescription = tr("playhub.import_mrpack"),
                         tint = L4DColors.AccentBright,
                         modifier = Modifier.size(13.dp),
                     )
                     Text(
-                        text = "IMPORTAR .MRPACK",
+                        text = tr("playhub.import_mrpack").uppercase(),
                         color = L4DColors.TextPrimary,
                         fontSize = 9.5.sp,
                         fontWeight = FontWeight.Bold,
@@ -874,7 +887,7 @@ private fun PlayHubPanel(
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "SIN INSTANCIAS CREADAS",
+                        text = tr("playhub.empty_instances").uppercase(),
                         color = L4DColors.TextMenuIdle,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
@@ -883,13 +896,13 @@ private fun PlayHubPanel(
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         L4DButton(
-                            text = "Crear primera instancia",
+                            text = tr("hero.create_first"),
                             icon = L4DIcons.Add,
                             variant = L4DButtonVariant.Primary,
                             onClick = onCreateNew,
                         )
                         L4DButton(
-                            text = "Importar .mrpack",
+                            text = tr("playhub.import_mrpack"),
                             icon = L4DIcons.Upload,
                             variant = L4DButtonVariant.Secondary,
                             onClick = onImportMrpack,
@@ -983,17 +996,18 @@ private fun InstanceViewModeToggle(
     viewMode: InstanceViewMode,
     onSelect: (InstanceViewMode) -> Unit,
 ) {
+    val toggleShape = RoundedCornerShape(L4DTheme.style.buttonCornerRadiusDp.coerceAtMost(12f).dp)
     Row(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         modifier = Modifier
-            .clip(RoundedCornerShape(3.dp))
+            .clip(toggleShape)
             .background(L4DColors.InputBg)
-            .border(1.dp, L4DColors.Border, RoundedCornerShape(3.dp))
+            .border(1.dp, L4DColors.Border, toggleShape)
             .padding(2.dp),
     ) {
         val options = listOf(
-            Triple(InstanceViewMode.LIST, L4DIcons.ViewList, "Lista"),
-            Triple(InstanceViewMode.GRID, L4DIcons.ViewGrid, "Cuadricula"),
+            Triple(InstanceViewMode.LIST, L4DIcons.ViewList, tr("playhub.view_list")),
+            Triple(InstanceViewMode.GRID, L4DIcons.ViewGrid, tr("playhub.view_grid")),
         )
         options.forEach { (mode, icon, label) ->
             val active = mode == viewMode
@@ -1001,7 +1015,7 @@ private fun InstanceViewModeToggle(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                 modifier = Modifier
-                    .clip(RoundedCornerShape(2.dp))
+                    .clip(toggleShape)
                     .background(if (active) L4DColors.Accent.copy(alpha = 0.24f) else Color.Transparent)
                     .clickable { onSelect(mode) }
                     .pointerHoverIcon(PointerIcon.Hand)
@@ -1146,18 +1160,25 @@ private fun InstanceListRow(
         }
     }
 
+    val rowShape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
+    val ctxManage = tr("playhub.ctx_manage")
+    val ctxPlay = if (isReady) tr("common.play") else tr("playhub.ctx_download_play")
+    val ctxDownloadOnly = tr("playhub.ctx_download_only")
+    val ctxDuplicate = tr("playhub.ctx_duplicate")
+    val ctxDelete = tr("playhub.ctx_delete")
+
     ContextMenuArea(
         items = {
             buildList {
-                add(ContextMenuItem("Administrar instancia") { onOpenDetail() })
+                add(ContextMenuItem(ctxManage) { onOpenDetail() })
                 if (!isAnyDownloading) {
-                    add(ContextMenuItem(if (isReady) "Jugar" else "Descargar y jugar") { onPlay() })
+                    add(ContextMenuItem(ctxPlay) { onPlay() })
                     if (!isReady) {
-                        add(ContextMenuItem("Solo descargar archivos") { onPrepare() })
+                        add(ContextMenuItem(ctxDownloadOnly) { onPrepare() })
                     }
                 }
-                add(ContextMenuItem("Duplicar instancia") { onDuplicate() })
-                add(ContextMenuItem("Eliminar instancia") { onRequestDelete() })
+                add(ContextMenuItem(ctxDuplicate) { onDuplicate() })
+                add(ContextMenuItem(ctxDelete) { onRequestDelete() })
             }
         },
     ) {
@@ -1165,7 +1186,7 @@ private fun InstanceListRow(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(3.dp))
+                .clip(rowShape)
                 .background(
                     when {
                         isSelected -> L4DColors.SurfaceHover
@@ -1176,7 +1197,7 @@ private fun InstanceListRow(
                 .border(
                     width = 1.dp,
                     color = if (hovered || isSelected) L4DColors.Accent else L4DColors.Border,
-                    shape = RoundedCornerShape(3.dp),
+                    shape = rowShape,
                 )
                 .clickable(
                     interactionSource = interactionSource,
@@ -1221,7 +1242,7 @@ private fun InstanceListRow(
                     L4DBadge(text = instance.version, accentColor = L4DColors.Info)
                     L4DBadge(text = clientType.displayName, accentColor = loaderAccentColor(clientType))
                     if (isRunning) {
-                        L4DBadge(text = "ACTIVA", accentColor = L4DColors.StatusReady)
+                        L4DBadge(text = tr("common.running"), accentColor = L4DColors.StatusReady)
                     }
                 }
                 if (metaLine.isNotBlank()) {
@@ -1242,12 +1263,12 @@ private fun InstanceListRow(
             if (isConfirmingDelete) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     L4DButton(
-                        text = "Eliminar",
+                        text = tr("common.delete"),
                         variant = L4DButtonVariant.Danger,
                         onClick = onConfirmDelete,
                     )
                     L4DButton(
-                        text = "No",
+                        text = tr("common.no"),
                         variant = L4DButtonVariant.Secondary,
                         onClick = onCancelDelete,
                     )
@@ -1260,7 +1281,7 @@ private fun InstanceListRow(
                     if (!isReady && !isThisDownloading) {
                         IconAction(
                             icon = L4DIcons.Download,
-                            contentDescription = "Descargar archivos",
+                            contentDescription = tr("playhub.ctx_download_only"),
                             tint = L4DColors.Info,
                             enabled = !isAnyDownloading,
                             onClick = onPrepare,
@@ -1268,10 +1289,10 @@ private fun InstanceListRow(
                     }
                     L4DButton(
                         text = when {
-                            isRunning -> "Consola"
-                            isThisDownloading -> "Bajando..."
-                            isReady -> "Jugar"
-                            else -> "Instalar"
+                            isRunning -> tr("common.console")
+                            isThisDownloading -> tr("common.downloading")
+                            isReady -> tr("common.play")
+                            else -> tr("common.install")
                         },
                         icon = if (isRunning) L4DIcons.Terminal else if (isReady) L4DIcons.Play else L4DIcons.Download,
                         variant = if (isSelected) L4DButtonVariant.Primary else L4DButtonVariant.Secondary,
@@ -1280,7 +1301,7 @@ private fun InstanceListRow(
                     )
                     IconAction(
                         icon = L4DIcons.Delete,
-                        contentDescription = "Eliminar",
+                        contentDescription = tr("common.delete"),
                         tint = L4DColors.DangerBright,
                         onClick = onRequestDelete,
                     )
@@ -1312,27 +1333,33 @@ private fun InstanceGridCard(
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
     val clientType = ClientType.fromName(instance.clientFilter)
+    val cardShape = RoundedCornerShape(L4DTheme.style.panelCornerRadiusDp.coerceAtMost(14f).dp)
+    val ctxManage = tr("playhub.ctx_manage")
+    val ctxPlay = if (isReady) tr("common.play") else tr("playhub.ctx_download_play")
+    val ctxDownloadOnly = tr("playhub.ctx_download_only")
+    val ctxDuplicate = tr("playhub.ctx_duplicate")
+    val ctxDelete = tr("playhub.ctx_delete")
 
     Box(modifier = modifier) {
         ContextMenuArea(
             items = {
                 buildList {
-                    add(ContextMenuItem("Administrar instancia") { onOpenDetail() })
+                    add(ContextMenuItem(ctxManage) { onOpenDetail() })
                     if (!isAnyDownloading) {
-                        add(ContextMenuItem(if (isReady) "Jugar" else "Descargar y jugar") { onPlay() })
+                        add(ContextMenuItem(ctxPlay) { onPlay() })
                         if (!isReady) {
-                            add(ContextMenuItem("Solo descargar archivos") { onPrepare() })
+                            add(ContextMenuItem(ctxDownloadOnly) { onPrepare() })
                         }
                     }
-                    add(ContextMenuItem("Duplicar instancia") { onDuplicate() })
-                    add(ContextMenuItem("Eliminar instancia") { onRequestDelete() })
+                    add(ContextMenuItem(ctxDuplicate) { onDuplicate() })
+                    add(ContextMenuItem(ctxDelete) { onRequestDelete() })
                 }
             },
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(4.dp))
+                    .clip(cardShape)
                     .background(
                         when {
                             isSelected -> L4DColors.SurfaceHover
@@ -1343,7 +1370,7 @@ private fun InstanceGridCard(
                     .border(
                         width = 1.dp,
                         color = if (hovered || isSelected) L4DColors.Accent else L4DColors.Border,
-                        shape = RoundedCornerShape(4.dp),
+                        shape = cardShape,
                     )
                     .clickable(
                         interactionSource = interactionSource,
@@ -1384,11 +1411,11 @@ private fun InstanceGridCard(
                         Spacer(Modifier.height(4.dp))
                         Text(
                             text = when {
-                                isRunning -> "EN EJECUCION"
-                                isThisDownloading -> "DESCARGANDO..."
-                                (playStats?.playTimeSeconds ?: 0L) > 0L -> "JUGADO ${PlaytimeFormatter.format(playStats!!.playTimeSeconds).uppercase()}"
-                                isReady -> "LISTO"
-                                else -> "SIN DESCARGAR"
+                                isRunning -> tr("common.running").uppercase()
+                                isThisDownloading -> tr("common.downloading").uppercase()
+                                (playStats?.playTimeSeconds ?: 0L) > 0L -> tr("playhub.played_time", PlaytimeFormatter.format(playStats!!.playTimeSeconds)).uppercase()
+                                isReady -> tr("common.ready").uppercase()
+                                else -> tr("common.not_downloaded").uppercase()
                             },
                             color = when {
                                 isRunning || isReady -> L4DColors.StatusReady
@@ -1412,13 +1439,13 @@ private fun InstanceGridCard(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         L4DButton(
-                            text = "Eliminar",
+                            text = tr("common.delete"),
                             variant = L4DButtonVariant.Danger,
                             onClick = onConfirmDelete,
                             modifier = Modifier.weight(1f),
                         )
                         L4DButton(
-                            text = "No",
+                            text = tr("common.no"),
                             variant = L4DButtonVariant.Secondary,
                             onClick = onCancelDelete,
                         )
@@ -1431,10 +1458,10 @@ private fun InstanceGridCard(
                     ) {
                         L4DButton(
                             text = when {
-                                isRunning -> "Consola"
-                                isThisDownloading -> "Bajando..."
-                                isReady -> "Jugar"
-                                else -> "Instalar"
+                                isRunning -> tr("common.console")
+                                isThisDownloading -> tr("common.downloading")
+                                isReady -> tr("common.play")
+                                else -> tr("common.install")
                             },
                             icon = if (isRunning) L4DIcons.Terminal else if (isReady) L4DIcons.Play else L4DIcons.Download,
                             variant = if (isSelected) L4DButtonVariant.Primary else L4DButtonVariant.Secondary,
@@ -1444,7 +1471,7 @@ private fun InstanceGridCard(
                         )
                         IconAction(
                             icon = L4DIcons.Delete,
-                            contentDescription = "Eliminar",
+                            contentDescription = tr("common.delete"),
                             tint = L4DColors.DangerBright,
                             onClick = onRequestDelete,
                         )
@@ -1475,7 +1502,7 @@ private fun IconAction(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(34.dp)
-            .clip(RoundedCornerShape(3.dp))
+            .clip(RoundedCornerShape(L4DTheme.style.buttonCornerRadiusDp.coerceAtMost(12f).dp))
             .background(if (hovered && enabled) Color.White.copy(alpha = 0.10f) else Color.Transparent)
             .clickable(
                 enabled = enabled,
@@ -1520,15 +1547,16 @@ private fun AccountsManagerPanel(
     onClose: () -> Unit,
 ) {
     val scrollState = rememberScrollState()
+    val cardShape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
 
     L4DPanel(
-        title = "Cuentas de jugador",
-        subtitle = "Administra tus cuentas oficiales de Microsoft / Minecraft y perfiles sin conexion.",
+        title = tr("accounts.title"),
+        subtitle = tr("accounts.subtitle"),
         modifier = Modifier.fillMaxSize(),
         headerAction = {
             Icon(
                 imageVector = L4DIcons.Close,
-                contentDescription = "Cerrar",
+                contentDescription = tr("common.close"),
                 tint = L4DColors.TextSecondary,
                 modifier = Modifier
                     .size(20.dp)
@@ -1562,95 +1590,87 @@ private fun AccountsManagerPanel(
 
             // 1. Saved Accounts Switcher
             Text(
-                text = "CUENTAS GUARDADAS (${accounts.size})",
+                text = "${tr("accounts.title").uppercase()} (${accounts.size})",
                 color = L4DColors.TextSecondary,
                 fontSize = 10.5.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.4.sp,
             )
 
-            if (accounts.isEmpty()) {
-                Text(
-                    text = "No hay cuentas guardadas todavia.",
-                    color = L4DColors.TextDim,
-                    fontSize = 12.sp,
-                )
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    accounts.forEach { acc ->
-                        val isActive = acc.id == activeAccount?.id
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                accounts.forEach { acc ->
+                    val isActive = acc.id == activeAccount?.id
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(cardShape)
+                            .background(if (isActive) L4DColors.SurfaceHover else L4DColors.InputBg)
+                            .border(
+                                width = 1.dp,
+                                color = if (isActive) L4DColors.Accent else L4DColors.Border,
+                                shape = cardShape,
+                            )
+                            .clickable { if (!isActive) onSwitchAccount(acc.id) }
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            RemoteResourceLogo(
+                                url = if (acc.isOfficial) acc.avatarUrl else null,
+                                fallbackLetter = acc.username,
+                                modifier = Modifier.size(38.dp),
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text(
+                                        text = acc.username,
+                                        color = L4DColors.TextPrimary,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    L4DBadge(
+                                        text = if (acc.isOfficial) tr("common.official") else tr("common.offline"),
+                                        accentColor = if (acc.isOfficial) L4DColors.StatusReady else L4DColors.TextSecondary,
+                                    )
+                                    if (isActive) {
+                                        L4DBadge(text = tr("common.active"), accentColor = L4DColors.AccentBright)
+                                    }
+                                }
+                                Text(
+                                    text = acc.id,
+                                    color = L4DColors.TextDim,
+                                    fontSize = 10.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(3.dp))
-                                .background(if (isActive) L4DColors.SurfaceHover else L4DColors.InputBg)
-                                .border(
-                                    width = 1.dp,
-                                    color = if (isActive) L4DColors.Accent else L4DColors.Border,
-                                    shape = RoundedCornerShape(3.dp),
-                                )
-                                .clickable { if (!isActive) onSwitchAccount(acc.id) }
-                                .pointerHoverIcon(PointerIcon.Hand)
-                                .padding(horizontal = 12.dp, vertical = 9.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                RemoteResourceLogo(
-                                    url = if (acc.isOfficial) acc.avatarUrl else null,
-                                    fallbackLetter = acc.username,
-                                    modifier = Modifier.size(38.dp),
+                            if (!isActive) {
+                                L4DButton(
+                                    text = tr("accounts.use"),
+                                    variant = L4DButtonVariant.Secondary,
+                                    onClick = { onSwitchAccount(acc.id) },
                                 )
-                                Spacer(Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    ) {
-                                        Text(
-                                            text = acc.username,
-                                            color = L4DColors.TextPrimary,
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Bold,
-                                        )
-                                        L4DBadge(
-                                            text = if (acc.isOfficial) "OFICIAL" else "OFFLINE",
-                                            accentColor = if (acc.isOfficial) L4DColors.StatusReady else L4DColors.TextSecondary,
-                                        )
-                                        if (isActive) {
-                                            L4DBadge(text = "ACTIVA", accentColor = L4DColors.AccentBright)
-                                        }
-                                    }
-                                    Text(
-                                        text = acc.id,
-                                        color = L4DColors.TextDim,
-                                        fontSize = 10.sp,
-                                        fontFamily = FontFamily.Monospace,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
                             }
-
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                if (!isActive) {
-                                    L4DButton(
-                                        text = "Usar",
-                                        variant = L4DButtonVariant.Secondary,
-                                        onClick = { onSwitchAccount(acc.id) },
-                                    )
-                                }
-                                if (accounts.size > 1) {
-                                    IconAction(
-                                        icon = L4DIcons.Delete,
-                                        contentDescription = "Quitar cuenta",
-                                        tint = L4DColors.DangerBright,
-                                        onClick = { onRemoveAccount(acc.id) },
-                                    )
-                                }
+                            if (accounts.size > 1) {
+                                IconAction(
+                                    icon = L4DIcons.Delete,
+                                    contentDescription = tr("common.delete"),
+                                    tint = L4DColors.DangerBright,
+                                    onClick = { onRemoveAccount(acc.id) },
+                                )
                             }
                         }
                     }
@@ -1661,7 +1681,7 @@ private fun AccountsManagerPanel(
 
             // 2. Add Official Microsoft Account
             Text(
-                text = "AGREGAR CUENTA OFICIAL DE MICROSOFT / MINECRAFT",
+                text = tr("accounts.add_official").uppercase(),
                 color = L4DColors.TextSecondary,
                 fontSize = 10.5.sp,
                 fontWeight = FontWeight.Bold,
@@ -1681,7 +1701,7 @@ private fun AccountsManagerPanel(
 
             // 3. Add Offline Account
             Text(
-                text = "AGREGAR CUENTA SIN CONEXION (OFFLINE)",
+                text = tr("accounts.add_offline").uppercase(),
                 color = L4DColors.TextSecondary,
                 fontSize = 10.5.sp,
                 fontWeight = FontWeight.Bold,
@@ -1696,14 +1716,14 @@ private fun AccountsManagerPanel(
                 L4DTextField(
                     value = offlineInput,
                     onValueChange = onOfflineInputChange,
-                    label = "Nombre offline",
-                    placeholder = "Ej. Steve_01",
+                    label = tr("auth.offline_label"),
+                    placeholder = tr("auth.offline_placeholder"),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { onAddOffline() }),
                     modifier = Modifier.weight(1f),
                 )
                 L4DButton(
-                    text = "Agregar",
+                    text = tr("common.add"),
                     icon = L4DIcons.Add,
                     variant = L4DButtonVariant.Secondary,
                     onClick = onAddOffline,

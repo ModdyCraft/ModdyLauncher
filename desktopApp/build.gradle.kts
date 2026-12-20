@@ -22,22 +22,36 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "ModdyLauncher"
-            packageVersion = "1.0.8"
+            packageVersion = "1.0.9"
+            description = "Open-source Minecraft launcher with Modrinth/CurseForge catalog, Microsoft login, visual Lua addons, and XML i18n."
+            vendor = "ModdyCraft"
 
-            modules("java.sql")
+            modules(
+                "java.sql",
+                "java.xml",
+                "java.desktop",
+                "java.naming",
+                "java.management",
+                "java.logging",
+                "java.instrument",
+                "java.net.http",
+                "jdk.crypto.ec",
+            )
 
             windows {
-                // Activa la creación de accesos directos
-                shortcut = true             // Crea un acceso directo en el Escritorio
-                menu = true                 // Agrega la app al Menú Inicio de Windows
-                // menuGroup = "ModdyLauncher"  // (Opcional) Nombre de la carpeta en el Menú Inicio
-
-                // Opcional: Icono de la aplicación (.ico)
+                shortcut = true
+                menu = true
+                menuGroup = "ModdyLauncher"
+                dirChooser = true
+                upgradeUuid = "7e4c53f9-2c2b-4a91-9e1d-88f64b5b6c09"
                 iconFile.set(project.file("src/main/resources/icon.ico"))
+            }
 
-                // Configuración opcional para instalación por usuario o sistema
-                // dirChooser = true        // Permite al usuario elegir la carpeta de instalación
-                // perUserInstall = true    // Instala solo para el usuario actual (sin pedir admin)
+            linux {
+                shortcut = true
+                menuGroup = "Game"
+                debPackageVersion = "1.0.9"
+                iconFile.set(project.file("src/main/resources/icon.png"))
             }
         }
 

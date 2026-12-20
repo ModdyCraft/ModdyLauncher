@@ -800,6 +800,27 @@ class SharedLogicDesktopTest {
         }
     }
 
+    @Test
+    fun updaterSelectPlatformAssetAvoidsOppositeOsArchives() {
+        val mixedAssets = listOf(
+            GitHubReleaseAsset("ModdyLauncher-1.0.9-linux-x64.zip", "https://example.com/linux.zip", 10L),
+            GitHubReleaseAsset("ModdyLauncher-1.0.9-windows-x64.zip", "https://example.com/win.zip", 10L),
+            GitHubReleaseAsset("ModdyLauncher-1.0.9-linux-x64.deb", "https://example.com/linux.deb", 10L),
+        )
+        assertEquals(
+            "ModdyLauncher-1.0.9-windows-x64.zip",
+            GitHubUpdaterRepositoryImpl.selectPlatformAsset(mixedAssets, isWindows = true, isMac = false)?.name,
+        )
+        assertEquals(
+            "ModdyLauncher-1.0.9-linux-x64.deb",
+            GitHubUpdaterRepositoryImpl.selectPlatformAsset(mixedAssets, isWindows = false, isMac = false)?.name,
+        )
+        assertEquals(
+            null,
+            GitHubUpdaterRepositoryImpl.selectPlatformAsset(mixedAssets, isWindows = false, isMac = true),
+        )
+    }
+
     private class FakeMicrosoftAuthRepository : MicrosoftAuthRepository {
         override suspend fun requestDeviceCode(): MicrosoftDeviceCodeInfo =
             MicrosoftDeviceCodeInfo("ABCD-1234", "dev", "https://microsoft.com/link", 900, 5, "")

@@ -340,31 +340,28 @@ class SettingsViewModel(
     }
 
     fun importAddonFromChooser() {
-        viewModelScope.launch {
-            val chosen = withContext(Dispatchers.IO) {
-                val chooser = JFileChooser().apply {
-                    dialogTitle = "Import Launcher Addon (.zip, .json, .lua)"
-                    fileFilter = FileNameExtensionFilter("Launcher Addons (*.zip, *.json, *.lua)", "zip", "json", "lua")
-                }
-                if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
-                    chooser.selectedFile
-                } else {
-                    null
-                }
-            } ?: return@launch
-
-            val result = runCatching {
-                withContext(Dispatchers.IO) { addonRepository.importAddon(chosen) }
+        javax.swing.SwingUtilities.invokeLater {
+            val chooser = JFileChooser().apply {
+                dialogTitle = "Import Launcher Addon (.zip, .json, .lua)"
+                fileFilter = FileNameExtensionFilter("Launcher Addons (*.zip, *.json, *.lua)", "zip", "json", "lua")
             }
-            result.onSuccess { imported ->
-                if (imported.manifest.isTheme) {
-                    selectThemeAddon(imported.id)
-                } else {
-                    toggleVisualAddon(imported.id, true)
+            if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
+                val chosen = chooser.selectedFile ?: return@invokeLater
+                viewModelScope.launch {
+                    val result = runCatching {
+                        withContext(Dispatchers.IO) { addonRepository.importAddon(chosen) }
+                    }
+                    result.onSuccess { imported ->
+                        if (imported.manifest.isTheme) {
+                            selectThemeAddon(imported.id)
+                        } else {
+                            toggleVisualAddon(imported.id, true)
+                        }
+                        _uiState.update { it.copy(addonFeedback = "Imported addon: ${imported.manifest.name}") }
+                    }.onFailure { err ->
+                        _uiState.update { it.copy(addonFeedback = "Import error: ${err.message}") }
+                    }
                 }
-                _uiState.update { it.copy(addonFeedback = "Imported addon: ${imported.manifest.name}") }
-            }.onFailure { err ->
-                _uiState.update { it.copy(addonFeedback = "Import error: ${err.message}") }
             }
         }
     }

@@ -195,14 +195,19 @@ class ModsViewModel(
     }
 
     fun selectMinecraftVersionFilter(version: String) {
-        val clean = if (version == "Todas") "" else version
+        val clean = if (version.isBlank() || version.equals("All", ignoreCase = true) || version.equals("Todas", ignoreCase = true) || version.equals("Todos", ignoreCase = true)) {
+            ""
+        } else {
+            version
+        }
         if (clean == _uiState.value.filterMinecraftVersion) return
         _uiState.update { it.copy(filterMinecraftVersion = clean, page = 0) }
         searchPage(0)
     }
 
     fun selectLoaderFilter(loaderLabel: String) {
-        val chosen = if (loaderLabel == "Todos") null else ClientType.entries.find { it.displayName == loaderLabel }
+        val isAll = loaderLabel.isBlank() || loaderLabel.equals("All", ignoreCase = true) || loaderLabel.equals("Todos", ignoreCase = true) || loaderLabel.equals("Todas", ignoreCase = true)
+        val chosen = if (isAll) null else ClientType.entries.find { it.displayName == loaderLabel }
         if (chosen == _uiState.value.filterLoader) return
         _uiState.update { it.copy(filterLoader = chosen, page = 0) }
         searchPage(0)

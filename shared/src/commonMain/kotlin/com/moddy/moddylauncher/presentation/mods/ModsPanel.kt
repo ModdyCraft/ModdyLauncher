@@ -318,8 +318,9 @@ private fun BrowseResourcesContent(
     onOpenSettings: () -> Unit,
 ) {
     val showLoaderFilter = uiState.resourceType == ResourceType.MOD || uiState.resourceType == ResourceType.MODPACK
-    val loaderOptions = listOf("Todos", "Fabric", "Forge", "NeoForge", "Quilt")
-    val mcVersionOptions = listOf("Todas") + uiState.availableMcVersions
+    val allLabel = tr("common.all")
+    val loaderOptions = listOf(allLabel, "Fabric", "Forge", "NeoForge", "Quilt")
+    val mcVersionOptions = listOf(allLabel) + uiState.availableMcVersions
     val platShape = RoundedCornerShape(L4DTheme.style.buttonCornerRadiusDp.coerceAtMost(12f).dp)
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -385,7 +386,7 @@ private fun BrowseResourcesContent(
             L4DDropdown(
                 label = tr("catalog.filter_mc_version"),
                 options = mcVersionOptions,
-                selectedOption = uiState.filterMinecraftVersion.ifBlank { "Todas" },
+                selectedOption = uiState.filterMinecraftVersion.ifBlank { allLabel },
                 onSelect = onSelectMcVersion,
                 modifier = Modifier.weight(1f),
             )
@@ -394,7 +395,7 @@ private fun BrowseResourcesContent(
                 L4DDropdown(
                     label = tr("catalog.filter_loader"),
                     options = loaderOptions,
-                    selectedOption = uiState.filterLoader?.displayName ?: "Todos",
+                    selectedOption = uiState.filterLoader?.displayName ?: allLabel,
                     onSelect = onSelectLoader,
                     modifier = Modifier.weight(1f),
                 )

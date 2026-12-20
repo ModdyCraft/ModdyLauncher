@@ -305,8 +305,15 @@ class HomeViewModel(
                 val verifiedReady = withContext(Dispatchers.IO) { prepareInstanceUseCase.isReady(instance) }
                 if (verifiedReady) {
                     refreshReadinessWorldsAndDisk()
-                    _uiState.update { it.copy(consoleInstanceId = id) }
+                    _uiState.update { it.copy(consoleInstanceId = id, hubStatusMessage = null) }
+                } else {
+                    _uiState.update {
+                        it.copy(hubStatusMessage = "Files for '${instance.instanceName}' are incomplete. Retry download.")
+                    }
                 }
+            } else {
+                val msg = prepResult.exceptionOrNull()?.message ?: "Failed to prepare instance."
+                _uiState.update { it.copy(hubStatusMessage = msg) }
             }
         }
     }
@@ -314,15 +321,18 @@ class HomeViewModel(
     fun prepareInstanceOnly(id: Int) {
         if (_uiState.value.isDownloading) return
         val instance = _uiState.value.instances.find { it.id == id } ?: return
-        _uiState.update { it.copy(selectedInstanceId = id) }
+        _uiState.update { it.copy(selectedInstanceId = id, hubStatusMessage = null) }
 
         viewModelScope.launch {
-            runCatching {
+            val res = runCatching {
                 withContext(Dispatchers.IO) {
                     prepareInstanceUseCase(instance)
                 }
             }
             refreshReadinessWorldsAndDisk()
+            res.onFailure { err ->
+                _uiState.update { it.copy(hubStatusMessage = err.message ?: "Download failed.") }
+            }
         }
     }
 
@@ -332,10 +342,11 @@ class HomeViewModel(
             val result = runCatching {
                 withContext(Dispatchers.IO) { duplicateInstanceUseCase(source) }
             }
-            if (result.isSuccess) {
-                val created = result.getOrThrow()
+            result.onSuccess { created ->
                 loadInstances(selectId = created.id)
-                _uiState.update { it.copy(hubStatusMessage = "Instancia duplicada: '${created.instanceName}'.") }
+                _uiState.update { it.copy(hubStatusMessage = "Duplicated instance: '${created.instanceName}'.") }
+            }.onFailure { err ->
+                _uiState.update { it.copy(hubStatusMessage = err.message ?: "Failed to duplicate instance.") }
             }
         }
     }
@@ -344,7 +355,7 @@ class HomeViewModel(
         if (_uiState.value.isDownloading) return
         SwingUtilities.invokeLater {
             val chooser = JFileChooser().apply {
-                dialogTitle = "Importar Modpack (.mrpack)"
+                dialogTitle = "Import Modpack (.mrpack)"
                 fileFilter = FileNameExtensionFilter("Modrinth Modpack (*.mrpack)", "mrpack")
             }
             if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
@@ -359,12 +370,12 @@ class HomeViewModel(
                         _uiState.update {
                             it.copy(
                                 activePanel = MenuPanel.InstanceDetail(imported.id),
-                                hubStatusMessage = "Modpack '${imported.instanceName}' importado.",
+                                hubStatusMessage = "Imported modpack '${imported.instanceName}'.",
                             )
                         }
                     } else {
                         _uiState.update {
-                            it.copy(hubStatusMessage = result.exceptionOrNull()?.message ?: "Error importando .mrpack.")
+                            it.copy(hubStatusMessage = result.exceptionOrNull()?.message ?: "Failed to import .mrpack.")
                         }
                     }
                 }
@@ -382,6 +393,12 @@ class HomeViewModel(
     }
 
     fun requestDeleteInstance(id: Int) {
+        if (_uiState.value.consoleInstanceId == id) {
+            _uiState.update {
+                it.copy(hubStatusMessage = "Close the running game before deleting this instance.")
+            }
+            return
+        }
         _uiState.update { it.copy(pendingDeleteId = id) }
     }
 
@@ -390,6 +407,16 @@ class HomeViewModel(
     }
 
     fun confirmDeleteInstance(id: Int) {
+        if (_uiState.value.consoleInstanceId == id) {
+            _uiState.update {
+                it.copy(
+                    pendingDeleteId = null,
+                    hubStatusMessage = "Close the running game before deleting this instance.",
+                )
+            }
+            return
+        }
+        _uiState.update { it.copy(pendingDeleteId = null) }
         viewModelScope.launch {
             withContext(Dispatchers.IO) { deleteInstanceUseCase(id) }
             loadInstances()

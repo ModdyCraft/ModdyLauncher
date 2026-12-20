@@ -166,9 +166,29 @@ class GitHubUpdaterRepositoryImpl(
                 isMac -> listOf(".dmg", ".pkg", ".zip")
                 else -> listOf(".deb", ".appimage", ".tar.gz", ".zip")
             }
+            val currentHints = when {
+                isWindows -> listOf("win", "windows")
+                isMac -> listOf("mac", "osx", "darwin")
+                else -> listOf("linux", "ubuntu", "debian")
+            }
+            val oppositeHints = when {
+                isWindows -> listOf("linux", "mac", "osx", "darwin")
+                isMac -> listOf("win", "windows", "linux")
+                else -> listOf("win", "windows", "mac", "osx", "darwin")
+            }
+
+            fun String.hasAny(tokens: List<String>): Boolean {
+                val lower = lowercase()
+                return tokens.any { lower.contains(it) }
+            }
+
             for (ext in preferredExtensions) {
-                val match = assets.firstOrNull { it.name.endsWith(ext, ignoreCase = true) }
-                if (match != null) return match
+                val extMatches = assets.filter { it.name.endsWith(ext, ignoreCase = true) }
+                if (extMatches.isEmpty()) continue
+                val osExact = extMatches.firstOrNull { it.name.hasAny(currentHints) }
+                if (osExact != null) return osExact
+                val neutral = extMatches.firstOrNull { !it.name.hasAny(oppositeHints) }
+                if (neutral != null) return neutral
             }
             return null
         }

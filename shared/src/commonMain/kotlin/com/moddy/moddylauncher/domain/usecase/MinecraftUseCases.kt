@@ -34,8 +34,16 @@ class GetJreListUseCase(
 class LaunchMinecraftUseCase(
     private val minecraftRepository: MinecraftRepository,
 ) {
-    suspend operator fun invoke(instance: InstanceData, output: (String) -> Unit): Process {
-        return minecraftRepository.playVersion(instance, output = output)
+    suspend operator fun invoke(
+        instance: InstanceData,
+        sandboxOverride: Boolean? = null,
+        output: (String) -> Unit,
+    ): Process {
+        return minecraftRepository.playVersion(
+            instance = instance,
+            output = output,
+            sandboxOverride = sandboxOverride,
+        )
     }
 }
 

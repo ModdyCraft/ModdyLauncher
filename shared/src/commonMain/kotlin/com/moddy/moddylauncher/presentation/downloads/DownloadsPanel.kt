@@ -65,110 +65,16 @@ fun DownloadsPanel(
     onCancelTask: (String) -> Unit,
     onRetryTask: (String) -> Unit,
     onClearCompleted: () -> Unit,
-    onClose: () -> Unit,
+    @Suppress("UNUSED_PARAMETER") onClose: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    if (L4DTheme.isModern) {
-        EpicDownloadsManagerScreen(
-            tasks = tasks,
-            onCancelTask = onCancelTask,
-            onRetryTask = onRetryTask,
-            onClearCompleted = onClearCompleted,
-            modifier = modifier,
-        )
-        return
-    }
-
-    var filter by remember { mutableStateOf(DownloadsFilter.ALL) }
-    val activeCount = tasks.count { it.isActive }
-    val failedCount = tasks.count { it.status == DownloadTaskStatus.FAILED }
-    val finishedCount = tasks.count {
-        it.status == DownloadTaskStatus.COMPLETED || it.status == DownloadTaskStatus.CANCELLED
-    }
-
-    val filteredTasks = remember(tasks, filter) {
-        when (filter) {
-            DownloadsFilter.ALL -> tasks
-            DownloadsFilter.ACTIVE -> tasks.filter { it.isActive }
-            DownloadsFilter.FAILED -> tasks.filter { it.status == DownloadTaskStatus.FAILED }
-            DownloadsFilter.COMPLETED -> tasks.filter {
-                it.status == DownloadTaskStatus.COMPLETED || it.status == DownloadTaskStatus.CANCELLED
-            }
-        }
-    }
-
-    L4DPanel(
-        title = tr("downloads.title"),
-        subtitle = tr("downloads.subtitle"),
-        headerAction = {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (finishedCount > 0) {
-                    L4DButton(
-                        text = tr("downloads.clear_completed"),
-                        onClick = onClearCompleted,
-                        variant = L4DButtonVariant.Secondary,
-                    )
-                }
-                L4DButton(
-                    text = tr("common.close"),
-                    onClick = onClose,
-                    variant = L4DButtonVariant.Ghost,
-                    icon = L4DIcons.Close,
-                )
-            }
-        },
+    EpicDownloadsManagerScreen(
+        tasks = tasks,
+        onCancelTask = onCancelTask,
+        onRetryTask = onRetryTask,
+        onClearCompleted = onClearCompleted,
         modifier = modifier,
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            DownloadsFilterChip(
-                label = "${tr("downloads.filter.all")} (${tasks.size})",
-                selected = filter == DownloadsFilter.ALL,
-                accentColor = L4DColors.AccentBright,
-                onClick = { filter = DownloadsFilter.ALL },
-            )
-            DownloadsFilterChip(
-                label = "${tr("downloads.filter.active")} ($activeCount)",
-                selected = filter == DownloadsFilter.ACTIVE,
-                accentColor = L4DColors.Accent,
-                onClick = { filter = DownloadsFilter.ACTIVE },
-            )
-            DownloadsFilterChip(
-                label = "${tr("downloads.filter.failed")} ($failedCount)",
-                selected = filter == DownloadsFilter.FAILED,
-                accentColor = L4DColors.DangerBright,
-                onClick = { filter = DownloadsFilter.FAILED },
-            )
-            DownloadsFilterChip(
-                label = "${tr("downloads.filter.completed")} ($finishedCount)",
-                selected = filter == DownloadsFilter.COMPLETED,
-                accentColor = L4DColors.StatusReady,
-                onClick = { filter = DownloadsFilter.COMPLETED },
-            )
-        }
-
-        Spacer(Modifier.height(14.dp))
-
-        if (filteredTasks.isEmpty()) {
-            EmptyDownloadsCard(modifier = Modifier.fillMaxWidth().weight(1f))
-        } else {
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                items(filteredTasks, key = { it.id }) { task ->
-                    DownloadQueueItem(
-                        task = task,
-                        onCancel = { onCancelTask(task.id) },
-                        onRetry = { onRetryTask(task.id) },
-                    )
-                }
-            }
-        }
-    }
+    )
 }
 
 /**
@@ -498,44 +404,17 @@ private fun EmptyDownloadsCard(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun DownloadsFilterChip(
-    label: String,
-    selected: Boolean,
-    accentColor: Color,
-    onClick: () -> Unit,
-) {
-    val isModern = L4DTheme.isModern
-    val shape = RoundedCornerShape(L4DTheme.style.buttonCornerRadiusDp.coerceAtMost(12f).dp)
-    Box(
-        modifier = Modifier
-            .clip(shape)
-            .background(if (selected) accentColor.copy(alpha = 0.18f) else L4DColors.InputBg)
-            .border(1.dp, if (selected) accentColor else L4DColors.Border, shape)
-            .clickable(onClick = onClick)
-            .pointerHoverIcon(PointerIcon.Hand)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-    ) {
-        Text(
-            text = if (isModern) label else label.uppercase(),
-            color = if (selected) accentColor else L4DColors.TextMenuIdle,
-            fontSize = if (isModern) 12.sp else 11.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-        )
-    }
-}
-
-@Composable
 fun DownloadQueueItem(
     task: DownloadTask,
     onCancel: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val isModern = L4DTheme.isModern
-    val cardShape = RoundedCornerShape(L4DTheme.style.panelCornerRadiusDp.coerceAtMost(10f).dp)
+    val style = L4DTheme.style
+    val cardShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
     val animatedProgress by animateFloatAsState(
         targetValue = task.progress.coerceIn(0f, 1f),
-        animationSpec = tween(durationMillis = 160),
+        animationSpec = tween(durationMillis = style.animMs(160)),
         label = "task_progress_${task.id}",
     )
 
@@ -685,11 +564,11 @@ fun DownloadQueueItem(
 
         if (task.isActive || task.status == DownloadTaskStatus.COMPLETED) {
             Spacer(Modifier.height(10.dp))
-            val barShape = RoundedCornerShape(if (isModern) 4.dp else 1.dp)
+            val barShape = RoundedCornerShape(4.dp)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(if (isModern) 5.dp else 4.dp)
+                    .height(5.dp)
                     .clip(barShape)
                     .background(L4DColors.InputBg),
             ) {

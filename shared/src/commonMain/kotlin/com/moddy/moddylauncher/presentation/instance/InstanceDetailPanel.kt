@@ -88,10 +88,11 @@ fun InstanceDetailPanel(
     isReady: Boolean,
     isDownloading: Boolean,
     isRunning: Boolean = false,
+    sandboxDefaultEnabled: Boolean = false,
     initialTab: InstanceDetailTab = InstanceDetailTab.CONFIG,
     onPlay: (Int) -> Unit,
+    onPlaySandboxed: (Int) -> Unit = {},
     onBack: () -> Unit,
-    onOpenCatalogWithPreset: (CatalogFilterPreset) -> Unit,
     onInstanceUpdated: () -> Unit,
     onInstanceDuplicated: (Int) -> Unit,
     onInstanceDeleted: () -> Unit,
@@ -109,18 +110,10 @@ fun InstanceDetailPanel(
         isReady = isReady,
         isDownloading = isDownloading,
         isRunning = isRunning || uiState.consoleSession?.isRunning == true,
+        sandboxDefaultEnabled = sandboxDefaultEnabled,
         onPlay = { uiState.instance?.let { onPlay(it.id) } },
+        onPlaySandboxed = { uiState.instance?.let { onPlaySandboxed(it.id) } },
         onBack = onBack,
-        onOpenCatalog = {
-            val inst = uiState.instance
-            onOpenCatalogWithPreset(
-                CatalogFilterPreset(
-                    minecraftVersion = inst?.version.orEmpty(),
-                    loader = inst?.let { ClientType.fromName(it.clientFilter) },
-                    resourceType = uiState.resourceCategory.resourceType,
-                ),
-            )
-        },
         onSelectTab = viewModel::selectTab,
         onSelectResourceCategory = viewModel::selectResourceCategory,
         onNameChange = viewModel::setInstanceName,
@@ -179,9 +172,10 @@ fun InstanceDetailPanelContent(
     isReady: Boolean,
     isDownloading: Boolean,
     isRunning: Boolean = false,
+    sandboxDefaultEnabled: Boolean = false,
     onPlay: () -> Unit,
+    onPlaySandboxed: () -> Unit = {},
     onBack: () -> Unit,
-    onOpenCatalog: () -> Unit,
     onSelectTab: (InstanceDetailTab) -> Unit,
     onSelectResourceCategory: (InstanceResourceCategory) -> Unit,
     onNameChange: (String) -> Unit,
@@ -232,11 +226,9 @@ fun InstanceDetailPanelContent(
     onOpenScreenshotsFolder: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val isModern = L4DTheme.isModern
-    val containerShape = RoundedCornerShape(
-        if (isModern) 10.dp else L4DTheme.style.panelCornerRadiusDp.dp,
-    )
-    val iconShape = RoundedCornerShape(if (isModern) 10.dp else 3.dp)
+    val style = L4DTheme.style
+    val containerShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
+    val iconShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
     val instance = uiState.instance
     val loaderAccent = loaderAccentColor(uiState.clientFilter)
     val loaderLabel = if (uiState.loaderVersion.isNotBlank()) {
@@ -244,6 +236,7 @@ fun InstanceDetailPanelContent(
     } else {
         uiState.clientFilter.displayName
     }
+    var scopedBrowserType by remember(instance?.id) { mutableStateOf<ResourceType?>(null) }
 
     Column(
         modifier = modifier
@@ -258,8 +251,8 @@ fun InstanceDetailPanelContent(
             horizontalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier
                 .fillMaxWidth()
-                .background(if (isModern) L4DColors.SurfaceElevated else L4DColors.PanelBg)
-                .padding(horizontal = 22.dp, vertical = 16.dp),
+                .background(L4DColors.SurfaceElevated)
+                .padding(horizontal = 22.dp, vertical = if (style.compactMode) 12.dp else 16.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -270,7 +263,7 @@ fun InstanceDetailPanelContent(
                     iconKey = uiState.iconKey,
                     contentDescription = instance?.instanceName,
                     modifier = Modifier
-                        .size(62.dp)
+                        .size(if (style.compactMode) 52.dp else 62.dp)
                         .clip(iconShape)
                         .border(1.dp, L4DColors.BorderStrong, iconShape),
                 )
@@ -281,7 +274,7 @@ fun InstanceDetailPanelContent(
                     Text(
                         text = uiState.instanceName.ifBlank { instance?.instanceName ?: tr("detail.title_fallback") },
                         color = L4DColors.TextPrimary,
-                        fontSize = 20.sp,
+                        fontSize = (20f * style.fontScale).sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -294,6 +287,9 @@ fun InstanceDetailPanelContent(
                             L4DBadge(text = "MC ${uiState.version}", accentColor = L4DColors.Accent)
                             L4DBadge(text = loaderLabel, accentColor = loaderAccent)
                             L4DBadge(text = "${uiState.ramGb} GB", accentColor = L4DColors.Info)
+                            if (sandboxDefaultEnabled) {
+                                L4DBadge(text = tr("sandbox.badge"), accentColor = L4DColors.StatusReady)
+                            }
                             if (isRunning) {
                                 L4DBadge(text = tr("common.running"), accentColor = L4DColors.StatusReady)
                             }
@@ -334,6 +330,16 @@ fun InstanceDetailPanelContent(
                     variant = L4DButtonVariant.Secondary,
                     onClick = onBack,
                 )
+                // Instance Detail ONLY: secondary one-off "Play in Sandbox" button when global Sandbox is disabled
+                if (!sandboxDefaultEnabled && !isRunning && isReady) {
+                    L4DButton(
+                        text = tr("sandbox.play_button"),
+                        icon = L4DIcons.Shield,
+                        variant = L4DButtonVariant.Secondary,
+                        enabled = instance != null && !isDownloading && !uiState.repairing && !uiState.updatingLoader,
+                        onClick = onPlaySandboxed,
+                    )
+                }
                 L4DButton(
                     text = when {
                         isRunning -> tr("common.console")
@@ -382,12 +388,10 @@ fun InstanceDetailPanelContent(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .background(if (isModern) L4DColors.Background.copy(alpha = 0.55f) else L4DColors.PanelBg)
+                .background(L4DColors.Background.copy(alpha = 0.55f))
                 .padding(horizontal = 22.dp, vertical = 10.dp),
         ) {
-            val tabShape = RoundedCornerShape(
-                if (isModern) 6.dp else L4DTheme.style.buttonCornerRadiusDp.coerceAtMost(8f).dp,
-            )
+            val tabShape = RoundedCornerShape(style.buttonCornerRadiusDp.dp)
             InstanceDetailTab.entries.forEach { tab ->
                 val active = tab == uiState.activeTab
                 val tabLabel = when (tab) {
@@ -414,7 +418,7 @@ fun InstanceDetailPanelContent(
                         .clip(tabShape)
                         .background(
                             when {
-                                active -> L4DColors.Accent.copy(alpha = if (isModern) 0.18f else 0.24f)
+                                active -> L4DColors.Accent.copy(alpha = 0.18f)
                                 hovered -> L4DColors.SurfaceHover
                                 else -> Color.Transparent
                             },
@@ -425,7 +429,10 @@ fun InstanceDetailPanelContent(
                             shape = tabShape,
                         )
                         .hoverable(interaction)
-                        .clickable { onSelectTab(tab) }
+                        .clickable {
+                            scopedBrowserType = null
+                            onSelectTab(tab)
+                        }
                         .pointerHoverIcon(PointerIcon.Hand)
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                 ) {
@@ -436,11 +443,10 @@ fun InstanceDetailPanelContent(
                         modifier = Modifier.size(14.dp),
                     )
                     Text(
-                        text = if (isModern) tabLabel else tabLabel.uppercase(),
+                        text = tabLabel,
                         color = if (active) L4DColors.TextPrimary else L4DColors.TextMenuIdle,
-                        fontSize = if (isModern) 12.5.sp else 11.sp,
+                        fontSize = (12.5f * style.fontScale).sp,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                        letterSpacing = if (isModern) 0.sp else 1.sp,
                         maxLines = 1,
                     )
                     if (tab == InstanceDetailTab.CONSOLE && isRunning) {
@@ -459,7 +465,7 @@ fun InstanceDetailPanelContent(
 
         // 3. Inline Feedback Banners (Success / Error)
         if (!uiState.statusMessage.isNullOrBlank()) {
-            val bannerShape = RoundedCornerShape(if (isModern) 8.dp else 3.dp)
+            val bannerShape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -528,20 +534,36 @@ fun InstanceDetailPanelContent(
                 InstanceDetailTab.RESOURCES -> Box(
                     modifier = Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 16.dp),
                 ) {
-                    InstanceResourcesSection(
-                        uiState = uiState,
-                        onSelectCategory = onSelectResourceCategory,
-                        onToggleResource = onToggleResource,
-                        onUpdateResource = onUpdateResource,
-                        onUpdateAllResources = onUpdateAllResources,
-                        onDeleteResource = onDeleteResource,
-                        onOpenFolder = onOpenResourceFolder,
-                        onRefresh = onRefreshResources,
-                        onOpenCatalog = onOpenCatalog,
-                        onRequestDeleteWorld = onRequestDeleteWorld,
-                        onCancelDeleteWorld = onCancelDeleteWorld,
-                        onConfirmDeleteWorld = onConfirmDeleteWorld,
-                    )
+                    val activeScopedType = scopedBrowserType
+                    if (activeScopedType != null) {
+                        InstanceScopedContentBrowser(
+                            instance = instance,
+                            initialResourceType = activeScopedType,
+                            onResourceInstalled = onRefreshResources,
+                            onClose = {
+                                scopedBrowserType = null
+                                onRefreshResources()
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        InstanceResourcesSection(
+                            uiState = uiState,
+                            onSelectCategory = onSelectResourceCategory,
+                            onToggleResource = onToggleResource,
+                            onUpdateResource = onUpdateResource,
+                            onUpdateAllResources = onUpdateAllResources,
+                            onDeleteResource = onDeleteResource,
+                            onOpenFolder = onOpenResourceFolder,
+                            onRefresh = onRefreshResources,
+                            onOpenCatalog = {
+                                scopedBrowserType = uiState.resourceCategory.resourceType ?: ResourceType.MOD
+                            },
+                            onRequestDeleteWorld = onRequestDeleteWorld,
+                            onCancelDeleteWorld = onCancelDeleteWorld,
+                            onConfirmDeleteWorld = onConfirmDeleteWorld,
+                        )
+                    }
                 }
 
                 InstanceDetailTab.CONSOLE -> Box(
@@ -623,7 +645,6 @@ private fun InstanceConfigSection(
     onCancelDeleteInstance: () -> Unit,
     onConfirmDeleteInstance: () -> Unit,
 ) {
-    val isModern = L4DTheme.isModern
     var activeSection by remember { mutableStateOf(InstanceEditorSection.IDENTITY) }
     val scrollState = rememberScrollState()
     val canSave = !uiState.loading &&
@@ -636,153 +657,79 @@ private fun InstanceConfigSection(
         (!uiState.needsLoaderVersion || uiState.loaderVersion.isNotBlank())
 
     Column(modifier = Modifier.fillMaxSize()) {
-        if (isModern) {
-            Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                // Left Settings Category Rail
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier
-                        .width(220.dp)
-                        .fillMaxHeight()
-                        .background(L4DColors.Background.copy(alpha = 0.4f))
-                        .padding(14.dp),
-                ) {
-                    Text(
-                        text = tr("editor.sections_header").uppercase(),
-                        color = L4DColors.TextDim,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.2.sp,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    )
-                    InstanceEditorSection.entries.forEach { section ->
-                        EditorNavRailItem(
-                            title = tr(section.titleKey),
-                            subtitle = tr(section.subtitleKey),
-                            icon = when (section) {
-                                InstanceEditorSection.IDENTITY -> L4DIcons.Edit
-                                InstanceEditorSection.VERSION -> L4DIcons.Library
-                                InstanceEditorSection.JAVA -> L4DIcons.Settings
-                            },
-                            active = section == activeSection,
-                            onClick = { activeSection = section },
-                        )
-                    }
-                }
-
-                Box(
-                    modifier = Modifier
-                        .width(1.dp)
-                        .fillMaxHeight()
-                        .background(L4DColors.Border),
+        Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            // Left Settings Category Rail
+            Column(
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier
+                    .width(220.dp)
+                    .fillMaxHeight()
+                    .background(L4DColors.Background.copy(alpha = 0.4f))
+                    .padding(14.dp),
+            ) {
+                Text(
+                    text = tr("editor.sections_header").uppercase(),
+                    color = L4DColors.TextDim,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.2.sp,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                 )
-
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .verticalScroll(scrollState)
-                        .padding(22.dp),
-                ) {
-                    DetailConfigSectionBody(
-                        section = activeSection,
-                        uiState = uiState,
-                        isRunning = isRunning,
-                        isDownloading = isDownloading,
-                        onNameChange = onNameChange,
-                        onIconSelect = onIconSelect,
-                        onClientFilterChange = onClientFilterChange,
-                        onLoaderVersionChange = onLoaderVersionChange,
-                        onToggleUnstableLoaders = onToggleUnstableLoaders,
-                        onToggleBaseVersionUnlock = onToggleBaseVersionUnlock,
-                        onVersionFilterChange = onVersionFilterChange,
-                        onVersionChange = onVersionChange,
-                        onSelectRamGb = onSelectRamGb,
-                        onJavaChange = onJavaChange,
-                        onJvmArgsChange = onJvmArgsChange,
-                        onWidthChange = onWidthChange,
-                        onHeightChange = onHeightChange,
-                        onToggleFullWindow = onToggleFullWindow,
-                        onOpenInstanceFolder = onOpenInstanceFolder,
-                        onDuplicateInstance = onDuplicateInstance,
-                        onExportMrpack = onExportMrpack,
-                        onRepairInstance = onRepairInstance,
-                        onUpdateLoader = onUpdateLoader,
+                InstanceEditorSection.entries.forEach { section ->
+                    EditorNavRailItem(
+                        title = tr(section.titleKey),
+                        subtitle = tr(section.subtitleKey),
+                        icon = when (section) {
+                            InstanceEditorSection.IDENTITY -> L4DIcons.Edit
+                            InstanceEditorSection.VERSION -> L4DIcons.Library
+                            InstanceEditorSection.JAVA -> L4DIcons.Settings
+                        },
+                        active = section == activeSection,
+                        onClick = { activeSection = section },
                     )
                 }
             }
-        } else {
-            val pillShape = RoundedCornerShape(L4DTheme.style.buttonCornerRadiusDp.coerceAtMost(8f).dp)
+
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .fillMaxHeight()
+                    .background(L4DColors.Border),
+            )
+
             Column(
+                verticalArrangement = Arrangement.spacedBy(16.dp),
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                    .fillMaxHeight()
+                    .verticalScroll(scrollState)
+                    .padding(22.dp),
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    InstanceEditorSection.entries.forEach { section ->
-                        val active = section == activeSection
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(pillShape)
-                                .background(if (active) L4DColors.Accent.copy(alpha = 0.22f) else L4DColors.InputBg)
-                                .border(1.dp, if (active) L4DColors.Accent else L4DColors.Border, pillShape)
-                                .clickable { activeSection = section }
-                                .pointerHoverIcon(PointerIcon.Hand)
-                                .padding(vertical = 7.dp),
-                        ) {
-                            Text(
-                                text = tr(section.titleKey).uppercase(),
-                                color = if (active) L4DColors.AccentBright else L4DColors.TextMenuIdle,
-                                fontSize = 10.5.sp,
-                                fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                letterSpacing = 1.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .verticalScroll(scrollState),
-                ) {
-                    DetailConfigSectionBody(
-                        section = activeSection,
-                        uiState = uiState,
-                        isRunning = isRunning,
-                        isDownloading = isDownloading,
-                        onNameChange = onNameChange,
-                        onIconSelect = onIconSelect,
-                        onClientFilterChange = onClientFilterChange,
-                        onLoaderVersionChange = onLoaderVersionChange,
-                        onToggleUnstableLoaders = onToggleUnstableLoaders,
-                        onToggleBaseVersionUnlock = onToggleBaseVersionUnlock,
-                        onVersionFilterChange = onVersionFilterChange,
-                        onVersionChange = onVersionChange,
-                        onSelectRamGb = onSelectRamGb,
-                        onJavaChange = onJavaChange,
-                        onJvmArgsChange = onJvmArgsChange,
-                        onWidthChange = onWidthChange,
-                        onHeightChange = onHeightChange,
-                        onToggleFullWindow = onToggleFullWindow,
-                        onOpenInstanceFolder = onOpenInstanceFolder,
-                        onDuplicateInstance = onDuplicateInstance,
-                        onExportMrpack = onExportMrpack,
-                        onRepairInstance = onRepairInstance,
-                        onUpdateLoader = onUpdateLoader,
-                    )
-                }
+                DetailConfigSectionBody(
+                    section = activeSection,
+                    uiState = uiState,
+                    isRunning = isRunning,
+                    isDownloading = isDownloading,
+                    onNameChange = onNameChange,
+                    onIconSelect = onIconSelect,
+                    onClientFilterChange = onClientFilterChange,
+                    onLoaderVersionChange = onLoaderVersionChange,
+                    onToggleUnstableLoaders = onToggleUnstableLoaders,
+                    onToggleBaseVersionUnlock = onToggleBaseVersionUnlock,
+                    onVersionFilterChange = onVersionFilterChange,
+                    onVersionChange = onVersionChange,
+                    onSelectRamGb = onSelectRamGb,
+                    onJavaChange = onJavaChange,
+                    onJvmArgsChange = onJvmArgsChange,
+                    onWidthChange = onWidthChange,
+                    onHeightChange = onHeightChange,
+                    onToggleFullWindow = onToggleFullWindow,
+                    onOpenInstanceFolder = onOpenInstanceFolder,
+                    onDuplicateInstance = onDuplicateInstance,
+                    onExportMrpack = onExportMrpack,
+                    onRepairInstance = onRepairInstance,
+                    onUpdateLoader = onUpdateLoader,
+                )
             }
         }
 
@@ -791,7 +738,7 @@ private fun InstanceConfigSection(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(if (isModern) L4DColors.SurfaceElevated else L4DColors.PanelBg)
+                .background(L4DColors.SurfaceElevated)
                 .padding(horizontal = 22.dp, vertical = 14.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
@@ -925,7 +872,7 @@ private fun DetailConfigSectionBody(
                 }
 
                 uiState.repairReport?.let { report ->
-                    val shape = RoundedCornerShape(if (L4DTheme.isModern) 8.dp else 3.dp)
+                    val shape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1032,7 +979,7 @@ private fun DetailConfigSectionBody(
             if (uiState.needsLoaderVersion) {
                 val latest = uiState.latestAvailableLoader
                 val hasUpdate = uiState.hasNewerLoaderAvailable
-                val cardShape = RoundedCornerShape(if (L4DTheme.isModern) 8.dp else 3.dp)
+                val cardShape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
                 InstanceSectionCard(
                     title = tr("loader.update_section_title", uiState.clientFilter.displayName),
                     description = tr("loader.update_section_desc"),
@@ -1155,9 +1102,9 @@ private fun DetailConfigSectionBody(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(if (L4DTheme.isModern) 8.dp else 3.dp))
+                        .clip(RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp))
                         .background(L4DColors.InputBg)
-                        .border(1.dp, L4DColors.Border, RoundedCornerShape(if (L4DTheme.isModern) 8.dp else 3.dp))
+                        .border(1.dp, L4DColors.Border, RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp))
                         .clickable { onToggleFullWindow(!uiState.fullWindow) }
                         .pointerHoverIcon(PointerIcon.Hand)
                         .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -1192,9 +1139,8 @@ private fun PostLoaderUpdateModal(
     onUpdateAll: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val isModern = L4DTheme.isModern
-    val modalShape = RoundedCornerShape(if (isModern) 10.dp else 4.dp)
-    val rowShape = RoundedCornerShape(if (isModern) 8.dp else 3.dp)
+    val modalShape = RoundedCornerShape(L4DTheme.style.panelCornerRadiusDp.dp)
+    val rowShape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
     val remainingCount = summary.pendingUpdates.count { it.fileName !in summary.updatedFileNames }
 
     Dialog(onDismissRequest = { if (!summary.updatingAll) onDismiss() }) {
@@ -1937,7 +1883,7 @@ private fun InstanceWorldsList(
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
                                     .size(40.dp)
-                                    .clip(RoundedCornerShape(if (L4DTheme.isModern) 6.dp else 2.dp)),
+                                    .clip(RoundedCornerShape(L4DTheme.style.buttonCornerRadiusDp.dp)),
                             )
                         },
                     )

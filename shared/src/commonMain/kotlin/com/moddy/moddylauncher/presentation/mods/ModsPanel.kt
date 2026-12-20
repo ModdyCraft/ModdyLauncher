@@ -111,6 +111,8 @@ fun ModsPanel(
         },
         onModpackNameChange = viewModel::updateModpackInstanceName,
         onModpackIconChange = viewModel::updateModpackInstanceIcon,
+        onModpackMcVersionChange = viewModel::selectModpackMinecraftVersion,
+        onModpackReleaseChange = viewModel::selectModpackRelease,
         onConfirmModpackCreate = { viewModel.confirmCreateModpackInstance(onModpackInstanceCreated) },
         onOpenSettings = onOpenSettings,
         onClose = onClose,
@@ -153,121 +155,31 @@ fun ModsPanelContent(
     onCreateCompatibleInstance: (com.moddy.moddylauncher.domain.model.ResourceCompatibilityInfo) -> Unit = {},
     onModpackNameChange: (String) -> Unit = {},
     onModpackIconChange: (String) -> Unit = {},
+    onModpackMcVersionChange: (String) -> Unit = {},
+    onModpackReleaseChange: (String) -> Unit = {},
     onConfirmModpackCreate: () -> Unit = {},
     onOpenSettings: () -> Unit,
-    onClose: () -> Unit,
+    @Suppress("UNUSED_PARAMETER") onClose: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val tabShape = RoundedCornerShape(L4DTheme.style.buttonCornerRadiusDp.coerceAtMost(12f).dp)
     Box(modifier = modifier.fillMaxSize()) {
-        if (L4DTheme.isModern) {
-            EpicBrowseStorefront(
-                uiState = uiState,
-                onSelectResourceType = onSelectResourceType,
-                onSelectPlatform = onSelectPlatform,
-                onSelectSort = onSelectSort,
-                onSelectMcVersion = onSelectMcVersion,
-                onSelectLoader = onSelectLoader,
-                onSelectCategory = onSelectCategory,
-                onClearFilters = onClearFilters,
-                onQueryChange = onQueryChange,
-                onSearch = onSearch,
-                onPreviousPage = onPreviousPage,
-                onNextPage = onNextPage,
-                onRequestInstall = onRequestInstall,
-                onInspectResource = onInspectResource,
-                onOpenSettings = onOpenSettings,
-            )
-        } else {
-            L4DPanel(
-                title = tr("catalog.title"),
-                subtitle = tr("catalog.subtitle"),
-                modifier = Modifier.fillMaxSize(),
-                headerAction = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        if (uiState.hasActiveFilters) {
-                            L4DButton(
-                                text = tr("catalog.clear_filters"),
-                                variant = L4DButtonVariant.Ghost,
-                                onClick = onClearFilters,
-                            )
-                        }
-                        Icon(
-                            imageVector = L4DIcons.Close,
-                            contentDescription = tr("common.close"),
-                            tint = L4DColors.TextSecondary,
-                            modifier = Modifier
-                                .size(20.dp)
-                                .clickable(onClick = onClose)
-                                .pointerHoverIcon(PointerIcon.Hand),
-                        )
-                    }
-                },
-            ) {
-                // Resource Type Filter Bar: Mods / Modpacks / Shaders / Resource Packs / Datapacks
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    ResourceType.entries.forEach { type ->
-                        val active = type == uiState.resourceType
-                        val label = when (type) {
-                            ResourceType.MOD -> tr("catalog.type_mods")
-                            ResourceType.MODPACK -> tr("catalog.type_modpacks")
-                            ResourceType.SHADER -> tr("catalog.type_shaders")
-                            ResourceType.RESOURCE_PACK -> tr("catalog.type_resourcepacks")
-                            ResourceType.DATAPACK -> tr("catalog.type_datapacks")
-                        }
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(tabShape)
-                                .background(if (active) L4DColors.Accent.copy(alpha = 0.22f) else L4DColors.InputBg)
-                                .border(
-                                    width = 1.dp,
-                                    color = if (active) L4DColors.Accent else L4DColors.Border,
-                                    shape = tabShape,
-                                )
-                                .clickable { onSelectResourceType(type) }
-                                .pointerHoverIcon(PointerIcon.Hand)
-                                .padding(horizontal = 2.dp, vertical = 7.dp),
-                        ) {
-                            Text(
-                                text = label.uppercase(),
-                                color = if (active) L4DColors.AccentBright else L4DColors.TextMenuIdle,
-                                fontSize = 9.sp,
-                                fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                letterSpacing = 0.3.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(10.dp))
-
-                BrowseResourcesContent(
-                    uiState = uiState,
-                    onSelectPlatform = onSelectPlatform,
-                    onSelectSort = onSelectSort,
-                    onSelectMcVersion = onSelectMcVersion,
-                    onSelectLoader = onSelectLoader,
-                    onSelectCategory = onSelectCategory,
-                    onQueryChange = onQueryChange,
-                    onSearch = onSearch,
-                    onPreviousPage = onPreviousPage,
-                    onNextPage = onNextPage,
-                    onRequestInstall = onRequestInstall,
-                    onInspectResource = onInspectResource,
-                    onOpenSettings = onOpenSettings,
-                )
-            }
-        }
+        EpicBrowseStorefront(
+            uiState = uiState,
+            onSelectResourceType = onSelectResourceType,
+            onSelectPlatform = onSelectPlatform,
+            onSelectSort = onSelectSort,
+            onSelectMcVersion = onSelectMcVersion,
+            onSelectLoader = onSelectLoader,
+            onSelectCategory = onSelectCategory,
+            onClearFilters = onClearFilters,
+            onQueryChange = onQueryChange,
+            onSearch = onSearch,
+            onPreviousPage = onPreviousPage,
+            onNextPage = onNextPage,
+            onRequestInstall = onRequestInstall,
+            onInspectResource = onInspectResource,
+            onOpenSettings = onOpenSettings,
+        )
 
         // Modal Overlay: Compatibility Check / Instance Picker / Auto Modpack Instance Creation
         if (uiState.installModal != InstallModalState.Hidden) {
@@ -311,6 +223,8 @@ fun ModsPanelContent(
                             modal = modal,
                             onNameChange = onModpackNameChange,
                             onIconSelect = onModpackIconChange,
+                            onSelectMcVersion = onModpackMcVersionChange,
+                            onSelectRelease = onModpackReleaseChange,
                             onConfirm = onConfirmModpackCreate,
                             onDismiss = onDismissModal,
                         )
@@ -1196,22 +1110,43 @@ private fun CreateModpackInstanceModal(
     modal: InstallModalState.CreateModpackInstance,
     onNameChange: (String) -> Unit,
     onIconSelect: (String) -> Unit,
+    onSelectMcVersion: (String) -> Unit,
+    onSelectRelease: (String) -> Unit,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val loaderSummary = if (modal.loaderVersion.isNotBlank()) {
-        "${modal.loader.displayName} ${modal.loaderVersion}"
-    } else {
-        modal.loader.displayName
+    val style = L4DTheme.style
+    val modalShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
+    val boxShape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
+    val loaderSummary = when {
+        modal.loadingLoaderVersion -> "${modal.loader.displayName} (${tr("common.loading")})"
+        modal.loaderVersion.isNotBlank() -> "${modal.loader.displayName} ${modal.loaderVersion}"
+        else -> modal.loader.displayName
     }
+
+    val mcOptions = modal.availableMcVersions.ifEmpty {
+        listOf(modal.minecraftVersion.ifBlank { "1.21.4" })
+    }
+    val releaseLabels = modal.availableReleasesForMc.map { rel ->
+        val sizePart = if (rel.sizeBytes > 0L) {
+            " • ${com.moddy.moddylauncher.core.util.ByteFormatter.format(rel.sizeBytes)}"
+        } else {
+            ""
+        }
+        "${rel.versionName} (${rel.loader.displayName}$sizePart)"
+    }
+    val selectedReleaseIndex = modal.availableReleasesForMc
+        .indexOfFirst { it.versionId == modal.selectedRelease?.versionId }
+        .coerceAtLeast(0)
+    val selectedReleaseLabel = releaseLabels.getOrNull(selectedReleaseIndex).orEmpty()
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(3.dp))
+            .clip(modalShape)
             .background(L4DColors.PanelBg)
-            .border(1.dp, L4DColors.Accent.copy(alpha = 0.8f), RoundedCornerShape(3.dp))
-            .padding(18.dp),
+            .border(1.dp, L4DColors.Accent.copy(alpha = 0.8f), modalShape)
+            .padding(20.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -1227,16 +1162,16 @@ private fun CreateModpackInstanceModal(
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "NUEVA INSTANCIA DESDE MODPACK",
+                        text = tr("modpack.modal_badge").uppercase(),
                         color = L4DColors.AccentBright,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 1.6.sp,
+                        letterSpacing = 1.4.sp,
                     )
                     Text(
                         text = modal.modpack.title,
                         color = L4DColors.TextPrimary,
-                        fontSize = 15.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -1245,7 +1180,7 @@ private fun CreateModpackInstanceModal(
             }
             Icon(
                 imageVector = L4DIcons.Close,
-                contentDescription = "Cerrar",
+                contentDescription = tr("common.close"),
                 tint = L4DColors.TextSecondary,
                 modifier = Modifier
                     .size(20.dp)
@@ -1254,52 +1189,66 @@ private fun CreateModpackInstanceModal(
             )
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(14.dp))
 
-        // Detected modpack specs
+        // Minecraft Version & Modpack Release Selectors
         Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            L4DDropdown(
+                label = tr("modpack.mc_version_label"),
+                options = mcOptions,
+                selectedOption = modal.minecraftVersion.ifBlank { mcOptions.first() },
+                onSelect = onSelectMcVersion,
+                enabled = !modal.creating && mcOptions.size > 1,
+                modifier = Modifier.weight(0.9f),
+            )
+            if (releaseLabels.isNotEmpty()) {
+                L4DDropdown(
+                    label = tr("modpack.release_label"),
+                    options = releaseLabels,
+                    selectedOption = selectedReleaseLabel,
+                    onSelect = { chosenLabel ->
+                        val idx = releaseLabels.indexOf(chosenLabel)
+                        modal.availableReleasesForMc.getOrNull(idx)?.let { rel ->
+                            onSelectRelease(rel.versionId)
+                        }
+                    },
+                    enabled = !modal.creating && releaseLabels.size > 1,
+                    modifier = Modifier.weight(1.4f),
+                )
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        // Resolved loader summary bar
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(2.dp))
+                .clip(boxShape)
                 .background(L4DColors.InputBg)
-                .border(1.dp, L4DColors.Border, RoundedCornerShape(2.dp))
+                .border(1.dp, L4DColors.Border, boxShape)
                 .padding(horizontal = 12.dp, vertical = 9.dp),
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "MINECRAFT",
-                    color = L4DColors.TextDim,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.2.sp,
-                )
-                Text(
-                    text = modal.minecraftVersion.ifBlank { "Ultima" },
-                    color = L4DColors.TextPrimary,
-                    fontSize = 13.sp,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-            Column(modifier = Modifier.weight(1.4f)) {
-                Text(
-                    text = "MODLOADER DETECTADO",
-                    color = L4DColors.TextDim,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.2.sp,
-                )
-                Text(
-                    text = loaderSummary,
-                    color = L4DColors.AccentBright,
-                    fontSize = 13.sp,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            Text(
+                text = tr("modpack.detected_loader"),
+                color = L4DColors.TextSecondary,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Medium,
+            )
+            Text(
+                text = loaderSummary,
+                color = L4DColors.AccentBright,
+                fontSize = 12.5.sp,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
 
         Spacer(Modifier.height(12.dp))
@@ -1307,7 +1256,7 @@ private fun CreateModpackInstanceModal(
         L4DTextField(
             value = modal.instanceName,
             onValueChange = onNameChange,
-            label = "Nombre de la nueva instancia",
+            label = tr("modpack.instance_name_label"),
             placeholder = modal.modpack.title,
             enabled = !modal.creating,
         )
@@ -1339,7 +1288,7 @@ private fun CreateModpackInstanceModal(
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "Creando instancia y descargando archivos del modpack...",
+                text = tr("modpack.creating_progress"),
                 color = L4DColors.TextSecondary,
                 fontSize = 11.sp,
             )
@@ -1352,16 +1301,16 @@ private fun CreateModpackInstanceModal(
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
         ) {
             L4DButton(
-                text = "Cancelar",
+                text = tr("common.cancel"),
                 variant = L4DButtonVariant.Secondary,
                 enabled = !modal.creating,
                 onClick = onDismiss,
             )
             L4DButton(
-                text = if (modal.creating) "Instalando..." else "Crear e instalar",
+                text = if (modal.creating) tr("modpack.installing") else tr("modpack.create_install"),
                 icon = L4DIcons.Download,
                 variant = L4DButtonVariant.Primary,
-                enabled = !modal.creating,
+                enabled = !modal.creating && !modal.loadingLoaderVersion,
                 onClick = onConfirm,
             )
         }

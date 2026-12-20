@@ -88,11 +88,23 @@ val UseCaseModule = module {
     factoryOf(::DeleteInstalledResourceUseCase)
     factoryOf(::HasCurseForgeKeyUseCase)
 
-    // Settings, Java & Updates
+    // Settings, Java, Updates & Maintenance
     factoryOf(::ObserveSettingsUseCase)
     factoryOf(::UpdateSettingsUseCase)
     factoryOf(::GetJavaRequirementsUseCase)
     factoryOf(::InstallJreUseCase)
     factoryOf(::CheckForUpdatesUseCase)
     factoryOf(::InstallAppUpdateUseCase)
+    factory {
+        com.moddy.moddylauncher.domain.usecase.FactoryResetLauncherUseCase(
+            settingsRepository = get(),
+            accountRepository = get(),
+            userRepository = get(),
+            instanceRepository = get(),
+            instanceStatsRepository = get(),
+            translationRepository = get(),
+            downloadTracker = get(),
+            processManager = get(),
+        )
+    }
 }

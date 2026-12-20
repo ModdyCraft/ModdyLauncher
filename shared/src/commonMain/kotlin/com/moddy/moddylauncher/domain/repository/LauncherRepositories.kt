@@ -58,7 +58,11 @@ interface MinecraftRepository {
     fun isInstanceReady(instance: InstanceData): Boolean
     suspend fun prepareInstance(instance: InstanceData, output: (String) -> Unit = {})
     suspend fun repairInstance(instance: InstanceData, output: (String) -> Unit = {}): InstanceRepairReport
-    suspend fun playVersion(instance: InstanceData, output: (String) -> Unit): Process
+    suspend fun playVersion(
+        instance: InstanceData,
+        output: (String) -> Unit,
+        sandboxOverride: Boolean? = null,
+    ): Process
 }
 
 interface MinecraftLauncher {
@@ -70,6 +74,7 @@ interface MinecraftLauncher {
         output: (String) -> Unit,
         excludeVanillaClientJar: Boolean = false,
         profileVersionName: String = version.id,
+        sandboxConfig: com.moddy.moddylauncher.core.process.SandboxLaunchConfig = com.moddy.moddylauncher.core.process.SandboxLaunchConfig.DISABLED,
     ): Process
 
     fun buildDefaultJvmArgs(

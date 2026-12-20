@@ -3,7 +3,6 @@ package com.moddy.moddylauncher.di
 import com.moddy.moddylauncher.data.download.DownloadRepositoryImpl
 import com.moddy.moddylauncher.data.download.DownloadStateTrackerImpl
 import com.moddy.moddylauncher.data.local.AccountRepositoryImpl
-import com.moddy.moddylauncher.data.local.AddonRepositoryImpl
 import com.moddy.moddylauncher.data.local.AdoptiumRepositoryImpl
 import com.moddy.moddylauncher.data.local.InstanceStatsRepositoryImpl
 import com.moddy.moddylauncher.data.local.MinecraftLauncherImpl
@@ -17,7 +16,6 @@ import com.moddy.moddylauncher.data.remote.MicrosoftAuthRepositoryImpl
 import com.moddy.moddylauncher.data.remote.MinecraftApiImpl
 import com.moddy.moddylauncher.data.remote.ModCatalogRepositoryImpl
 import com.moddy.moddylauncher.domain.repository.AccountRepository
-import com.moddy.moddylauncher.domain.repository.AddonRepository
 import com.moddy.moddylauncher.domain.repository.AdoptiumApi
 import com.moddy.moddylauncher.domain.repository.AdoptiumRepository
 import com.moddy.moddylauncher.domain.repository.AppUpdaterRepository
@@ -38,7 +36,6 @@ import org.koin.dsl.module
 
 val RepositoryModule = module {
     single<SettingsRepository> { SettingsRepositoryImpl(get()) }
-    single<AddonRepository> { AddonRepositoryImpl(get()) }
     single<TranslationRepository> { TranslationRepositoryImpl(get()) }
     single<InstanceStatsRepository> { InstanceStatsRepositoryImpl(get()) }
     singleOf(::MicrosoftAuthRepositoryImpl) bind MicrosoftAuthRepository::class

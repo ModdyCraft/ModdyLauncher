@@ -43,7 +43,7 @@ import com.moddy.moddylauncher.presentation.theme.L4DTheme
 import com.moddy.moddylauncher.presentation.theme.tr
 
 /**
- * Non-blocking in-app download toast adapting to Modern and Old themes.
+ * Non-blocking in-app download toast styled with Personalization tokens.
  * Clicking opens the full Downloads queue drawer.
  */
 @Composable
@@ -54,17 +54,17 @@ fun DownloadNotificationHud(
     onOpenDownloads: () -> Unit = {},
 ) {
     val visible = state.isActive || state.completed || !state.error.isNullOrBlank()
-    val isModern = L4DTheme.isModern
+    val style = L4DTheme.style
     val animatedProgress by animateFloatAsState(
         targetValue = state.progress.coerceIn(0f, 1f),
-        animationSpec = tween(durationMillis = 180),
+        animationSpec = tween(durationMillis = style.animMs(180)),
         label = "hud_download_progress",
     )
 
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn() + slideInVertically { -it / 2 },
-        exit = fadeOut() + slideOutVertically { -it / 2 },
+        enter = fadeIn(tween(style.animMs(180))) + slideInVertically(tween(style.animMs(180))) { -it / 2 },
+        exit = fadeOut(tween(style.animMs(150))) + slideOutVertically(tween(style.animMs(150))) { -it / 2 },
         modifier = modifier,
     ) {
         val statusColor = when {
@@ -72,7 +72,7 @@ fun DownloadNotificationHud(
             state.completed -> L4DColors.StatusReady
             else -> L4DColors.Accent
         }
-        val cardShape = RoundedCornerShape(if (isModern) 10.dp else 3.dp)
+        val cardShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
         val percent = (animatedProgress * 100).toInt().coerceIn(0, 100)
         val speedText = ByteFormatter.formatSpeed(state.speedBytesPerSec)
 
@@ -80,14 +80,20 @@ fun DownloadNotificationHud(
             modifier = Modifier
                 .width(360.dp)
                 .clip(cardShape)
-                .background(if (isModern) L4DColors.SurfaceElevated else L4DColors.PanelBg.copy(alpha = 0.96f))
-                .border(1.dp, if (isModern) L4DColors.BorderStrong else statusColor.copy(alpha = 0.65f), cardShape)
+                .background(L4DColors.SurfaceElevated)
+                .then(
+                    if (style.showBorders) {
+                        Modifier.border(style.borderWidthDp.dp, L4DColors.BorderStrong, cardShape)
+                    } else {
+                        Modifier
+                    },
+                )
                 .clickable(onClick = onOpenDownloads)
                 .pointerHoverIcon(PointerIcon.Hand),
         ) {
             Box(
                 modifier = Modifier
-                    .width(if (isModern) 3.dp else 4.dp)
+                    .width(3.dp)
                     .height(if (state.isActive) 92.dp else 72.dp)
                     .background(statusColor),
             )
@@ -118,15 +124,10 @@ fun DownloadNotificationHud(
                         )
                         Spacer(Modifier.width(7.dp))
                         Text(
-                            text = if (isModern) {
-                                state.title.ifBlank { tr("downloads.title") }
-                            } else {
-                                state.title.ifBlank { tr("downloads.title") }.uppercase()
-                            },
+                            text = state.title.ifBlank { tr("downloads.title") },
                             color = L4DColors.TextPrimary,
-                            fontSize = if (isModern) 12.5.sp else 11.sp,
+                            fontSize = 12.5.sp,
                             fontWeight = FontWeight.Bold,
-                            letterSpacing = if (isModern) 0.sp else 1.3.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),
@@ -194,11 +195,11 @@ fun DownloadNotificationHud(
 
                 if (state.isActive) {
                     Spacer(Modifier.height(8.dp))
-                    val barShape = RoundedCornerShape(if (isModern) 3.dp else 1.dp)
+                    val barShape = RoundedCornerShape(3.dp)
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(if (isModern) 4.dp else 3.dp)
+                            .height(4.dp)
                             .clip(barShape)
                             .background(L4DColors.Border),
                     ) {

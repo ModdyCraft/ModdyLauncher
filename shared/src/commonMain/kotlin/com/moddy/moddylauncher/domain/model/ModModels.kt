@@ -107,6 +107,16 @@ data class InstanceCreatePreset(
     val iconKey: String = InstanceIcon.DEFAULT.key,
 )
 
+data class ModpackReleaseOption(
+    val versionId: String,
+    val versionName: String,
+    val minecraftVersion: String,
+    val loader: ClientType,
+    val fileName: String = "",
+    val downloadUrl: String = "",
+    val sizeBytes: Long = 0L,
+)
+
 data class ResourceCompatibilityInfo(
     val resource: ModSearchItem,
     val supportedGameVersions: Set<String> = emptySet(),
@@ -115,6 +125,7 @@ data class ResourceCompatibilityInfo(
     val recommendedMinecraftVersion: String = "",
     val recommendedLoader: ClientType = ClientType.vanilla,
     val recommendedLoaderVersion: String = "",
+    val availableReleases: List<ModpackReleaseOption> = emptyList(),
 )
 
 data class ResourceUpdateResult(

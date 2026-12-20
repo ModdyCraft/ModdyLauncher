@@ -13,7 +13,6 @@
     <string name="loader.quilt" translatable="false">Quilt</string>
     <string name="loader.optifine" translatable="false">OptiFine</string>
     <string name="format.mrpack" translatable="false">.mrpack</string>
-    <string name="format.lua" translatable="false">Lua</string>
     <string name="format.xml" translatable="false">XML</string>
     <string name="tech.jvm" translatable="false">JVM</string>
     <string name="tech.ram" translatable="false">RAM</string>
@@ -335,18 +334,10 @@
     <string name="settings.title">Settings</string>
     <string name="settings.subtitle">Global launcher options, official themes, language, addons, Java and updates.</string>
     <string name="settings.tab_general">General</string>
-    <string name="settings.tab_addons">Addons &amp; Style</string>
     <string name="settings.tab_instances">Instances</string>
     <string name="settings.tab_java">Java</string>
     <string name="settings.tab_updates">Updates</string>
 
-    <string name="theme.section_official">Official Launcher Theme</string>
-    <string name="theme.modern_title">Modern</string>
-    <string name="theme.modern_badge">Default</string>
-    <string name="theme.modern_desc">Matte obsidian surfaces, sleek docked sidebar, crisp borders and focused electric blue accents.</string>
-    <string name="theme.old_title">Old</string>
-    <string name="theme.old_badge">Legacy</string>
-    <string name="theme.old_desc">Classic Left 4 Dead dark fog atmosphere, amber tactical accents, scanlines and retro borders.</string>
 
     <string name="settings.language_section">Launcher Language (XML)</string>
     <string name="settings.language_label">Active language</string>
@@ -367,32 +358,6 @@
     <string name="settings.ms_client_id">Microsoft Azure Client ID (optional)</string>
 
     <!-- Addons & Visual Style tab -->
-    <string name="addons.themes_section">Installed Theme Addons</string>
-    <string name="addons.visual_section">Visual &amp; Lua Addons (Visual-Only Sandbox)</string>
-    <string name="addons.import">Import addon</string>
-    <string name="addons.open_folder">Addons folder</string>
-    <string name="addons.reload">Reload</string>
-    <string name="addons.export_current">Save style as addon</string>
-    <string name="addons.button_style_section">Button Style &amp; Corner Radius</string>
-    <string name="addons.override_toggle">Override addon button &amp; panel geometry</string>
-    <string name="addons.override_desc">Customize button style and roundness directly on top of any theme addon.</string>
-    <string name="addons.button_variant">Button style</string>
-    <string name="addons.button_radius">Button corner radius: %1$ddp</string>
-    <string name="addons.panel_radius">Panel corner radius: %1$ddp</string>
-    <string name="addons.style_solid">Solid</string>
-    <string name="addons.style_outline">Outline</string>
-    <string name="addons.style_glass">Glass</string>
-    <string name="addons.style_gradient">Gradient</string>
-    <string name="addons.style_soft">Soft</string>
-    <string name="addons.badge_builtin">Built-in</string>
-    <string name="addons.badge_custom">Custom</string>
-    <string name="addons.badge_lua">Lua Visual</string>
-    <string name="addons.edit_lua">Edit Lua</string>
-    <string name="addons.lua_editor_title">Visual-Only Lua Editor</string>
-    <string name="addons.lua_editor_hint">Available API: ui.setLayoutMode, ui.setColor, ui.setPalette, ui.setButtonStyle, ui.setButtonRadius, ui.setPanelRadius, ui.setShowScanlines, ui.setBannerText, ui.lighten, ui.darken, ui.mixColor.</string>
-    <string name="addons.lua_apply">Save &amp; Apply Lua</string>
-    <string name="addons.export_name_label">New addon name</string>
-    <string name="addons.export_placeholder">My Custom Theme</string>
 
     <!-- Java & Updates -->
     <string name="java.section_title">Required Java Runtimes</string>
@@ -403,4 +368,118 @@
     <string name="updates.check_now">Check for updates</string>
     <string name="updates.install_now">Download &amp; install update</string>
     <string name="updates.banner_available">Update available: v%1$s</string>
+
+    <!-- Personalization, Factory Reset, Modpack Picker, Scoped Search & Sandbox Mode -->
+    <string name="common.edit">Edit</string>
+    <string name="common.installed">Installed</string>
+    <string name="settings.tab_personalization">Personalization</string>
+    <string name="settings.tab_sandbox">Sandbox</string>
+    <string name="settings.tab_advanced">Advanced</string>
+    <string name="settings.ram_label">Default RAM Allocation</string>
+    <string name="settings.java_default">Default Java Runtime</string>
+    <string name="settings.jvm_args">Default JVM Arguments</string>
+    <string name="settings.width">Default Width</string>
+    <string name="settings.height">Default Height</string>
+    <string name="settings.fullscreen">Launch in Fullscreen</string>
+    <string name="settings.fullscreen_desc">New instances will launch directly in fullscreen mode.</string>
+    <string name="settings.game_dir_title">Launcher Data Directory</string>
+    <string name="settings.open_game_dir">Open Folder</string>
+    <string name="settings.java_hint">ModdyLauncher automatically downloads managed Adoptium runtimes when needed.</string>
+    <string name="settings.java_installed">Installed</string>
+    <string name="settings.java_missing">Not Installed</string>
+    <string name="settings.java_reinstall">Reinstall</string>
+    <string name="updates.checking">Checking...</string>
+    <string name="personalization.title">Personalization</string>
+    <string name="personalization.subtitle">Tailor the modern launcher palette, surfaces, density, and motion.</string>
+    <string name="personalization.reset_button">Reset Personalization</string>
+    <string name="personalization.reset_done">Personalization restored to visual defaults.</string>
+    <string name="personalization.preview_title">Live Theme Preview</string>
+    <string name="personalization.obsidian_badge">Obsidian</string>
+    <string name="personalization.oled_badge">Pure Black OLED</string>
+    <string name="personalization.compact_badge">Compact</string>
+    <string name="personalization.accent_title">Accent Color</string>
+    <string name="personalization.accent_desc">Updates primary action buttons, active indicators, progress bars, and focus rings.</string>
+    <string name="personalization.accent_custom_label">Custom Hex Color (#RRGGBB)</string>
+    <string name="personalization.accent_invalid_hex">Enter a valid 6-digit hex color (e.g. #0074E4).</string>
+    <string name="personalization.surfaces_title">Borders &amp; Corners</string>
+    <string name="personalization.corner_radius_label">Corner Radius</string>
+    <string name="personalization.radius_sharp">Sharp</string>
+    <string name="personalization.radius_balanced">Balanced</string>
+    <string name="personalization.radius_rounded">Rounded</string>
+    <string name="personalization.border_intensity_label">Border Style</string>
+    <string name="personalization.border_subtle">Subtle</string>
+    <string name="personalization.border_high_contrast">High Contrast</string>
+    <string name="personalization.border_borderless">Borderless</string>
+    <string name="personalization.pure_black_title">Pure Black (OLED) Mode</string>
+    <string name="personalization.pure_black_desc">Shifts dark surfaces (#121212 / #181818) to true black (#000000) with crisp borders.</string>
+    <string name="personalization.compact_mode_title">Compact Mode</string>
+    <string name="personalization.compact_mode_desc">Tightens padding, card heights, sidebar spacing, and row density to fit more on screen.</string>
+    <string name="personalization.layout_extras_title">Scale &amp; Navigation Density</string>
+    <string name="personalization.ui_scale_label">UI Scale / Font Density</string>
+    <string name="personalization.scale_small">Compact (92%)</string>
+    <string name="personalization.scale_normal">Standard (100%)</string>
+    <string name="personalization.scale_large">Large (110%)</string>
+    <string name="personalization.sidebar_style_label">Sidebar Width</string>
+    <string name="personalization.sidebar_standard">Standard</string>
+    <string name="personalization.sidebar_compact">Compact</string>
+    <string name="personalization.sidebar_slim_icons">Slim Icons</string>
+    <string name="personalization.reduce_motion_title">Reduce Motion</string>
+    <string name="personalization.reduce_motion_desc">Disables hover, tab, and progress transition animations across the launcher.</string>
+    <string name="reset.section_title">Advanced &amp; Danger Zone</string>
+    <string name="reset.section_subtitle">Maintenance utilities and full launcher factory reset.</string>
+    <string name="reset.card_title">Reset Launcher</string>
+    <string name="reset.card_desc">Wipes settings, caches, logs, and account sessions to restore ModdyLauncher to a clean state.</string>
+    <string name="reset.button">Reset Launcher</string>
+    <string name="reset.dialog_title">Factory Reset ModdyLauncher?</string>
+    <string name="reset.dialog_warning">This will stop any running Minecraft instance and permanently wipe the selected launcher data:</string>
+    <string name="reset.wipe_settings">All launcher settings, personalization, and language preferences</string>
+    <string name="reset.wipe_sessions">Saved Microsoft OAuth tokens and offline account sessions</string>
+    <string name="reset.wipe_caches">Launcher logs, update downloads, and version manifest cache</string>
+    <string name="reset.delete_instances_checkbox">Also delete saved Minecraft instances and worlds</string>
+    <string name="reset.delete_instances_hint">Leave unchecked to keep your installed instances, mods, configs, and worlds safe.</string>
+    <string name="reset.confirm_button">Reset Now</string>
+    <string name="reset.in_progress">Resetting...</string>
+    <string name="modpack.modal_badge">New Instance from Modpack</string>
+    <string name="modpack.mc_version_label">Minecraft Version</string>
+    <string name="modpack.release_label">Modpack Release</string>
+    <string name="modpack.detected_loader">Modloader</string>
+    <string name="modpack.instance_name_label">New Instance Name</string>
+    <string name="modpack.creating_progress">Creating instance and downloading modpack files...</string>
+    <string name="modpack.installing">Installing...</string>
+    <string name="modpack.create_install">Create &amp; Install</string>
+    <string name="modpack.mrpack_import_title">Import Local Modpack (.mrpack)</string>
+    <string name="scoped.title">Add Content to %1$s</string>
+    <string name="scoped.subtitle">Results are strictly locked to this instance and install directly into its folder.</string>
+    <string name="scoped.locked_badge">Instance Locked</string>
+    <string name="scoped.search_placeholder">Search compatible mods, shaders, or packs...</string>
+    <string name="scoped.vanilla_mods_blocked">This instance uses Vanilla. Switch it to Fabric, Forge, NeoForge, or Quilt to install mods.</string>
+    <string name="scoped.curseforge_key_missing">Configure your CurseForge API Key in Settings &gt; General to search CurseForge.</string>
+    <string name="scoped.no_results">No compatible resources found for Minecraft %1$s.</string>
+    <string name="scoped.search_error">Failed to search compatible content.</string>
+    <string name="scoped.installed_toast">%1$s installed directly into %2$s.</string>
+    <string name="scoped.install_error">Failed to install %1$s.</string>
+    <string name="sandbox.title">Sandbox Mode (Optional)</string>
+    <string name="sandbox.subtitle">Isolate modded Minecraft launches to limit filesystem and process exposure from untrusted mods.</string>
+    <string name="sandbox.badge">Sandbox</string>
+    <string name="sandbox.play_button">Play in Sandbox</string>
+    <string name="sandbox.status_ready">Available</string>
+    <string name="sandbox.status_missing_tool">Fallback Only</string>
+    <string name="sandbox.perf_warning_title">Performance &amp; Platform Notice</string>
+    <string name="sandbox.perf_warning_body">Sandbox Mode adds OS isolation overhead and may reduce FPS or increase startup time. On Linux it uses Bubblewrap (bwrap) or Firejail to restrict writes solely to the active instance folder. On Windows it applies Win32 Job Object UI restrictions and redirects profile/temp folders (full AppContainer blocks standard LWJGL/OpenGL JVMs).</string>
+    <string name="sandbox.enable_default_title">Enable Sandbox Mode by default for launches</string>
+    <string name="sandbox.enable_default_desc">When disabled, you can still launch an individual session sandboxed from its Instance Detail view.</string>
+    <string name="sandbox.readonly_shared_title">Mount shared JRE &amp; libraries read-only</string>
+    <string name="sandbox.readonly_shared_desc">Prevents mods from modifying shared Java runtimes, Minecraft assets, or libraries.</string>
+    <string name="sandbox.block_network_title">Block network access inside Sandbox</string>
+    <string name="sandbox.block_network_desc">Unshares the network namespace on Linux/macOS (offline singleplayer only; disables multiplayer and skins).</string>
+    <string name="sandbox.mech_bwrap">Bubblewrap (bwrap)</string>
+    <string name="sandbox.mech_bwrap_desc">Full mount &amp; PID namespace isolation: hides your home directory and allows writes only to the active instance folder.</string>
+    <string name="sandbox.mech_firejail">Firejail</string>
+    <string name="sandbox.mech_firejail_desc">Seccomp + dropped capabilities + whitelisted instance directory isolation.</string>
+    <string name="sandbox.mech_windows_job">Win32 Job Object + Profile Containment</string>
+    <string name="sandbox.mech_windows_job_desc">Restricts child process UI/clipboard/desktop access, terminates child trees on exit, and isolates USERPROFILE/APPDATA/TEMP inside the instance.</string>
+    <string name="sandbox.mech_macos">macOS sandbox-exec</string>
+    <string name="sandbox.mech_macos_desc">Restricts file writes to the active instance folder and temporary runtime paths.</string>
+    <string name="sandbox.mech_fallback">Environment Containment Fallback</string>
+    <string name="sandbox.mech_fallback_desc">Bubblewrap (bwrap) or Firejail was not detected on this system. Install bubblewrap for full filesystem isolation; until then only HOME/TEMP redirection is applied.</string>
 </resources>

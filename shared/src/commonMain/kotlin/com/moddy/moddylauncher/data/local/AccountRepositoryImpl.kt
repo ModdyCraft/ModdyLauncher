@@ -76,6 +76,15 @@ class AccountRepositoryImpl(
         }
     }
 
+    override fun clearAllAccounts() {
+        synchronized(lock) {
+            _accounts.value = emptyList()
+            _activeAccount.value = null
+            syncLegacyUserRepo(null)
+            runCatching { if (file.exists()) file.delete() }
+        }
+    }
+
     override suspend fun ensureFreshActiveAccount(): MinecraftAccount? {
         val current = getActiveAccount() ?: return null
         if (!current.isOfficial || !current.isTokenExpired()) {

@@ -148,10 +148,8 @@ fun InstanceEditorPanelContent(
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val isModern = L4DTheme.isModern
-    val containerShape = RoundedCornerShape(
-        if (isModern) 10.dp else L4DTheme.style.panelCornerRadiusDp.dp,
-    )
+    val style = L4DTheme.style
+    val containerShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
     var activeSection by remember { mutableStateOf(InstanceEditorSection.IDENTITY) }
 
     val loaderAccent = loaderAccentColor(uiState.clientFilter)
@@ -182,7 +180,7 @@ fun InstanceEditorPanelContent(
             horizontalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier
                 .fillMaxWidth()
-                .background(if (isModern) L4DColors.SurfaceElevated else L4DColors.PanelBg)
+                .background(L4DColors.SurfaceElevated)
                 .padding(horizontal = 22.dp, vertical = 16.dp),
         ) {
             Row(
@@ -190,13 +188,14 @@ fun InstanceEditorPanelContent(
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier.weight(1f),
             ) {
+                val iconShape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
                 InstanceIconImage(
                     iconKey = uiState.iconKey,
                     contentDescription = effectiveName,
                     modifier = Modifier
                         .size(46.dp)
-                        .clip(RoundedCornerShape(if (isModern) 8.dp else 3.dp))
-                        .border(1.dp, L4DColors.BorderStrong, RoundedCornerShape(if (isModern) 8.dp else 3.dp)),
+                        .clip(iconShape)
+                        .border(1.dp, L4DColors.BorderStrong, iconShape),
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
@@ -218,13 +217,14 @@ fun InstanceEditorPanelContent(
                 }
             }
 
+            val closeShape = RoundedCornerShape(style.buttonCornerRadiusDp.dp)
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(32.dp)
-                    .clip(RoundedCornerShape(if (isModern) 6.dp else 3.dp))
+                    .clip(closeShape)
                     .background(L4DColors.PanelBg)
-                    .border(1.dp, L4DColors.Border, RoundedCornerShape(if (isModern) 6.dp else 3.dp))
+                    .border(1.dp, L4DColors.Border, closeShape)
                     .clickable(onClick = onCancel)
                     .pointerHoverIcon(PointerIcon.Hand),
             ) {
@@ -247,8 +247,8 @@ fun InstanceEditorPanelContent(
             HorizontalDivider(thickness = 1.dp, color = L4DColors.Border)
         }
 
-        // 2. Main Body: Two-Column Rail (Modern) or Clean Top Section Tabs (Legacy)
-        if (isModern) {
+        // 2. Main Body: Two-Column Rail
+        run {
             Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 // Left Section Rail
                 Column(
@@ -371,71 +371,6 @@ fun InstanceEditorPanelContent(
                     )
                 }
             }
-        } else {
-            // Legacy (Old) Theme: Crisp Horizontal Tab Bar + Scrollable Section Cards
-            val tabShape = RoundedCornerShape(L4DTheme.style.buttonCornerRadiusDp.coerceAtMost(8f).dp)
-            Column(modifier = Modifier.weight(1f).fillMaxWidth().padding(18.dp)) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    InstanceEditorSection.entries.forEach { section ->
-                        val active = section == activeSection
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(tabShape)
-                                .background(if (active) L4DColors.Accent.copy(alpha = 0.22f) else L4DColors.InputBg)
-                                .border(1.dp, if (active) L4DColors.Accent else L4DColors.Border, tabShape)
-                                .clickable { activeSection = section }
-                                .pointerHoverIcon(PointerIcon.Hand)
-                                .padding(vertical = 8.dp),
-                        ) {
-                            Text(
-                                text = tr(section.titleKey).uppercase(),
-                                color = if (active) L4DColors.AccentBright else L4DColors.TextMenuIdle,
-                                fontSize = 10.5.sp,
-                                fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                letterSpacing = 1.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(14.dp))
-
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState()),
-                ) {
-                    if (!uiState.error.isNullOrBlank()) {
-                        EditorInlineErrorBanner(uiState.error)
-                    }
-                    EditorSectionContent(
-                        section = activeSection,
-                        uiState = uiState,
-                        onNameChange = onNameChange,
-                        onIconSelect = onIconSelect,
-                        onClientFilterChange = onClientFilterChange,
-                        onLoaderVersionChange = onLoaderVersionChange,
-                        onToggleUnstableLoaders = onToggleUnstableLoaders,
-                        onVersionFilterChange = onVersionFilterChange,
-                        onVersionChange = onVersionChange,
-                        onRamChange = onRamChange,
-                        onJavaChange = onJavaChange,
-                        onJvmArgsChange = onJvmArgsChange,
-                        onWidthChange = onWidthChange,
-                        onHeightChange = onHeightChange,
-                        onToggleFullWindow = onToggleFullWindow,
-                    )
-                }
-            }
         }
 
         // 3. Sticky Action Footer (Validation Hint + Cancel / Save)
@@ -445,7 +380,7 @@ fun InstanceEditorPanelContent(
             horizontalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier
                 .fillMaxWidth()
-                .background(if (isModern) L4DColors.SurfaceElevated else L4DColors.PanelBg)
+                .background(L4DColors.SurfaceElevated)
                 .padding(horizontal = 22.dp, vertical = 14.dp),
         ) {
             Row(
@@ -638,9 +573,9 @@ private fun EditorSectionContent(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(if (L4DTheme.isModern) 8.dp else 3.dp))
+                        .clip(RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp))
                         .background(L4DColors.InputBg)
-                        .border(1.dp, L4DColors.Border, RoundedCornerShape(if (L4DTheme.isModern) 8.dp else 3.dp))
+                        .border(1.dp, L4DColors.Border, RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp))
                         .clickable { onToggleFullWindow(!uiState.fullWindow) }
                         .pointerHoverIcon(PointerIcon.Hand)
                         .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -675,14 +610,13 @@ internal fun InstanceSectionCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val isModern = L4DTheme.isModern
-    val shape = RoundedCornerShape(if (isModern) 8.dp else 3.dp)
+    val shape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
     Column(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(if (isModern) L4DColors.SurfaceElevated.copy(alpha = 0.65f) else L4DColors.InputBg.copy(alpha = 0.65f))
+            .background(L4DColors.SurfaceElevated.copy(alpha = 0.65f))
             .border(1.dp, L4DColors.Border, shape)
             .padding(16.dp),
     ) {
@@ -712,8 +646,7 @@ internal fun ModLoaderCardSelector(
     onSelect: (String) -> Unit,
     enabled: Boolean = true,
 ) {
-    val isModern = L4DTheme.isModern
-    val cardShape = RoundedCornerShape(if (isModern) 8.dp else 3.dp)
+    val cardShape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = tr("detail.modloader").uppercase(),
@@ -883,7 +816,7 @@ internal fun VersionLockedBanner(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
 ) {
-    val shape = RoundedCornerShape(if (L4DTheme.isModern) 8.dp else 3.dp)
+    val shape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -927,9 +860,8 @@ internal fun InstanceRamControl(
     ramGb: Int,
     onSelectRamGb: (Int) -> Unit,
 ) {
-    val isModern = L4DTheme.isModern
-    val boxShape = RoundedCornerShape(if (isModern) 8.dp else 3.dp)
-    val pillShape = RoundedCornerShape(if (isModern) 6.dp else 3.dp)
+    val boxShape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
+    val pillShape = RoundedCornerShape(L4DTheme.style.badgeCornerRadiusDp.dp)
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier
@@ -1060,7 +992,7 @@ internal fun EditorNavRailItem(
 
 @Composable
 internal fun EditorInlineErrorBanner(message: String) {
-    val shape = RoundedCornerShape(if (L4DTheme.isModern) 8.dp else 3.dp)
+    val shape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),

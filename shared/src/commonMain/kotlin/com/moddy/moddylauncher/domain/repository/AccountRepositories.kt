@@ -25,6 +25,7 @@ interface AccountRepository {
     fun addOfflineAccount(username: String): MinecraftAccount
     fun setActiveAccount(accountId: String)
     fun removeAccount(accountId: String)
+    fun clearAllAccounts() {}
     suspend fun ensureFreshActiveAccount(): MinecraftAccount?
 }
 
@@ -33,4 +34,5 @@ interface InstanceStatsRepository {
     fun getStats(instanceId: Int): InstancePlayStats
     fun recordPlaySession(instanceId: Int, durationSeconds: Long)
     fun deleteStats(instanceId: Int)
+    fun clearAll() {}
 }

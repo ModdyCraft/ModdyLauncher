@@ -32,9 +32,6 @@ object LauncherPaths {
     /** Carpeta para descargas de actualizaciones del launcher */
     val updatesDir = File(launcher, "updates")
 
-    /** Carpeta de addons visuales del launcher (temas JSON y scripts Lua visuales) */
-    val addonsDir = File(launcher, "addons")
-
     /** Carpeta de archivos XML de traducciones del launcher */
     val languagesDir = File(launcher, "languages")
 
@@ -140,8 +137,8 @@ object LauncherPaths {
         val baseFolders = listOf(
             launcher,
             updatesDir,
-            addonsDir,
             languagesDir,
+            iconsDir,
             javaJRE,
             launcherLogs,
             meta,

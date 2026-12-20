@@ -157,9 +157,9 @@ fun InstanceIconPicker(
     previewSize: Dp = 64.dp,
     enabled: Boolean = true,
 ) {
-    val isModern = L4DTheme.isModern
-    val cardShape = RoundedCornerShape(if (isModern) 8.dp else 3.dp)
-    val previewShape = RoundedCornerShape(if (isModern) 10.dp else 3.dp)
+    val style = L4DTheme.style
+    val cardShape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
+    val previewShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
     var showPickerModal by remember { mutableStateOf(false) }
 
     val builtInIcons = remember { CachedBuiltInInstanceIcons }
@@ -185,7 +185,7 @@ fun InstanceIconPicker(
         modifier = modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .background(if (isModern) L4DColors.SurfaceElevated else L4DColors.InputBg)
+            .background(L4DColors.SurfaceElevated)
             .border(1.dp, L4DColors.Border, cardShape)
             .padding(12.dp),
     ) {
@@ -292,9 +292,9 @@ private fun InstanceIconPickerModal(
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val isModern = L4DTheme.isModern
-    val modalShape = RoundedCornerShape(if (isModern) 10.dp else 4.dp)
-    val itemShape = RoundedCornerShape(if (isModern) 8.dp else 3.dp)
+    val style = L4DTheme.style
+    val modalShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
+    val itemShape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
     val scope = rememberCoroutineScope()
 
     var importing by remember { mutableStateOf(false) }
@@ -543,7 +543,7 @@ private fun InstanceIconPickerModal(
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier
                                             .fillMaxSize()
-                                            .clip(RoundedCornerShape(if (isModern) 8.dp else 2.dp)),
+                                            .clip(RoundedCornerShape(style.inputCornerRadiusDp.dp)),
                                     )
                                     if (selected) {
                                         Box(

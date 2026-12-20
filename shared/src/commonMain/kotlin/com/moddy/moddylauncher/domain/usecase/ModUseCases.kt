@@ -75,8 +75,12 @@ class GetResourceCompatibilityUseCase(
 class InstallResourceUseCase(
     private val modCatalogRepository: ModCatalogRepository,
 ) {
-    suspend operator fun invoke(instance: InstanceData, resource: ModSearchItem): File {
-        return modCatalogRepository.installResource(instance, resource)
+    suspend operator fun invoke(
+        instance: InstanceData,
+        resource: ModSearchItem,
+        selectedRelease: com.moddy.moddylauncher.domain.model.ModpackReleaseOption? = null,
+    ): File {
+        return modCatalogRepository.installResource(instance, resource, selectedRelease)
     }
 }
 

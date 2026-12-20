@@ -53,8 +53,12 @@ sealed interface InstallModalState {
         val instanceName: String,
         val iconKey: String,
         val minecraftVersion: String,
+        val availableMcVersions: List<String> = emptyList(),
+        val availableReleasesForMc: List<com.moddy.moddylauncher.domain.model.ModpackReleaseOption> = emptyList(),
+        val selectedRelease: com.moddy.moddylauncher.domain.model.ModpackReleaseOption? = null,
         val loader: ClientType,
         val loaderVersion: String,
+        val loadingLoaderVersion: Boolean = false,
         val creating: Boolean = false,
         val error: String? = null,
     ) : InstallModalState
@@ -352,8 +356,25 @@ class ModsViewModel(
             val compatibility = compatResult.getOrThrow()
 
             if (resource.resourceType == ResourceType.MODPACK) {
-                val mcVersion = compatibility.recommendedMinecraftVersion.ifBlank { "1.21.4" }
-                val loader = compatibility.recommendedLoader
+                val allReleases = compatibility.availableReleases
+                val availableMcVersions = allReleases
+                    .map { it.minecraftVersion }
+                    .filter { it.isNotBlank() }
+                    .distinct()
+                    .ifEmpty {
+                        compatibility.supportedGameVersions
+                            .filter { it.isNotBlank() }
+                            .toList()
+                            .reversed()
+                    }
+                    .ifEmpty { listOf(compatibility.recommendedMinecraftVersion.ifBlank { "1.21.4" }) }
+
+                val mcVersion = compatibility.recommendedMinecraftVersion
+                    .takeIf { it.isNotBlank() && it in availableMcVersions }
+                    ?: availableMcVersions.first()
+                val releasesForMc = allReleases.filter { it.minecraftVersion == mcVersion }
+                val chosenRelease = releasesForMc.firstOrNull()
+                val loader = chosenRelease?.loader ?: compatibility.recommendedLoader
                 val loaderVersion = if (loader != ClientType.vanilla && mcVersion.isNotBlank()) {
                     runCatching {
                         withContext(Dispatchers.IO) {
@@ -384,6 +405,9 @@ class ModsViewModel(
                             instanceName = resource.title.take(40),
                             iconKey = resolvedIconKey,
                             minecraftVersion = mcVersion,
+                            availableMcVersions = availableMcVersions,
+                            availableReleasesForMc = releasesForMc,
+                            selectedRelease = chosenRelease,
                             loader = loader,
                             loaderVersion = loaderVersion,
                         ),
@@ -467,6 +491,74 @@ class ModsViewModel(
         }
     }
 
+    fun selectModpackMinecraftVersion(mcVersion: String) {
+        val current = _uiState.value.installModal as? InstallModalState.CreateModpackInstance ?: return
+        if (current.creating || mcVersion == current.minecraftVersion) return
+        val releasesForMc = current.compatibility.availableReleases.filter { it.minecraftVersion == mcVersion }
+        val chosenRelease = releasesForMc.firstOrNull()
+        val loader = chosenRelease?.loader ?: current.compatibility.recommendedLoader
+
+        _uiState.update { state ->
+            val modal = state.installModal as? InstallModalState.CreateModpackInstance ?: return@update state
+            state.copy(
+                installModal = modal.copy(
+                    minecraftVersion = mcVersion,
+                    availableReleasesForMc = releasesForMc,
+                    selectedRelease = chosenRelease,
+                    loader = loader,
+                    loaderVersion = "",
+                    loadingLoaderVersion = loader != ClientType.vanilla,
+                    error = null,
+                ),
+            )
+        }
+        resolveModpackLoaderVersion(loader, mcVersion)
+    }
+
+    fun selectModpackRelease(versionId: String) {
+        val current = _uiState.value.installModal as? InstallModalState.CreateModpackInstance ?: return
+        if (current.creating) return
+        val chosen = current.availableReleasesForMc.find { it.versionId == versionId } ?: return
+        val loaderChanged = chosen.loader != current.loader
+
+        _uiState.update { state ->
+            val modal = state.installModal as? InstallModalState.CreateModpackInstance ?: return@update state
+            state.copy(
+                installModal = modal.copy(
+                    selectedRelease = chosen,
+                    loader = chosen.loader,
+                    loaderVersion = if (loaderChanged) "" else modal.loaderVersion,
+                    loadingLoaderVersion = loaderChanged && chosen.loader != ClientType.vanilla,
+                    error = null,
+                ),
+            )
+        }
+        if (loaderChanged) {
+            resolveModpackLoaderVersion(chosen.loader, chosen.minecraftVersion)
+        }
+    }
+
+    private fun resolveModpackLoaderVersion(loader: ClientType, mcVersion: String) {
+        if (loader == ClientType.vanilla || mcVersion.isBlank()) return
+        viewModelScope.launch {
+            val resolved = runCatching {
+                withContext(Dispatchers.IO) {
+                    getLoaderVersionsUseCase(loader, mcVersion).firstOrNull()?.version.orEmpty()
+                }
+            }.getOrDefault("")
+            _uiState.update { state ->
+                val modal = state.installModal as? InstallModalState.CreateModpackInstance ?: return@update state
+                if (modal.minecraftVersion != mcVersion || modal.loader != loader) return@update state
+                state.copy(
+                    installModal = modal.copy(
+                        loaderVersion = resolved,
+                        loadingLoaderVersion = false,
+                    ),
+                )
+            }
+        }
+    }
+
     fun confirmCreateModpackInstance(onInstanceCreated: (Int) -> Unit) {
         val modal = _uiState.value.installModal as? InstallModalState.CreateModpackInstance ?: return
         if (modal.creating) return
@@ -512,7 +604,11 @@ class ModsViewModel(
                             iconKey = modal.iconKey,
                         ),
                     )
-                    installResourceUseCase(newInstance, modal.modpack)
+                    installResourceUseCase(
+                        instance = newInstance,
+                        resource = modal.modpack,
+                        selectedRelease = modal.selectedRelease,
+                    )
                     newInstance
                 }
             }

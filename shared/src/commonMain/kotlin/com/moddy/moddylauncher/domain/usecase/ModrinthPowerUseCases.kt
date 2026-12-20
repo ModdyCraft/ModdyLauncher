@@ -139,6 +139,16 @@ class ExportMrpackUseCase(
  * modloader + version from modrinth.index.json, extracting any bundled modpack icon, unpacking
  * overrides, and downloading all mod files.
  */
+data class MrpackPreviewInfo(
+    val file: File,
+    val name: String,
+    val versionId: String,
+    val minecraftVersion: String,
+    val loader: ClientType,
+    val loaderVersion: String,
+    val fileCount: Int,
+)
+
 class ImportMrpackUseCase(
     private val saveInstance: SaveInstanceUseCase,
     private val settingsRepository: SettingsRepository,
@@ -146,9 +156,32 @@ class ImportMrpackUseCase(
     private val downloadTracker: DownloadStateTracker,
     private val json: Json,
 ) {
+    fun inspect(mrpackFile: File): MrpackPreviewInfo {
+        require(mrpackFile.exists() && mrpackFile.isFile) { "Archivo .mrpack no encontrado." }
+        val parsedIndex = ZipFile(mrpackFile).use { zip ->
+            val entry = zip.getEntry("modrinth.index.json")
+                ?: error("El archivo .mrpack no contiene modrinth.index.json valido.")
+            json.decodeFromString<ModrinthModpackIndex>(zip.getInputStream(entry).bufferedReader().readText())
+        }
+        val deps = parsedIndex.dependencies
+        val mcVersion = deps["minecraft"]?.takeIf { it.isNotBlank() } ?: "1.21.4"
+        val (loader, loaderVersion) = resolveLoaderFromDependencies(deps)
+        val packName = parsedIndex.name.takeIf { it.isNotBlank() } ?: mrpackFile.nameWithoutExtension
+        return MrpackPreviewInfo(
+            file = mrpackFile,
+            name = packName,
+            versionId = parsedIndex.versionId,
+            minecraftVersion = mcVersion,
+            loader = loader,
+            loaderVersion = loaderVersion,
+            fileCount = parsedIndex.files.size,
+        )
+    }
+
     suspend operator fun invoke(
         mrpackFile: File,
         customName: String? = null,
+        minecraftVersionOverride: String? = null,
         profilesDir: File = LauncherPaths.profiles,
         iconsDir: File = LauncherPaths.iconsDir,
     ): InstanceData {
@@ -161,7 +194,9 @@ class ImportMrpackUseCase(
         }
 
         val deps = parsedIndex.dependencies
-        val mcVersion = deps["minecraft"]?.takeIf { it.isNotBlank() } ?: "1.21.4"
+        val mcVersion = minecraftVersionOverride?.trim()?.takeIf { it.isNotBlank() }
+            ?: deps["minecraft"]?.takeIf { it.isNotBlank() }
+            ?: "1.21.4"
         val (loader, loaderVersion) = resolveLoaderFromDependencies(deps)
         val instanceName = customName?.trim()?.takeIf { it.isNotBlank() }
             ?: parsedIndex.name.takeIf { it.isNotBlank() }

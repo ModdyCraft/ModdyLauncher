@@ -22,8 +22,8 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "ModdyLauncher"
-            packageVersion = "1.0.13"
-            description = "Open-source Minecraft launcher with Epic-inspired Modern & Legacy themes, embedded console, Forge/NeoForge 1.20+ & 26.1+ support, Repair, Modrinth/CurseForge storefront, Microsoft login, visual Lua addons, and XML i18n."
+            packageVersion = "1.0.14"
+            description = "Open-source Minecraft launcher with modern Epic-inspired UI, Personalization (OLED & Compact modes), embedded console, Forge/NeoForge 1.20+ & 26.1+ support, Repair, scoped in-instance mod browser, Modrinth/CurseForge storefront, Microsoft login, optional Sandbox Mode, and XML i18n."
             vendor = "ModdyCraft"
 
             modules(

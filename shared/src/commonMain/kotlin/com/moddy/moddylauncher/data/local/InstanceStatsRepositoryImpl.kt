@@ -46,6 +46,13 @@ class InstanceStatsRepositoryImpl(
         }
     }
 
+    override fun clearAll() {
+        synchronized(lock) {
+            _stats.value = emptyMap()
+            runCatching { if (file.exists()) file.delete() }
+        }
+    }
+
     private fun persistStore(map: Map<Int, InstancePlayStats>) {
         runCatching {
             file.parentFile?.mkdirs()

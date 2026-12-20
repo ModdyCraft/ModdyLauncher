@@ -503,6 +503,28 @@ object L4DIcons {
         }
     }
 
+    val Shield: ImageVector by lazy {
+        icon("shield") {
+            moveTo(12f, 2f)
+            lineTo(4f, 5f)
+            verticalLineTo(11.09f)
+            curveTo(4f, 16.14f, 7.41f, 20.85f, 12f, 22f)
+            curveTo(16.59f, 20.85f, 20f, 16.14f, 20f, 11.09f)
+            verticalLineTo(5f)
+            lineTo(12f, 2f)
+            close()
+            moveTo(12f, 11.99f)
+            horizontalLineTo(18f)
+            curveTo(17.47f, 15.69f, 15.08f, 19.01f, 12f, 20f)
+            verticalLineTo(12f)
+            horizontalLineTo(6f)
+            verticalLineTo(6.3f)
+            lineTo(12f, 4.05f)
+            verticalLineTo(11.99f)
+            close()
+        }
+    }
+
     val Stop: ImageVector by lazy {
         icon("stop") {
             moveTo(6f, 6f)

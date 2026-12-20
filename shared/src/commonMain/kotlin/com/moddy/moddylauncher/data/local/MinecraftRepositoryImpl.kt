@@ -36,6 +36,7 @@ class MinecraftRepositoryImpl(
     private val jreRepository: AdoptiumRepository,
     private val modLoaderRepository: ModLoaderRepository,
     private val downloadTracker: DownloadStateTracker,
+    private val settingsRepository: com.moddy.moddylauncher.domain.repository.SettingsRepository,
     private val json: Json,
 ) : MinecraftRepository {
 
@@ -256,7 +257,11 @@ class MinecraftRepositoryImpl(
         }
     }
 
-    override suspend fun playVersion(instance: InstanceData, output: (String) -> Unit): Process {
+    override suspend fun playVersion(
+        instance: InstanceData,
+        output: (String) -> Unit,
+        sandboxOverride: Boolean?,
+    ): Process {
         val prepared = downloadAndVerifyAll(instance, output)
 
         val clientJar = File(LauncherPaths.versions, "${prepared.version.id}.jar")
@@ -267,6 +272,14 @@ class MinecraftRepositoryImpl(
             "Java executable (${prepared.jre.absolutePath}) does not exist."
         }
 
+        val settings = settingsRepository.getSettings()
+        val effectiveSandbox = sandboxOverride ?: settings.sandboxDefaultEnabled
+        val sandboxConfig = com.moddy.moddylauncher.core.process.SandboxLaunchConfig(
+            enabled = effectiveSandbox,
+            readOnlySharedDirs = settings.sandboxReadOnlySharedDirs,
+            blockNetwork = settings.sandboxBlockNetwork,
+        )
+
         return launcher.launch(
             version = prepared.version,
             instance = instance,
@@ -275,6 +288,7 @@ class MinecraftRepositoryImpl(
             output = output,
             excludeVanillaClientJar = prepared.excludeVanillaClientJar,
             profileVersionName = prepared.profileVersionName,
+            sandboxConfig = sandboxConfig,
         )
     }
 

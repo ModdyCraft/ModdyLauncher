@@ -101,6 +101,10 @@ data class HomeUiState(
     val profileError: String? = null,
     val profileSavedMessage: String? = null,
     val hubStatusMessage: String? = null,
+    val sandboxDefaultEnabled: Boolean = false,
+    val pendingMrpackImport: com.moddy.moddylauncher.domain.usecase.MrpackPreviewInfo? = null,
+    val mrpackImportName: String = "",
+    val mrpackImportMcVersion: String = "",
 ) {
     val username: String get() = activeAccount?.username ?: "Player"
     val userUuid: String get() = activeAccount?.id.orEmpty()
@@ -253,7 +257,12 @@ class HomeViewModel(
     private fun observeViewModePreference() {
         viewModelScope.launch {
             observeSettings().collect { settings ->
-                _uiState.update { it.copy(instanceViewMode = settings.instanceViewMode) }
+                _uiState.update {
+                    it.copy(
+                        instanceViewMode = settings.instanceViewMode,
+                        sandboxDefaultEnabled = settings.sandboxDefaultEnabled,
+                    )
+                }
             }
         }
     }
@@ -465,7 +474,7 @@ class HomeViewModel(
         }
     }
 
-    fun launchInstance(id: Int) {
+    fun launchInstance(id: Int, sandboxOverride: Boolean? = null) {
         // If already running, navigate straight to the embedded Console tab
         if (processManager.isRunning(id)) {
             _uiState.update {
@@ -486,7 +495,7 @@ class HomeViewModel(
             kind = DownloadTaskKind.INSTANCE_PREP,
             stage = "Checking instance files...",
             instanceId = instance.id,
-            onRetry = { launchInstance(id) },
+            onRetry = { launchInstance(id, sandboxOverride) },
         )
 
         val job = viewModelScope.launch {
@@ -494,7 +503,7 @@ class HomeViewModel(
                 val ready = withContext(Dispatchers.IO) { prepareInstanceUseCase.isReady(instance) }
                 if (ready) {
                     downloadTracker.completeTask(taskId, "Files verified — launching game")
-                    processManager.launchInstance(id)
+                    processManager.launchInstance(id, sandboxOverride = sandboxOverride)
                     _uiState.update {
                         it.copy(
                             activePanel = MenuPanel.InstanceDetail(id, openConsole = true),
@@ -513,7 +522,7 @@ class HomeViewModel(
                 val verifiedReady = withContext(Dispatchers.IO) { prepareInstanceUseCase.isReady(instance) }
                 if (verifiedReady) {
                     refreshReadinessWorldsAndDisk()
-                    processManager.launchInstance(id)
+                    processManager.launchInstance(id, sandboxOverride = sandboxOverride)
                     _uiState.update {
                         it.copy(
                             activePanel = MenuPanel.InstanceDetail(id, openConsole = true),
@@ -538,7 +547,7 @@ class HomeViewModel(
         downloadTracker.registerTaskControls(
             taskId = taskId,
             onCancel = { job.cancel() },
-            onRetry = { launchInstance(id) },
+            onRetry = { launchInstance(id, sandboxOverride) },
         )
     }
 
@@ -602,21 +611,78 @@ class HomeViewModel(
             }
             if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
                 val file = chooser.selectedFile ?: return@invokeLater
-                importMrpackFile(file)
+                inspectLocalMrpack(file)
             }
         }
     }
 
-    private fun importMrpackFile(file: java.io.File) {
+    private fun inspectLocalMrpack(file: java.io.File) {
+        viewModelScope.launch {
+            val previewRes = runCatching {
+                withContext(Dispatchers.IO) { importMrpackUseCase.inspect(file) }
+            }
+            previewRes.onSuccess { preview ->
+                _uiState.update {
+                    it.copy(
+                        pendingMrpackImport = preview,
+                        mrpackImportName = preview.name,
+                        mrpackImportMcVersion = preview.minecraftVersion,
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(hubStatusMessage = err.message ?: "Invalid .mrpack archive.")
+                }
+            }
+        }
+    }
+
+    fun onMrpackImportNameChange(name: String) {
+        _uiState.update { it.copy(mrpackImportName = name) }
+    }
+
+    fun onMrpackImportMcVersionChange(mcVersion: String) {
+        _uiState.update { it.copy(mrpackImportMcVersion = mcVersion) }
+    }
+
+    fun dismissMrpackImportDialog() {
+        _uiState.update {
+            it.copy(
+                pendingMrpackImport = null,
+                mrpackImportName = "",
+                mrpackImportMcVersion = "",
+            )
+        }
+    }
+
+    fun confirmMrpackImport() {
+        val preview = _uiState.value.pendingMrpackImport ?: return
+        val customName = _uiState.value.mrpackImportName.trim().ifBlank { preview.name }
+        val mcVersion = _uiState.value.mrpackImportMcVersion.trim().ifBlank { preview.minecraftVersion }
+        dismissMrpackImportDialog()
+        importMrpackFile(preview.file, customName = customName, mcVersionOverride = mcVersion)
+    }
+
+    private fun importMrpackFile(
+        file: java.io.File,
+        customName: String? = null,
+        mcVersionOverride: String? = null,
+    ) {
         val taskId = downloadTracker.enqueueTask(
-            title = file.nameWithoutExtension,
+            title = customName ?: file.nameWithoutExtension,
             kind = DownloadTaskKind.MODPACK,
             stage = "Importing .mrpack...",
-            onRetry = { importMrpackFile(file) },
+            onRetry = { importMrpackFile(file, customName, mcVersionOverride) },
         )
         val job = viewModelScope.launch {
             try {
-                val imported = withContext(Dispatchers.IO) { importMrpackUseCase(file) }
+                val imported = withContext(Dispatchers.IO) {
+                    importMrpackUseCase(
+                        mrpackFile = file,
+                        customName = customName,
+                        minecraftVersionOverride = mcVersionOverride,
+                    )
+                }
                 loadInstances(selectId = imported.id)
                 _uiState.update {
                     it.copy(
@@ -635,7 +701,7 @@ class HomeViewModel(
         downloadTracker.registerTaskControls(
             taskId = taskId,
             onCancel = { job.cancel() },
-            onRetry = { importMrpackFile(file) },
+            onRetry = { importMrpackFile(file, customName, mcVersionOverride) },
         )
     }
 

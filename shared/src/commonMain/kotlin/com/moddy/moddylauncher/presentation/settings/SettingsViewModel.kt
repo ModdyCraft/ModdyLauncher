@@ -4,18 +4,21 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moddy.moddylauncher.core.config.AppConfig
 import com.moddy.moddylauncher.core.config.LauncherPaths
-import com.moddy.moddylauncher.data.local.AddonRepositoryImpl
-import com.moddy.moddylauncher.domain.model.AppTheme
-import com.moddy.moddylauncher.domain.model.ButtonStyleVariant
-import com.moddy.moddylauncher.domain.model.InstalledLauncherAddon
+import com.moddy.moddylauncher.core.process.SandboxEnvironmentInfo
+import com.moddy.moddylauncher.core.process.SandboxLaunchWrapper
+import com.moddy.moddylauncher.core.util.ColorHexUtil
+import com.moddy.moddylauncher.domain.model.BorderIntensity
+import com.moddy.moddylauncher.domain.model.CornerRadiusPreset
 import com.moddy.moddylauncher.domain.model.JavaRequirementInfo
 import com.moddy.moddylauncher.domain.model.LauncherSettings
+import com.moddy.moddylauncher.domain.model.SidebarStyle
+import com.moddy.moddylauncher.domain.model.UiScalePreset
 import com.moddy.moddylauncher.domain.model.UpdateCheckResult
 import com.moddy.moddylauncher.domain.model.UpdateInfo
-import com.moddy.moddylauncher.domain.repository.AddonRepository
 import com.moddy.moddylauncher.domain.repository.LanguageInfo
 import com.moddy.moddylauncher.domain.repository.TranslationRepository
 import com.moddy.moddylauncher.domain.usecase.CheckForUpdatesUseCase
+import com.moddy.moddylauncher.domain.usecase.FactoryResetLauncherUseCase
 import com.moddy.moddylauncher.domain.usecase.GetJavaRequirementsUseCase
 import com.moddy.moddylauncher.domain.usecase.GetJreListUseCase
 import com.moddy.moddylauncher.domain.usecase.InstallAppUpdateUseCase
@@ -31,34 +34,39 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.awt.Desktop
 import java.io.File
-import javax.swing.JFileChooser
-import javax.swing.filechooser.FileNameExtensionFilter
 
 enum class SettingsTab(val titleKey: String) {
     GENERAL("settings.tab_general"),
-    ADDONS("settings.tab_addons"),
+    PERSONALIZATION("settings.tab_personalization"),
     INSTANCES("settings.tab_instances"),
+    SANDBOX("settings.tab_sandbox"),
     JAVA("settings.tab_java"),
     UPDATES("settings.tab_updates"),
+    ADVANCED("settings.tab_advanced"),
 }
 
 data class SettingsUiState(
     val activeTab: SettingsTab = SettingsTab.GENERAL,
     val settings: LauncherSettings = LauncherSettings(),
     val availableLanguages: List<LanguageInfo> = emptyList(),
-    val installedAddons: List<InstalledLauncherAddon> = emptyList(),
-    val activeThemeAddonId: String = "modern",
-    val luaErrors: Map<String, String> = emptyMap(),
-    val luaLogs: Map<String, List<String>> = emptyMap(),
-    val editingLuaAddonId: String? = null,
-    val editingLuaCode: String = "",
-    val exportAddonName: String = "",
-    val addonFeedback: String? = null,
     val languageFeedback: String? = null,
-    val jreOptions: List<String> = listOf("Default", "8", "17", "21"),
+    // Personalization custom hex input
+    val customAccentInput: String = LauncherSettings().accentColorHex,
+    val customAccentError: Boolean = false,
+    val personalizationFeedback: String? = null,
+    // Sandbox environment detection
+    val sandboxEnvironment: SandboxEnvironmentInfo = SandboxLaunchWrapper.detectEnvironment(),
+    // Factory Reset confirmation dialog
+    val showFactoryResetDialog: Boolean = false,
+    val factoryResetDeleteInstances: Boolean = false,
+    val resettingLauncher: Boolean = false,
+    val factoryResetError: String? = null,
+    // Instance defaults & Java
+    val jreOptions: List<String> = listOf("Default", "8", "17", "21", "25"),
     val javaRequirements: List<JavaRequirementInfo> = emptyList(),
     val widthInput: String = "",
     val heightInput: String = "",
+    // Updates
     val checkingUpdate: Boolean = false,
     val updateInfo: UpdateInfo? = null,
     val updateStatusMessage: String = "v${AppConfig.APP_VERSION}",
@@ -70,13 +78,13 @@ data class SettingsUiState(
 class SettingsViewModel(
     private val observeSettings: ObserveSettingsUseCase,
     private val updateSettings: UpdateSettingsUseCase,
-    private val addonRepository: AddonRepository,
     private val translationRepository: TranslationRepository,
     private val getJavaRequirements: GetJavaRequirementsUseCase,
     private val getJreList: GetJreListUseCase,
     private val installJre: InstallJreUseCase,
     private val checkForUpdates: CheckForUpdatesUseCase,
     private val installAppUpdate: InstallAppUpdateUseCase,
+    private val factoryResetLauncher: FactoryResetLauncherUseCase,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -84,45 +92,24 @@ class SettingsViewModel(
 
     init {
         val current = observeSettings().value
-        val addons = addonRepository.observeAddons().value
-        val resolved = addonRepository.resolveAppearance(current)
         _uiState.update {
             it.copy(
                 settings = current,
+                customAccentInput = current.accentColorHex,
                 availableLanguages = translationRepository.observeAvailableLanguages().value,
-                installedAddons = addons,
-                activeThemeAddonId = resolved.activeThemeAddonId,
-                luaErrors = resolved.luaErrors,
-                luaLogs = resolved.luaLogs,
                 widthInput = current.defaultWidth.takeIf { w -> w > 0 }?.toString().orEmpty(),
                 heightInput = current.defaultHeight.takeIf { h -> h > 0 }?.toString().orEmpty(),
                 javaRequirements = getJavaRequirements(),
+                sandboxEnvironment = SandboxLaunchWrapper.detectEnvironment(),
             )
         }
 
         viewModelScope.launch {
             observeSettings().collect { latest ->
-                val appearance = addonRepository.resolveAppearance(latest)
-                _uiState.update {
-                    it.copy(
+                _uiState.update { state ->
+                    state.copy(
                         settings = latest,
-                        activeThemeAddonId = appearance.activeThemeAddonId,
-                        luaErrors = appearance.luaErrors,
-                        luaLogs = appearance.luaLogs,
-                    )
-                }
-            }
-        }
-
-        viewModelScope.launch {
-            addonRepository.observeAddons().collect { latestAddons ->
-                val appearance = addonRepository.resolveAppearance(_uiState.value.settings)
-                _uiState.update {
-                    it.copy(
-                        installedAddons = latestAddons,
-                        activeThemeAddonId = appearance.activeThemeAddonId,
-                        luaErrors = appearance.luaErrors,
-                        luaLogs = appearance.luaLogs,
+                        customAccentInput = if (!state.customAccentError) latest.accentColorHex else state.customAccentInput,
                     )
                 }
             }
@@ -141,11 +128,11 @@ class SettingsViewModel(
         viewModelScope.launch {
             val remoteJres = runCatching {
                 withContext(Dispatchers.IO) { getJreList() }
-            }.getOrDefault(listOf(8, 17, 21))
+            }.getOrDefault(listOf(8, 17, 21, 25))
 
             val options = buildList {
                 add("Default")
-                addAll(remoteJres.ifEmpty { listOf(8, 17, 21) }.map { it.toString() })
+                addAll(remoteJres.ifEmpty { listOf(8, 17, 21, 25) }.map { it.toString() })
             }.distinct()
 
             _uiState.update { it.copy(jreOptions = options) }
@@ -157,7 +144,170 @@ class SettingsViewModel(
             it.copy(
                 activeTab = tab,
                 javaRequirements = if (tab == SettingsTab.JAVA) getJavaRequirements() else it.javaRequirements,
+                sandboxEnvironment = if (tab == SettingsTab.SANDBOX) SandboxLaunchWrapper.detectEnvironment() else it.sandboxEnvironment,
+                personalizationFeedback = null,
             )
+        }
+    }
+
+    // ---- Personalization ----
+
+    fun selectAccentColorPreset(hex: String) {
+        val normalized = normalizeHex(hex) ?: return
+        _uiState.update {
+            it.copy(
+                customAccentInput = normalized,
+                customAccentError = false,
+                personalizationFeedback = null,
+            )
+        }
+        updateSettings { it.copy(accentColorHex = normalized) }
+    }
+
+    fun onCustomAccentInputChange(raw: String) {
+        val cleaned = raw.trim().take(7)
+        val parsed = ColorHexUtil.parseHexColor(cleaned)
+        if (parsed != null) {
+            val formatted = ColorHexUtil.toHex(parsed)
+            _uiState.update {
+                it.copy(
+                    customAccentInput = cleaned,
+                    customAccentError = false,
+                    personalizationFeedback = null,
+                )
+            }
+            updateSettings { it.copy(accentColorHex = formatted) }
+        } else {
+            _uiState.update {
+                it.copy(
+                    customAccentInput = cleaned,
+                    customAccentError = cleaned.isNotBlank(),
+                )
+            }
+        }
+    }
+
+    fun setCornerRadiusPreset(preset: CornerRadiusPreset) {
+        updateSettings { it.copy(cornerRadiusPreset = preset) }
+        _uiState.update { it.copy(personalizationFeedback = null) }
+    }
+
+    fun setBorderIntensity(intensity: BorderIntensity) {
+        updateSettings { it.copy(borderIntensity = intensity) }
+        _uiState.update { it.copy(personalizationFeedback = null) }
+    }
+
+    fun togglePureBlackOled(enabled: Boolean) {
+        updateSettings { it.copy(pureBlackOled = enabled) }
+        _uiState.update { it.copy(personalizationFeedback = null) }
+    }
+
+    fun toggleCompactMode(enabled: Boolean) {
+        updateSettings { it.copy(compactMode = enabled) }
+        _uiState.update { it.copy(personalizationFeedback = null) }
+    }
+
+    fun setUiScale(scale: UiScalePreset) {
+        updateSettings { it.copy(uiScale = scale) }
+        _uiState.update { it.copy(personalizationFeedback = null) }
+    }
+
+    fun toggleReduceMotion(enabled: Boolean) {
+        updateSettings { it.copy(reduceMotion = enabled) }
+        _uiState.update { it.copy(personalizationFeedback = null) }
+    }
+
+    fun setSidebarStyle(style: SidebarStyle) {
+        updateSettings { it.copy(sidebarStyle = style) }
+        _uiState.update { it.copy(personalizationFeedback = null) }
+    }
+
+    fun resetPersonalization() {
+        val updated = updateSettings { it.resetPersonalization() }
+        _uiState.update {
+            it.copy(
+                customAccentInput = updated.accentColorHex,
+                customAccentError = false,
+                personalizationFeedback = "personalization.reset_done",
+            )
+        }
+    }
+
+    // ---- Sandbox Mode (Global Configuration) ----
+
+    fun toggleSandboxDefault(enabled: Boolean) {
+        updateSettings { it.copy(sandboxDefaultEnabled = enabled) }
+    }
+
+    fun toggleSandboxReadOnlyShared(enabled: Boolean) {
+        updateSettings { it.copy(sandboxReadOnlySharedDirs = enabled) }
+    }
+
+    fun toggleSandboxBlockNetwork(enabled: Boolean) {
+        updateSettings { it.copy(sandboxBlockNetwork = enabled) }
+    }
+
+    fun refreshSandboxDetection() {
+        _uiState.update { it.copy(sandboxEnvironment = SandboxLaunchWrapper.detectEnvironment()) }
+    }
+
+    // ---- Factory Reset ----
+
+    fun openFactoryResetDialog() {
+        _uiState.update {
+            it.copy(
+                showFactoryResetDialog = true,
+                factoryResetDeleteInstances = false,
+                factoryResetError = null,
+            )
+        }
+    }
+
+    fun dismissFactoryResetDialog() {
+        if (_uiState.value.resettingLauncher) return
+        _uiState.update {
+            it.copy(
+                showFactoryResetDialog = false,
+                factoryResetError = null,
+            )
+        }
+    }
+
+    fun toggleFactoryResetDeleteInstances(deleteInstances: Boolean) {
+        _uiState.update { it.copy(factoryResetDeleteInstances = deleteInstances) }
+    }
+
+    fun confirmFactoryReset(onResetComplete: () -> Unit) {
+        if (_uiState.value.resettingLauncher) return
+        val deleteInstances = _uiState.value.factoryResetDeleteInstances
+
+        _uiState.update { it.copy(resettingLauncher = true, factoryResetError = null) }
+
+        viewModelScope.launch {
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    factoryResetLauncher(deleteInstancesAndWorlds = deleteInstances)
+                }
+            }
+
+            if (result.isSuccess) {
+                _uiState.update {
+                    it.copy(
+                        resettingLauncher = false,
+                        showFactoryResetDialog = false,
+                        factoryResetDeleteInstances = false,
+                        factoryResetError = null,
+                    )
+                }
+                onResetComplete()
+            } else {
+                _uiState.update {
+                    it.copy(
+                        resettingLauncher = false,
+                        factoryResetError = result.exceptionOrNull()?.message ?: "Reset failed.",
+                    )
+                }
+            }
         }
     }
 
@@ -198,208 +348,6 @@ class SettingsViewModel(
                 )
             }
         }
-    }
-
-    // ---- Themes, Addons & Visual Lua ----
-
-    fun setTheme(theme: AppTheme) {
-        val addonId = AddonRepositoryImpl.addonIdFor(theme)
-        updateSettings { it.copy(theme = theme, activeThemeAddonId = addonId) }
-    }
-
-    fun selectThemeAddon(addonId: String) {
-        val mappedTheme = AddonRepositoryImpl.appThemeForAddonId(addonId) ?: _uiState.value.settings.theme
-        updateSettings {
-            it.copy(
-                theme = mappedTheme,
-                activeThemeAddonId = addonId,
-            )
-        }
-    }
-
-    fun toggleVisualAddon(addonId: String, enabled: Boolean) {
-        updateSettings { current ->
-            val updated = if (enabled) {
-                (current.enabledVisualAddonIds + addonId).distinct()
-            } else {
-                current.enabledVisualAddonIds.filterNot { it == addonId }
-            }
-            current.copy(enabledVisualAddonIds = updated)
-        }
-    }
-
-    fun toggleOverrideVisualStyle(enabled: Boolean) {
-        updateSettings { it.copy(overrideVisualStyle = enabled) }
-    }
-
-    fun setButtonStyleVariant(variant: ButtonStyleVariant) {
-        updateSettings {
-            it.copy(
-                overrideVisualStyle = true,
-                buttonStyleVariant = variant,
-            )
-        }
-    }
-
-    fun setButtonCornerRadius(radiusDp: Float) {
-        updateSettings {
-            it.copy(
-                overrideVisualStyle = true,
-                buttonCornerRadiusDp = radiusDp.coerceIn(0f, 24f),
-            )
-        }
-    }
-
-    fun setPanelCornerRadius(radiusDp: Float) {
-        updateSettings {
-            it.copy(
-                overrideVisualStyle = true,
-                panelCornerRadiusDp = radiusDp.coerceIn(0f, 24f),
-            )
-        }
-    }
-
-    fun onExportAddonNameChange(name: String) {
-        _uiState.update { it.copy(exportAddonName = name) }
-    }
-
-    fun exportCurrentStyleAsAddon() {
-        val name = _uiState.value.exportAddonName.trim().ifBlank { "Custom Theme" }
-        viewModelScope.launch {
-            val result = runCatching {
-                withContext(Dispatchers.IO) {
-                    val appearance = addonRepository.resolveAppearance(_uiState.value.settings)
-                    addonRepository.exportStyleAsAddon(
-                        name = name,
-                        description = "Custom exported style (${appearance.style.buttonStyle.name}, ${appearance.style.buttonCornerRadiusDp.toInt()}dp radius)",
-                        palette = appearance.palette,
-                        style = appearance.style,
-                    )
-                }
-            }
-            result.onSuccess { created ->
-                selectThemeAddon(created.id)
-                updateSettings { it.copy(overrideVisualStyle = false) }
-                _uiState.update {
-                    it.copy(
-                        exportAddonName = "",
-                        addonFeedback = "Addon saved: ${created.manifest.name}",
-                    )
-                }
-            }.onFailure { err ->
-                _uiState.update { it.copy(addonFeedback = "Error: ${err.message}") }
-            }
-        }
-    }
-
-    fun openLuaEditor(addon: InstalledLauncherAddon) {
-        _uiState.update {
-            it.copy(
-                editingLuaAddonId = addon.id,
-                editingLuaCode = addon.luaSource.orEmpty(),
-                addonFeedback = null,
-            )
-        }
-    }
-
-    fun onLuaCodeChange(code: String) {
-        _uiState.update { it.copy(editingLuaCode = code) }
-    }
-
-    fun closeLuaEditor() {
-        _uiState.update { it.copy(editingLuaAddonId = null, editingLuaCode = "") }
-    }
-
-    fun saveEditingLuaScript() {
-        val addonId = _uiState.value.editingLuaAddonId ?: return
-        val script = _uiState.value.editingLuaCode
-        viewModelScope.launch {
-            val result = runCatching {
-                withContext(Dispatchers.IO) {
-                    addonRepository.saveLuaScript(addonId, script)
-                }
-            }
-            result.onSuccess {
-                // Ensure the visual addon is enabled so changes apply live
-                if (!it.manifest.isTheme && addonId !in _uiState.value.settings.enabledVisualAddonIds) {
-                    toggleVisualAddon(addonId, true)
-                }
-                val appearance = addonRepository.resolveAppearance(_uiState.value.settings)
-                val err = appearance.luaErrors[addonId]
-                _uiState.update { state ->
-                    state.copy(
-                        luaErrors = appearance.luaErrors,
-                        luaLogs = appearance.luaLogs,
-                        addonFeedback = if (err != null) "Lua error: $err" else "Lua visual script applied!",
-                    )
-                }
-            }.onFailure { err ->
-                _uiState.update { it.copy(addonFeedback = "Failed to save Lua: ${err.message}") }
-            }
-        }
-    }
-
-    fun importAddonFromChooser() {
-        javax.swing.SwingUtilities.invokeLater {
-            val chooser = JFileChooser().apply {
-                dialogTitle = "Import Launcher Addon (.zip, .json, .lua)"
-                fileFilter = FileNameExtensionFilter("Launcher Addons (*.zip, *.json, *.lua)", "zip", "json", "lua")
-            }
-            if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
-                val chosen = chooser.selectedFile ?: return@invokeLater
-                viewModelScope.launch {
-                    val result = runCatching {
-                        withContext(Dispatchers.IO) { addonRepository.importAddon(chosen) }
-                    }
-                    result.onSuccess { imported ->
-                        if (imported.manifest.isTheme) {
-                            selectThemeAddon(imported.id)
-                        } else {
-                            toggleVisualAddon(imported.id, true)
-                        }
-                        _uiState.update { it.copy(addonFeedback = "Imported addon: ${imported.manifest.name}") }
-                    }.onFailure { err ->
-                        _uiState.update { it.copy(addonFeedback = "Import error: ${err.message}") }
-                    }
-                }
-            }
-        }
-    }
-
-    fun reloadAddons() {
-        viewModelScope.launch {
-            val list = withContext(Dispatchers.IO) { addonRepository.reloadAddons() }
-            _uiState.update { it.copy(addonFeedback = "Reloaded ${list.size} addons") }
-        }
-    }
-
-    fun deleteAddon(addonId: String) {
-        viewModelScope.launch {
-            val deleted = withContext(Dispatchers.IO) { addonRepository.deleteAddon(addonId) }
-            if (deleted) {
-                updateSettings { current ->
-                    current.copy(
-                        theme = if (current.activeThemeAddonId == addonId) AppTheme.MODERN else current.theme,
-                        activeThemeAddonId = if (current.activeThemeAddonId == addonId) {
-                            AddonRepositoryImpl.addonIdFor(AppTheme.MODERN)
-                        } else {
-                            current.activeThemeAddonId
-                        },
-                        enabledVisualAddonIds = current.enabledVisualAddonIds.filterNot { it == addonId },
-                    )
-                }
-                _uiState.update {
-                    it.copy(
-                        editingLuaAddonId = if (it.editingLuaAddonId == addonId) null else it.editingLuaAddonId,
-                        addonFeedback = "Addon deleted",
-                    )
-                }
-            }
-        }
-    }
-
-    fun openAddonsFolder() {
-        openFolder(LauncherPaths.addonsDir)
     }
 
     fun openGameDirectory() {
@@ -565,5 +513,10 @@ class SettingsViewModel(
                 }
             }
         }
+    }
+
+    private fun normalizeHex(raw: String): String? {
+        val parsed = ColorHexUtil.parseHexColor(raw) ?: return null
+        return ColorHexUtil.toHex(parsed)
     }
 }

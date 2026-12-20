@@ -1,19 +1,7 @@
 package com.moddy.moddylauncher.domain.repository
 
-import com.moddy.moddylauncher.domain.model.InstalledLauncherAddon
-import com.moddy.moddylauncher.domain.model.LauncherSettings
-import com.moddy.moddylauncher.domain.model.LauncherVisualStyle
-import com.moddy.moddylauncher.presentation.theme.L4DPalette
 import kotlinx.coroutines.flow.StateFlow
 import java.io.File
-
-data class ResolvedLauncherAppearance(
-    val palette: L4DPalette,
-    val style: LauncherVisualStyle,
-    val activeThemeAddonId: String,
-    val luaErrors: Map<String, String> = emptyMap(),
-    val luaLogs: Map<String, List<String>> = emptyMap(),
-)
 
 data class LanguageInfo(
     val code: String,
@@ -54,23 +42,6 @@ data class TranslationCatalog(
         }
         return formatted
     }
-}
-
-interface AddonRepository {
-    fun observeAddons(): StateFlow<List<InstalledLauncherAddon>>
-    fun ensureBuiltInAddonsInstalled()
-    fun reloadAddons(): List<InstalledLauncherAddon>
-    fun resolveAppearance(settings: LauncherSettings): ResolvedLauncherAppearance
-    fun importAddon(sourceFile: File): InstalledLauncherAddon
-    fun exportStyleAsAddon(
-        name: String,
-        description: String,
-        palette: L4DPalette,
-        style: LauncherVisualStyle,
-        luaScript: String? = null,
-    ): InstalledLauncherAddon
-    fun saveLuaScript(addonId: String, luaScript: String): InstalledLauncherAddon
-    fun deleteAddon(addonId: String): Boolean
 }
 
 interface TranslationRepository {

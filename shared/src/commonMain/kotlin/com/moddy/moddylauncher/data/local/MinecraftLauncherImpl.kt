@@ -36,6 +36,7 @@ class MinecraftLauncherImpl(
         output: (String) -> Unit,
         excludeVanillaClientJar: Boolean,
         profileVersionName: String,
+        sandboxConfig: com.moddy.moddylauncher.core.process.SandboxLaunchConfig,
     ): Process {
         val account = accountRepository?.let { repo ->
             output("[AUTH] Verifying active account session...")
@@ -111,7 +112,7 @@ class MinecraftLauncherImpl(
         val userJvmTokens = parseJvmArgs(instance.jvmArgs)
         val hasLibraryPath = jvmArgs.any { it.startsWith("-Djava.library.path=") }
 
-        val command = buildList {
+        val javaCommand = buildList {
             add(jre.absolutePath)
             addAll(userJvmTokens)
             if (!hasLibraryPath) {
@@ -128,16 +129,29 @@ class MinecraftLauncherImpl(
             }
         }
 
+        val jreRoot = jre.parentFile?.parentFile ?: jre.parentFile ?: LauncherPaths.javaJRE
+        val sandboxSpec = com.moddy.moddylauncher.core.process.SandboxLaunchWrapper.wrapCommand(
+            javaCommand = javaCommand,
+            profileDir = profileDir,
+            jreRoot = jreRoot,
+            metaDir = LauncherPaths.meta,
+            config = sandboxConfig,
+        )
+        sandboxSpec.logs.forEach(output)
+
         output("[LAUNCHING] Java: ${jre.absolutePath}")
         output("[LAUNCHING] MainClass: ${version.mainClass}")
         output("[LAUNCHING] GameDir: ${profileDir.absolutePath}")
-        output("[LAUNCHING] Starting Minecraft ${version.id}...")
+        output("[LAUNCHING] Starting Minecraft ${version.id}${if (sandboxConfig.enabled) " [SANDBOX]" else ""}...")
 
         val process = withContext(Dispatchers.IO) {
-            ProcessBuilder(command)
+            val pb = ProcessBuilder(sandboxSpec.command)
                 .directory(profileDir)
                 .redirectErrorStream(false)
-                .start()
+            if (sandboxSpec.environmentOverrides.isNotEmpty()) {
+                pb.environment().putAll(sandboxSpec.environmentOverrides)
+            }
+            pb.start()
         }
 
         output("[PROCESS] Minecraft started (PID: ${process.pid()})")

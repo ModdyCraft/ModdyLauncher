@@ -62,14 +62,36 @@ enum class MemoryRam(val gb: Int, val flagValue: String) {
 }
 
 @Serializable
-enum class AppTheme(val displayName: String, val subtitle: String, val isOfficial: Boolean = false) {
-    MODERN("Modern", "Matte obsidian & Epic-inspired clarity", isOfficial = true),
-    OLD("Old", "Classic Left 4 Dead tactical dark HUD", isOfficial = true),
-    L4D_CLASSIC("L4D Classic", "Legacy amber & nocturnal fog"),
-    MODRINTH_NOCTURNE("Modrinth Nocturne", "Emerald & deep graphite"),
-    BLOOD_HARVEST("Blood Harvest", "Crimson & dark steel"),
-    DARK_CARNIVAL("Dark Carnival", "Toxic green & subtle neon"),
-    DEAD_CENTER("Dead Center", "Cold steel & blue mist"),
+enum class CornerRadiusPreset(
+    val buttonDp: Float,
+    val panelDp: Float,
+    val inputDp: Float,
+    val badgeDp: Float,
+) {
+    SHARP(buttonDp = 3f, panelDp = 4f, inputDp = 3f, badgeDp = 2f),
+    BALANCED(buttonDp = 6f, panelDp = 10f, inputDp = 6f, badgeDp = 5f),
+    ROUNDED(buttonDp = 12f, panelDp = 16f, inputDp = 10f, badgeDp = 9f),
+}
+
+@Serializable
+enum class BorderIntensity(val widthDp: Float) {
+    SUBTLE(1f),
+    HIGH_CONTRAST(1.5f),
+    BORDERLESS(0f),
+}
+
+@Serializable
+enum class UiScalePreset(val scale: Float) {
+    SMALL(0.92f),
+    NORMAL(1.0f),
+    LARGE(1.10f),
+}
+
+@Serializable
+enum class SidebarStyle(val widthDp: Float, val iconsOnly: Boolean) {
+    STANDARD(232f, false),
+    COMPACT(192f, false),
+    SLIM_ICONS(72f, true),
 }
 
 enum class InstanceIcon(val key: String, val label: String) {

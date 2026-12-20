@@ -2,14 +2,16 @@ package com.moddy.moddylauncher
 
 import com.moddy.moddylauncher.core.config.AppConfig
 import com.moddy.moddylauncher.core.i18n.TranslationXmlCodec
-import com.moddy.moddylauncher.core.lua.VisualLuaEngine
+import com.moddy.moddylauncher.core.process.SandboxEnvironmentInfo
+import com.moddy.moddylauncher.core.process.SandboxLaunchConfig
+import com.moddy.moddylauncher.core.process.SandboxLaunchWrapper
+import com.moddy.moddylauncher.core.process.SandboxMechanism
 import com.moddy.moddylauncher.core.util.ByteFormatter
 import com.moddy.moddylauncher.core.util.ColorHexUtil
 import com.moddy.moddylauncher.core.util.LaunchArgResolver
 import com.moddy.moddylauncher.core.util.MarkdownToHtmlConverter
 import com.moddy.moddylauncher.data.download.DownloadStateTrackerImpl
 import com.moddy.moddylauncher.data.local.AccountRepositoryImpl
-import com.moddy.moddylauncher.data.local.AddonRepositoryImpl
 import com.moddy.moddylauncher.data.local.InstanceStatsRepositoryImpl
 import com.moddy.moddylauncher.data.local.MinecraftLauncherImpl
 import com.moddy.moddylauncher.data.local.ModLoaderRepositoryImpl
@@ -19,9 +21,9 @@ import com.moddy.moddylauncher.data.remote.GitHubUpdaterRepositoryImpl
 import com.moddy.moddylauncher.data.remote.MicrosoftAuthRepositoryImpl
 import com.moddy.moddylauncher.data.remote.ModCatalogRepositoryImpl
 import com.moddy.moddylauncher.domain.model.AccountType
-import com.moddy.moddylauncher.domain.model.AppTheme
-import com.moddy.moddylauncher.domain.model.ButtonStyleVariant
+import com.moddy.moddylauncher.domain.model.BorderIntensity
 import com.moddy.moddylauncher.domain.model.ClientType
+import com.moddy.moddylauncher.domain.model.CornerRadiusPreset
 import com.moddy.moddylauncher.domain.model.CurseForgeFile
 import com.moddy.moddylauncher.domain.model.GitHubReleaseAsset
 import com.moddy.moddylauncher.domain.model.InstanceData
@@ -29,6 +31,8 @@ import com.moddy.moddylauncher.domain.model.InstanceIcon
 import com.moddy.moddylauncher.domain.model.InstanceViewMode
 import com.moddy.moddylauncher.domain.model.LauncherSettings
 import com.moddy.moddylauncher.domain.model.LauncherVisualStyle
+import com.moddy.moddylauncher.domain.model.SidebarStyle
+import com.moddy.moddylauncher.domain.model.UiScalePreset
 import com.moddy.moddylauncher.domain.model.MicrosoftAuthStep
 import com.moddy.moddylauncher.domain.model.MicrosoftDeviceCodeInfo
 import com.moddy.moddylauncher.domain.model.MinecraftAccount
@@ -119,7 +123,7 @@ class SharedLogicDesktopTest {
     }
 
     @Test
-    fun settingsRepositoryPersistsThemeRamAndCompatibilityFlags() {
+    fun settingsRepositoryPersistsPersonalizationSandboxRamAndCompatibilityFlags() {
         val tempDir = Files.createTempDirectory("moddy-settings-test").toFile()
         val settingsFile = File(tempDir, "settings.json")
         val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
@@ -127,7 +131,15 @@ class SharedLogicDesktopTest {
         val repo = SettingsRepositoryImpl(json = json, file = settingsFile)
         repo.updateSettings {
             it.copy(
-                theme = AppTheme.BLOOD_HARVEST,
+                accentColorHex = "#10B981",
+                pureBlackOled = true,
+                compactMode = true,
+                cornerRadiusPreset = CornerRadiusPreset.ROUNDED,
+                borderIntensity = BorderIntensity.HIGH_CONTRAST,
+                uiScale = UiScalePreset.LARGE,
+                reduceMotion = true,
+                sidebarStyle = SidebarStyle.SLIM_ICONS,
+                sandboxDefaultEnabled = true,
                 defaultRamGb = 8,
                 defaultJvmArgs = AppConfig.buildDefaultJvmArgs(8),
                 enableSnapshots = false,
@@ -136,7 +148,15 @@ class SharedLogicDesktopTest {
         }
 
         val reloaded = SettingsRepositoryImpl(json = json, file = settingsFile).getSettings()
-        assertEquals(AppTheme.BLOOD_HARVEST, reloaded.theme)
+        assertEquals("#10B981", reloaded.accentColorHex)
+        assertTrue(reloaded.pureBlackOled)
+        assertTrue(reloaded.compactMode)
+        assertEquals(CornerRadiusPreset.ROUNDED, reloaded.cornerRadiusPreset)
+        assertEquals(BorderIntensity.HIGH_CONTRAST, reloaded.borderIntensity)
+        assertEquals(UiScalePreset.LARGE, reloaded.uiScale)
+        assertTrue(reloaded.reduceMotion)
+        assertEquals(SidebarStyle.SLIM_ICONS, reloaded.sidebarStyle)
+        assertTrue(reloaded.sandboxDefaultEnabled)
         assertEquals(8, reloaded.defaultRamGb)
         assertFalse(reloaded.enableSnapshots)
         assertTrue(reloaded.enableOldVersions)
@@ -658,89 +678,129 @@ class SharedLogicDesktopTest {
     }
 
     @Test
-    fun addonsExportBuiltInThemesRunVisualOnlyLuaSandboxAndSupportRoundness() {
-        val tempDir = Files.createTempDirectory("moddy-addons-test").toFile()
+    fun personalizationPalettePureBlackBordersResetAndFactoryResetWork() {
+        val tempDir = Files.createTempDirectory("moddy-personalization-reset-test").toFile()
         try {
             val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; isLenient = true }
-            val addonsDir = File(tempDir, "addons")
-            val repo = AddonRepositoryImpl(json, addonsDir)
-
-            val addons = repo.observeAddons().value
-            // 5 built-in themes exported as addons + 1 bundled Lua sample addon
-            assertTrue(addons.size >= 6)
-            assertTrue(File(addonsDir, "l4d_classic/addon.json").exists())
-            assertTrue(File(addonsDir, "modrinth_nocturne/addon.json").exists())
-            assertTrue(File(addonsDir, "blood_harvest/addon.json").exists())
-            assertTrue(File(addonsDir, "dark_carnival/addon.json").exists())
-            assertTrue(File(addonsDir, "dead_center/addon.json").exists())
-            assertTrue(File(addonsDir, "neon_pill_lua/visual.lua").exists())
-
-            // Resolve base theme + bundled Lua visual addon
-            val withLua = repo.resolveAppearance(
-                LauncherSettings(
-                    activeThemeAddonId = "l4d_classic",
-                    enabledVisualAddonIds = listOf(AddonRepositoryImpl.SAMPLE_LUA_ADDON_ID),
-                ),
+            val defaults = LauncherSettings()
+            val defaultPalette = com.moddy.moddylauncher.presentation.theme.resolvePersonalizedPalette(defaults)
+            assertEquals("#0074E4", ColorHexUtil.toHex(defaultPalette.accent))
+            assertEquals("#121212", ColorHexUtil.toHex(defaultPalette.background))
+            assertEquals(
+                androidx.compose.ui.graphics.Color.White,
+                com.moddy.moddylauncher.presentation.theme.contrastOn(defaultPalette.accent),
             )
-            assertTrue(withLua.luaErrors.isEmpty())
-            assertEquals(ButtonStyleVariant.GRADIENT, withLua.style.buttonStyle)
-            assertEquals(18f, withLua.style.buttonCornerRadiusDp)
-            assertEquals(12f, withLua.style.panelCornerRadiusDp)
-            assertFalse(withLua.style.showScanlines)
-            assertEquals("LUA VISUAL MODE", withLua.style.bannerText)
-            assertEquals("#A855F7", ColorHexUtil.toHex(withLua.palette.accent))
 
-            // Export current style as custom addon and import standalone .lua file
-            val exported = repo.exportStyleAsAddon(
-                name = "Ocean Pill",
-                description = "Custom rounded style",
-                palette = withLua.palette,
-                style = LauncherVisualStyle(buttonStyle = ButtonStyleVariant.SOFT, buttonCornerRadiusDp = 22f),
+            // Custom accent + Pure Black OLED + Borderless + Compact + Reduce Motion
+            val custom = defaults.copy(
+                accentColorHex = "#10B981",
+                pureBlackOled = true,
+                borderIntensity = BorderIntensity.BORDERLESS,
+                cornerRadiusPreset = CornerRadiusPreset.ROUNDED,
+                compactMode = true,
+                uiScale = UiScalePreset.SMALL,
+                reduceMotion = true,
+                sidebarStyle = SidebarStyle.SLIM_ICONS,
             )
-            assertFalse(exported.manifest.builtIn)
-            assertTrue(File(exported.folderPath, "addon.json").exists())
+            val oledPalette = com.moddy.moddylauncher.presentation.theme.resolvePersonalizedPalette(custom)
+            assertEquals("#10B981", ColorHexUtil.toHex(oledPalette.accent))
+            assertEquals("#000000", ColorHexUtil.toHex(oledPalette.background))
+            assertEquals(androidx.compose.ui.graphics.Color.Transparent, oledPalette.border)
+            val customStyle = custom.toVisualStyle()
+            assertEquals(12f, customStyle.buttonCornerRadiusDp)
+            assertEquals(16f, customStyle.panelCornerRadiusDp)
+            assertFalse(customStyle.showBorders)
+            assertEquals(0, customStyle.animMs(180))
+            assertTrue(customStyle.sidebarIconsOnly)
 
-            val luaFile = File(tempDir, "sharp_gold.lua").apply {
-                writeText(
-                    """
-                    ui.setColor("accent", "#FFD700")
-                    ui.setButtonStyle("OUTLINE")
-                    ui.setButtonRadius(0)
-                    print("gold ready")
-                    """.trimIndent(),
-                )
+            // Reset personalization restores visual defaults while preserving non-visual settings
+            val restored = custom.copy(defaultRamGb = 8, sandboxDefaultEnabled = true).resetPersonalization()
+            assertEquals("#0074E4", restored.accentColorHex)
+            assertFalse(restored.pureBlackOled)
+            assertFalse(restored.compactMode)
+            assertEquals(8, restored.defaultRamGb)
+            assertTrue(restored.sandboxDefaultEnabled)
+
+            // Factory Reset: keep instances vs wipe instances
+            val settingsRepo = SettingsRepositoryImpl(json, File(tempDir, "settings.json"))
+            settingsRepo.updateSettings { custom.copy(language = "es") }
+            val userRepo = object : UserRepository {
+                private var user: UserData? = UserData("u1", "Steve")
+                override fun getUser(): UserData? = user
+                override fun saveUser(user: UserData) { this.user = user }
+                override fun deleteUser() { this.user = null }
             }
-            val importedLua = repo.importAddon(luaFile)
-            assertTrue(importedLua.hasLua)
-
-            val resolvedImported = repo.resolveAppearance(
-                LauncherSettings(
-                    activeThemeAddonId = "l4d_classic",
-                    enabledVisualAddonIds = listOf(importedLua.id),
+            val fakeMsAuth = object : MicrosoftAuthRepository {
+                override suspend fun requestDeviceCode() = error("unused")
+                override suspend fun completeDeviceCodeLogin(codeInfo: MicrosoftDeviceCodeInfo, onStep: (MicrosoftAuthStep) -> Unit) = error("unused")
+                override suspend fun refreshAccount(account: MinecraftAccount) = account
+            }
+            val accountRepo = AccountRepositoryImpl(userRepo, fakeMsAuth, json, File(tempDir, "accounts.json"))
+            accountRepo.addOfflineAccount("ModdyPlayer")
+            val instances = mutableListOf(
+                InstanceData(
+                    id = 1,
+                    instanceName = "KeepMe",
+                    versionFilter = "release",
+                    clientFilter = "vanilla",
+                    version = "1.21.4",
                 ),
             )
-            assertEquals("#FFD700", ColorHexUtil.toHex(resolvedImported.palette.accent))
-            assertEquals(ButtonStyleVariant.OUTLINE, resolvedImported.style.buttonStyle)
-            assertEquals(0f, resolvedImported.style.buttonCornerRadiusDp)
-            assertEquals(listOf("gold ready"), resolvedImported.luaLogs[importedLua.id])
-
-            // Built-in addons cannot be deleted; custom addons can be deleted
-            assertFalse(repo.deleteAddon("l4d_classic"))
-            assertTrue(repo.deleteAddon(exported.id))
-
-            // Lua Sandbox security checks: no os/io/package/debug and infinite loops blocked
-            val sandboxTest = VisualLuaEngine.evaluate(
-                """
-                if os == nil and io == nil and package == nil and debug == nil then
-                    ui.setBannerText("SANDBOX_OK")
-                end
-                """.trimIndent(),
+            val instRepo = object : InstanceRepository {
+                override fun getAll(): List<InstanceData> = instances.toList()
+                override fun getById(id: Int): InstanceData? = instances.find { it.id == id }
+                override fun insert(instance: InstanceData) { instances += instance }
+                override fun update(instance: InstanceData) {}
+                override fun delete(id: Int) { instances.removeAll { it.id == id } }
+            }
+            val statsRepo = InstanceStatsRepositoryImpl(json, File(tempDir, "instance_stats.json"))
+            statsRepo.recordPlaySession(1, 120L)
+            val transRepo = TranslationRepositoryImpl(settingsRepo, File(tempDir, "languages"))
+            val dlTracker = DownloadStateTrackerImpl()
+            val dummyMcRepo = object : com.moddy.moddylauncher.domain.repository.MinecraftRepository {
+                override fun isInstanceReady(instance: InstanceData) = false
+                override suspend fun prepareInstance(instance: InstanceData, output: (String) -> Unit) {}
+                override suspend fun repairInstance(instance: InstanceData, output: (String) -> Unit) = error("unused")
+                override suspend fun playVersion(instance: InstanceData, output: (String) -> Unit, sandboxOverride: Boolean?) = error("unused")
+            }
+            val procMgr = com.moddy.moddylauncher.core.process.InstanceProcessManager(
+                launchMinecraft = com.moddy.moddylauncher.domain.usecase.LaunchMinecraftUseCase(dummyMcRepo),
+                getInstanceById = com.moddy.moddylauncher.domain.usecase.GetInstanceByIdUseCase(instRepo),
+                instanceStatsRepository = statsRepo,
             )
-            assertEquals("SANDBOX_OK", sandboxTest.bannerText)
-            assertEquals(null, sandboxTest.error)
 
-            val infiniteLoop = VisualLuaEngine.evaluate("while true do end")
-            assertTrue(infiniteLoop.error?.contains("limit", ignoreCase = true) == true)
+            File(tempDir, "logs").apply { mkdirs(); File(this, "launcher.log").writeText("old") }
+            val profileDir = File(tempDir, "profiles/1").apply { mkdirs(); File(this, "options.txt").writeText("fov:90") }
+
+            val resetUseCase = com.moddy.moddylauncher.domain.usecase.FactoryResetLauncherUseCase(
+                settingsRepository = settingsRepo,
+                accountRepository = accountRepo,
+                userRepository = userRepo,
+                instanceRepository = instRepo,
+                instanceStatsRepository = statsRepo,
+                translationRepository = transRepo,
+                downloadTracker = dlTracker,
+                processManager = procMgr,
+                launcherRoot = tempDir,
+            )
+
+            // First reset keeping instances/worlds
+            val keepRes = resetUseCase(deleteInstancesAndWorlds = false)
+            assertFalse(keepRes.deletedInstances)
+            assertEquals(0, keepRes.deletedInstanceCount)
+            assertEquals(null, accountRepo.getActiveAccount())
+            assertEquals(LauncherSettings(), settingsRepo.getSettings())
+            assertEquals("en", transRepo.getCurrentCatalog().languageCode)
+            assertFalse(File(tempDir, "logs/launcher.log").exists())
+            assertTrue(profileDir.exists())
+            assertEquals(1, instRepo.getAll().size)
+
+            // Second reset deleting instances & worlds
+            val wipeRes = resetUseCase(deleteInstancesAndWorlds = true)
+            assertTrue(wipeRes.deletedInstances)
+            assertEquals(1, wipeRes.deletedInstanceCount)
+            assertTrue(instRepo.getAll().isEmpty())
+            assertFalse(profileDir.exists())
         } finally {
             tempDir.deleteRecursively()
         }
@@ -822,55 +882,119 @@ class SharedLogicDesktopTest {
     }
 
     @Test
-    fun officialModernAndOldThemesResolveLayoutsContrastAndLuaOverride() {
-        val tempDir = Files.createTempDirectory("moddy-dual-theme-test").toFile()
+    fun sandboxWrapperModpackVersionSelectionAndUpdatedI18nWork() {
+        val tempDir = Files.createTempDirectory("moddy-sandbox-modpack-test").toFile()
         try {
-            val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; isLenient = true }
-            val addonsDir = File(tempDir, "addons")
-            val repo = AddonRepositoryImpl(json, addonsDir)
+            val profileDir = File(tempDir, "profiles/42").apply { mkdirs() }
+            val jreRoot = File(tempDir, "jre/21-jre").apply { mkdirs() }
+            val metaDir = File(tempDir, "meta").apply { mkdirs() }
+            val javaCmd = listOf("/jre/bin/java", "-Xmx4G", "net.minecraft.client.main.Main")
 
-            // Default settings must use official Modern theme
-            val defaults = LauncherSettings()
-            assertEquals(AppTheme.MODERN, defaults.theme)
-            assertEquals("modern", defaults.activeThemeAddonId)
-
-            assertTrue(File(addonsDir, "modern/addon.json").exists())
-            assertTrue(File(addonsDir, "old/addon.json").exists())
-
-            val modern = repo.resolveAppearance(defaults)
-            assertEquals(com.moddy.moddylauncher.domain.model.LauncherLayoutMode.MODERN, modern.style.layoutMode)
-            assertFalse(modern.style.showScanlines)
-            assertFalse(modern.style.buttonUppercase)
-            assertEquals("#0074E4", ColorHexUtil.toHex(modern.palette.accent))
-            assertEquals(
-                androidx.compose.ui.graphics.Color.White,
-                com.moddy.moddylauncher.presentation.theme.contrastOn(modern.palette.accent),
+            // 1. Disabled sandbox passes command untouched
+            val disabled = SandboxLaunchWrapper.wrapCommand(
+                javaCommand = javaCmd,
+                profileDir = profileDir,
+                jreRoot = jreRoot,
+                metaDir = metaDir,
+                config = SandboxLaunchConfig.DISABLED,
             )
+            assertEquals(javaCmd, disabled.command)
+            assertTrue(disabled.environmentOverrides.isEmpty())
 
-            val old = repo.resolveAppearance(defaults.copy(theme = AppTheme.OLD, activeThemeAddonId = "old"))
-            assertEquals(com.moddy.moddylauncher.domain.model.LauncherLayoutMode.OLD, old.style.layoutMode)
-            assertTrue(old.style.showScanlines)
-            assertTrue(old.style.buttonUppercase)
-            assertEquals("#E67A1A", ColorHexUtil.toHex(old.palette.accent))
+            // 2. Linux Bubblewrap isolates PID + mounts JRE/meta read-only + instance writable + optional --unshare-net
+            val bwrapEnv = SandboxEnvironmentInfo(
+                mechanism = SandboxMechanism.LINUX_BUBBLEWRAP,
+                toolAvailable = true,
+                toolPath = "/usr/bin/bwrap",
+                platformName = "Linux",
+                supportsNetworkIsolation = true,
+                supportsFilesystemIsolation = true,
+            )
+            val bwrapSpec = SandboxLaunchWrapper.wrapCommand(
+                javaCommand = javaCmd,
+                profileDir = profileDir,
+                jreRoot = jreRoot,
+                metaDir = metaDir,
+                config = SandboxLaunchConfig(enabled = true, readOnlySharedDirs = true, blockNetwork = true),
+                envInfo = bwrapEnv,
+            )
+            assertEquals("/usr/bin/bwrap", bwrapSpec.command.first())
+            assertTrue("--unshare-pid" in bwrapSpec.command)
+            assertTrue("--die-with-parent" in bwrapSpec.command)
+            assertTrue("--unshare-net" in bwrapSpec.command)
+            assertTrue("--bind" in bwrapSpec.command)
+            assertTrue("--ro-bind" in bwrapSpec.command)
+            assertEquals("net.minecraft.client.main.Main", bwrapSpec.command.last())
 
-            // Lua visual sandbox can also switch layoutMode safely
-            val luaSwitch = VisualLuaEngine.evaluate("""ui.setLayoutMode("OLD")""")
-            assertEquals(com.moddy.moddylauncher.domain.model.LauncherLayoutMode.OLD, luaSwitch.layoutMode)
-            assertEquals(null, luaSwitch.error)
+            // 3. Windows Job Object generates PowerShell launcher script & redirects USERPROFILE/APPDATA
+            val winEnv = SandboxEnvironmentInfo(
+                mechanism = SandboxMechanism.WINDOWS_JOB_OBJECT,
+                toolAvailable = true,
+                toolPath = "powershell.exe",
+                platformName = "Windows",
+                supportsNetworkIsolation = false,
+                supportsFilesystemIsolation = false,
+            )
+            val winSpec = SandboxLaunchWrapper.wrapCommand(
+                javaCommand = javaCmd,
+                profileDir = profileDir,
+                jreRoot = jreRoot,
+                metaDir = metaDir,
+                config = SandboxLaunchConfig(enabled = true),
+                envInfo = winEnv,
+            )
+            assertEquals("powershell.exe", winSpec.command.first())
+            assertTrue(File(profileDir, ".sandbox_home/moddy_sandbox_launch.ps1").exists())
+            assertTrue(winSpec.environmentOverrides["USERPROFILE"]?.contains(".sandbox_home") == true)
 
-            // Both English and Spanish XML translations contain new dual-theme & downloads keys
+            // 4. Fallback warns clearly and isolates HOME/TEMP
+            val fallbackEnv = SandboxEnvironmentInfo(
+                mechanism = SandboxMechanism.ENV_ISOLATION_FALLBACK,
+                toolAvailable = false,
+                toolPath = null,
+                platformName = "Linux",
+                supportsNetworkIsolation = false,
+                supportsFilesystemIsolation = false,
+            )
+            val fallbackSpec = SandboxLaunchWrapper.wrapCommand(
+                javaCommand = javaCmd,
+                profileDir = profileDir,
+                jreRoot = jreRoot,
+                metaDir = metaDir,
+                config = SandboxLaunchConfig(enabled = true),
+                envInfo = fallbackEnv,
+            )
+            assertEquals(javaCmd, fallbackSpec.command)
+            assertTrue(fallbackSpec.environmentOverrides["HOME"]?.contains(".sandbox_home") == true)
+            assertTrue(fallbackSpec.logs.any { it.contains("[WARN]") })
+
+            // 5. ModpackReleaseOption groups distinct Minecraft versions cleanly
+            val releases = listOf(
+                com.moddy.moddylauncher.domain.model.ModpackReleaseOption("v2::1.21.4", "2.0.0", "1.21.4", ClientType.fabric),
+                com.moddy.moddylauncher.domain.model.ModpackReleaseOption("v1::1.20.1", "1.5.0", "1.20.1", ClientType.forge),
+            )
+            assertEquals(listOf("1.21.4", "1.20.1"), releases.map { it.minecraftVersion }.distinct())
+
+            // 6. Updated EN & ES XML localization (legacy addon/Old theme keys removed; new keys present)
+            val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
             val settingsRepo = SettingsRepositoryImpl(json, File(tempDir, "settings.json"))
             val transRepo = TranslationRepositoryImpl(settingsRepo, File(tempDir, "languages"))
             val en = transRepo.getCurrentCatalog()
-            assertEquals("Modern", en.get("theme.modern_title"))
-            assertEquals("Old", en.get("theme.old_title"))
-            assertEquals("Downloads", en.get("downloads.title"))
+            assertEquals("theme.old_title", en.get("theme.old_title")) // removed
+            assertEquals("addons.import", en.get("addons.import")) // removed
+            assertEquals("Pure Black (OLED) Mode", en.get("personalization.pure_black_title"))
+            assertEquals("Reset Launcher", en.get("reset.button"))
+            assertEquals("Play in Sandbox", en.get("sandbox.play_button"))
+            assertEquals("Instance Locked", en.get("scoped.locked_badge"))
+            assertEquals("Minecraft Version", en.get("modpack.mc_version_label"))
 
             transRepo.setLanguage("es")
             val es = transRepo.getCurrentCatalog()
-            assertEquals("Moderno", es.get("theme.modern_title"))
-            assertEquals("Clasico", es.get("theme.old_title"))
-            assertEquals("Descargas", es.get("downloads.title"))
+            assertEquals("Modo Negro Puro (OLED)", es.get("personalization.pure_black_title"))
+            assertEquals("Restablecer Launcher", es.get("reset.button"))
+            assertEquals("Jugar en Sandbox", es.get("sandbox.play_button"))
+            assertEquals("Bloqueado a instancia", es.get("scoped.locked_badge"))
+            assertEquals("Versión de Minecraft", es.get("modpack.mc_version_label"))
         } finally {
             tempDir.deleteRecursively()
         }

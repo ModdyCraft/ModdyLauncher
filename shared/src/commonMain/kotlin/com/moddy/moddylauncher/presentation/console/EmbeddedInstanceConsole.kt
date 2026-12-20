@@ -75,9 +75,9 @@ fun EmbeddedInstanceConsole(
     onClearConsole: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val isModern = L4DTheme.isModern
-    val cardShape = RoundedCornerShape(if (isModern) 8.dp else 3.dp)
-    val pillShape = RoundedCornerShape(if (isModern) 6.dp else 3.dp)
+    val style = L4DTheme.style
+    val cardShape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
+    val pillShape = RoundedCornerShape(style.badgeCornerRadiusDp.dp)
 
     var autoScroll by remember { mutableStateOf(true) }
     var levelFilter by remember { mutableStateOf(ConsoleLevelFilter.ALL) }
@@ -155,7 +155,7 @@ fun EmbeddedInstanceConsole(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(cardShape)
-                .background(if (isModern) L4DColors.SurfaceElevated else L4DColors.InputBg)
+                .background(L4DColors.SurfaceElevated)
                 .border(1.dp, L4DColors.Border, cardShape)
                 .padding(horizontal = 12.dp, vertical = 8.dp),
         ) {

@@ -65,7 +65,7 @@ class InstanceProcessManager(
     fun isRunning(instanceId: Int): Boolean =
         _sessions.value[instanceId]?.isRunning == true
 
-    fun launchInstance(instanceId: Int) {
+    fun launchInstance(instanceId: Int, sandboxOverride: Boolean? = null) {
         if (isRunning(instanceId)) return
 
         launchJobs[instanceId]?.cancel()
@@ -112,7 +112,7 @@ class InstanceProcessManager(
             var exitCode: Int? = null
 
             try {
-                val proc = launchMinecraft(instance) { line ->
+                val proc = launchMinecraft(instance, sandboxOverride = sandboxOverride) { line ->
                     appendLine(instanceId, line)
                 }
                 launched = true
@@ -156,6 +156,13 @@ class InstanceProcessManager(
             val cur = map[instanceId] ?: return@update map
             map + (instanceId to cur.copy(lines = emptyList()))
         }
+    }
+
+    fun stopAll() {
+        val ids = (processes.keys + launchJobs.keys).toSet()
+        ids.forEach { stopInstance(it) }
+        _sessions.value = emptyMap()
+        _runningInstanceId.value = null
     }
 
     fun appendLine(instanceId: Int, rawText: String) {

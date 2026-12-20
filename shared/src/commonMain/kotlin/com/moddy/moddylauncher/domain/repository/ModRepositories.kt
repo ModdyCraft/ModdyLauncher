@@ -57,6 +57,7 @@ interface ModCatalogRepository {
     suspend fun installResource(
         instance: InstanceData,
         resource: ModSearchItem,
+        selectedRelease: com.moddy.moddylauncher.domain.model.ModpackReleaseOption? = null,
     ): File
 
     suspend fun updateInstalledResource(

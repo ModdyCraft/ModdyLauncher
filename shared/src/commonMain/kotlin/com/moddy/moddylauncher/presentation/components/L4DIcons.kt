@@ -297,6 +297,91 @@ object L4DIcons {
         }
     }
 
+    val Copy: ImageVector by lazy {
+        icon("copy") {
+            moveTo(16f, 1f)
+            horizontalLineTo(4f)
+            curveTo(2.9f, 1f, 2f, 1.9f, 2f, 3f)
+            verticalLineTo(17f)
+            horizontalLineTo(4f)
+            verticalLineTo(3f)
+            horizontalLineTo(16f)
+            close()
+            moveTo(19f, 5f)
+            horizontalLineTo(8f)
+            curveTo(6.9f, 5f, 6f, 5.9f, 6f, 7f)
+            verticalLineTo(21f)
+            curveTo(6f, 22.1f, 6.9f, 23f, 8f, 23f)
+            horizontalLineTo(19f)
+            curveTo(20.1f, 23f, 21f, 22.1f, 21f, 21f)
+            verticalLineTo(7f)
+            curveTo(21f, 5.9f, 20.1f, 5f, 19f, 5f)
+            close()
+            moveTo(19f, 21f)
+            horizontalLineTo(8f)
+            verticalLineTo(7f)
+            horizontalLineTo(19f)
+            close()
+        }
+    }
+
+    val Upload: ImageVector by lazy {
+        icon("upload") {
+            moveTo(9f, 16f)
+            horizontalLineTo(15f)
+            verticalLineTo(10f)
+            horizontalLineTo(19f)
+            lineTo(12f, 3f)
+            lineTo(5f, 10f)
+            horizontalLineTo(9f)
+            close()
+            moveTo(5f, 18f)
+            horizontalLineTo(19f)
+            verticalLineTo(20f)
+            horizontalLineTo(5f)
+            close()
+        }
+    }
+
+    val Account: ImageVector by lazy {
+        icon("account") {
+            moveTo(12f, 12f)
+            curveTo(14.21f, 12f, 16f, 10.21f, 16f, 8f)
+            curveTo(16f, 5.79f, 14.21f, 4f, 12f, 4f)
+            curveTo(9.79f, 4f, 8f, 5.79f, 8f, 8f)
+            curveTo(8f, 10.21f, 9.79f, 12f, 12f, 12f)
+            close()
+            moveTo(12f, 14f)
+            curveTo(9.33f, 14f, 4f, 15.34f, 4f, 18f)
+            verticalLineTo(20f)
+            horizontalLineTo(20f)
+            verticalLineTo(18f)
+            curveTo(20f, 15.34f, 14.67f, 14f, 12f, 14f)
+            close()
+        }
+    }
+
+    val Screenshot: ImageVector by lazy {
+        icon("screenshot") {
+            moveTo(21f, 19f)
+            verticalLineTo(5f)
+            curveTo(21f, 3.9f, 20.1f, 3f, 19f, 3f)
+            horizontalLineTo(5f)
+            curveTo(3.9f, 3f, 3f, 3.9f, 3f, 5f)
+            verticalLineTo(19f)
+            curveTo(3f, 20.1f, 3.9f, 21f, 5f, 21f)
+            horizontalLineTo(19f)
+            curveTo(20.1f, 21f, 21f, 20.1f, 21f, 19f)
+            close()
+            moveTo(8.5f, 13.5f)
+            lineTo(11f, 16.51f)
+            lineTo(14.5f, 12f)
+            lineTo(19f, 18f)
+            horizontalLineTo(5f)
+            close()
+        }
+    }
+
     private fun icon(
         name: String,
         pathBuilder: androidx.compose.ui.graphics.vector.PathBuilder.() -> Unit,

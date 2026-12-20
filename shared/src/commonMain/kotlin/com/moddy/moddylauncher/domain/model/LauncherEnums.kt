@@ -31,6 +31,7 @@ enum class ClientType(val displayName: String) {
     neo_forge("NeoForge"),
     optifine("OptiFine"),
     fabric("Fabric"),
+    quilt("Quilt"),
     ;
 
     companion object {
@@ -63,6 +64,7 @@ enum class MemoryRam(val gb: Int, val flagValue: String) {
 @Serializable
 enum class AppTheme(val displayName: String, val subtitle: String) {
     L4D_CLASSIC("L4D Clasico", "Ambar y niebla nocturna"),
+    MODRINTH_NOCTURNE("Modrinth Nocturne", "Esmeralda y grafito oscuro"),
     BLOOD_HARVEST("Blood Harvest", "Carmesi y acero oscuro"),
     DARK_CARNIVAL("Dark Carnival", "Verde toxico y neon tenue"),
     DEAD_CENTER("Dead Center", "Acero frio y niebla azul"),

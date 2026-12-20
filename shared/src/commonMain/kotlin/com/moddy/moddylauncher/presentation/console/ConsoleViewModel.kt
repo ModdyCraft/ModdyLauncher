@@ -2,6 +2,7 @@ package com.moddy.moddylauncher.presentation.console
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.moddy.moddylauncher.domain.repository.InstanceStatsRepository
 import com.moddy.moddylauncher.domain.usecase.GetInstanceByIdUseCase
 import com.moddy.moddylauncher.domain.usecase.LaunchMinecraftUseCase
 import kotlinx.coroutines.Dispatchers
@@ -37,6 +38,7 @@ data class ConsoleUiState(
 class ConsoleViewModel(
     private val launchMinecraft: LaunchMinecraftUseCase,
     private val getInstanceById: GetInstanceByIdUseCase,
+    private val instanceStatsRepository: InstanceStatsRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ConsoleUiState())
@@ -70,6 +72,8 @@ class ConsoleViewModel(
             }
 
             appendLine("[INSTANCE] ${instance.instanceName} (Minecraft ${instance.version})")
+            val startedAtMillis = System.currentTimeMillis()
+            var launched = false
 
             try {
                 val startedProcess = withContext(Dispatchers.IO) {
@@ -77,6 +81,7 @@ class ConsoleViewModel(
                         appendLine(line)
                     }
                 }
+                launched = true
                 process = startedProcess
 
                 withContext(Dispatchers.IO) {
@@ -85,6 +90,10 @@ class ConsoleViewModel(
             } catch (e: Exception) {
                 appendLine("[ERROR] Error al iniciar Minecraft: ${e.message ?: e::class.simpleName}")
             } finally {
+                if (launched) {
+                    val elapsedSeconds = ((System.currentTimeMillis() - startedAtMillis) / 1000L).coerceAtLeast(1L)
+                    runCatching { instanceStatsRepository.recordPlaySession(instanceId, elapsedSeconds) }
+                }
                 process = null
                 _uiState.update { it.copy(isRunning = false) }
             }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
@@ -46,10 +48,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moddy.moddylauncher.core.util.ByteFormatter
+import com.moddy.moddylauncher.domain.model.CatalogFilterPreset
 import com.moddy.moddylauncher.domain.model.ClientType
 import com.moddy.moddylauncher.domain.model.InstalledModFile
 import com.moddy.moddylauncher.domain.model.InstanceWorldInfo
 import com.moddy.moddylauncher.presentation.components.InstanceIconPicker
+import com.moddy.moddylauncher.presentation.components.L4DBadge
 import com.moddy.moddylauncher.presentation.components.L4DButton
 import com.moddy.moddylauncher.presentation.components.L4DButtonVariant
 import com.moddy.moddylauncher.presentation.components.L4DDropdown
@@ -71,6 +75,7 @@ private val DetailModLoaders = listOf(
     ClientType.fabric,
     ClientType.forge,
     ClientType.neo_forge,
+    ClientType.quilt,
 )
 
 private val RamPresetsGb = listOf(2, 4, 6, 8, 12, 16)
@@ -80,10 +85,12 @@ fun InstanceDetailPanel(
     instanceId: Int,
     isReady: Boolean,
     isDownloading: Boolean,
+    isRunning: Boolean = false,
     onPlay: (Int) -> Unit,
     onBack: () -> Unit,
-    onOpenCatalog: () -> Unit,
+    onOpenCatalogWithPreset: (CatalogFilterPreset) -> Unit,
     onInstanceUpdated: () -> Unit,
+    onInstanceDuplicated: (Int) -> Unit,
     onInstanceDeleted: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: InstanceDetailViewModel = koinViewModel(),
@@ -98,9 +105,19 @@ fun InstanceDetailPanel(
         uiState = uiState,
         isReady = isReady,
         isDownloading = isDownloading,
+        isRunning = isRunning,
         onPlay = { uiState.instance?.let { onPlay(it.id) } },
         onBack = onBack,
-        onOpenCatalog = onOpenCatalog,
+        onOpenCatalog = {
+            val inst = uiState.instance
+            onOpenCatalogWithPreset(
+                CatalogFilterPreset(
+                    minecraftVersion = inst?.version.orEmpty(),
+                    loader = inst?.let { ClientType.fromName(it.clientFilter) },
+                    resourceType = uiState.resourceCategory.resourceType,
+                ),
+            )
+        },
         onSelectTab = viewModel::selectTab,
         onSelectResourceCategory = viewModel::selectResourceCategory,
         onNameChange = viewModel::setInstanceName,
@@ -116,18 +133,30 @@ fun InstanceDetailPanel(
         onHeightChange = viewModel::setHeight,
         onToggleFullWindow = viewModel::toggleFullWindow,
         onOpenInstanceFolder = viewModel::openInstanceFolder,
+        onDuplicateInstance = { viewModel.duplicateCurrentInstance(onInstanceDuplicated) },
+        onExportMrpack = viewModel::exportCurrentInstanceToMrpack,
         onSaveChanges = { viewModel.saveChanges(onInstanceUpdated) },
         onRequestDeleteInstance = viewModel::requestDeleteInstance,
         onCancelDeleteInstance = viewModel::cancelDeleteInstance,
         onConfirmDeleteInstance = { viewModel.confirmDeleteInstance(onInstanceDeleted) },
         onToggleResource = viewModel::toggleResource,
         onUpdateResource = viewModel::checkAndUpdateResource,
+        onUpdateAllResources = viewModel::updateAllInCurrentCategory,
         onDeleteResource = viewModel::deleteResource,
         onOpenResourceFolder = viewModel::openCurrentResourceFolder,
         onRefreshResources = viewModel::refreshResources,
         onRequestDeleteWorld = viewModel::requestDeleteWorld,
         onCancelDeleteWorld = viewModel::cancelDeleteWorld,
         onConfirmDeleteWorld = { folder -> viewModel.confirmDeleteWorld(folder, onInstanceUpdated) },
+        onSelectLogFile = viewModel::selectLogFile,
+        onLogFilterChange = viewModel::onLogFilterChange,
+        onCopyLog = viewModel::copyCurrentLogToClipboard,
+        onRefreshLogs = { viewModel.refreshLogs() },
+        onOpenLogsFolder = viewModel::openLogsFolder,
+        onOpenScreenshot = viewModel::openScreenshotFile,
+        onDeleteScreenshot = viewModel::deleteScreenshot,
+        onRefreshScreenshots = { viewModel.refreshScreenshots() },
+        onOpenScreenshotsFolder = viewModel::openScreenshotsFolder,
         modifier = modifier,
     )
 }
@@ -137,6 +166,7 @@ fun InstanceDetailPanelContent(
     uiState: InstanceDetailUiState,
     isReady: Boolean,
     isDownloading: Boolean,
+    isRunning: Boolean = false,
     onPlay: () -> Unit,
     onBack: () -> Unit,
     onOpenCatalog: () -> Unit,
@@ -155,18 +185,30 @@ fun InstanceDetailPanelContent(
     onHeightChange: (String) -> Unit,
     onToggleFullWindow: (Boolean) -> Unit,
     onOpenInstanceFolder: () -> Unit,
+    onDuplicateInstance: () -> Unit,
+    onExportMrpack: () -> Unit,
     onSaveChanges: () -> Unit,
     onRequestDeleteInstance: () -> Unit,
     onCancelDeleteInstance: () -> Unit,
     onConfirmDeleteInstance: () -> Unit,
     onToggleResource: (String) -> Unit,
     onUpdateResource: (String) -> Unit,
+    onUpdateAllResources: () -> Unit,
     onDeleteResource: (String) -> Unit,
     onOpenResourceFolder: () -> Unit,
     onRefreshResources: () -> Unit,
     onRequestDeleteWorld: (String) -> Unit,
     onCancelDeleteWorld: () -> Unit,
     onConfirmDeleteWorld: (String) -> Unit,
+    onSelectLogFile: (String) -> Unit,
+    onLogFilterChange: (String) -> Unit,
+    onCopyLog: () -> Unit,
+    onRefreshLogs: () -> Unit,
+    onOpenLogsFolder: () -> Unit,
+    onOpenScreenshot: (String) -> Unit,
+    onDeleteScreenshot: (String) -> Unit,
+    onRefreshScreenshots: () -> Unit,
+    onOpenScreenshotsFolder: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val instance = uiState.instance
@@ -179,7 +221,7 @@ fun InstanceDetailPanelContent(
     L4DPanel(
         title = instance?.instanceName ?: "Detalle de instancia",
         subtitle = if (instance != null) {
-            "Minecraft ${uiState.version}  •  $loaderLabel  •  ${if (isReady) "Listo para jugar" else "Requiere descarga"}"
+            "MC ${uiState.version}  •  $loaderLabel  •  Tiempo: ${uiState.playtimeLabel}"
         } else {
             "Cargando instancia..."
         },
@@ -189,6 +231,9 @@ fun InstanceDetailPanelContent(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                if (isRunning) {
+                    L4DBadge(text = "EN EJECUCION", accentColor = L4DColors.StatusReady)
+                }
                 L4DButton(
                     text = "Volver",
                     icon = L4DIcons.ArrowBack,
@@ -197,11 +242,12 @@ fun InstanceDetailPanelContent(
                 )
                 L4DButton(
                     text = when {
+                        isRunning -> "Consola"
                         isDownloading -> "Bajando..."
                         isReady -> "Jugar"
-                        else -> "Instalar y jugar"
+                        else -> "Instalar"
                     },
-                    icon = if (isReady) L4DIcons.Play else L4DIcons.Download,
+                    icon = if (isRunning) L4DIcons.Terminal else if (isReady) L4DIcons.Play else L4DIcons.Download,
                     variant = L4DButtonVariant.Primary,
                     enabled = instance != null && !isDownloading,
                     onClick = onPlay,
@@ -209,7 +255,7 @@ fun InstanceDetailPanelContent(
             }
         },
     ) {
-        if (uiState.loading || uiState.loadingLoaderVersions || uiState.saving) {
+        if (uiState.loading || uiState.loadingLoaderVersions || uiState.saving || uiState.busyAction || uiState.updatingAll) {
             LinearProgressIndicator(
                 color = L4DColors.Accent,
                 trackColor = L4DColors.SurfaceElevated,
@@ -229,9 +275,9 @@ fun InstanceDetailPanelContent(
             return@L4DPanel
         }
 
-        // Main Section Switcher: Configuracion | Recursos
+        // Main 4-Tab Bar (Modrinth App Style): Configuracion | Recursos | Registros | Capturas
         Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
             InstanceDetailTab.entries.forEach { tab ->
@@ -240,12 +286,12 @@ fun InstanceDetailPanelContent(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(2.dp))
+                        .clip(RoundedCornerShape(3.dp))
                         .background(if (active) L4DColors.Accent.copy(alpha = 0.22f) else L4DColors.InputBg)
                         .border(
                             width = 1.dp,
                             color = if (active) L4DColors.Accent else L4DColors.Border,
-                            shape = RoundedCornerShape(2.dp),
+                            shape = RoundedCornerShape(3.dp),
                         )
                         .clickable { onSelectTab(tab) }
                         .pointerHoverIcon(PointerIcon.Hand)
@@ -254,16 +300,17 @@ fun InstanceDetailPanelContent(
                     Text(
                         text = tab.title.uppercase(),
                         color = if (active) L4DColors.AccentBright else L4DColors.TextMenuIdle,
-                        fontSize = 11.sp,
+                        fontSize = 10.5.sp,
                         fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
-                        letterSpacing = 1.2.sp,
+                        letterSpacing = 1.1.sp,
+                        maxLines = 1,
                     )
                 }
             }
         }
 
         if (!uiState.statusMessage.isNullOrBlank()) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(7.dp))
             Text(
                 text = uiState.statusMessage,
                 color = L4DColors.StatusReady,
@@ -273,7 +320,7 @@ fun InstanceDetailPanelContent(
         }
 
         if (!uiState.error.isNullOrBlank()) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(7.dp))
             Text(
                 text = uiState.error,
                 color = L4DColors.DangerBright,
@@ -281,7 +328,7 @@ fun InstanceDetailPanelContent(
             )
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
 
         when (uiState.activeTab) {
             InstanceDetailTab.CONFIG -> InstanceConfigSection(
@@ -299,6 +346,8 @@ fun InstanceDetailPanelContent(
                 onHeightChange = onHeightChange,
                 onToggleFullWindow = onToggleFullWindow,
                 onOpenInstanceFolder = onOpenInstanceFolder,
+                onDuplicateInstance = onDuplicateInstance,
+                onExportMrpack = onExportMrpack,
                 onSaveChanges = onSaveChanges,
                 onRequestDeleteInstance = onRequestDeleteInstance,
                 onCancelDeleteInstance = onCancelDeleteInstance,
@@ -310,6 +359,7 @@ fun InstanceDetailPanelContent(
                 onSelectCategory = onSelectResourceCategory,
                 onToggleResource = onToggleResource,
                 onUpdateResource = onUpdateResource,
+                onUpdateAllResources = onUpdateAllResources,
                 onDeleteResource = onDeleteResource,
                 onOpenFolder = onOpenResourceFolder,
                 onRefresh = onRefreshResources,
@@ -317,6 +367,23 @@ fun InstanceDetailPanelContent(
                 onRequestDeleteWorld = onRequestDeleteWorld,
                 onCancelDeleteWorld = onCancelDeleteWorld,
                 onConfirmDeleteWorld = onConfirmDeleteWorld,
+            )
+
+            InstanceDetailTab.LOGS -> InstanceLogsSection(
+                uiState = uiState,
+                onSelectLogFile = onSelectLogFile,
+                onFilterChange = onLogFilterChange,
+                onCopyLog = onCopyLog,
+                onRefresh = onRefreshLogs,
+                onOpenFolder = onOpenLogsFolder,
+            )
+
+            InstanceDetailTab.SCREENSHOTS -> InstanceScreenshotsSection(
+                uiState = uiState,
+                onOpenScreenshot = onOpenScreenshot,
+                onDeleteScreenshot = onDeleteScreenshot,
+                onRefresh = onRefreshScreenshots,
+                onOpenFolder = onOpenScreenshotsFolder,
             )
         }
     }
@@ -338,6 +405,8 @@ private fun InstanceConfigSection(
     onHeightChange: (String) -> Unit,
     onToggleFullWindow: (Boolean) -> Unit,
     onOpenInstanceFolder: () -> Unit,
+    onDuplicateInstance: () -> Unit,
+    onExportMrpack: () -> Unit,
     onSaveChanges: () -> Unit,
     onRequestDeleteInstance: () -> Unit,
     onCancelDeleteInstance: () -> Unit,
@@ -358,6 +427,36 @@ private fun InstanceConfigSection(
                 .fillMaxWidth()
                 .verticalScroll(scrollState),
         ) {
+            // Modrinth App Quick Utilities Bar: Folder, Duplicate, Export .mrpack
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                L4DButton(
+                    text = "Carpeta",
+                    icon = L4DIcons.Folder,
+                    variant = L4DButtonVariant.Secondary,
+                    onClick = onOpenInstanceFolder,
+                    modifier = Modifier.weight(1f),
+                )
+                L4DButton(
+                    text = "Duplicar",
+                    icon = L4DIcons.Copy,
+                    variant = L4DButtonVariant.Secondary,
+                    enabled = !uiState.busyAction,
+                    onClick = onDuplicateInstance,
+                    modifier = Modifier.weight(1f),
+                )
+                L4DButton(
+                    text = "Exportar .mrpack",
+                    icon = L4DIcons.Upload,
+                    variant = L4DButtonVariant.Secondary,
+                    enabled = !uiState.busyAction,
+                    onClick = onExportMrpack,
+                    modifier = Modifier.weight(1.3f),
+                )
+            }
+
             InstanceIconPicker(
                 selectedKey = uiState.iconKey,
                 onSelect = onIconSelect,
@@ -431,12 +530,12 @@ private fun InstanceConfigSection(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(2.dp))
+                                .clip(RoundedCornerShape(3.dp))
                                 .background(if (active) L4DColors.Accent.copy(alpha = 0.24f) else L4DColors.InputBg)
                                 .border(
                                     width = 1.dp,
                                     color = if (active) L4DColors.Accent else L4DColors.Border,
-                                    shape = RoundedCornerShape(2.dp),
+                                    shape = RoundedCornerShape(3.dp),
                                 )
                                 .clickable { onSelectRamGb(gb) }
                                 .pointerHoverIcon(PointerIcon.Hand)
@@ -516,41 +615,14 @@ private fun InstanceConfigSection(
                 )
             }
 
-            // Instance Folder Box
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(L4DColors.InputBg)
-                    .border(1.dp, L4DColors.Border, RoundedCornerShape(2.dp))
-                    .padding(horizontal = 12.dp, vertical = 9.dp),
-            ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                    Text(
-                        text = "CARPETA DE LA INSTANCIA",
-                        color = L4DColors.TextDim,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.2.sp,
-                    )
-                    Text(
-                        text = uiState.instanceFolderPath,
-                        color = L4DColors.TextSecondary,
-                        fontSize = 10.sp,
-                        fontFamily = FontFamily.Monospace,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                L4DButton(
-                    text = "Abrir carpeta",
-                    icon = L4DIcons.Folder,
-                    variant = L4DButtonVariant.Secondary,
-                    onClick = onOpenInstanceFolder,
-                )
-            }
+            Text(
+                text = "Ruta: ${uiState.instanceFolderPath}",
+                color = L4DColors.TextDim,
+                fontSize = 10.sp,
+                fontFamily = FontFamily.Monospace,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
 
         Spacer(Modifier.height(10.dp))
@@ -577,7 +649,7 @@ private fun InstanceConfigSection(
                 }
             } else {
                 L4DButton(
-                    text = "Eliminar instancia",
+                    text = "Eliminar",
                     icon = L4DIcons.Delete,
                     variant = L4DButtonVariant.Ghost,
                     onClick = onRequestDeleteInstance,
@@ -601,6 +673,7 @@ private fun InstanceResourcesSection(
     onSelectCategory: (InstanceResourceCategory) -> Unit,
     onToggleResource: (String) -> Unit,
     onUpdateResource: (String) -> Unit,
+    onUpdateAllResources: () -> Unit,
     onDeleteResource: (String) -> Unit,
     onOpenFolder: () -> Unit,
     onRefresh: () -> Unit,
@@ -610,7 +683,6 @@ private fun InstanceResourcesSection(
     onConfirmDeleteWorld: (String) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
-        // Resource Category Strip
         Row(
             horizontalArrangement = Arrangement.spacedBy(5.dp),
             modifier = Modifier.fillMaxWidth(),
@@ -621,23 +693,23 @@ private fun InstanceResourcesSection(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(2.dp))
+                        .clip(RoundedCornerShape(3.dp))
                         .background(if (active) L4DColors.Accent.copy(alpha = 0.22f) else L4DColors.InputBg)
                         .border(
                             width = 1.dp,
                             color = if (active) L4DColors.Accent else L4DColors.Border,
-                            shape = RoundedCornerShape(2.dp),
+                            shape = RoundedCornerShape(3.dp),
                         )
                         .clickable { onSelectCategory(category) }
                         .pointerHoverIcon(PointerIcon.Hand)
-                        .padding(horizontal = 4.dp, vertical = 6.dp),
+                        .padding(horizontal = 2.dp, vertical = 6.dp),
                 ) {
                     Text(
                         text = category.title.uppercase(),
                         color = if (active) L4DColors.AccentBright else L4DColors.TextMenuIdle,
-                        fontSize = 9.5.sp,
+                        fontSize = 9.sp,
                         fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
-                        letterSpacing = 0.8.sp,
+                        letterSpacing = 0.3.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -647,7 +719,6 @@ private fun InstanceResourcesSection(
 
         Spacer(Modifier.height(10.dp))
 
-        // Quick Actions Bar
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -666,12 +737,22 @@ private fun InstanceResourcesSection(
                 letterSpacing = 1.3.sp,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                L4DButton(
-                    text = "Recargar",
-                    icon = L4DIcons.Refresh,
-                    variant = L4DButtonVariant.Ghost,
-                    onClick = onRefresh,
-                )
+                if (uiState.resourceCategory != InstanceResourceCategory.WORLDS && uiState.installedResources.isNotEmpty()) {
+                    L4DButton(
+                        text = if (uiState.updatingAll) "Actualizando..." else "Actualizar todo",
+                        icon = L4DIcons.Refresh,
+                        variant = L4DButtonVariant.Secondary,
+                        enabled = !uiState.updatingAll && uiState.updatingFileName == null,
+                        onClick = onUpdateAllResources,
+                    )
+                } else {
+                    L4DButton(
+                        text = "Recargar",
+                        icon = L4DIcons.Refresh,
+                        variant = L4DButtonVariant.Ghost,
+                        onClick = onRefresh,
+                    )
+                }
                 L4DButton(
                     text = "Carpeta",
                     icon = L4DIcons.Folder,
@@ -680,7 +761,7 @@ private fun InstanceResourcesSection(
                 )
                 if (uiState.resourceCategory != InstanceResourceCategory.WORLDS) {
                     L4DButton(
-                        text = "Buscar mas",
+                        text = "Añadir",
                         icon = L4DIcons.Add,
                         variant = L4DButtonVariant.Primary,
                         onClick = onOpenCatalog,
@@ -706,6 +787,7 @@ private fun InstanceResourcesSection(
                 categoryTitle = uiState.resourceCategory.title,
                 items = uiState.installedResources,
                 updatingFileName = uiState.updatingFileName,
+                updatingAll = uiState.updatingAll,
                 onToggle = onToggleResource,
                 onUpdate = onUpdateResource,
                 onDelete = onDeleteResource,
@@ -716,10 +798,257 @@ private fun InstanceResourcesSection(
 }
 
 @Composable
+private fun InstanceLogsSection(
+    uiState: InstanceDetailUiState,
+    onSelectLogFile: (String) -> Unit,
+    onFilterChange: (String) -> Unit,
+    onCopyLog: () -> Unit,
+    onRefresh: () -> Unit,
+    onOpenFolder: () -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.Bottom,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            if (uiState.logFiles.isNotEmpty()) {
+                val selectedLabel = uiState.logFiles.find { it.path == uiState.selectedLogPath }?.name
+                    ?: uiState.logFiles.first().name
+                L4DDropdown(
+                    label = "Archivo de registro",
+                    options = uiState.logFiles.map { it.name },
+                    selectedOption = selectedLabel,
+                    onSelect = { chosenName ->
+                        uiState.logFiles.find { it.name == chosenName }?.let { onSelectLogFile(it.path) }
+                    },
+                    modifier = Modifier.weight(1.1f),
+                )
+            }
+
+            L4DTextField(
+                value = uiState.logFilterQuery,
+                onValueChange = onFilterChange,
+                label = "Filtrar lineas",
+                placeholder = "ERROR, WARN, Exception...",
+                modifier = Modifier.weight(1f),
+            )
+
+            L4DButton(
+                text = "Copiar",
+                icon = L4DIcons.Copy,
+                variant = L4DButtonVariant.Secondary,
+                enabled = uiState.logContent.isNotBlank(),
+                onClick = onCopyLog,
+            )
+            L4DButton(
+                text = "Carpeta",
+                icon = L4DIcons.Folder,
+                variant = L4DButtonVariant.Ghost,
+                onClick = onOpenFolder,
+            )
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        if (uiState.logFiles.isEmpty()) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(L4DColors.InputBg)
+                    .border(1.dp, L4DColors.Border, RoundedCornerShape(3.dp)),
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "AUN NO HAY REGISTROS NI CRASH REPORTS",
+                        color = L4DColors.TextDim,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace,
+                        letterSpacing = 1.2.sp,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    L4DButton(
+                        text = "Recargar",
+                        icon = L4DIcons.Refresh,
+                        variant = L4DButtonVariant.Secondary,
+                        onClick = onRefresh,
+                    )
+                }
+            }
+        } else {
+            val scrollState = rememberScrollState()
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(L4DColors.InputBg)
+                    .border(1.dp, L4DColors.Border, RoundedCornerShape(3.dp))
+                    .padding(12.dp)
+                    .verticalScroll(scrollState),
+            ) {
+                SelectionContainer {
+                    Text(
+                        text = uiState.filteredLogContent,
+                        color = L4DColors.TextPrimary.copy(alpha = 0.9f),
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace,
+                        lineHeight = 16.sp,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InstanceScreenshotsSection(
+    uiState: InstanceDetailUiState,
+    onOpenScreenshot: (String) -> Unit,
+    onDeleteScreenshot: (String) -> Unit,
+    onRefresh: () -> Unit,
+    onOpenFolder: () -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "GALERIA DE CAPTURAS (${uiState.screenshots.size})",
+                color = L4DColors.TextSecondary,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.3.sp,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                L4DButton(
+                    text = "Recargar",
+                    icon = L4DIcons.Refresh,
+                    variant = L4DButtonVariant.Ghost,
+                    onClick = onRefresh,
+                )
+                L4DButton(
+                    text = "Abrir carpeta",
+                    icon = L4DIcons.Folder,
+                    variant = L4DButtonVariant.Secondary,
+                    onClick = onOpenFolder,
+                )
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        if (uiState.screenshots.isEmpty()) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(L4DColors.InputBg)
+                    .border(1.dp, L4DColors.Border, RoundedCornerShape(3.dp)),
+            ) {
+                Text(
+                    text = "NO HAY CAPTURAS (USA F2 DENTRO DE MINECRAFT)",
+                    color = L4DColors.TextDim,
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace,
+                    letterSpacing = 1.2.sp,
+                )
+            }
+        } else {
+            val rows = uiState.screenshots.chunked(3)
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            ) {
+                items(rows, key = { r -> r.joinToString("|") { it.fileName } }) { row ->
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        row.forEach { shot ->
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(3.dp))
+                                    .background(L4DColors.InputBg)
+                                    .border(1.dp, L4DColors.Border, RoundedCornerShape(3.dp))
+                                    .clickable { onOpenScreenshot(shot.absolutePath) }
+                                    .pointerHoverIcon(PointerIcon.Hand)
+                                    .padding(6.dp),
+                            ) {
+                                LocalFileBitmap(
+                                    filePath = shot.absolutePath,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .aspectRatio(16f / 10f)
+                                        .clip(RoundedCornerShape(2.dp)),
+                                    fallback = {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .aspectRatio(16f / 10f)
+                                                .background(L4DColors.SurfaceElevated),
+                                        ) {
+                                            Icon(
+                                                imageVector = L4DIcons.Screenshot,
+                                                contentDescription = null,
+                                                tint = L4DColors.TextDim,
+                                                modifier = Modifier.size(22.dp),
+                                            )
+                                        }
+                                    },
+                                )
+                                Spacer(Modifier.height(5.dp))
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text(
+                                        text = shot.fileName,
+                                        color = L4DColors.TextSecondary,
+                                        fontSize = 9.5.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Icon(
+                                        imageVector = L4DIcons.Delete,
+                                        contentDescription = "Eliminar captura",
+                                        tint = L4DColors.DangerBright,
+                                        modifier = Modifier
+                                            .size(14.dp)
+                                            .clickable { onDeleteScreenshot(shot.fileName) }
+                                            .pointerHoverIcon(PointerIcon.Hand),
+                                    )
+                                }
+                            }
+                        }
+                        repeat(3 - row.size) {
+                            Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun InstanceInstalledFilesList(
     categoryTitle: String,
     items: List<InstalledModFile>,
     updatingFileName: String?,
+    updatingAll: Boolean,
     onToggle: (String) -> Unit,
     onUpdate: (String) -> Unit,
     onDelete: (String) -> Unit,
@@ -749,9 +1078,9 @@ private fun InstanceInstalledFilesList(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(2.dp))
+                    .clip(RoundedCornerShape(3.dp))
                     .background(L4DColors.InputBg)
-                    .border(1.dp, L4DColors.Border, RoundedCornerShape(2.dp))
+                    .border(1.dp, L4DColors.Border, RoundedCornerShape(3.dp))
                     .padding(horizontal = 12.dp, vertical = 8.dp),
             ) {
                 Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
@@ -779,7 +1108,7 @@ private fun InstanceInstalledFilesList(
                         text = if (isUpdating) "..." else "Actualizar",
                         icon = L4DIcons.Refresh,
                         variant = L4DButtonVariant.Secondary,
-                        enabled = updatingFileName == null,
+                        enabled = !updatingAll && updatingFileName == null,
                         onClick = { onUpdate(file.fileName) },
                     )
                     Switch(
@@ -841,9 +1170,9 @@ private fun InstanceWorldsList(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(2.dp))
+                    .clip(RoundedCornerShape(3.dp))
                     .background(L4DColors.InputBg)
-                    .border(1.dp, L4DColors.Border, RoundedCornerShape(2.dp))
+                    .border(1.dp, L4DColors.Border, RoundedCornerShape(3.dp))
                     .padding(horizontal = 10.dp, vertical = 8.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {

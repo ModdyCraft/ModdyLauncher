@@ -2,18 +2,21 @@ package com.moddy.moddylauncher.presentation.mods
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.moddy.moddylauncher.domain.model.CatalogFilterPreset
 import com.moddy.moddylauncher.domain.model.ClientType
 import com.moddy.moddylauncher.domain.model.InstanceCreatePreset
 import com.moddy.moddylauncher.domain.model.InstanceData
 import com.moddy.moddylauncher.domain.model.InstanceIcon
 import com.moddy.moddylauncher.domain.model.ModPlatform
 import com.moddy.moddylauncher.domain.model.ModSearchItem
+import com.moddy.moddylauncher.domain.model.ResourceCategoryOption
 import com.moddy.moddylauncher.domain.model.ResourceCompatibilityInfo
 import com.moddy.moddylauncher.domain.model.ResourceSortOption
 import com.moddy.moddylauncher.domain.model.ResourceType
 import com.moddy.moddylauncher.domain.model.VersionType
 import com.moddy.moddylauncher.domain.usecase.GetInstancesUseCase
 import com.moddy.moddylauncher.domain.usecase.GetLoaderVersionsUseCase
+import com.moddy.moddylauncher.domain.usecase.GetMinecraftVersionsUseCase
 import com.moddy.moddylauncher.domain.usecase.GetResourceCompatibilityUseCase
 import com.moddy.moddylauncher.domain.usecase.HasCurseForgeKeyUseCase
 import com.moddy.moddylauncher.domain.usecase.InstallResourceUseCase
@@ -61,6 +64,10 @@ data class ModsUiState(
     val resourceType: ResourceType = ResourceType.MOD,
     val platform: ModPlatform = ModPlatform.MODRINTH,
     val sortOption: ResourceSortOption = ResourceSortOption.RELEVANCE,
+    val filterMinecraftVersion: String = "",
+    val filterLoader: ClientType? = null,
+    val filterCategory: ResourceCategoryOption = ResourceCategoryOption.ALL,
+    val availableMcVersions: List<String> = DEFAULT_MC_VERSIONS,
     val query: String = "",
     val page: Int = 0,
     val pageSize: Int = 12,
@@ -79,6 +86,15 @@ data class ModsUiState(
 
     val hasPreviousPage: Boolean get() = page > 0
     val hasNextPage: Boolean get() = (page + 1) < totalPages
+
+    val hasActiveFilters: Boolean
+        get() = filterMinecraftVersion.isNotBlank() || filterLoader != null || filterCategory != ResourceCategoryOption.ALL
+
+    companion object {
+        val DEFAULT_MC_VERSIONS = listOf(
+            "1.21.4", "1.21.3", "1.21.1", "1.20.6", "1.20.4", "1.20.1", "1.19.4", "1.19.2", "1.18.2", "1.16.5",
+        )
+    }
 }
 
 class ModsViewModel(
@@ -86,6 +102,7 @@ class ModsViewModel(
     private val getResourceCompatibilityUseCase: GetResourceCompatibilityUseCase,
     private val installResourceUseCase: InstallResourceUseCase,
     private val getInstancesUseCase: GetInstancesUseCase,
+    private val getMinecraftVersionsUseCase: GetMinecraftVersionsUseCase,
     private val getLoaderVersionsUseCase: GetLoaderVersionsUseCase,
     private val saveInstanceUseCase: SaveInstanceUseCase,
     private val observeSettingsUseCase: ObserveSettingsUseCase,
@@ -97,12 +114,42 @@ class ModsViewModel(
 
     private var initialized = false
 
-    fun ensureLoaded() {
+    fun ensureLoaded(preset: CatalogFilterPreset? = null) {
         val hasKey = hasCurseForgeKeyUseCase()
         _uiState.update { it.copy(hasCurseForgeKey = hasKey) }
+
+        if (preset != null && (preset.minecraftVersion.isNotBlank() || preset.loader != null || preset.resourceType != null)) {
+            _uiState.update {
+                it.copy(
+                    resourceType = preset.resourceType ?: it.resourceType,
+                    filterMinecraftVersion = preset.minecraftVersion,
+                    filterLoader = preset.loader?.takeIf { l -> l != ClientType.vanilla },
+                    page = 0,
+                )
+            }
+            initialized = true
+            loadMcVersionsCatalog()
+            searchPage(0)
+            return
+        }
+
         if (!initialized) {
             initialized = true
+            loadMcVersionsCatalog()
             searchPage(0)
+        }
+    }
+
+    private fun loadMcVersionsCatalog() {
+        viewModelScope.launch {
+            val versions = runCatching {
+                withContext(Dispatchers.IO) {
+                    getMinecraftVersionsUseCase(VersionType.release).map { it.id }.take(24)
+                }
+            }.getOrDefault(emptyList())
+            if (versions.isNotEmpty()) {
+                _uiState.update { it.copy(availableMcVersions = versions) }
+            }
         }
     }
 
@@ -111,6 +158,7 @@ class ModsViewModel(
         _uiState.update {
             it.copy(
                 resourceType = type,
+                filterLoader = if (type == ResourceType.MOD || type == ResourceType.MODPACK) it.filterLoader else null,
                 page = 0,
                 results = emptyList(),
                 totalHits = 0,
@@ -143,6 +191,39 @@ class ModsViewModel(
     fun selectSortOption(sort: ResourceSortOption) {
         if (sort == _uiState.value.sortOption) return
         _uiState.update { it.copy(sortOption = sort, page = 0) }
+        searchPage(0)
+    }
+
+    fun selectMinecraftVersionFilter(version: String) {
+        val clean = if (version == "Todas") "" else version
+        if (clean == _uiState.value.filterMinecraftVersion) return
+        _uiState.update { it.copy(filterMinecraftVersion = clean, page = 0) }
+        searchPage(0)
+    }
+
+    fun selectLoaderFilter(loaderLabel: String) {
+        val chosen = if (loaderLabel == "Todos") null else ClientType.entries.find { it.displayName == loaderLabel }
+        if (chosen == _uiState.value.filterLoader) return
+        _uiState.update { it.copy(filterLoader = chosen, page = 0) }
+        searchPage(0)
+    }
+
+    fun selectCategoryFilter(categoryLabel: String) {
+        val chosen = ResourceCategoryOption.entries.find { it.displayName == categoryLabel } ?: ResourceCategoryOption.ALL
+        if (chosen == _uiState.value.filterCategory) return
+        _uiState.update { it.copy(filterCategory = chosen, page = 0) }
+        searchPage(0)
+    }
+
+    fun clearFilters() {
+        _uiState.update {
+            it.copy(
+                filterMinecraftVersion = "",
+                filterLoader = null,
+                filterCategory = ResourceCategoryOption.ALL,
+                page = 0,
+            )
+        }
         searchPage(0)
     }
 
@@ -198,8 +279,9 @@ class ModsViewModel(
                         platform = state.platform,
                         resourceType = state.resourceType,
                         query = state.query,
-                        minecraftVersion = "",
-                        loader = null,
+                        minecraftVersion = state.filterMinecraftVersion,
+                        loader = state.filterLoader,
+                        category = state.filterCategory.slug,
                         sort = state.sortOption,
                         page = targetPage.coerceAtLeast(0),
                         pageSize = state.pageSize,

@@ -155,6 +155,10 @@ class SettingsViewModel(
         updateSettings { it.copy(curseForgeApiKey = key.trim()) }
     }
 
+    fun setMicrosoftClientId(clientId: String) {
+        updateSettings { it.copy(microsoftClientId = clientId.trim()) }
+    }
+
     fun downloadRequiredJava(majorVersion: Int) {
         _uiState.update { state ->
             state.copy(

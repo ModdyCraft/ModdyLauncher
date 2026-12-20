@@ -1,5 +1,7 @@
 package com.moddy.moddylauncher.presentation.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -45,10 +48,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.moddy.moddylauncher.domain.model.ClientType
 import com.moddy.moddylauncher.presentation.theme.L4DColors
 
 /**
- * Smoked translucent overlay panel styled like L4D campaign/options drawers.
+ * Smoked translucent overlay panel styled like L4D campaign/options drawers
+ * with a refined top accent bevel and crisp dark glass finish.
  */
 @Composable
 fun L4DPanel(
@@ -60,9 +65,16 @@ fun L4DPanel(
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(3.dp))
-            .background(L4DColors.PanelBg.copy(alpha = 0.88f))
-            .border(1.dp, L4DColors.Border, RoundedCornerShape(3.dp))
+            .clip(RoundedCornerShape(4.dp))
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        L4DColors.SurfaceElevated.copy(alpha = 0.92f),
+                        L4DColors.PanelBg.copy(alpha = 0.94f),
+                    ),
+                ),
+            )
+            .border(1.dp, L4DColors.BorderStrong.copy(alpha = 0.72f), RoundedCornerShape(4.dp))
             .padding(22.dp),
     ) {
         Row(
@@ -70,20 +82,25 @@ fun L4DPanel(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                 Text(
                     text = title.uppercase(),
                     color = L4DColors.TextPrimary,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 2.sp,
+                    letterSpacing = 2.2.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 if (!subtitle.isNullOrBlank()) {
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(3.dp))
                     Text(
                         text = subtitle,
                         color = L4DColors.TextSecondary,
                         fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -96,22 +113,61 @@ fun L4DPanel(
         Row(modifier = Modifier.fillMaxWidth()) {
             Box(
                 modifier = Modifier
-                    .width(42.dp)
+                    .width(52.dp)
                     .height(2.dp)
-                    .background(L4DColors.Accent),
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(L4DColors.AccentBright, L4DColors.Accent),
+                        ),
+                    ),
             )
             HorizontalDivider(
                 modifier = Modifier
                     .weight(1f)
                     .align(Alignment.CenterVertically),
                 thickness = 1.dp,
-                color = L4DColors.Border,
+                color = L4DColors.Border.copy(alpha = 0.8f),
             )
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(14.dp))
 
         content()
     }
+}
+
+@Composable
+fun L4DBadge(
+    text: String,
+    accentColor: Color = L4DColors.AccentBright,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(2.dp))
+            .background(accentColor.copy(alpha = 0.16f))
+            .border(1.dp, accentColor.copy(alpha = 0.45f), RoundedCornerShape(2.dp))
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+    ) {
+        Text(
+            text = text.uppercase(),
+            color = accentColor,
+            fontSize = 9.sp,
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 0.9.sp,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+fun loaderAccentColor(loader: ClientType): Color = when (loader) {
+    ClientType.fabric -> Color(0xFFD9C398)
+    ClientType.quilt -> Color(0xFFC58AF9)
+    ClientType.forge -> Color(0xFF7FA3B8)
+    ClientType.neo_forge -> Color(0xFFFF9636)
+    ClientType.optifine -> Color(0xFFE06C75)
+    ClientType.vanilla -> L4DColors.StatusReady
 }
 
 enum class L4DButtonVariant {
@@ -133,23 +189,25 @@ fun L4DButton(
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
 
-    val bgColor = when {
-        !enabled -> L4DColors.SurfaceElevated.copy(alpha = 0.5f)
+    val targetBg = when {
+        !enabled -> L4DColors.SurfaceElevated.copy(alpha = 0.48f)
         variant == L4DButtonVariant.Primary -> if (hovered) L4DColors.AccentBright else L4DColors.Accent
-        variant == L4DButtonVariant.Danger -> if (hovered) L4DColors.DangerBright else L4DColors.Danger.copy(alpha = 0.85f)
+        variant == L4DButtonVariant.Danger -> if (hovered) L4DColors.DangerBright else L4DColors.Danger.copy(alpha = 0.88f)
         variant == L4DButtonVariant.Secondary -> if (hovered) L4DColors.SurfaceHover else L4DColors.SurfaceElevated
-        variant == L4DButtonVariant.Ghost -> if (hovered) Color.White.copy(alpha = 0.08f) else Color.Transparent
+        variant == L4DButtonVariant.Ghost -> if (hovered) Color.White.copy(alpha = 0.09f) else Color.Transparent
         else -> L4DColors.SurfaceElevated
     }
+    val bgColor by animateColorAsState(targetBg, animationSpec = tween(120), label = "btn_bg")
 
-    val borderColor = when {
-        !enabled -> L4DColors.Border.copy(alpha = 0.4f)
-        variant == L4DButtonVariant.Primary -> Color.Transparent
-        variant == L4DButtonVariant.Danger -> L4DColors.DangerBright.copy(alpha = 0.6f)
-        variant == L4DButtonVariant.Secondary -> if (hovered) L4DColors.BorderStrong else L4DColors.Border
-        variant == L4DButtonVariant.Ghost -> Color.Transparent
+    val targetBorder = when {
+        !enabled -> L4DColors.Border.copy(alpha = 0.35f)
+        variant == L4DButtonVariant.Primary -> if (hovered) Color.White.copy(alpha = 0.22f) else Color.Transparent
+        variant == L4DButtonVariant.Danger -> L4DColors.DangerBright.copy(alpha = 0.65f)
+        variant == L4DButtonVariant.Secondary -> if (hovered) L4DColors.Accent.copy(alpha = 0.75f) else L4DColors.BorderStrong.copy(alpha = 0.7f)
+        variant == L4DButtonVariant.Ghost -> if (hovered) L4DColors.Border else Color.Transparent
         else -> L4DColors.Border
     }
+    val borderColor by animateColorAsState(targetBorder, animationSpec = tween(120), label = "btn_border")
 
     val contentColor = when {
         !enabled -> L4DColors.TextDim
@@ -161,9 +219,9 @@ fun L4DButton(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
         modifier = modifier
-            .clip(RoundedCornerShape(2.dp))
+            .clip(RoundedCornerShape(3.dp))
             .background(bgColor)
-            .border(1.dp, borderColor, RoundedCornerShape(2.dp))
+            .border(1.dp, borderColor, RoundedCornerShape(3.dp))
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
@@ -171,23 +229,23 @@ fun L4DButton(
                 onClick = onClick,
             )
             .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 9.dp),
     ) {
         if (icon != null) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = contentColor,
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier.size(15.dp),
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(7.dp))
         }
         Text(
             text = text.uppercase(),
             color = contentColor,
-            fontSize = 12.sp,
+            fontSize = 11.5.sp,
             fontWeight = FontWeight.ExtraBold,
-            letterSpacing = 1.6.sp,
+            letterSpacing = 1.4.sp,
             maxLines = 1,
         )
     }

@@ -53,6 +53,7 @@ private val SupportedModLoaders = listOf(
     ClientType.fabric,
     ClientType.forge,
     ClientType.neo_forge,
+    ClientType.quilt,
 )
 
 @Composable

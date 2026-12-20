@@ -63,6 +63,7 @@ class ModCatalogRepositoryImpl(
         query: String,
         minecraftVersion: String,
         loader: ClientType?,
+        category: String,
         sort: ResourceSortOption,
         page: Int,
         pageSize: Int,
@@ -72,6 +73,7 @@ class ModCatalogRepositoryImpl(
             query = query,
             minecraftVersion = minecraftVersion,
             loader = loader,
+            category = category,
             sort = sort,
             page = page,
             pageSize = pageSize,
@@ -103,7 +105,7 @@ class ModCatalogRepositoryImpl(
         minecraftVersion: String,
         loader: ClientType,
     ): ModFileDownload = when (mod.platform) {
-        ModPlatform.MODRINTH -> resolveModrinthFile(mod.id, mod.resourceType, minecraftVersion, loader)
+        ModPlatform.MODRINTH -> resolveModrinthVersion(mod.id, mod.resourceType, minecraftVersion, loader).second
         ModPlatform.CURSEFORGE -> resolveCurseForgeFile(mod.id, mod.resourceType, minecraftVersion, loader)
     }
 
@@ -113,7 +115,7 @@ class ModCatalogRepositoryImpl(
     ): File {
         val loader = ClientType.fromName(instance.clientFilter)
         if (resource.resourceType == ResourceType.MOD && loader == ClientType.vanilla) {
-            error("Esta instancia es Vanilla. Cambiala a Fabric, Forge o NeoForge para instalar mods.")
+            error("Esta instancia es Vanilla. Cambiala a Fabric, Forge, NeoForge o Quilt para instalar mods.")
         }
 
         downloadTracker.start(
@@ -123,11 +125,14 @@ class ModCatalogRepositoryImpl(
         )
 
         try {
-            val fileInfo = resolveCompatibleFile(
-                mod = resource,
-                minecraftVersion = instance.version,
-                loader = loader,
-            )
+            var resolvedModrinthVersion: ModrinthVersion? = null
+            val fileInfo = if (resource.platform == ModPlatform.MODRINTH) {
+                val (ver, dl) = resolveModrinthVersion(resource.id, resource.resourceType, instance.version, loader)
+                resolvedModrinthVersion = ver
+                dl
+            } else {
+                resolveCurseForgeFile(resource.id, resource.resourceType, instance.version, loader)
+            }
 
             val targetDir = directoryFor(instance, resource.resourceType)
             targetDir.mkdirs()
@@ -162,12 +167,65 @@ class ModCatalogRepositoryImpl(
                 installMrpackIntoInstance(instance, destination, resource.title)
             }
 
-            downloadTracker.complete("${resource.title} instalado en ${instance.instanceName}.")
+            // Automatic Modrinth required dependency installation (Modrinth App signature feature)
+            var depsInstalled = 0
+            if (resource.platform == ModPlatform.MODRINTH && resource.resourceType == ResourceType.MOD && resolvedModrinthVersion != null) {
+                depsInstalled = installRequiredModrinthDependencies(
+                    version = resolvedModrinthVersion,
+                    targetDir = targetDir,
+                    minecraftVersion = instance.version,
+                    loader = loader,
+                    visitedProjectIds = mutableSetOf(resource.id),
+                )
+            }
+
+            val depSuffix = if (depsInstalled > 0) " (+$depsInstalled dep.)" else ""
+            downloadTracker.complete("${resource.title}$depSuffix instalado en ${instance.instanceName}.")
             return destination
         } catch (e: Exception) {
             downloadTracker.fail(e.message ?: "Error instalando ${resource.title}")
             throw e
         }
+    }
+
+    private suspend fun installRequiredModrinthDependencies(
+        version: ModrinthVersion,
+        targetDir: File,
+        minecraftVersion: String,
+        loader: ClientType,
+        visitedProjectIds: MutableSet<String>,
+        depth: Int = 0,
+    ): Int {
+        if (depth >= 2) return 0
+        val required = version.dependencies
+            .filter { it.dependencyType.equals("required", ignoreCase = true) }
+            .mapNotNull { it.projectId?.takeIf { id -> id.isNotBlank() && visitedProjectIds.add(id) } }
+
+        var count = 0
+        for ((index, depProjectId) in required.withIndex()) {
+            runCatching {
+                val (depVersion, depFile) = resolveModrinthVersion(depProjectId, ResourceType.MOD, minecraftVersion, loader)
+                val dest = File(targetDir, depFile.fileName)
+                if (!dest.exists()) {
+                    downloadTracker.updateProgress(
+                        stage = "Instalando dependencia requerida...",
+                        detail = "${depFile.fileName} (${index + 1}/${required.size})",
+                        progress = 0.75f + (index.toFloat() / required.size.coerceAtLeast(1)) * 0.22f,
+                    )
+                    downloader.downloadFile(depFile.downloadUrl, dest)
+                    count++
+                }
+                count += installRequiredModrinthDependencies(
+                    version = depVersion,
+                    targetDir = targetDir,
+                    minecraftVersion = minecraftVersion,
+                    loader = loader,
+                    visitedProjectIds = visitedProjectIds,
+                    depth = depth + 1,
+                )
+            }
+        }
+        return count
     }
 
     override suspend fun updateInstalledResource(
@@ -407,12 +465,13 @@ class ModCatalogRepositoryImpl(
         query: String,
         minecraftVersion: String,
         loader: ClientType?,
+        category: String,
         sort: ResourceSortOption,
         page: Int,
         pageSize: Int,
     ): ResourceSearchPage {
         val safePage = page.coerceAtLeast(0)
-        val facets = buildModrinthFacets(resourceType, minecraftVersion, loader)
+        val facets = buildModrinthFacets(resourceType, minecraftVersion, loader, category)
         val response = httpClient.get("https://api.modrinth.com/v2/search") {
             header(HttpHeaders.UserAgent, "${AppConfig.APP_NAME}/${AppConfig.APP_VERSION} (github.com/${AppConfig.GITHUB_OWNER}/${AppConfig.GITHUB_REPO})")
             if (query.isNotBlank()) parameter("query", query.trim())
@@ -488,12 +547,12 @@ class ModCatalogRepositoryImpl(
         )
     }
 
-    private suspend fun resolveModrinthFile(
+    private suspend fun resolveModrinthVersion(
         projectId: String,
         resourceType: ResourceType,
         minecraftVersion: String,
         loader: ClientType,
-    ): ModFileDownload {
+    ): Pair<ModrinthVersion, ModFileDownload> {
         val modrinthLoader = if (resourceType == ResourceType.MOD || resourceType == ResourceType.MODPACK) {
             modrinthLoaderSlug(loader)
         } else {
@@ -516,7 +575,7 @@ class ModCatalogRepositoryImpl(
         val file = chosenVersion.files.firstOrNull { it.primary } ?: chosenVersion.files.firstOrNull()
             ?: error("La version seleccionada en Modrinth no contiene archivos.")
 
-        return ModFileDownload(
+        return chosenVersion to ModFileDownload(
             fileName = file.filename,
             downloadUrl = file.url,
             versionNumber = chosenVersion.versionNumber,
@@ -800,6 +859,7 @@ class ModCatalogRepositoryImpl(
 
         fun parseClientTypeFromLoaderName(raw: String): ClientType? = when (raw.trim().lowercase()) {
             "fabric" -> ClientType.fabric
+            "quilt" -> ClientType.quilt
             "forge" -> ClientType.forge
             "neoforge", "neo_forge", "neo-forge" -> ClientType.neo_forge
             else -> null
@@ -807,6 +867,7 @@ class ModCatalogRepositoryImpl(
 
         fun modrinthLoaderSlug(loader: ClientType): String? = when (loader) {
             ClientType.fabric -> "fabric"
+            ClientType.quilt -> "quilt"
             ClientType.forge -> "forge"
             ClientType.neo_forge -> "neoforge"
             else -> null
@@ -815,6 +876,7 @@ class ModCatalogRepositoryImpl(
         fun curseForgeLoaderId(loader: ClientType): Int? = when (loader) {
             ClientType.forge -> 1
             ClientType.fabric -> 4
+            ClientType.quilt -> 5
             ClientType.neo_forge -> 6
             else -> null
         }
@@ -823,6 +885,7 @@ class ModCatalogRepositoryImpl(
             resourceType: ResourceType,
             minecraftVersion: String = "",
             loader: ClientType? = null,
+            category: String = "",
         ): String {
             val parts = mutableListOf("""["project_type:${resourceType.modrinthProjectType}"]""")
             if (minecraftVersion.isNotBlank()) {
@@ -832,6 +895,9 @@ class ModCatalogRepositoryImpl(
                 modrinthLoaderSlug(loader)?.let { slug ->
                     parts += """["categories:$slug"]"""
                 }
+            }
+            if (category.isNotBlank()) {
+                parts += """["categories:${category.trim().lowercase()}"]"""
             }
             return "[${parts.joinToString(",")}]"
         }

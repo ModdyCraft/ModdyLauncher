@@ -125,8 +125,28 @@ private val DeadCenterPalette = ClassicPalette.copy(
     accentMuted = Color(0xFF245B82),
 )
 
+private val ModrinthNocturnePalette = ClassicPalette.copy(
+    background = Color(0xFF0A0D0C),
+    backgroundTop = Color(0xFF0C110F),
+    backgroundMid = Color(0xFF111916),
+    backgroundBottom = Color(0xFF080A09),
+    mistPrimary = Color(0xFF133624),
+    mistSecondary = Color(0xFF112922),
+    panelBg = Color(0xFF111615),
+    surfaceElevated = Color(0xFF18201E),
+    surfaceHover = Color(0xFF202B28),
+    inputBg = Color(0xFF0C100F),
+    border = Color(0xFF26332F),
+    borderStrong = Color(0xFF394D46),
+    accent = Color(0xFF1BD96A),
+    accentBright = Color(0xFF47F08B),
+    accentMuted = Color(0xFF127A3E),
+    statusReady = Color(0xFF1BD96A),
+)
+
 fun paletteFor(theme: AppTheme): L4DPalette = when (theme) {
     AppTheme.L4D_CLASSIC -> ClassicPalette
+    AppTheme.MODRINTH_NOCTURNE -> ModrinthNocturnePalette
     AppTheme.BLOOD_HARVEST -> BloodHarvestPalette
     AppTheme.DARK_CARNIVAL -> DarkCarnivalPalette
     AppTheme.DEAD_CENTER -> DeadCenterPalette

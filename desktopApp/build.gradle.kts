@@ -22,7 +22,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "ModdyLauncher"
-            packageVersion = "1.0.6"
+            packageVersion = "1.0.7"
 
             modules("java.sql")
 

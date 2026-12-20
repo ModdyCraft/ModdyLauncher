@@ -5,7 +5,9 @@ import com.moddy.moddylauncher.core.config.LauncherPaths
 import com.moddy.moddylauncher.core.util.LaunchArgResolver
 import com.moddy.moddylauncher.domain.model.InstanceData
 import com.moddy.moddylauncher.domain.model.MemoryRam
+import com.moddy.moddylauncher.domain.model.MinecraftAccount
 import com.moddy.moddylauncher.domain.model.UserData
+import com.moddy.moddylauncher.domain.repository.AccountRepository
 import com.moddy.moddylauncher.domain.repository.MinecraftLauncher
 import com.moddy.moddylauncher.domain.repository.UserRepository
 import com.moddy.moddylauncher.domain.version.DefaultUserJvm
@@ -21,7 +23,10 @@ import kotlin.concurrent.thread
 
 class MinecraftLauncherImpl(
     private val userRepository: UserRepository,
+    private val accountRepository: AccountRepository? = null,
 ) : MinecraftLauncher {
+
+    private var activeLaunchAccount: MinecraftAccount? = null
 
     override suspend fun launch(
         version: VersionManifest,
@@ -30,6 +35,19 @@ class MinecraftLauncherImpl(
         libraries: List<Pair<String, File>>,
         output: (String) -> Unit,
     ): Process {
+        val account = accountRepository?.let { repo ->
+            output("[AUTH] Verificando sesion activa...")
+            repo.ensureFreshActiveAccount()
+        }
+        activeLaunchAccount = account
+        if (account != null) {
+            if (account.isOfficial) {
+                output("[AUTH] Cuenta oficial Microsoft verificada: ${account.username}")
+            } else {
+                output("[AUTH] Modo sin conexion: ${account.username}")
+            }
+        }
+
         output("[LAUNCHING] Preparing game arguments...")
 
         val width = instance.width.takeIf { it > 0 && !instance.fullWindow }?.toString().orEmpty()
@@ -167,8 +185,7 @@ class MinecraftLauncherImpl(
         width: String,
         height: String,
     ): List<String> {
-        val user = userRepository.getUser() ?: UserData(username = "Survivor")
-
+        val auth = resolveAuthTriple()
         val ignoredArgs = setOf(
             "--demo",
             "--quickPlayPath",
@@ -198,7 +215,10 @@ class MinecraftLauncherImpl(
                     directory = profilePath,
                     width = width,
                     height = height,
-                    userData = user,
+                    userData = auth.userData,
+                    accessToken = auth.accessToken,
+                    userType = auth.userType,
+                    xuid = auth.xuid,
                 )
             }
     }
@@ -212,7 +232,7 @@ class MinecraftLauncherImpl(
         width: String,
         height: String,
     ): List<String> {
-        val user = userRepository.getUser() ?: UserData(username = "Survivor")
+        val auth = resolveAuthTriple()
         val profilePath = LauncherPaths.newProfile(directory).root.absolutePath
 
         val tokens = minecraftArguments
@@ -228,7 +248,10 @@ class MinecraftLauncherImpl(
                     directory = profilePath,
                     width = width,
                     height = height,
-                    userData = user,
+                    userData = auth.userData,
+                    accessToken = auth.accessToken,
+                    userType = auth.userType,
+                    xuid = auth.xuid,
                 )
             }
             .toMutableList()
@@ -238,6 +261,32 @@ class MinecraftLauncherImpl(
         }
 
         return tokens
+    }
+
+    private data class ResolvedAuth(
+        val userData: UserData,
+        val accessToken: String,
+        val userType: String,
+        val xuid: String,
+    )
+
+    private fun resolveAuthTriple(): ResolvedAuth {
+        val account = activeLaunchAccount ?: accountRepository?.getActiveAccount()
+        if (account != null) {
+            return ResolvedAuth(
+                userData = account.toUserData(),
+                accessToken = if (account.isOfficial && account.mcAccessToken.isNotBlank()) account.mcAccessToken else "0",
+                userType = if (account.isOfficial) "msa" else "legacy",
+                xuid = if (account.isOfficial && account.xuid.isNotBlank()) account.xuid else "0",
+            )
+        }
+        val legacyUser = userRepository.getUser() ?: UserData(username = "Survivor")
+        return ResolvedAuth(
+            userData = legacyUser,
+            accessToken = "0",
+            userType = "legacy",
+            xuid = "0",
+        )
     }
 
     override fun buildJvmArgs(

@@ -76,6 +76,7 @@ fun SettingsPanel(
         onToggleOldVersions = viewModel::toggleOldVersions,
         onToggleAutoUpdates = viewModel::toggleAutoCheckUpdates,
         onCurseForgeApiKeyChange = viewModel::setCurseForgeApiKey,
+        onMicrosoftClientIdChange = viewModel::setMicrosoftClientId,
         onDownloadJava = viewModel::downloadRequiredJava,
         onCheckUpdates = viewModel::checkUpdatesNow,
         onInstallUpdate = viewModel::installAvailableUpdate,
@@ -99,6 +100,7 @@ fun SettingsPanelContent(
     onToggleOldVersions: (Boolean) -> Unit,
     onToggleAutoUpdates: (Boolean) -> Unit,
     onCurseForgeApiKeyChange: (String) -> Unit = {},
+    onMicrosoftClientIdChange: (String) -> Unit = {},
     onDownloadJava: (Int) -> Unit,
     onCheckUpdates: () -> Unit,
     onInstallUpdate: () -> Unit,
@@ -175,6 +177,7 @@ fun SettingsPanelContent(
                     onToggleOldVersions = onToggleOldVersions,
                     onToggleAutoUpdates = onToggleAutoUpdates,
                     onCurseForgeApiKeyChange = onCurseForgeApiKeyChange,
+                    onMicrosoftClientIdChange = onMicrosoftClientIdChange,
                 )
 
                 SettingsTab.INSTANCES -> InstanceDefaultsSection(
@@ -210,6 +213,7 @@ private fun GeneralSettingsSection(
     onToggleOldVersions: (Boolean) -> Unit,
     onToggleAutoUpdates: (Boolean) -> Unit,
     onCurseForgeApiKeyChange: (String) -> Unit,
+    onMicrosoftClientIdChange: (String) -> Unit,
 ) {
     Text(
         text = "TEMA DE LA APLICACION",
@@ -232,12 +236,12 @@ private fun GeneralSettingsSection(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(2.dp))
+                            .clip(RoundedCornerShape(3.dp))
                             .background(if (active) L4DColors.SurfaceHover else L4DColors.InputBg)
                             .border(
                                 width = if (active) 1.5.dp else 1.dp,
                                 color = if (active) L4DColors.Accent else L4DColors.Border,
-                                shape = RoundedCornerShape(2.dp),
+                                shape = RoundedCornerShape(3.dp),
                             )
                             .clickable { onSelectTheme(theme) }
                             .pointerHoverIcon(PointerIcon.Hand)
@@ -266,6 +270,9 @@ private fun GeneralSettingsSection(
                             )
                         }
                     }
+                }
+                if (pair.size == 1) {
+                    Spacer(Modifier.weight(1f))
                 }
             }
         }
@@ -309,6 +316,14 @@ private fun GeneralSettingsSection(
         onValueChange = onCurseForgeApiKeyChange,
         label = "CurseForge API Key (console.curseforge.com)",
         placeholder = "Pega tu x-api-key para buscar mods en CurseForge (Modrinth no requiere clave)",
+        monospace = true,
+    )
+
+    L4DTextField(
+        value = uiState.settings.microsoftClientId,
+        onValueChange = onMicrosoftClientIdChange,
+        label = "Microsoft Azure Client ID (Opcional)",
+        placeholder = "Vacio = usa el Client ID por defecto para cuentas oficiales Microsoft",
         monospace = true,
     )
 }

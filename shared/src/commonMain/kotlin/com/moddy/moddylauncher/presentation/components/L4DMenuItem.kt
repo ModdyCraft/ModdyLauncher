@@ -124,9 +124,10 @@ fun L4DMenuItem(
             Text(
                 text = label.uppercase(),
                 color = textColor,
-                fontSize = if (isPrimary) 24.sp else 18.sp,
+                fontSize = if (isPrimary) 24.sp else 16.5.sp,
                 fontWeight = if (isPrimary || highlighted) FontWeight.ExtraBold else FontWeight.SemiBold,
-                letterSpacing = if (isPrimary) 2.6.sp else 2.0.sp,
+                letterSpacing = if (isPrimary) 2.6.sp else 1.7.sp,
+                maxLines = 1,
             )
             if (!subtitle.isNullOrBlank()) {
                 Spacer(Modifier.height(2.dp))

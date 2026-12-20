@@ -3,13 +3,18 @@ package com.moddy.moddylauncher.di
 import com.moddy.moddylauncher.domain.usecase.CheckForUpdatesUseCase
 import com.moddy.moddylauncher.domain.usecase.CreateUserUseCase
 import com.moddy.moddylauncher.domain.usecase.DeleteInstalledResourceUseCase
+import com.moddy.moddylauncher.domain.usecase.DeleteInstanceScreenshotUseCase
 import com.moddy.moddylauncher.domain.usecase.DeleteInstanceUseCase
 import com.moddy.moddylauncher.domain.usecase.DeleteInstanceWorldUseCase
 import com.moddy.moddylauncher.domain.usecase.DeleteUserUseCase
 import com.moddy.moddylauncher.domain.usecase.DownloadManifestUseCase
+import com.moddy.moddylauncher.domain.usecase.DuplicateInstanceUseCase
+import com.moddy.moddylauncher.domain.usecase.ExportMrpackUseCase
 import com.moddy.moddylauncher.domain.usecase.GetInstalledResourcesUseCase
 import com.moddy.moddylauncher.domain.usecase.GetInstanceByIdUseCase
 import com.moddy.moddylauncher.domain.usecase.GetInstanceDiskSummaryUseCase
+import com.moddy.moddylauncher.domain.usecase.GetInstanceLogsUseCase
+import com.moddy.moddylauncher.domain.usecase.GetInstanceScreenshotsUseCase
 import com.moddy.moddylauncher.domain.usecase.GetInstanceWorldsUseCase
 import com.moddy.moddylauncher.domain.usecase.GetInstancesUseCase
 import com.moddy.moddylauncher.domain.usecase.GetJavaRequirementsUseCase
@@ -21,6 +26,7 @@ import com.moddy.moddylauncher.domain.usecase.GetRecentWorldsUseCase
 import com.moddy.moddylauncher.domain.usecase.GetResourceCompatibilityUseCase
 import com.moddy.moddylauncher.domain.usecase.GetUserUseCase
 import com.moddy.moddylauncher.domain.usecase.HasCurseForgeKeyUseCase
+import com.moddy.moddylauncher.domain.usecase.ImportMrpackUseCase
 import com.moddy.moddylauncher.domain.usecase.InstallAppUpdateUseCase
 import com.moddy.moddylauncher.domain.usecase.InstallJreUseCase
 import com.moddy.moddylauncher.domain.usecase.InstallResourceUseCase
@@ -41,13 +47,19 @@ val UseCaseModule = module {
     factoryOf(::CreateUserUseCase)
     factoryOf(::DeleteUserUseCase)
 
-    // Instances, Worlds & Disk Summary
+    // Instances, Worlds, Logs, Screenshots & Modpack I/O
     factoryOf(::GetInstancesUseCase)
     factoryOf(::GetInstanceByIdUseCase)
     factoryOf(::GetRecentWorldsUseCase)
     factoryOf(::GetInstanceWorldsUseCase)
     factoryOf(::DeleteInstanceWorldUseCase)
     factoryOf(::GetInstanceDiskSummaryUseCase)
+    factoryOf(::GetInstanceLogsUseCase)
+    factoryOf(::GetInstanceScreenshotsUseCase)
+    factoryOf(::DeleteInstanceScreenshotUseCase)
+    factoryOf(::DuplicateInstanceUseCase)
+    factoryOf(::ExportMrpackUseCase)
+    factoryOf(::ImportMrpackUseCase)
     factoryOf(::SaveInstanceUseCase)
     factoryOf(::DeleteInstanceUseCase)
 

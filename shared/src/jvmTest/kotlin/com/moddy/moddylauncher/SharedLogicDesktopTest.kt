@@ -5,11 +5,15 @@ import com.moddy.moddylauncher.core.util.ByteFormatter
 import com.moddy.moddylauncher.core.util.LaunchArgResolver
 import com.moddy.moddylauncher.core.util.MarkdownToHtmlConverter
 import com.moddy.moddylauncher.data.download.DownloadStateTrackerImpl
+import com.moddy.moddylauncher.data.local.AccountRepositoryImpl
+import com.moddy.moddylauncher.data.local.InstanceStatsRepositoryImpl
 import com.moddy.moddylauncher.data.local.MinecraftLauncherImpl
 import com.moddy.moddylauncher.data.local.ModLoaderRepositoryImpl
 import com.moddy.moddylauncher.data.local.SettingsRepositoryImpl
 import com.moddy.moddylauncher.data.remote.GitHubUpdaterRepositoryImpl
+import com.moddy.moddylauncher.data.remote.MicrosoftAuthRepositoryImpl
 import com.moddy.moddylauncher.data.remote.ModCatalogRepositoryImpl
+import com.moddy.moddylauncher.domain.model.AccountType
 import com.moddy.moddylauncher.domain.model.AppTheme
 import com.moddy.moddylauncher.domain.model.ClientType
 import com.moddy.moddylauncher.domain.model.CurseForgeFile
@@ -17,6 +21,9 @@ import com.moddy.moddylauncher.domain.model.GitHubReleaseAsset
 import com.moddy.moddylauncher.domain.model.InstanceData
 import com.moddy.moddylauncher.domain.model.InstanceIcon
 import com.moddy.moddylauncher.domain.model.InstanceViewMode
+import com.moddy.moddylauncher.domain.model.MicrosoftAuthStep
+import com.moddy.moddylauncher.domain.model.MicrosoftDeviceCodeInfo
+import com.moddy.moddylauncher.domain.model.MinecraftAccount
 import com.moddy.moddylauncher.domain.model.ModPlatform
 import com.moddy.moddylauncher.domain.model.ModSearchItem
 import com.moddy.moddylauncher.domain.model.ResourceCompatibilityInfo
@@ -25,19 +32,28 @@ import com.moddy.moddylauncher.domain.model.ResourceType
 import com.moddy.moddylauncher.domain.model.UserData
 import com.moddy.moddylauncher.domain.model.VersionType
 import com.moddy.moddylauncher.domain.repository.InstanceRepository
+import com.moddy.moddylauncher.domain.repository.MicrosoftAuthRepository
 import com.moddy.moddylauncher.domain.repository.UserRepository
 import com.moddy.moddylauncher.domain.usecase.CreateUserUseCase
+import com.moddy.moddylauncher.domain.usecase.DeleteInstanceScreenshotUseCase
 import com.moddy.moddylauncher.domain.usecase.DeleteInstanceUseCase
 import com.moddy.moddylauncher.domain.usecase.DeleteInstanceWorldUseCase
+import com.moddy.moddylauncher.domain.usecase.DuplicateInstanceUseCase
+import com.moddy.moddylauncher.domain.usecase.ExportMrpackUseCase
 import com.moddy.moddylauncher.domain.usecase.GetInstanceDiskSummaryUseCase
+import com.moddy.moddylauncher.domain.usecase.GetInstanceLogsUseCase
+import com.moddy.moddylauncher.domain.usecase.GetInstanceScreenshotsUseCase
 import com.moddy.moddylauncher.domain.usecase.GetInstanceWorldsUseCase
 import com.moddy.moddylauncher.domain.usecase.GetInstancesUseCase
 import com.moddy.moddylauncher.domain.usecase.GetRecentWorldsUseCase
+import com.moddy.moddylauncher.domain.usecase.ImportMrpackUseCase
+import com.moddy.moddylauncher.domain.usecase.PlaytimeFormatter
 import com.moddy.moddylauncher.domain.usecase.ResourceCompatibilityMatcher
 import com.moddy.moddylauncher.domain.usecase.SaveInstanceUseCase
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.nio.file.Files
+import java.util.zip.ZipFile
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -445,6 +461,155 @@ class SharedLogicDesktopTest {
         } finally {
             tempProfiles.deleteRecursively()
         }
+    }
+
+    @Test
+    fun microsoftAuthHelpersMultiAccountStoreAndMsaLaunchArgs() {
+        assertEquals(
+            "069a79f4-44e9-4726-a5be-fca90e38aaf5",
+            MicrosoftAuthRepositoryImpl.formatUuid("069a79f444e94726a5befca90e38aaf5"),
+        )
+        assertTrue(MicrosoftAuthRepositoryImpl.describeXstsError(2148916233L, null).contains("Xbox Live"))
+        assertTrue(MicrosoftAuthRepositoryImpl.describeXstsError(2148916238L, null).contains("menor"))
+
+        val tempDir = Files.createTempDirectory("moddy-accounts-test").toFile()
+        try {
+            val userRepo = InMemoryUserRepository()
+            val accountsFile = File(tempDir, "accounts.json")
+            val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
+            val repo = AccountRepositoryImpl(userRepo, FakeMicrosoftAuthRepository(), json, accountsFile)
+
+            val offline = repo.addOfflineAccount("Offline_Hero")
+            assertEquals("Offline_Hero", repo.getActiveAccount()?.username)
+            assertEquals("Offline_Hero", userRepo.getUser()?.username)
+
+            val official = MinecraftAccount(
+                id = "069a79f4-44e9-4726-a5be-fca90e38aaf5",
+                username = "Notch",
+                type = AccountType.MICROSOFT,
+                mcAccessToken = "eyJ.valid.token",
+                msRefreshToken = "refresh-tok",
+                xuid = "xuid123",
+                expiresAtEpochSeconds = (System.currentTimeMillis() / 1000L) + 7200L,
+            )
+            assertFalse(official.isTokenExpired())
+            repo.saveAccount(official, makeActive = true)
+            assertEquals(2, repo.observeAccounts().value.size)
+            assertEquals("Notch", repo.getActiveAccount()?.username)
+            assertEquals("Notch", userRepo.getUser()?.username)
+
+            val resolvedToken = LaunchArgResolver.resolveGameArgument(
+                argument = "--accessToken \${auth_access_token} --userType \${user_type} --xuid \${auth_xuid}",
+                versionId = "1.21.4",
+                assetIndex = "1.21",
+                versionType = "release",
+                directory = tempDir.absolutePath,
+                width = "1280",
+                height = "720",
+                userData = official.toUserData(),
+                accessToken = official.mcAccessToken,
+                userType = "msa",
+                xuid = official.xuid,
+            )
+            assertTrue(resolvedToken.contains("eyJ.valid.token"))
+            assertTrue(resolvedToken.contains("--userType msa"))
+            assertTrue(resolvedToken.contains("--xuid xuid123"))
+
+            repo.setActiveAccount(offline.id)
+            assertEquals("Offline_Hero", repo.getActiveAccount()?.username)
+
+            val reloaded = AccountRepositoryImpl(userRepo, FakeMicrosoftAuthRepository(), json, accountsFile)
+            assertEquals(2, reloaded.observeAccounts().value.size)
+            assertEquals("Offline_Hero", reloaded.getActiveAccount()?.username)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun quiltFacetsCategoryFilterDuplicateExportMrpackLogsAndScreenshots() {
+        assertEquals(
+            """[["project_type:mod"],["versions:1.21.4"],["categories:quilt"],["categories:optimization"]]""",
+            ModCatalogRepositoryImpl.buildModrinthFacets(ResourceType.MOD, "1.21.4", ClientType.quilt, "optimization"),
+        )
+        assertEquals(5, ModCatalogRepositoryImpl.curseForgeLoaderId(ClientType.quilt))
+        assertEquals(
+            ClientType.quilt to "0.26.0",
+            ImportMrpackUseCase.resolveLoaderFromDependencies(mapOf("minecraft" to "1.21.1", "quilt-loader" to "0.26.0")),
+        )
+
+        val tempDir = Files.createTempDirectory("moddy-power-test").toFile()
+        try {
+            val profilesDir = File(tempDir, "profiles").apply { mkdirs() }
+            val instanceRepo = InMemoryInstanceRepository()
+            val saveUseCase = SaveInstanceUseCase(instanceRepo)
+            val original = saveUseCase(
+                InstanceData(
+                    instanceName = "Alpha Pack",
+                    versionFilter = "release",
+                    clientFilter = ClientType.fabric.name,
+                    version = "1.21.4",
+                    loaderVersion = "0.16.10",
+                ),
+            )
+
+            val origRoot = File(profilesDir, original.id.toString()).apply { mkdirs() }
+            File(origRoot, "mods").apply { mkdirs() }
+            File(origRoot, "mods/sodium.jar").writeText("jar-bytes")
+            File(origRoot, "options.txt").writeText("fov:90")
+            File(origRoot, "logs").apply { mkdirs() }
+            File(origRoot, "logs/latest.log").writeText("[INFO] Hello\n[ERROR] Crash line")
+            File(origRoot, "screenshots").apply { mkdirs() }
+            File(origRoot, "screenshots/shot1.png").writeBytes(byteArrayOf(1, 2, 3, 4))
+
+            // Duplicate
+            val copy = DuplicateInstanceUseCase(saveUseCase)(original, profilesDir = profilesDir)
+            assertEquals("Alpha Pack (Copia)", copy.instanceName)
+            assertTrue(File(profilesDir, "${copy.id}/mods/sodium.jar").exists())
+            assertTrue(File(profilesDir, "${copy.id}/options.txt").exists())
+
+            // Export .mrpack
+            val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
+            val mrpack = ExportMrpackUseCase(json)(original, File(tempDir, "exported.mrpack"), profilesDir = profilesDir)
+            assertTrue(mrpack.exists())
+            ZipFile(mrpack).use { zip ->
+                assertTrue(zip.getEntry("modrinth.index.json") != null)
+                assertTrue(zip.getEntry("overrides/mods/sodium.jar") != null)
+                assertTrue(zip.getEntry("overrides/options.txt") != null)
+            }
+
+            // Logs & Screenshots
+            val logsUseCase = GetInstanceLogsUseCase()
+            val logs = logsUseCase(original, profilesDir = profilesDir)
+            assertEquals(1, logs.size)
+            assertTrue(logsUseCase.readTail(logs.first().path).contains("[ERROR] Crash line"))
+
+            val shots = GetInstanceScreenshotsUseCase()(original, profilesDir = profilesDir)
+            assertEquals(1, shots.size)
+            assertTrue(DeleteInstanceScreenshotUseCase()(original, "shot1.png", profilesDir = profilesDir))
+            assertEquals(0, GetInstanceScreenshotsUseCase()(original, profilesDir = profilesDir).size)
+
+            // Playtime stats
+            val statsFile = File(tempDir, "stats.json")
+            val statsRepo = InstanceStatsRepositoryImpl(json, statsFile)
+            statsRepo.recordPlaySession(original.id, 3725L)
+            assertEquals("1h 2m", PlaytimeFormatter.format(statsRepo.getStats(original.id).playTimeSeconds))
+            assertEquals("Sin jugar", PlaytimeFormatter.format(0L))
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    private class FakeMicrosoftAuthRepository : MicrosoftAuthRepository {
+        override suspend fun requestDeviceCode(): MicrosoftDeviceCodeInfo =
+            MicrosoftDeviceCodeInfo("ABCD-1234", "dev", "https://microsoft.com/link", 900, 5, "")
+
+        override suspend fun completeDeviceCodeLogin(
+            codeInfo: MicrosoftDeviceCodeInfo,
+            onStep: (MicrosoftAuthStep) -> Unit,
+        ): MinecraftAccount = error("Not used in unit test")
+
+        override suspend fun refreshAccount(account: MinecraftAccount): MinecraftAccount = account
     }
 
     private class InMemoryUserRepository : UserRepository {

@@ -2,47 +2,64 @@ package com.moddy.moddylauncher.presentation.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.moddy.moddylauncher.domain.model.CatalogFilterPreset
 import com.moddy.moddylauncher.domain.model.DownloadNotificationState
 import com.moddy.moddylauncher.domain.model.InstanceCreatePreset
 import com.moddy.moddylauncher.domain.model.InstanceData
 import com.moddy.moddylauncher.domain.model.InstanceDiskSummary
+import com.moddy.moddylauncher.domain.model.InstancePlayStats
 import com.moddy.moddylauncher.domain.model.InstanceViewMode
+import com.moddy.moddylauncher.domain.model.MicrosoftAuthStep
+import com.moddy.moddylauncher.domain.model.MinecraftAccount
 import com.moddy.moddylauncher.domain.model.RecentWorldInfo
+import com.moddy.moddylauncher.domain.repository.AccountRepository
 import com.moddy.moddylauncher.domain.repository.DownloadStateTracker
+import com.moddy.moddylauncher.domain.repository.InstanceStatsRepository
+import com.moddy.moddylauncher.domain.repository.MicrosoftAuthRepository
 import com.moddy.moddylauncher.domain.usecase.CreateUserUseCase
 import com.moddy.moddylauncher.domain.usecase.DeleteInstanceUseCase
+import com.moddy.moddylauncher.domain.usecase.DuplicateInstanceUseCase
 import com.moddy.moddylauncher.domain.usecase.GetInstanceDiskSummaryUseCase
 import com.moddy.moddylauncher.domain.usecase.GetInstancesUseCase
 import com.moddy.moddylauncher.domain.usecase.GetRecentWorldsUseCase
-import com.moddy.moddylauncher.domain.usecase.GetUserUseCase
+import com.moddy.moddylauncher.domain.usecase.ImportMrpackUseCase
 import com.moddy.moddylauncher.domain.usecase.ObserveSettingsUseCase
 import com.moddy.moddylauncher.domain.usecase.PrepareInstanceUseCase
 import com.moddy.moddylauncher.domain.usecase.UpdateSettingsUseCase
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.awt.Toolkit
+import java.awt.datatransfer.StringSelection
+import javax.swing.JFileChooser
+import javax.swing.SwingUtilities
+import javax.swing.filechooser.FileNameExtensionFilter
 
 sealed interface MenuPanel {
     data object Overview : MenuPanel
     data object Play : MenuPanel
     data class InstanceDetail(val instanceId: Int) : MenuPanel
     data class CreateInstance(val preset: InstanceCreatePreset? = null) : MenuPanel
-    data object Resources : MenuPanel
+    data class Resources(val filterPreset: CatalogFilterPreset? = null) : MenuPanel
     data object Settings : MenuPanel
     data object Profile : MenuPanel
 }
 
 data class HomeUiState(
-    val username: String = "Jugador",
-    val userUuid: String = "",
+    val accounts: List<MinecraftAccount> = emptyList(),
+    val activeAccount: MinecraftAccount? = null,
+    val msAuthStep: MicrosoftAuthStep = MicrosoftAuthStep.Idle,
+    val msCodeCopied: Boolean = false,
     val instances: List<InstanceData> = emptyList(),
     val recentWorlds: List<RecentWorldInfo> = emptyList(),
     val readyInstanceIds: Set<Int> = emptySet(),
     val diskSummaries: Map<Int, InstanceDiskSummary> = emptyMap(),
+    val playStats: Map<Int, InstancePlayStats> = emptyMap(),
     val instanceViewMode: InstanceViewMode = InstanceViewMode.LIST,
     val selectedInstanceId: Int? = null,
     val activePanel: MenuPanel = MenuPanel.Overview,
@@ -52,7 +69,11 @@ data class HomeUiState(
     val profileInput: String = "",
     val profileError: String? = null,
     val profileSavedMessage: String? = null,
+    val hubStatusMessage: String? = null,
 ) {
+    val username: String get() = activeAccount?.username ?: "Jugador"
+    val userUuid: String get() = activeAccount?.id.orEmpty()
+
     val selectedInstance: InstanceData?
         get() = instances.find { it.id == selectedInstanceId } ?: instances.firstOrNull()
 
@@ -61,11 +82,14 @@ data class HomeUiState(
 }
 
 class HomeViewModel(
-    private val getUser: GetUserUseCase,
-    private val createUser: CreateUserUseCase,
+    private val accountRepository: AccountRepository,
+    private val microsoftAuthRepository: MicrosoftAuthRepository,
     private val getInstances: GetInstancesUseCase,
     private val getRecentWorlds: GetRecentWorldsUseCase,
     private val getInstanceDiskSummary: GetInstanceDiskSummaryUseCase,
+    private val instanceStatsRepository: InstanceStatsRepository,
+    private val duplicateInstanceUseCase: DuplicateInstanceUseCase,
+    private val importMrpackUseCase: ImportMrpackUseCase,
     private val deleteInstanceUseCase: DeleteInstanceUseCase,
     private val prepareInstanceUseCase: PrepareInstanceUseCase,
     private val observeSettings: ObserveSettingsUseCase,
@@ -76,11 +100,35 @@ class HomeViewModel(
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
+    private var msLoginJob: Job? = null
+
     init {
-        loadUser()
+        observeAccounts()
+        observePlayStats()
         loadInstances()
         observeDownloads()
         observeViewModePreference()
+    }
+
+    private fun observeAccounts() {
+        viewModelScope.launch {
+            accountRepository.observeAccounts().collect { list ->
+                _uiState.update { it.copy(accounts = list) }
+            }
+        }
+        viewModelScope.launch {
+            accountRepository.observeActiveAccount().collect { active ->
+                _uiState.update { it.copy(activeAccount = active) }
+            }
+        }
+    }
+
+    private fun observePlayStats() {
+        viewModelScope.launch {
+            instanceStatsRepository.observeStats().collect { stats ->
+                _uiState.update { it.copy(playStats = stats) }
+            }
+        }
     }
 
     private fun observeViewModePreference() {
@@ -97,21 +145,6 @@ class HomeViewModel(
                 _uiState.update { it.copy(downloadState = dlState) }
                 if (dlState.completed) {
                     refreshReadinessWorldsAndDisk()
-                }
-            }
-        }
-    }
-
-    private fun loadUser() {
-        viewModelScope.launch {
-            val user = withContext(Dispatchers.IO) { getUser() }
-            if (user != null) {
-                _uiState.update {
-                    it.copy(
-                        username = user.username,
-                        userUuid = user.uuid,
-                        profileInput = user.username,
-                    )
                 }
             }
         }
@@ -179,17 +212,33 @@ class HomeViewModel(
     }
 
     fun openPanel(panel: MenuPanel) {
+        if (panel != MenuPanel.Profile) {
+            cancelMicrosoftLogin()
+        }
         _uiState.update {
+            val samePanel = it.activePanel::class == panel::class &&
+                panel !is MenuPanel.InstanceDetail &&
+                panel !is MenuPanel.CreateInstance &&
+                (panel !is MenuPanel.Resources || panel.filterPreset == null)
             it.copy(
-                activePanel = if (it.activePanel == panel && panel != MenuPanel.Overview) MenuPanel.Overview else panel,
+                activePanel = if (samePanel && panel != MenuPanel.Overview) MenuPanel.Overview else panel,
                 pendingDeleteId = null,
                 profileError = null,
                 profileSavedMessage = null,
-                profileInput = it.username,
+                hubStatusMessage = null,
             )
         }
         if (panel == MenuPanel.Play) {
             loadInstances()
+        }
+    }
+
+    fun openResourcesWithPreset(preset: CatalogFilterPreset?) {
+        _uiState.update {
+            it.copy(
+                activePanel = MenuPanel.Resources(preset),
+                pendingDeleteId = null,
+            )
         }
     }
 
@@ -199,6 +248,7 @@ class HomeViewModel(
                 selectedInstanceId = instanceId,
                 activePanel = MenuPanel.InstanceDetail(instanceId),
                 pendingDeleteId = null,
+                hubStatusMessage = null,
             )
         }
     }
@@ -223,6 +273,7 @@ class HomeViewModel(
     }
 
     fun closePanel() {
+        cancelMicrosoftLogin()
         _uiState.update {
             it.copy(
                 activePanel = MenuPanel.Overview,
@@ -275,6 +326,52 @@ class HomeViewModel(
         }
     }
 
+    fun duplicateInstance(id: Int) {
+        val source = _uiState.value.instances.find { it.id == id } ?: return
+        viewModelScope.launch {
+            val result = runCatching {
+                withContext(Dispatchers.IO) { duplicateInstanceUseCase(source) }
+            }
+            if (result.isSuccess) {
+                val created = result.getOrThrow()
+                loadInstances(selectId = created.id)
+                _uiState.update { it.copy(hubStatusMessage = "Instancia duplicada: '${created.instanceName}'.") }
+            }
+        }
+    }
+
+    fun importLocalMrpack() {
+        if (_uiState.value.isDownloading) return
+        SwingUtilities.invokeLater {
+            val chooser = JFileChooser().apply {
+                dialogTitle = "Importar Modpack (.mrpack)"
+                fileFilter = FileNameExtensionFilter("Modrinth Modpack (*.mrpack)", "mrpack")
+            }
+            if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
+                val file = chooser.selectedFile ?: return@invokeLater
+                viewModelScope.launch {
+                    val result = runCatching {
+                        withContext(Dispatchers.IO) { importMrpackUseCase(file) }
+                    }
+                    if (result.isSuccess) {
+                        val imported = result.getOrThrow()
+                        loadInstances(selectId = imported.id)
+                        _uiState.update {
+                            it.copy(
+                                activePanel = MenuPanel.InstanceDetail(imported.id),
+                                hubStatusMessage = "Modpack '${imported.instanceName}' importado.",
+                            )
+                        }
+                    } else {
+                        _uiState.update {
+                            it.copy(hubStatusMessage = result.exceptionOrNull()?.message ?: "Error importando .mrpack.")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     fun dismissDownloadNotification() {
         downloadTracker.dismiss()
     }
@@ -313,10 +410,19 @@ class HomeViewModel(
         loadInstances()
     }
 
+    fun onInstanceDuplicated(newId: Int) {
+        loadInstances(selectId = newId)
+        _uiState.update { it.copy(activePanel = MenuPanel.InstanceDetail(newId)) }
+    }
+
     fun onInstanceDetailDeleted() {
         loadInstances()
         _uiState.update { it.copy(activePanel = MenuPanel.Play) }
     }
+
+    // ==============================
+    // Multi-Account & Microsoft Auth in Profile Panel
+    // ==============================
 
     fun onProfileInputChange(value: String) {
         _uiState.update {
@@ -328,7 +434,7 @@ class HomeViewModel(
         }
     }
 
-    fun saveProfile() {
+    fun addOfflineAccount() {
         val sanitized = CreateUserUseCase.sanitizeUsername(_uiState.value.profileInput)
         if (sanitized.length < 3) {
             _uiState.update {
@@ -338,16 +444,89 @@ class HomeViewModel(
         }
 
         viewModelScope.launch {
-            val saved = withContext(Dispatchers.IO) { createUser(sanitized) }
+            val saved = withContext(Dispatchers.IO) { accountRepository.addOfflineAccount(sanitized) }
             _uiState.update {
                 it.copy(
-                    username = saved.username,
-                    userUuid = saved.uuid,
-                    profileInput = saved.username,
+                    profileInput = "",
                     profileError = null,
-                    profileSavedMessage = "Perfil actualizado.",
+                    profileSavedMessage = "Cuenta sin conexion '${saved.username}' activada.",
                 )
             }
         }
+    }
+
+    fun switchAccount(accountId: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            accountRepository.setActiveAccount(accountId)
+        }
+        _uiState.update { it.copy(profileSavedMessage = "Cuenta activa cambiada.", profileError = null) }
+    }
+
+    fun removeAccount(accountId: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            accountRepository.removeAccount(accountId)
+        }
+    }
+
+    fun startMicrosoftLoginInProfile() {
+        cancelMicrosoftLogin()
+        _uiState.update {
+            it.copy(
+                msAuthStep = MicrosoftAuthStep.RequestingCode,
+                msCodeCopied = false,
+                profileError = null,
+                profileSavedMessage = null,
+            )
+        }
+
+        msLoginJob = viewModelScope.launch {
+            try {
+                val codeInfo = withContext(Dispatchers.IO) {
+                    microsoftAuthRepository.requestDeviceCode()
+                }
+                _uiState.update { it.copy(msAuthStep = MicrosoftAuthStep.WaitingForUser(codeInfo)) }
+
+                val account = withContext(Dispatchers.IO) {
+                    microsoftAuthRepository.completeDeviceCodeLogin(codeInfo) { step ->
+                        _uiState.update { it.copy(msAuthStep = step) }
+                    }
+                }
+                withContext(Dispatchers.IO) {
+                    accountRepository.saveAccount(account, makeActive = true)
+                }
+                _uiState.update {
+                    it.copy(
+                        msAuthStep = MicrosoftAuthStep.Idle,
+                        profileSavedMessage = "Cuenta oficial '${account.username}' conectada.",
+                    )
+                }
+            } catch (e: Exception) {
+                val msg = e.message ?: "Error conectando con Microsoft."
+                _uiState.update {
+                    it.copy(
+                        msAuthStep = MicrosoftAuthStep.Error(msg),
+                        profileError = msg,
+                    )
+                }
+            }
+        }
+    }
+
+    fun copyMsCode(code: String) {
+        runCatching {
+            Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(code), null)
+            _uiState.update { it.copy(msCodeCopied = true) }
+        }
+    }
+
+    fun cancelMicrosoftLogin() {
+        msLoginJob?.cancel()
+        msLoginJob = null
+        _uiState.update { it.copy(msAuthStep = MicrosoftAuthStep.Idle, msCodeCopied = false) }
+    }
+
+    override fun onCleared() {
+        cancelMicrosoftLogin()
+        super.onCleared()
     }
 }

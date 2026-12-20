@@ -8,19 +8,28 @@ import com.moddy.moddylauncher.domain.model.ClientType
 import com.moddy.moddylauncher.domain.model.InstalledModFile
 import com.moddy.moddylauncher.domain.model.InstanceData
 import com.moddy.moddylauncher.domain.model.InstanceIcon
+import com.moddy.moddylauncher.domain.model.InstanceLogFileInfo
+import com.moddy.moddylauncher.domain.model.InstanceScreenshotInfo
 import com.moddy.moddylauncher.domain.model.InstanceWorldInfo
 import com.moddy.moddylauncher.domain.model.ResourceType
 import com.moddy.moddylauncher.domain.model.VersionType
+import com.moddy.moddylauncher.domain.repository.InstanceStatsRepository
 import com.moddy.moddylauncher.domain.usecase.DeleteInstalledResourceUseCase
+import com.moddy.moddylauncher.domain.usecase.DeleteInstanceScreenshotUseCase
 import com.moddy.moddylauncher.domain.usecase.DeleteInstanceUseCase
 import com.moddy.moddylauncher.domain.usecase.DeleteInstanceWorldUseCase
+import com.moddy.moddylauncher.domain.usecase.DuplicateInstanceUseCase
+import com.moddy.moddylauncher.domain.usecase.ExportMrpackUseCase
 import com.moddy.moddylauncher.domain.usecase.GetInstalledResourcesUseCase
 import com.moddy.moddylauncher.domain.usecase.GetInstanceByIdUseCase
+import com.moddy.moddylauncher.domain.usecase.GetInstanceLogsUseCase
+import com.moddy.moddylauncher.domain.usecase.GetInstanceScreenshotsUseCase
 import com.moddy.moddylauncher.domain.usecase.GetInstanceWorldsUseCase
 import com.moddy.moddylauncher.domain.usecase.GetJreListUseCase
 import com.moddy.moddylauncher.domain.usecase.GetLoaderVersionsUseCase
 import com.moddy.moddylauncher.domain.usecase.GetMinecraftVersionsUseCase
 import com.moddy.moddylauncher.domain.usecase.ObserveSettingsUseCase
+import com.moddy.moddylauncher.domain.usecase.PlaytimeFormatter
 import com.moddy.moddylauncher.domain.usecase.ResourceCompatibilityMatcher
 import com.moddy.moddylauncher.domain.usecase.SaveInstanceUseCase
 import com.moddy.moddylauncher.domain.usecase.ToggleResourceUseCase
@@ -34,11 +43,18 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.awt.Desktop
+import java.awt.Toolkit
+import java.awt.datatransfer.StringSelection
 import java.io.File
+import javax.swing.JFileChooser
+import javax.swing.SwingUtilities
+import javax.swing.filechooser.FileNameExtensionFilter
 
 enum class InstanceDetailTab(val title: String) {
     CONFIG("Configuracion"),
     RESOURCES("Recursos"),
+    LOGS("Registros"),
+    SCREENSHOTS("Capturas"),
 }
 
 enum class InstanceResourceCategory(val title: String, val resourceType: ResourceType?) {
@@ -53,6 +69,7 @@ data class InstanceDetailUiState(
     val instance: InstanceData? = null,
     val activeTab: InstanceDetailTab = InstanceDetailTab.CONFIG,
     val resourceCategory: InstanceResourceCategory = InstanceResourceCategory.MODS,
+    val playtimeLabel: String = "Sin jugar",
     // Config fields
     val instanceName: String = "",
     val iconKey: String = InstanceIcon.DEFAULT.key,
@@ -76,15 +93,34 @@ data class InstanceDetailUiState(
     val installedResources: List<InstalledModFile> = emptyList(),
     val worlds: List<InstanceWorldInfo> = emptyList(),
     val updatingFileName: String? = null,
+    val updatingAll: Boolean = false,
     val pendingDeleteWorld: String? = null,
     val confirmingDeleteInstance: Boolean = false,
+    // Logs & Crash Reports
+    val logFiles: List<InstanceLogFileInfo> = emptyList(),
+    val selectedLogPath: String? = null,
+    val logContent: String = "",
+    val logFilterQuery: String = "",
+    // Screenshots
+    val screenshots: List<InstanceScreenshotInfo> = emptyList(),
     // Status
     val loading: Boolean = false,
     val saving: Boolean = false,
+    val busyAction: Boolean = false,
     val statusMessage: String? = null,
     val error: String? = null,
 ) {
     val needsLoaderVersion: Boolean get() = clientFilter != ClientType.vanilla
+
+    val filteredLogContent: String
+        get() {
+            if (logFilterQuery.isBlank()) return logContent
+            val q = logFilterQuery.trim()
+            return logContent.lineSequence()
+                .filter { it.contains(q, ignoreCase = true) }
+                .joinToString("\n")
+                .ifBlank { "Sin coincidencias para \"$q\"." }
+        }
 }
 
 class InstanceDetailViewModel(
@@ -94,13 +130,19 @@ class InstanceDetailViewModel(
     private val getJreList: GetJreListUseCase,
     private val saveInstance: SaveInstanceUseCase,
     private val deleteInstance: DeleteInstanceUseCase,
+    private val duplicateInstance: DuplicateInstanceUseCase,
+    private val exportMrpack: ExportMrpackUseCase,
     private val observeSettings: ObserveSettingsUseCase,
+    private val instanceStatsRepository: InstanceStatsRepository,
     private val getInstalledResources: GetInstalledResourcesUseCase,
     private val toggleResource: ToggleResourceUseCase,
     private val deleteInstalledResource: DeleteInstalledResourceUseCase,
     private val updateInstalledResource: UpdateInstalledResourceUseCase,
     private val getInstanceWorlds: GetInstanceWorldsUseCase,
     private val deleteInstanceWorld: DeleteInstanceWorldUseCase,
+    private val getInstanceLogs: GetInstanceLogsUseCase,
+    private val getInstanceScreenshots: GetInstanceScreenshotsUseCase,
+    private val deleteInstanceScreenshot: DeleteInstanceScreenshotUseCase,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(InstanceDetailUiState())
@@ -141,6 +183,7 @@ class InstanceDetailViewModel(
             val profileDir = withContext(Dispatchers.IO) {
                 LauncherPaths.newProfile(instance.id.toString()).root
             }
+            val stats = instanceStatsRepository.getStats(instance.id)
             val targetFilter = VersionType.fromName(instance.versionFilter)
             val effectiveTypes = if (targetFilter !in allowedTypes) allowedTypes + targetFilter else allowedTypes
             val targetClient = ClientType.fromName(instance.clientFilter)
@@ -169,6 +212,7 @@ class InstanceDetailViewModel(
             _uiState.update { current ->
                 current.copy(
                     instance = instance,
+                    playtimeLabel = PlaytimeFormatter.format(stats.playTimeSeconds),
                     instanceName = instance.instanceName,
                     iconKey = instance.iconKey,
                     availableVersionTypes = effectiveTypes,
@@ -198,8 +242,12 @@ class InstanceDetailViewModel(
 
     fun selectTab(tab: InstanceDetailTab) {
         _uiState.update { it.copy(activeTab = tab, error = null, statusMessage = null) }
-        if (tab == InstanceDetailTab.RESOURCES) {
-            _uiState.value.instance?.let { refreshCurrentResources(it, _uiState.value.resourceCategory) }
+        val instance = _uiState.value.instance ?: return
+        when (tab) {
+            InstanceDetailTab.RESOURCES -> refreshCurrentResources(instance, _uiState.value.resourceCategory)
+            InstanceDetailTab.LOGS -> refreshLogs(instance)
+            InstanceDetailTab.SCREENSHOTS -> refreshScreenshots(instance)
+            InstanceDetailTab.CONFIG -> Unit
         }
     }
 
@@ -235,7 +283,84 @@ class InstanceDetailViewModel(
     }
 
     // ==============================
-    // Configuration Editing
+    // Logs & Screenshots (Modrinth App Tabs)
+    // ==============================
+
+    fun refreshLogs(instance: InstanceData? = _uiState.value.instance) {
+        val target = instance ?: return
+        viewModelScope.launch {
+            val files = withContext(Dispatchers.IO) { getInstanceLogs(target) }
+            val chosenPath = _uiState.value.selectedLogPath
+                ?.takeIf { p -> files.any { it.path == p } }
+                ?: files.firstOrNull()?.path
+            val content = chosenPath?.let { path ->
+                withContext(Dispatchers.IO) { getInstanceLogs.readTail(path) }
+            }.orEmpty()
+            _uiState.update {
+                it.copy(
+                    logFiles = files,
+                    selectedLogPath = chosenPath,
+                    logContent = content,
+                )
+            }
+        }
+    }
+
+    fun selectLogFile(path: String) {
+        viewModelScope.launch {
+            val content = withContext(Dispatchers.IO) { getInstanceLogs.readTail(path) }
+            _uiState.update { it.copy(selectedLogPath = path, logContent = content) }
+        }
+    }
+
+    fun onLogFilterChange(query: String) {
+        _uiState.update { it.copy(logFilterQuery = query) }
+    }
+
+    fun copyCurrentLogToClipboard() {
+        val text = _uiState.value.filteredLogContent
+        if (text.isBlank()) return
+        runCatching {
+            Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)
+            _uiState.update { it.copy(statusMessage = "Registro copiado al portapapeles.") }
+        }
+    }
+
+    fun openLogsFolder() {
+        val instance = _uiState.value.instance ?: return
+        val profile = LauncherPaths.newProfile(instance.id.toString())
+        val selected = _uiState.value.logFiles.find { it.path == _uiState.value.selectedLogPath }
+        openDirectoryInOs(if (selected?.isCrashReport == true) profile.crashReports else profile.logs)
+    }
+
+    fun refreshScreenshots(instance: InstanceData? = _uiState.value.instance) {
+        val target = instance ?: return
+        viewModelScope.launch {
+            val list = withContext(Dispatchers.IO) { getInstanceScreenshots(target) }
+            _uiState.update { it.copy(screenshots = list) }
+        }
+    }
+
+    fun openScreenshotFile(path: String) {
+        openDirectoryInOs(File(path))
+    }
+
+    fun deleteScreenshot(fileName: String) {
+        val instance = _uiState.value.instance ?: return
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { deleteInstanceScreenshot(instance, fileName) }
+            refreshScreenshots(instance)
+            _uiState.update { it.copy(statusMessage = "Captura eliminada.") }
+        }
+    }
+
+    fun openScreenshotsFolder() {
+        val instance = _uiState.value.instance ?: return
+        openDirectoryInOs(LauncherPaths.newProfile(instance.id.toString()).screenshots)
+    }
+
+    // ==============================
+    // Configuration, Duplicate & .mrpack Export
     // ==============================
 
     fun setInstanceName(value: String) {
@@ -359,6 +484,70 @@ class InstanceDetailViewModel(
         }
     }
 
+    fun duplicateCurrentInstance(onDuplicated: (Int) -> Unit) {
+        val instance = _uiState.value.instance ?: return
+        if (_uiState.value.busyAction) return
+
+        _uiState.update { it.copy(busyAction = true, error = null, statusMessage = null) }
+        viewModelScope.launch {
+            val result = runCatching {
+                withContext(Dispatchers.IO) { duplicateInstance(instance) }
+            }
+            if (result.isSuccess) {
+                val clone = result.getOrThrow()
+                _uiState.update {
+                    it.copy(
+                        busyAction = false,
+                        statusMessage = "Instancia duplicada como '${clone.instanceName}'.",
+                    )
+                }
+                onDuplicated(clone.id)
+            } else {
+                _uiState.update {
+                    it.copy(
+                        busyAction = false,
+                        error = result.exceptionOrNull()?.message ?: "No se pudo duplicar la instancia.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun exportCurrentInstanceToMrpack() {
+        val instance = _uiState.value.instance ?: return
+        if (_uiState.value.busyAction) return
+
+        SwingUtilities.invokeLater {
+            val chooser = JFileChooser().apply {
+                dialogTitle = "Exportar instancia como .mrpack (Modrinth)"
+                fileFilter = FileNameExtensionFilter("Modrinth Modpack (*.mrpack)", "mrpack")
+                selectedFile = File("${instance.instanceName.replace(Regex("[^A-Za-z0-9._-]"), "_")}.mrpack")
+            }
+            if (chooser.showSaveDialog(null) == JFileChooser.APPROVE_OPTION) {
+                val destination = chooser.selectedFile ?: return@invokeLater
+                _uiState.update { it.copy(busyAction = true, error = null, statusMessage = null) }
+                viewModelScope.launch {
+                    val result = runCatching {
+                        withContext(Dispatchers.IO) { exportMrpack(instance, destination) }
+                    }
+                    _uiState.update {
+                        if (result.isSuccess) {
+                            it.copy(
+                                busyAction = false,
+                                statusMessage = "Exportado en ${result.getOrThrow().name}",
+                            )
+                        } else {
+                            it.copy(
+                                busyAction = false,
+                                error = result.exceptionOrNull()?.message ?: "Error al exportar .mrpack.",
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     fun requestDeleteInstance() {
         _uiState.update { it.copy(confirmingDeleteInstance = true) }
     }
@@ -395,7 +584,7 @@ class InstanceDetailViewModel(
     }
 
     // ==============================
-    // Installed Resources & Worlds Management
+    // Installed Resources & Bulk Update
     // ==============================
 
     fun toggleResource(fileName: String) {
@@ -423,7 +612,7 @@ class InstanceDetailViewModel(
         val state = _uiState.value
         val instance = state.instance ?: return
         val type = state.resourceCategory.resourceType ?: return
-        if (state.updatingFileName != null) return
+        if (state.updatingFileName != null || state.updatingAll) return
 
         _uiState.update { it.copy(updatingFileName = fileName, error = null, statusMessage = null) }
         viewModelScope.launch {
@@ -435,10 +624,9 @@ class InstanceDetailViewModel(
             refreshCurrentResources(instance, state.resourceCategory)
             _uiState.update { current ->
                 if (result.isSuccess) {
-                    val outcome = result.getOrThrow()
                     current.copy(
                         updatingFileName = null,
-                        statusMessage = outcome.message,
+                        statusMessage = result.getOrThrow().message,
                     )
                 } else {
                     current.copy(
@@ -446,6 +634,50 @@ class InstanceDetailViewModel(
                         error = result.exceptionOrNull()?.message ?: "Error buscando actualizacion.",
                     )
                 }
+            }
+        }
+    }
+
+    fun updateAllInCurrentCategory() {
+        val state = _uiState.value
+        val instance = state.instance ?: return
+        val type = state.resourceCategory.resourceType ?: return
+        val files = state.installedResources
+        if (files.isEmpty() || state.updatingAll || state.updatingFileName != null) return
+
+        _uiState.update {
+            it.copy(
+                updatingAll = true,
+                error = null,
+                statusMessage = "Buscando actualizaciones para ${files.size} archivos...",
+            )
+        }
+
+        viewModelScope.launch {
+            var updated = 0
+            var upToDate = 0
+            var skipped = 0
+
+            for (file in files) {
+                _uiState.update { it.copy(updatingFileName = file.fileName) }
+                val res = runCatching {
+                    withContext(Dispatchers.IO) { updateInstalledResource(instance, type, file.fileName) }
+                }
+                if (res.isSuccess) {
+                    if (res.getOrThrow().updated) updated++ else upToDate++
+                } else {
+                    skipped++
+                }
+            }
+
+            refreshCurrentResources(instance, state.resourceCategory)
+            _uiState.update {
+                it.copy(
+                    updatingAll = false,
+                    updatingFileName = null,
+                    statusMessage = "Revision completa: $updated actualizados, $upToDate al dia" +
+                        if (skipped > 0) ", $skipped omitidos." else ".",
+                )
             }
         }
     }
@@ -518,13 +750,13 @@ class InstanceDetailViewModel(
 
     private fun openDirectoryInOs(dir: File) {
         runCatching {
-            if (!dir.exists()) dir.mkdirs()
+            if (!dir.exists() && !dir.name.contains(".")) dir.mkdirs()
             if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
                 Desktop.getDesktop().open(dir)
             }
         }.onFailure {
             _uiState.update { state ->
-                state.copy(error = "No se pudo abrir la carpeta: ${dir.absolutePath}")
+                state.copy(error = "No se pudo abrir: ${dir.absolutePath}")
             }
         }
     }

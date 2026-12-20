@@ -203,12 +203,25 @@ data class ModrinthHit(
 @Serializable
 data class ModrinthVersion(
     val id: String,
+    @SerialName("project_id")
+    val projectId: String = "",
     @SerialName("version_number")
     val versionNumber: String = "",
     val loaders: List<String> = emptyList(),
     @SerialName("game_versions")
     val gameVersions: List<String> = emptyList(),
+    val dependencies: List<ModrinthDependency> = emptyList(),
     val files: List<ModrinthVersionFile> = emptyList(),
+)
+
+@Serializable
+data class ModrinthDependency(
+    @SerialName("version_id")
+    val versionId: String? = null,
+    @SerialName("project_id")
+    val projectId: String? = null,
+    @SerialName("dependency_type")
+    val dependencyType: String = "",
 )
 
 @Serializable
@@ -228,7 +241,11 @@ data class ModrinthVersionFile(
 
 @Serializable
 data class ModrinthModpackIndex(
+    val formatVersion: Int = 1,
+    val game: String = "minecraft",
+    val versionId: String = "1.0.0",
     val name: String = "",
+    val summary: String = "",
     val dependencies: Map<String, String> = emptyMap(),
     val files: List<ModrinthModpackFile> = emptyList(),
 )
@@ -236,7 +253,37 @@ data class ModrinthModpackIndex(
 @Serializable
 data class ModrinthModpackFile(
     val path: String,
+    val hashes: Map<String, String> = emptyMap(),
     val downloads: List<String> = emptyList(),
+    val fileSize: Long = 0L,
+)
+
+enum class ResourceCategoryOption(val slug: String, val displayName: String) {
+    ALL("", "Todas"),
+    OPTIMIZATION("optimization", "Optimizacion"),
+    ADVENTURE("adventure", "Aventura"),
+    MAGIC("magic", "Magia"),
+    TECHNOLOGY("technology", "Tecnologia"),
+    DECORATION("decoration", "Decoracion"),
+    UTILITY("utility", "Utilidad"),
+    EQUIPMENT("equipment", "Equipamiento"),
+    MOBS("mobs", "Mobs"),
+    WORLDGEN("worldgen", "Mundo"),
+    STORAGE("storage", "Almacenamiento"),
+    TRANSPORTATION("transportation", "Transporte"),
+}
+
+data class CatalogFilterPreset(
+    val minecraftVersion: String = "",
+    val loader: ClientType? = null,
+    val resourceType: ResourceType? = null,
+)
+
+data class BulkUpdateSummary(
+    val checked: Int,
+    val updated: Int,
+    val upToDate: Int,
+    val failed: Int,
 )
 
 // ==============================

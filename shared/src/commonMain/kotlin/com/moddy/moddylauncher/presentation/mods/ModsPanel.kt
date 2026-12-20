@@ -46,14 +46,17 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.moddy.moddylauncher.domain.model.CatalogFilterPreset
 import com.moddy.moddylauncher.domain.model.ClientType
 import com.moddy.moddylauncher.domain.model.InstanceCreatePreset
 import com.moddy.moddylauncher.domain.model.InstanceData
 import com.moddy.moddylauncher.domain.model.ModPlatform
 import com.moddy.moddylauncher.domain.model.ModSearchItem
+import com.moddy.moddylauncher.domain.model.ResourceCategoryOption
 import com.moddy.moddylauncher.domain.model.ResourceSortOption
 import com.moddy.moddylauncher.domain.model.ResourceType
 import com.moddy.moddylauncher.presentation.components.InstanceIconPicker
+import com.moddy.moddylauncher.presentation.components.L4DBadge
 import com.moddy.moddylauncher.presentation.components.L4DButton
 import com.moddy.moddylauncher.presentation.components.L4DButtonVariant
 import com.moddy.moddylauncher.presentation.components.L4DDropdown
@@ -68,6 +71,7 @@ import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
 fun ModsPanel(
+    filterPreset: CatalogFilterPreset? = null,
     onOpenSettings: () -> Unit,
     onCreateCompatibleInstance: (InstanceCreatePreset) -> Unit,
     onModpackInstanceCreated: (Int) -> Unit,
@@ -75,8 +79,8 @@ fun ModsPanel(
     modifier: Modifier = Modifier,
     viewModel: ModsViewModel = koinViewModel(),
 ) {
-    LaunchedEffect(Unit) {
-        viewModel.ensureLoaded()
+    LaunchedEffect(filterPreset) {
+        viewModel.ensureLoaded(filterPreset)
     }
 
     val uiState by viewModel.uiState.collectAsState()
@@ -87,6 +91,10 @@ fun ModsPanel(
         onSelectResourceType = viewModel::selectResourceType,
         onSelectPlatform = viewModel::selectPlatform,
         onSelectSort = viewModel::selectSortOption,
+        onSelectMcVersion = viewModel::selectMinecraftVersionFilter,
+        onSelectLoader = viewModel::selectLoaderFilter,
+        onSelectCategory = viewModel::selectCategoryFilter,
+        onClearFilters = viewModel::clearFilters,
         onQueryChange = viewModel::onQueryChange,
         onSearch = viewModel::search,
         onPreviousPage = viewModel::previousPage,
@@ -128,6 +136,10 @@ fun ModsPanelContent(
     onSelectResourceType: (ResourceType) -> Unit,
     onSelectPlatform: (ModPlatform) -> Unit,
     onSelectSort: (ResourceSortOption) -> Unit,
+    onSelectMcVersion: (String) -> Unit = {},
+    onSelectLoader: (String) -> Unit = {},
+    onSelectCategory: (String) -> Unit = {},
+    onClearFilters: () -> Unit = {},
     onQueryChange: (String) -> Unit,
     onSearch: () -> Unit,
     onPreviousPage: () -> Unit,
@@ -147,18 +159,30 @@ fun ModsPanelContent(
     Box(modifier = modifier.fillMaxSize()) {
         L4DPanel(
             title = "Contenido adicional",
-            subtitle = "Catalogo global de mods, modpacks, shaders, resource packs y datapacks.",
+            subtitle = "Modrinth y CurseForge  •  resolucion automatica de dependencias.",
             modifier = Modifier.fillMaxSize(),
             headerAction = {
-                Icon(
-                    imageVector = L4DIcons.Close,
-                    contentDescription = "Cerrar",
-                    tint = L4DColors.TextSecondary,
-                    modifier = Modifier
-                        .size(20.dp)
-                        .clickable(onClick = onClose)
-                        .pointerHoverIcon(PointerIcon.Hand),
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (uiState.hasActiveFilters) {
+                        L4DButton(
+                            text = "Limpiar filtros",
+                            variant = L4DButtonVariant.Ghost,
+                            onClick = onClearFilters,
+                        )
+                    }
+                    Icon(
+                        imageVector = L4DIcons.Close,
+                        contentDescription = "Cerrar",
+                        tint = L4DColors.TextSecondary,
+                        modifier = Modifier
+                            .size(20.dp)
+                            .clickable(onClick = onClose)
+                            .pointerHoverIcon(PointerIcon.Hand),
+                    )
+                }
             },
         ) {
             // Resource Type Filter Bar: Mods / Modpacks / Shaders / Resource Packs / Datapacks
@@ -172,23 +196,23 @@ fun ModsPanelContent(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(2.dp))
+                            .clip(RoundedCornerShape(3.dp))
                             .background(if (active) L4DColors.Accent.copy(alpha = 0.22f) else L4DColors.InputBg)
                             .border(
                                 width = 1.dp,
                                 color = if (active) L4DColors.Accent else L4DColors.Border,
-                                shape = RoundedCornerShape(2.dp),
+                                shape = RoundedCornerShape(3.dp),
                             )
                             .clickable { onSelectResourceType(type) }
                             .pointerHoverIcon(PointerIcon.Hand)
-                            .padding(horizontal = 4.dp, vertical = 7.dp),
+                            .padding(horizontal = 2.dp, vertical = 7.dp),
                     ) {
                         Text(
                             text = type.displayName.uppercase(),
                             color = if (active) L4DColors.AccentBright else L4DColors.TextMenuIdle,
-                            fontSize = 9.5.sp,
+                            fontSize = 9.sp,
                             fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
-                            letterSpacing = 0.8.sp,
+                            letterSpacing = 0.3.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -202,6 +226,9 @@ fun ModsPanelContent(
                 uiState = uiState,
                 onSelectPlatform = onSelectPlatform,
                 onSelectSort = onSelectSort,
+                onSelectMcVersion = onSelectMcVersion,
+                onSelectLoader = onSelectLoader,
+                onSelectCategory = onSelectCategory,
                 onQueryChange = onQueryChange,
                 onSearch = onSearch,
                 onPreviousPage = onPreviousPage,
@@ -218,7 +245,7 @@ fun ModsPanelContent(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.72f))
+                    .background(Color.Black.copy(alpha = 0.74f))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -269,6 +296,9 @@ private fun BrowseResourcesContent(
     uiState: ModsUiState,
     onSelectPlatform: (ModPlatform) -> Unit,
     onSelectSort: (ResourceSortOption) -> Unit,
+    onSelectMcVersion: (String) -> Unit,
+    onSelectLoader: (String) -> Unit,
+    onSelectCategory: (String) -> Unit,
     onQueryChange: (String) -> Unit,
     onSearch: () -> Unit,
     onPreviousPage: () -> Unit,
@@ -277,8 +307,12 @@ private fun BrowseResourcesContent(
     onInspectResource: (ModSearchItem) -> Unit,
     onOpenSettings: () -> Unit,
 ) {
+    val showLoaderFilter = uiState.resourceType == ResourceType.MOD || uiState.resourceType == ResourceType.MODPACK
+    val loaderOptions = listOf("Todos", "Fabric", "Forge", "NeoForge", "Quilt")
+    val mcVersionOptions = listOf("Todas") + uiState.availableMcVersions
+
     Column(modifier = Modifier.fillMaxSize()) {
-        // Search + Platform + Sort Filter Bar
+        // Row 1: Platform + Search Query + Search Button
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.Bottom,
@@ -290,12 +324,12 @@ private fun BrowseResourcesContent(
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(2.dp))
+                            .clip(RoundedCornerShape(3.dp))
                             .background(if (active) L4DColors.Accent.copy(alpha = 0.22f) else L4DColors.InputBg)
                             .border(
                                 width = 1.dp,
                                 color = if (active) L4DColors.Accent else L4DColors.Border,
-                                shape = RoundedCornerShape(2.dp),
+                                shape = RoundedCornerShape(3.dp),
                             )
                             .clickable { onSelectPlatform(platform) }
                             .pointerHoverIcon(PointerIcon.Hand)
@@ -316,11 +350,54 @@ private fun BrowseResourcesContent(
                 value = uiState.query,
                 onValueChange = onQueryChange,
                 label = "Buscar ${uiState.resourceType.displayName.lowercase()}",
-                placeholder = "Nombre o palabra clave...",
+                placeholder = "Nombre, autor o palabra clave...",
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { onSearch() }),
                 modifier = Modifier.weight(1f),
             )
+
+            L4DButton(
+                text = "Buscar",
+                variant = L4DButtonVariant.Primary,
+                enabled = !uiState.searching,
+                onClick = onSearch,
+            )
+        }
+
+        Spacer(Modifier.height(8.dp))
+
+        // Row 2: Modrinth-style Facet Filters (Version MC, Modloader, Categoria, Ordenar)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            L4DDropdown(
+                label = "Version MC",
+                options = mcVersionOptions,
+                selectedOption = uiState.filterMinecraftVersion.ifBlank { "Todas" },
+                onSelect = onSelectMcVersion,
+                modifier = Modifier.weight(1f),
+            )
+
+            if (showLoaderFilter) {
+                L4DDropdown(
+                    label = "Loader",
+                    options = loaderOptions,
+                    selectedOption = uiState.filterLoader?.displayName ?: "Todos",
+                    onSelect = onSelectLoader,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            if (uiState.platform == ModPlatform.MODRINTH) {
+                L4DDropdown(
+                    label = "Categoria",
+                    options = ResourceCategoryOption.entries.map { it.displayName },
+                    selectedOption = uiState.filterCategory.displayName,
+                    onSelect = onSelectCategory,
+                    modifier = Modifier.weight(1.1f),
+                )
+            }
 
             L4DDropdown(
                 label = "Ordenar",
@@ -329,14 +406,7 @@ private fun BrowseResourcesContent(
                 onSelect = { selectedLabel ->
                     ResourceSortOption.entries.find { it.displayName == selectedLabel }?.let(onSelectSort)
                 },
-                modifier = Modifier.width(136.dp),
-            )
-
-            L4DButton(
-                text = "Buscar",
-                variant = L4DButtonVariant.Primary,
-                enabled = !uiState.searching,
-                onClick = onSearch,
+                modifier = Modifier.weight(1.1f),
             )
         }
 
@@ -489,9 +559,9 @@ private fun ResourceResultRow(
         horizontalArrangement = Arrangement.SpaceBetween,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(2.dp))
-            .background(L4DColors.InputBg.copy(alpha = 0.85f))
-            .border(1.dp, L4DColors.Border, RoundedCornerShape(2.dp))
+            .clip(RoundedCornerShape(3.dp))
+            .background(L4DColors.InputBg.copy(alpha = 0.88f))
+            .border(1.dp, L4DColors.Border, RoundedCornerShape(3.dp))
             .clickable(onClick = onInspect)
             .pointerHoverIcon(PointerIcon.Hand)
             .padding(horizontal = 10.dp, vertical = 9.dp),
@@ -499,7 +569,7 @@ private fun ResourceResultRow(
         RemoteResourceLogo(
             url = item.iconUrl,
             fallbackLetter = item.title,
-            modifier = Modifier.size(44.dp),
+            modifier = Modifier.size(46.dp),
         )
 
         Spacer(Modifier.width(12.dp))
@@ -509,7 +579,7 @@ private fun ResourceResultRow(
                 Text(
                     text = item.title,
                     color = L4DColors.TextPrimary,
-                    fontSize = 13.sp,
+                    fontSize = 13.5.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -523,16 +593,27 @@ private fun ResourceResultRow(
                     fontFamily = FontFamily.Monospace,
                 )
             }
-            if (item.author.isNotBlank()) {
-                Text(
-                    text = "por ${item.author}  •  ${item.platform.displayName}",
-                    color = L4DColors.AccentBright.copy(alpha = 0.8f),
-                    fontSize = 10.sp,
-                    fontFamily = FontFamily.Monospace,
-                )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                modifier = Modifier.padding(top = 2.dp),
+            ) {
+                if (item.author.isNotBlank()) {
+                    Text(
+                        text = "por ${item.author}",
+                        color = L4DColors.AccentBright.copy(alpha = 0.85f),
+                        fontSize = 10.sp,
+                        fontFamily = FontFamily.Monospace,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                item.categories.take(2).forEach { cat ->
+                    L4DBadge(text = cat, accentColor = L4DColors.TextSecondary)
+                }
             }
             if (item.description.isNotBlank()) {
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(3.dp))
                 Text(
                     text = item.description,
                     color = L4DColors.TextSecondary,

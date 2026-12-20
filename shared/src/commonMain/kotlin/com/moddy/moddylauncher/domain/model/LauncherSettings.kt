@@ -22,6 +22,7 @@ data class LauncherSettings(
     val enableOldVersions: Boolean = true,
     val autoCheckUpdates: Boolean = true,
     val curseForgeApiKey: String = "",
+    val microsoftClientId: String = "",
     val instanceViewMode: InstanceViewMode = InstanceViewMode.LIST,
 )
 

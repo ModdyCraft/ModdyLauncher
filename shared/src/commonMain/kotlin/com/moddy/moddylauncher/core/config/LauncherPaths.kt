@@ -23,6 +23,12 @@ object LauncherPaths {
     /** Archivo de configuracion global del launcher */
     val settingsFile = File(launcher, "settings.json")
 
+    /** Archivo de cuentas (Microsoft oficiales y Offline) */
+    val accountsFile = File(launcher, "accounts.json")
+
+    /** Estadisticas de uso (tiempo jugado y ultimo lanzamiento) por instancia */
+    val instanceStatsFile = File(launcher, "instance_stats.json")
+
     /** Carpeta para descargas de actualizaciones del launcher */
     val updatesDir = File(launcher, "updates")
 
@@ -98,13 +104,15 @@ object LauncherPaths {
     class ProfileDirectory(val root: File) {
         val dataPacks = File(root, "datapacks")
         val crashReports = File(root, "crash-reports")
+        val logs = File(root, "logs")
         val mods = File(root, "mods")
         val resourcepacks = File(root, "resourcepacks")
         val saves = File(root, "saves")
+        val screenshots = File(root, "screenshots")
         val shaderpacks = File(root, "shaderpacks")
 
         init {
-            listOf(root, dataPacks, crashReports, mods, resourcepacks, saves, shaderpacks)
+            listOf(root, dataPacks, crashReports, logs, mods, resourcepacks, saves, screenshots, shaderpacks)
                 .forEach { folder ->
                     if (!folder.exists()) {
                         folder.mkdirs()

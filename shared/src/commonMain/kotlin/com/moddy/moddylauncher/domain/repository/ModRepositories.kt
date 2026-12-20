@@ -36,6 +36,7 @@ interface ModCatalogRepository {
         query: String,
         minecraftVersion: String = "",
         loader: ClientType? = null,
+        category: String = "",
         sort: ResourceSortOption = ResourceSortOption.RELEVANCE,
         page: Int = 0,
         pageSize: Int = 12,

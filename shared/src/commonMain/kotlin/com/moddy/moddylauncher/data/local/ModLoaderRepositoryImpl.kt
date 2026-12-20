@@ -36,6 +36,7 @@ class ModLoaderRepositoryImpl(
         if (minecraftVersion.isBlank()) return emptyList()
         return when (loader) {
             ClientType.fabric -> fetchFabricVersions(minecraftVersion)
+            ClientType.quilt -> fetchQuiltVersions(minecraftVersion)
             ClientType.neo_forge -> fetchNeoForgeVersions(minecraftVersion)
             ClientType.forge -> fetchForgeVersions(minecraftVersion)
             else -> emptyList()
@@ -52,7 +53,7 @@ class ModLoaderRepositoryImpl(
         val profileFile = profileFileFor(loader, minecraftVersion, loaderVersion)
         if (!profileFile.exists()) return false
         return when (loader) {
-            ClientType.fabric -> true
+            ClientType.fabric, ClientType.quilt -> true
             ClientType.forge, ClientType.neo_forge -> installedMarkerFor(loader, minecraftVersion, loaderVersion).exists()
             ClientType.vanilla, ClientType.optifine -> true
         }
@@ -74,6 +75,7 @@ class ModLoaderRepositoryImpl(
 
         return when (loader) {
             ClientType.fabric -> prepareFabric(minecraftVersion, resolvedLoaderVersion, output)
+            ClientType.quilt -> prepareQuilt(minecraftVersion, resolvedLoaderVersion, output)
             ClientType.neo_forge -> prepareInstallerLoader(
                 loader = ClientType.neo_forge,
                 minecraftVersion = minecraftVersion,
@@ -106,7 +108,7 @@ class ModLoaderRepositoryImpl(
     }
 
     // ==============================
-    // Fabric
+    // Fabric & Quilt
     // ==============================
 
     private suspend fun fetchFabricVersions(minecraftVersion: String): List<ModLoaderVersion> {
@@ -118,6 +120,19 @@ class ModLoaderRepositoryImpl(
                 loader = ClientType.fabric,
                 version = it.loader.version,
                 stable = it.loader.stable,
+            )
+        }
+    }
+
+    private suspend fun fetchQuiltVersions(minecraftVersion: String): List<ModLoaderVersion> {
+        val entries = httpClient
+            .get("https://meta.quiltmc.org/v3/versions/loader/$minecraftVersion")
+            .body<List<FabricLoaderEntry>>()
+        return entries.map {
+            ModLoaderVersion(
+                loader = ClientType.quilt,
+                version = it.loader.version,
+                stable = !it.loader.version.contains("beta", ignoreCase = true),
             )
         }
     }
@@ -144,6 +159,33 @@ class ModLoaderRepositoryImpl(
         downloadProfileLibraries(
             libraries = profile.libraries,
             defaultMavenRepo = "https://maven.fabricmc.net/",
+            output = output,
+        )
+        return profile
+    }
+
+    private suspend fun prepareQuilt(
+        minecraftVersion: String,
+        loaderVersion: String,
+        output: (String) -> Unit,
+    ): ModLoaderProfile {
+        val profileFile = profileFileFor(ClientType.quilt, minecraftVersion, loaderVersion)
+        val profile = if (profileFile.exists()) {
+            output("[QUILT] Using cached Quilt profile $loaderVersion")
+            json.decodeFromString<ModLoaderProfile>(profileFile.readText())
+        } else {
+            output("[QUILT] Fetching Quilt $loaderVersion profile for Minecraft $minecraftVersion...")
+            val raw = httpClient
+                .get("https://meta.quiltmc.org/v3/versions/loader/$minecraftVersion/$loaderVersion/profile/json")
+                .bodyAsText()
+            profileFile.parentFile?.mkdirs()
+            profileFile.writeText(raw)
+            json.decodeFromString<ModLoaderProfile>(raw)
+        }
+
+        downloadProfileLibraries(
+            libraries = profile.libraries,
+            defaultMavenRepo = "https://maven.quiltmc.org/repository/release/",
             output = output,
         )
         return profile

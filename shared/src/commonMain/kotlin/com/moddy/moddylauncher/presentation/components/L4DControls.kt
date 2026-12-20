@@ -52,10 +52,12 @@ import com.moddy.moddylauncher.domain.model.ButtonStyleVariant
 import com.moddy.moddylauncher.domain.model.ClientType
 import com.moddy.moddylauncher.presentation.theme.L4DColors
 import com.moddy.moddylauncher.presentation.theme.L4DTheme
+import com.moddy.moddylauncher.presentation.theme.contrastOn
 
 /**
- * Smoked translucent overlay panel styled like L4D campaign/options drawers
- * with a refined top accent bevel, crisp dark glass finish, and dynamic corner radius.
+ * Adaptive surface panel:
+ * - Modern: clean Epic Games-style matte dark card (#181818) with crisp 1px subtle border and clean title hierarchy.
+ * - Old: smoked Left 4 Dead campaign/options drawer with top accent bevel and uppercase tactical headings.
  */
 @Composable
 fun L4DPanel(
@@ -66,11 +68,15 @@ fun L4DPanel(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val visualStyle = L4DTheme.style
+    val isModern = L4DTheme.isModern
     val panelShape = RoundedCornerShape(visualStyle.panelCornerRadiusDp.dp)
 
-    Column(
-        modifier = modifier
-            .clip(panelShape)
+    val bgModifier = if (isModern) {
+        Modifier
+            .background(L4DColors.PanelBg)
+            .border(1.dp, L4DColors.Border, panelShape)
+    } else {
+        Modifier
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
@@ -80,7 +86,13 @@ fun L4DPanel(
                 ),
             )
             .border(1.dp, L4DColors.BorderStrong.copy(alpha = 0.72f), panelShape)
-            .padding(22.dp),
+    }
+
+    Column(
+        modifier = modifier
+            .clip(panelShape)
+            .then(bgModifier)
+            .padding(if (isModern) 24.dp else 22.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -89,21 +101,21 @@ fun L4DPanel(
         ) {
             Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                 Text(
-                    text = title.uppercase(),
+                    text = if (isModern) title else title.uppercase(),
                     color = L4DColors.TextPrimary,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 2.2.sp,
+                    fontSize = if (isModern) 20.sp else 15.sp,
+                    fontWeight = if (isModern) FontWeight.Bold else FontWeight.ExtraBold,
+                    letterSpacing = if (isModern) (-0.2).sp else 2.2.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (!subtitle.isNullOrBlank()) {
-                    Spacer(Modifier.height(3.dp))
+                    Spacer(Modifier.height(if (isModern) 4.dp else 3.dp))
                     Text(
                         text = subtitle,
                         color = L4DColors.TextSecondary,
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp,
+                        fontSize = if (isModern) 12.5.sp else 12.sp,
+                        lineHeight = 17.sp,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -114,27 +126,35 @@ fun L4DPanel(
             }
         }
 
-        Spacer(Modifier.height(12.dp))
-        Row(modifier = Modifier.fillMaxWidth()) {
-            Box(
-                modifier = Modifier
-                    .width(52.dp)
-                    .height(2.dp)
-                    .background(
-                        Brush.horizontalGradient(
-                            colors = listOf(L4DColors.AccentBright, L4DColors.Accent),
-                        ),
-                    ),
-            )
+        Spacer(Modifier.height(if (isModern) 14.dp else 12.dp))
+        if (isModern) {
             HorizontalDivider(
-                modifier = Modifier
-                    .weight(1f)
-                    .align(Alignment.CenterVertically),
+                modifier = Modifier.fillMaxWidth(),
                 thickness = 1.dp,
-                color = L4DColors.Border.copy(alpha = 0.8f),
+                color = L4DColors.Border,
             )
+        } else {
+            Row(modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    modifier = Modifier
+                        .width(52.dp)
+                        .height(2.dp)
+                        .background(
+                            Brush.horizontalGradient(
+                                colors = listOf(L4DColors.AccentBright, L4DColors.Accent),
+                            ),
+                        ),
+                )
+                HorizontalDivider(
+                    modifier = Modifier
+                        .weight(1f)
+                        .align(Alignment.CenterVertically),
+                    thickness = 1.dp,
+                    color = L4DColors.Border.copy(alpha = 0.8f),
+                )
+            }
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(if (isModern) 16.dp else 14.dp))
 
         content()
     }
@@ -146,21 +166,22 @@ fun L4DBadge(
     accentColor: Color = L4DColors.AccentBright,
     modifier: Modifier = Modifier,
 ) {
+    val isModern = L4DTheme.isModern
     val badgeShape = RoundedCornerShape(L4DTheme.style.badgeCornerRadiusDp.dp)
     Box(
         modifier = modifier
             .clip(badgeShape)
-            .background(accentColor.copy(alpha = 0.16f))
-            .border(1.dp, accentColor.copy(alpha = 0.45f), badgeShape)
-            .padding(horizontal = 6.dp, vertical = 2.dp),
+            .background(accentColor.copy(alpha = if (isModern) 0.14f else 0.16f))
+            .border(1.dp, accentColor.copy(alpha = if (isModern) 0.35f else 0.45f), badgeShape)
+            .padding(horizontal = if (isModern) 8.dp else 6.dp, vertical = if (isModern) 3.dp else 2.dp),
     ) {
         Text(
-            text = text.uppercase(),
+            text = if (isModern) text else text.uppercase(),
             color = accentColor,
-            fontSize = 9.sp,
-            fontFamily = FontFamily.Monospace,
-            fontWeight = FontWeight.ExtraBold,
-            letterSpacing = 0.9.sp,
+            fontSize = if (isModern) 10.sp else 9.sp,
+            fontFamily = if (isModern) FontFamily.SansSerif else FontFamily.Monospace,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = if (isModern) 0.2.sp else 0.9.sp,
             maxLines = 1,
         )
     }
@@ -193,6 +214,7 @@ fun L4DButton(
     enabled: Boolean = true,
 ) {
     val visualStyle = L4DTheme.style
+    val isModern = L4DTheme.isModern
     val buttonShape = RoundedCornerShape(visualStyle.buttonCornerRadiusDp.dp)
     val borderWidth = visualStyle.buttonBorderWidthDp.dp
     val styleMode = visualStyle.buttonStyle
@@ -202,12 +224,12 @@ fun L4DButton(
 
     val targetBg = when {
         !enabled -> L4DColors.SurfaceElevated.copy(alpha = 0.48f)
-        variant == L4DButtonVariant.Ghost -> if (hovered) Color.White.copy(alpha = 0.09f) else Color.Transparent
+        variant == L4DButtonVariant.Ghost -> if (hovered) Color.White.copy(alpha = 0.08f) else Color.Transparent
         variant == L4DButtonVariant.Danger -> when (styleMode) {
             ButtonStyleVariant.OUTLINE -> if (hovered) L4DColors.Danger.copy(alpha = 0.24f) else Color.Transparent
             ButtonStyleVariant.GLASS -> if (hovered) L4DColors.Danger.copy(alpha = 0.42f) else L4DColors.Danger.copy(alpha = 0.24f)
             ButtonStyleVariant.SOFT -> if (hovered) L4DColors.Danger.copy(alpha = 0.34f) else L4DColors.Danger.copy(alpha = 0.20f)
-            else -> if (hovered) L4DColors.DangerBright else L4DColors.Danger.copy(alpha = 0.88f)
+            else -> if (hovered) L4DColors.DangerBright else L4DColors.Danger.copy(alpha = 0.90f)
         }
         variant == L4DButtonVariant.Primary -> when (styleMode) {
             ButtonStyleVariant.OUTLINE -> if (hovered) L4DColors.Accent.copy(alpha = 0.22f) else Color.Transparent
@@ -232,23 +254,29 @@ fun L4DButton(
             ButtonStyleVariant.OUTLINE -> if (hovered) L4DColors.AccentBright else L4DColors.Accent
             ButtonStyleVariant.GLASS -> L4DColors.AccentBright.copy(alpha = if (hovered) 0.85f else 0.55f)
             ButtonStyleVariant.SOFT -> L4DColors.Accent.copy(alpha = if (hovered) 0.75f else 0.45f)
-            else -> if (hovered) Color.White.copy(alpha = 0.22f) else Color.Transparent
+            else -> if (hovered) Color.White.copy(alpha = 0.20f) else Color.Transparent
         }
         else -> when (styleMode) {
             ButtonStyleVariant.GLASS -> Color.White.copy(alpha = if (hovered) 0.35f else 0.16f)
             ButtonStyleVariant.OUTLINE -> if (hovered) L4DColors.Accent else L4DColors.BorderStrong
-            else -> if (hovered) L4DColors.Accent.copy(alpha = 0.75f) else L4DColors.BorderStrong.copy(alpha = 0.7f)
+            else -> if (hovered) L4DColors.BorderStrong else L4DColors.Border
         }
     }
     val borderColor by animateColorAsState(targetBorder, animationSpec = tween(120), label = "btn_border")
+
+    val solidPrimaryForeground = contrastOn(if (hovered) L4DColors.AccentBright else L4DColors.Accent)
+    val solidDangerForeground = contrastOn(if (hovered) L4DColors.DangerBright else L4DColors.Danger)
 
     val contentColor = when {
         !enabled -> L4DColors.TextDim
         variant == L4DButtonVariant.Primary -> when (styleMode) {
             ButtonStyleVariant.OUTLINE, ButtonStyleVariant.GLASS, ButtonStyleVariant.SOFT -> L4DColors.AccentBright
-            else -> Color(0xFF0A0C0A)
+            else -> solidPrimaryForeground
         }
-        variant == L4DButtonVariant.Danger && styleMode in setOf(ButtonStyleVariant.OUTLINE, ButtonStyleVariant.SOFT) -> L4DColors.DangerBright
+        variant == L4DButtonVariant.Danger -> when (styleMode) {
+            ButtonStyleVariant.OUTLINE, ButtonStyleVariant.GLASS, ButtonStyleVariant.SOFT -> L4DColors.DangerBright
+            else -> solidDangerForeground
+        }
         else -> L4DColors.TextPrimary
     }
 
@@ -281,7 +309,10 @@ fun L4DButton(
                 onClick = onClick,
             )
             .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default)
-            .padding(horizontal = 14.dp, vertical = 9.dp),
+            .padding(
+                horizontal = if (isModern) 15.dp else 14.dp,
+                vertical = if (isModern) 9.5.dp else 9.dp,
+            ),
     ) {
         if (icon != null) {
             Icon(
@@ -295,9 +326,9 @@ fun L4DButton(
         Text(
             text = if (visualStyle.buttonUppercase) text.uppercase() else text,
             color = contentColor,
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.ExtraBold,
-            letterSpacing = if (visualStyle.buttonUppercase) 1.4.sp else 0.4.sp,
+            fontSize = if (isModern && !visualStyle.buttonUppercase) 12.5.sp else 11.5.sp,
+            fontWeight = if (isModern && !visualStyle.buttonUppercase) FontWeight.SemiBold else FontWeight.ExtraBold,
+            letterSpacing = if (visualStyle.buttonUppercase) 1.4.sp else 0.15.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -317,16 +348,19 @@ fun L4DTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
+    val isModern = L4DTheme.isModern
     val inputShape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
     Column(modifier = modifier) {
-        Text(
-            text = label.uppercase(),
-            color = if (errorText != null) L4DColors.DangerBright else L4DColors.TextSecondary,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.4.sp,
-        )
-        Spacer(Modifier.height(6.dp))
+        if (label.isNotBlank()) {
+            Text(
+                text = if (isModern) label else label.uppercase(),
+                color = if (errorText != null) L4DColors.DangerBright else L4DColors.TextSecondary,
+                fontSize = if (isModern) 12.sp else 11.sp,
+                fontWeight = if (isModern) FontWeight.Medium else FontWeight.Bold,
+                letterSpacing = if (isModern) 0.1.sp else 1.4.sp,
+            )
+            Spacer(Modifier.height(6.dp))
+        }
 
         Box(
             contentAlignment = Alignment.CenterStart,
@@ -389,18 +423,21 @@ fun L4DDropdown(
     enabled: Boolean = true,
 ) {
     var expanded by remember { mutableStateOf(false) }
+    val isModern = L4DTheme.isModern
     val safeOptions = options.ifEmpty { listOf("Default") }
     val inputShape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
 
     Column(modifier = modifier) {
-        Text(
-            text = label.uppercase(),
-            color = L4DColors.TextSecondary,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.4.sp,
-        )
-        Spacer(Modifier.height(6.dp))
+        if (label.isNotBlank()) {
+            Text(
+                text = if (isModern) label else label.uppercase(),
+                color = L4DColors.TextSecondary,
+                fontSize = if (isModern) 12.sp else 11.sp,
+                fontWeight = if (isModern) FontWeight.Medium else FontWeight.Bold,
+                letterSpacing = if (isModern) 0.1.sp else 1.4.sp,
+            )
+            Spacer(Modifier.height(6.dp))
+        }
 
         Box(modifier = Modifier.fillMaxWidth()) {
             Row(
@@ -423,7 +460,7 @@ fun L4DDropdown(
                     text = selectedOption.ifBlank { safeOptions.first() },
                     color = L4DColors.TextPrimary,
                     fontSize = 13.sp,
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = if (isModern) FontFamily.SansSerif else FontFamily.Monospace,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
@@ -452,7 +489,7 @@ fun L4DDropdown(
                                 text = option,
                                 color = if (isSelected) L4DColors.AccentBright else L4DColors.TextPrimary,
                                 fontSize = 13.sp,
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = if (isModern) FontFamily.SansSerif else FontFamily.Monospace,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                             )
                         },
@@ -478,16 +515,19 @@ fun L4DSegmentedChoice(
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val isModern = L4DTheme.isModern
     val segShape = RoundedCornerShape(L4DTheme.style.buttonCornerRadiusDp.coerceAtMost(14f).dp)
     Column(modifier = modifier) {
-        Text(
-            text = label.uppercase(),
-            color = L4DColors.TextSecondary,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.4.sp,
-        )
-        Spacer(Modifier.height(6.dp))
+        if (label.isNotBlank()) {
+            Text(
+                text = if (isModern) label else label.uppercase(),
+                color = L4DColors.TextSecondary,
+                fontSize = if (isModern) 12.sp else 11.sp,
+                fontWeight = if (isModern) FontWeight.Medium else FontWeight.Bold,
+                letterSpacing = if (isModern) 0.1.sp else 1.4.sp,
+            )
+            Spacer(Modifier.height(6.dp))
+        }
         Row(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier.fillMaxWidth(),
@@ -512,11 +552,11 @@ fun L4DSegmentedChoice(
                         .padding(vertical = 8.dp),
                 ) {
                     Text(
-                        text = title.uppercase(),
+                        text = if (isModern) title else title.uppercase(),
                         color = if (active) L4DColors.AccentBright else L4DColors.TextMenuIdle,
-                        fontSize = 11.sp,
-                        fontWeight = if (active) FontWeight.ExtraBold else FontWeight.Medium,
-                        letterSpacing = 1.2.sp,
+                        fontSize = if (isModern) 12.sp else 11.sp,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                        letterSpacing = if (isModern) 0.1.sp else 1.2.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

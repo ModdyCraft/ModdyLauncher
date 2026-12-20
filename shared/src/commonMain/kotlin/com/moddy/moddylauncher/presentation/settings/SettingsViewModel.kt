@@ -47,7 +47,7 @@ data class SettingsUiState(
     val settings: LauncherSettings = LauncherSettings(),
     val availableLanguages: List<LanguageInfo> = emptyList(),
     val installedAddons: List<InstalledLauncherAddon> = emptyList(),
-    val activeThemeAddonId: String = "l4d_classic",
+    val activeThemeAddonId: String = "modern",
     val luaErrors: Map<String, String> = emptyMap(),
     val luaLogs: Map<String, List<String>> = emptyMap(),
     val editingLuaAddonId: String? = null,
@@ -379,8 +379,9 @@ class SettingsViewModel(
             if (deleted) {
                 updateSettings { current ->
                     current.copy(
+                        theme = if (current.activeThemeAddonId == addonId) AppTheme.MODERN else current.theme,
                         activeThemeAddonId = if (current.activeThemeAddonId == addonId) {
-                            AddonRepositoryImpl.addonIdFor(AppTheme.L4D_CLASSIC)
+                            AddonRepositoryImpl.addonIdFor(AppTheme.MODERN)
                         } else {
                             current.activeThemeAddonId
                         },

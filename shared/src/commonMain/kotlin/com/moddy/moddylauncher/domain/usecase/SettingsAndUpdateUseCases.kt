@@ -1,6 +1,7 @@
 package com.moddy.moddylauncher.domain.usecase
 
 import com.moddy.moddylauncher.core.config.LauncherPaths
+import com.moddy.moddylauncher.domain.model.DownloadTaskKind
 import com.moddy.moddylauncher.domain.model.InstanceData
 import com.moddy.moddylauncher.domain.model.JavaRequirementInfo
 import com.moddy.moddylauncher.domain.model.LauncherSettings
@@ -11,6 +12,7 @@ import com.moddy.moddylauncher.domain.repository.AppUpdaterRepository
 import com.moddy.moddylauncher.domain.repository.DownloadStateTracker
 import com.moddy.moddylauncher.domain.repository.MinecraftRepository
 import com.moddy.moddylauncher.domain.repository.SettingsRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.StateFlow
 import java.io.File
 
@@ -44,7 +46,7 @@ class GetJavaRequirementsUseCase {
         JavaRequirementInfo(
             majorVersion = 21,
             label = "Java 21 (LTS)",
-            minecraftRange = "Minecraft 1.20.5+ y Snapshots recientes",
+            minecraftRange = "Minecraft 1.20.5+ & recent Snapshots",
             installed = LauncherPaths.isManagedJreInstalled(21),
         ),
     )
@@ -55,22 +57,33 @@ class InstallJreUseCase(
     private val downloadTracker: DownloadStateTracker,
 ) {
     suspend operator fun invoke(majorVersion: Int) {
-        downloadTracker.start(
-            instanceId = null,
-            title = "Java $majorVersion Runtime",
-            stage = "Descargando Java $majorVersion (Adoptium)...",
+        val taskId = downloadTracker.enqueueTask(
+            title = "Java $majorVersion Runtime (Adoptium)",
+            kind = DownloadTaskKind.JAVA_RUNTIME,
+            stage = "Downloading Java $majorVersion...",
         )
         try {
+            var lastProgress = 0.08f
             adoptiumRepository.downloadAdoptium(majorVersion.toString()) { line ->
-                downloadTracker.updateProgress(
-                    stage = "Instalando Java $majorVersion...",
-                    detail = line.removePrefix("[JRE] ").removePrefix("[DOWNLOAD] "),
-                    progress = 0.6f,
+                val clean = line.removePrefix("[JRE] ").removePrefix("[DOWNLOAD] ")
+                val pctMatch = Regex("""(\d{1,3})%""").find(clean)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                if (pctMatch != null) {
+                    lastProgress = (pctMatch / 100f).coerceIn(0.05f, 0.92f)
+                } else if (clean.contains("extract", ignoreCase = true) || clean.contains("descompr", ignoreCase = true)) {
+                    lastProgress = 0.94f
+                }
+                downloadTracker.updateTaskProgress(
+                    taskId = taskId,
+                    stage = "Installing Java $majorVersion...",
+                    detail = clean,
+                    progress = lastProgress,
                 )
             }
-            downloadTracker.complete("Java $majorVersion listo para usar.")
+            downloadTracker.completeTask(taskId, "Java $majorVersion ready to use.")
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (e: Exception) {
-            downloadTracker.fail("Error descargando Java $majorVersion: ${e.message ?: "desconocido"}")
+            downloadTracker.failTask(taskId, "Failed to install Java $majorVersion: ${e.message ?: "unknown error"}")
             throw e
         }
     }
@@ -94,9 +107,34 @@ class CheckForUpdatesUseCase(
 
 class InstallAppUpdateUseCase(
     private val updaterRepository: AppUpdaterRepository,
+    private val downloadTracker: DownloadStateTracker,
 ) {
     suspend operator fun invoke(
         info: UpdateInfo,
         onProgress: (progress: Float, detail: String) -> Unit,
-    ): File = updaterRepository.downloadAndLaunchUpdate(info, onProgress)
+    ): File {
+        val taskId = downloadTracker.enqueueTask(
+            title = "ModdyLauncher v${info.latestVersion}",
+            kind = DownloadTaskKind.APP_UPDATE,
+            stage = "Downloading launcher update...",
+        )
+        return try {
+            val file = updaterRepository.downloadAndLaunchUpdate(info) { progress, detail ->
+                downloadTracker.updateTaskProgress(
+                    taskId = taskId,
+                    stage = "Downloading launcher update...",
+                    detail = detail,
+                    progress = progress,
+                )
+                onProgress(progress, detail)
+            }
+            downloadTracker.completeTask(taskId, "Installer launched: ${file.name}")
+            file
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            downloadTracker.failTask(taskId, e.message ?: "Update download failed")
+            throw e
+        }
+    }
 }

@@ -821,6 +821,124 @@ class SharedLogicDesktopTest {
         )
     }
 
+    @Test
+    fun officialModernAndOldThemesResolveLayoutsContrastAndLuaOverride() {
+        val tempDir = Files.createTempDirectory("moddy-dual-theme-test").toFile()
+        try {
+            val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; isLenient = true }
+            val addonsDir = File(tempDir, "addons")
+            val repo = AddonRepositoryImpl(json, addonsDir)
+
+            // Default settings must use official Modern theme
+            val defaults = LauncherSettings()
+            assertEquals(AppTheme.MODERN, defaults.theme)
+            assertEquals("modern", defaults.activeThemeAddonId)
+
+            assertTrue(File(addonsDir, "modern/addon.json").exists())
+            assertTrue(File(addonsDir, "old/addon.json").exists())
+
+            val modern = repo.resolveAppearance(defaults)
+            assertEquals(com.moddy.moddylauncher.domain.model.LauncherLayoutMode.MODERN, modern.style.layoutMode)
+            assertFalse(modern.style.showScanlines)
+            assertFalse(modern.style.buttonUppercase)
+            assertEquals("#0074E4", ColorHexUtil.toHex(modern.palette.accent))
+            assertEquals(
+                androidx.compose.ui.graphics.Color.White,
+                com.moddy.moddylauncher.presentation.theme.contrastOn(modern.palette.accent),
+            )
+
+            val old = repo.resolveAppearance(defaults.copy(theme = AppTheme.OLD, activeThemeAddonId = "old"))
+            assertEquals(com.moddy.moddylauncher.domain.model.LauncherLayoutMode.OLD, old.style.layoutMode)
+            assertTrue(old.style.showScanlines)
+            assertTrue(old.style.buttonUppercase)
+            assertEquals("#E67A1A", ColorHexUtil.toHex(old.palette.accent))
+
+            // Lua visual sandbox can also switch layoutMode safely
+            val luaSwitch = VisualLuaEngine.evaluate("""ui.setLayoutMode("OLD")""")
+            assertEquals(com.moddy.moddylauncher.domain.model.LauncherLayoutMode.OLD, luaSwitch.layoutMode)
+            assertEquals(null, luaSwitch.error)
+
+            // Both English and Spanish XML translations contain new dual-theme & downloads keys
+            val settingsRepo = SettingsRepositoryImpl(json, File(tempDir, "settings.json"))
+            val transRepo = TranslationRepositoryImpl(settingsRepo, File(tempDir, "languages"))
+            val en = transRepo.getCurrentCatalog()
+            assertEquals("Modern", en.get("theme.modern_title"))
+            assertEquals("Old", en.get("theme.old_title"))
+            assertEquals("Downloads", en.get("downloads.title"))
+
+            transRepo.setLanguage("es")
+            val es = transRepo.getCurrentCatalog()
+            assertEquals("Moderno", es.get("theme.modern_title"))
+            assertEquals("Clasico", es.get("theme.old_title"))
+            assertEquals("Descargas", es.get("downloads.title"))
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun downloadQueueTracksBytesSpeedCancelRetryDedupeAndDiskGuard() {
+        val tracker = DownloadStateTrackerImpl()
+        var cancelled = false
+        var retried = false
+
+        val taskId = tracker.enqueueTask(
+            title = "Fabric 1.21.4",
+            kind = com.moddy.moddylauncher.domain.model.DownloadTaskKind.INSTANCE_PREP,
+            stage = "Preparing...",
+            instanceId = 42,
+            onCancel = { cancelled = true },
+            onRetry = { retried = true },
+        )
+        assertEquals(1, tracker.tasks.value.size)
+        assertEquals(1, tracker.state.value.activeCount)
+
+        // Legacy start() for same instanceId reuses the active task instead of duplicating
+        tracker.start(instanceId = 42, title = "Fabric 1.21.4", stage = "Libraries")
+        assertEquals(1, tracker.tasks.value.size)
+
+        tracker.updateTaskProgress(
+            taskId = taskId,
+            stage = "Assets",
+            detail = "50 / 100",
+            progress = 0.5f,
+            downloadedBytes = 2L * 1024 * 1024,
+            totalBytes = 4L * 1024 * 1024,
+            speedBytesPerSec = 1024L * 1024L,
+        )
+        val updated = tracker.tasks.value.first()
+        assertEquals(0.5f, updated.progress)
+        assertEquals(1024L * 1024L, updated.speedBytesPerSec)
+        assertEquals("1.00 MB/s", ByteFormatter.formatSpeed(updated.speedBytesPerSec))
+
+        tracker.cancelTask(taskId)
+        assertTrue(cancelled)
+        assertEquals(com.moddy.moddylauncher.domain.model.DownloadTaskStatus.CANCELLED, tracker.tasks.value.first().status)
+
+        tracker.retryTask(taskId)
+        assertTrue(retried)
+        assertEquals(0, tracker.tasks.value.size)
+
+        val doneId = tracker.enqueueTask(
+            title = "Sodium",
+            kind = com.moddy.moddylauncher.domain.model.DownloadTaskKind.MOD,
+        )
+        tracker.completeTask(doneId, "Installed")
+        assertEquals(1, tracker.tasks.value.size)
+        tracker.clearCompleted()
+        assertEquals(0, tracker.tasks.value.size)
+
+        // Disk space guard rejects impossibly large downloads cleanly
+        val tmpDir = Files.createTempDirectory("moddy-disk-test").toFile()
+        try {
+            assertFailsWith<com.moddy.moddylauncher.data.download.DownloadRepositoryImpl.InsufficientDiskSpaceException> {
+                com.moddy.moddylauncher.data.download.DownloadRepositoryImpl.verifyDiskSpace(tmpDir, Long.MAX_VALUE / 2)
+            }
+        } finally {
+            tmpDir.deleteRecursively()
+        }
+    }
+
     private class FakeMicrosoftAuthRepository : MicrosoftAuthRepository {
         override suspend fun requestDeviceCode(): MicrosoftDeviceCodeInfo =
             MicrosoftDeviceCodeInfo("ABCD-1234", "dev", "https://microsoft.com/link", 900, 5, "")

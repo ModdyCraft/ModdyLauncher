@@ -45,6 +45,7 @@ object VisualLuaEngine {
         val colorSnapshot = currentColors.toMutableMap()
         val logs = mutableListOf<String>()
 
+        var layoutMode: com.moddy.moddylauncher.domain.model.LauncherLayoutMode? = null
         var buttonStyle: ButtonStyleVariant? = null
         var buttonCornerRadiusDp: Float? = null
         var panelCornerRadiusDp: Float? = null
@@ -62,6 +63,11 @@ object VisualLuaEngine {
             val runtime = Runtime(MAX_STEPS)
 
             val uiTable = LuaTable()
+            uiTable.set("setLayoutMode", LuaNativeFn { args ->
+                val raw = args.getOrNull(0)?.asString() ?: return@LuaNativeFn LuaNil
+                layoutMode = com.moddy.moddylauncher.domain.model.LauncherLayoutMode.fromName(raw)
+                LuaNil
+            })
             uiTable.set("setColor", LuaNativeFn { args ->
                 val token = args.getOrNull(0)?.asString() ?: return@LuaNativeFn LuaNil
                 val hex = args.getOrNull(1)?.asString() ?: return@LuaNativeFn LuaNil
@@ -173,6 +179,7 @@ object VisualLuaEngine {
 
             LuaVisualPatch(
                 colorOverrides = colorOverrides,
+                layoutMode = layoutMode,
                 buttonStyle = buttonStyle,
                 buttonCornerRadiusDp = buttonCornerRadiusDp,
                 panelCornerRadiusDp = panelCornerRadiusDp,
@@ -189,6 +196,7 @@ object VisualLuaEngine {
         } catch (e: LuaRuntimeError) {
             LuaVisualPatch(
                 colorOverrides = colorOverrides,
+                layoutMode = layoutMode,
                 buttonStyle = buttonStyle,
                 buttonCornerRadiusDp = buttonCornerRadiusDp,
                 panelCornerRadiusDp = panelCornerRadiusDp,

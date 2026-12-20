@@ -6,6 +6,8 @@ import com.moddy.moddylauncher.domain.manifest.Latest
 import com.moddy.moddylauncher.domain.manifest.ManifestV2
 import com.moddy.moddylauncher.domain.manifest.Version
 import com.moddy.moddylauncher.domain.model.DownloadNotificationState
+import com.moddy.moddylauncher.domain.model.DownloadTask
+import com.moddy.moddylauncher.domain.model.DownloadTaskKind
 import com.moddy.moddylauncher.domain.model.InstanceData
 import com.moddy.moddylauncher.domain.model.LauncherSettings
 import com.moddy.moddylauncher.domain.model.MemoryRam
@@ -109,11 +111,44 @@ interface SettingsRepository {
 
 interface DownloadStateTracker {
     val state: StateFlow<DownloadNotificationState>
+    val tasks: StateFlow<List<DownloadTask>>
+
     fun start(instanceId: Int?, title: String, stage: String)
     fun updateProgress(stage: String, detail: String, progress: Float)
     fun complete(detail: String)
     fun fail(message: String)
     fun dismiss()
+
+    fun enqueueTask(
+        title: String,
+        kind: DownloadTaskKind = DownloadTaskKind.INSTANCE_PREP,
+        stage: String = "",
+        instanceId: Int? = null,
+        onCancel: (() -> Unit)? = null,
+        onRetry: (() -> Unit)? = null,
+    ): String
+
+    fun registerTaskControls(
+        taskId: String,
+        onCancel: (() -> Unit)? = null,
+        onRetry: (() -> Unit)? = null,
+    )
+
+    fun updateTaskProgress(
+        taskId: String,
+        stage: String,
+        detail: String,
+        progress: Float,
+        downloadedBytes: Long = -1L,
+        totalBytes: Long = -1L,
+        speedBytesPerSec: Long = -1L,
+    )
+
+    fun completeTask(taskId: String, detail: String)
+    fun failTask(taskId: String, message: String)
+    fun cancelTask(taskId: String)
+    fun retryTask(taskId: String)
+    fun clearCompleted()
 }
 
 interface AppUpdaterRepository {

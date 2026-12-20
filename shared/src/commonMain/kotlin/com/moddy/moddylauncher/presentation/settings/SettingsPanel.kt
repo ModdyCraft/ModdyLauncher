@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moddy.moddylauncher.core.config.AppConfig
 import com.moddy.moddylauncher.core.util.ColorHexUtil
+import com.moddy.moddylauncher.domain.model.AppTheme
 import com.moddy.moddylauncher.domain.model.ButtonStyleVariant
 import com.moddy.moddylauncher.domain.model.InstalledLauncherAddon
 import com.moddy.moddylauncher.domain.model.JavaRequirementInfo
@@ -59,8 +60,11 @@ import com.moddy.moddylauncher.presentation.components.L4DIcons
 import com.moddy.moddylauncher.presentation.components.L4DPanel
 import com.moddy.moddylauncher.presentation.components.L4DSegmentedChoice
 import com.moddy.moddylauncher.presentation.components.L4DTextField
+import com.moddy.moddylauncher.presentation.theme.ClassicPalette
 import com.moddy.moddylauncher.presentation.theme.L4DColors
+import com.moddy.moddylauncher.presentation.theme.L4DPalette
 import com.moddy.moddylauncher.presentation.theme.L4DTheme
+import com.moddy.moddylauncher.presentation.theme.ModernPalette
 import com.moddy.moddylauncher.presentation.theme.tr
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.math.roundToInt
@@ -76,6 +80,7 @@ fun SettingsPanel(
     SettingsPanelContent(
         uiState = uiState,
         onSelectTab = viewModel::selectTab,
+        onSelectOfficialTheme = viewModel::setTheme,
         onSelectLanguage = viewModel::setLanguage,
         onOpenLanguagesFolder = viewModel::openLanguagesFolder,
         onExportTranslationTemplate = viewModel::exportTranslationTemplate,
@@ -119,6 +124,7 @@ fun SettingsPanel(
 fun SettingsPanelContent(
     uiState: SettingsUiState,
     onSelectTab: (SettingsTab) -> Unit,
+    onSelectOfficialTheme: (AppTheme) -> Unit = {},
     onSelectLanguage: (String) -> Unit = {},
     onOpenLanguagesFolder: () -> Unit = {},
     onExportTranslationTemplate: () -> Unit = {},
@@ -200,11 +206,11 @@ fun SettingsPanelContent(
                         .padding(horizontal = 3.dp, vertical = 8.dp),
                 ) {
                     Text(
-                        text = tr(tab.titleKey).uppercase(),
+                        text = if (L4DTheme.isModern) tr(tab.titleKey) else tr(tab.titleKey).uppercase(),
                         color = if (active) L4DColors.AccentBright else L4DColors.TextMenuIdle,
-                        fontSize = 9.5.sp,
-                        fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
-                        letterSpacing = 0.6.sp,
+                        fontSize = if (L4DTheme.isModern) 11.5.sp else 9.5.sp,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
+                        letterSpacing = if (L4DTheme.isModern) 0.1.sp else 0.6.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -224,6 +230,7 @@ fun SettingsPanelContent(
             when (uiState.activeTab) {
                 SettingsTab.GENERAL -> GeneralSettingsSection(
                     uiState = uiState,
+                    onSelectOfficialTheme = onSelectOfficialTheme,
                     onSelectLanguage = onSelectLanguage,
                     onOpenLanguagesFolder = onOpenLanguagesFolder,
                     onExportTranslationTemplate = onExportTranslationTemplate,
@@ -283,6 +290,7 @@ fun SettingsPanelContent(
 @Composable
 private fun GeneralSettingsSection(
     uiState: SettingsUiState,
+    onSelectOfficialTheme: (AppTheme) -> Unit,
     onSelectLanguage: (String) -> Unit,
     onOpenLanguagesFolder: () -> Unit,
     onExportTranslationTemplate: () -> Unit,
@@ -294,14 +302,49 @@ private fun GeneralSettingsSection(
     onMicrosoftClientIdChange: (String) -> Unit,
 ) {
     val cardShape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
+    val isModernSelected = uiState.activeThemeAddonId == "modern"
+    val isOldSelected = uiState.activeThemeAddonId == "old" || uiState.activeThemeAddonId == "l4d_classic"
+
+    // Official Theme Selector: Modern (Default - Epic Games) & Old (Legacy - Left 4 Dead)
+    Text(
+        text = if (L4DTheme.isModern) tr("theme.section_official") else tr("theme.section_official").uppercase(),
+        color = L4DColors.TextSecondary,
+        fontSize = if (L4DTheme.isModern) 12.sp else 11.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = if (L4DTheme.isModern) 0.1.sp else 1.4.sp,
+    )
+
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        OfficialThemePresetCard(
+            title = tr("theme.modern_title"),
+            badge = tr("theme.modern_badge"),
+            description = tr("theme.modern_desc"),
+            previewPalette = ModernPalette,
+            selected = isModernSelected,
+            onClick = { onSelectOfficialTheme(AppTheme.MODERN) },
+            modifier = Modifier.weight(1f),
+        )
+        OfficialThemePresetCard(
+            title = tr("theme.old_title"),
+            badge = tr("theme.old_badge"),
+            description = tr("theme.old_desc"),
+            previewPalette = ClassicPalette,
+            selected = isOldSelected,
+            onClick = { onSelectOfficialTheme(AppTheme.OLD) },
+            modifier = Modifier.weight(1f),
+        )
+    }
 
     // Language selector (XML i18n, default English)
     Text(
-        text = tr("settings.language_section").uppercase(),
+        text = if (L4DTheme.isModern) tr("settings.language_section") else tr("settings.language_section").uppercase(),
         color = L4DColors.TextSecondary,
-        fontSize = 11.sp,
+        fontSize = if (L4DTheme.isModern) 12.sp else 11.sp,
         fontWeight = FontWeight.Bold,
-        letterSpacing = 1.4.sp,
+        letterSpacing = if (L4DTheme.isModern) 0.1.sp else 1.4.sp,
     )
 
     Column(
@@ -424,6 +467,113 @@ private fun GeneralSettingsSection(
         placeholder = "Azure Entra ID Application Client ID",
         monospace = true,
     )
+}
+
+@Composable
+private fun OfficialThemePresetCard(
+    title: String,
+    badge: String,
+    description: String,
+    previewPalette: L4DPalette,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val cardShape = RoundedCornerShape(L4DTheme.style.panelCornerRadiusDp.coerceAtMost(12f).dp)
+    Column(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier
+            .clip(cardShape)
+            .background(if (selected) L4DColors.SurfaceElevated else L4DColors.InputBg)
+            .border(
+                width = if (selected) 1.5.dp else 1.dp,
+                color = if (selected) L4DColors.Accent else L4DColors.Border,
+                shape = cardShape,
+            )
+            .clickable(onClick = onClick)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .padding(14.dp),
+    ) {
+        // Mini visual swatch bar representing the theme surfaces + accent
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(6.dp))
+                .background(previewPalette.background)
+                .border(1.dp, previewPalette.border, RoundedCornerShape(6.dp))
+                .padding(8.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(24.dp)
+                    .height(22.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(previewPalette.panelBg)
+                    .border(1.dp, previewPalette.border, RoundedCornerShape(4.dp)),
+            )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(22.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(previewPalette.surfaceElevated)
+                    .border(1.dp, previewPalette.border, RoundedCornerShape(4.dp)),
+            )
+            Box(
+                modifier = Modifier
+                    .size(22.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(previewPalette.accent),
+            )
+            Box(
+                modifier = Modifier
+                    .size(12.dp)
+                    .clip(CircleShape)
+                    .background(previewPalette.statusReady),
+            )
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = title,
+                    color = L4DColors.TextPrimary,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                L4DBadge(
+                    text = badge,
+                    accentColor = if (selected) L4DColors.AccentBright else L4DColors.TextSecondary,
+                )
+            }
+            if (selected) {
+                Icon(
+                    imageVector = L4DIcons.Check,
+                    contentDescription = tr("common.active"),
+                    tint = L4DColors.AccentBright,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+
+        Text(
+            text = description,
+            color = L4DColors.TextSecondary,
+            fontSize = 11.5.sp,
+            lineHeight = 16.sp,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 @Composable

@@ -32,8 +32,9 @@ import moddylauncher.shared.generated.resources.Res
 import org.jetbrains.compose.resources.painterResource
 
 /**
- * Atmospheric dark foggy Left 4 Dead-inspired backdrop reacting dynamically
- * to the active L4DTheme palette.
+ * Dual-mode adaptive backdrop:
+ * - Modern: sleek Epic Games-inspired deep matte obsidian with subtle ambient accent glow.
+ * - Old: atmospheric dark foggy Left 4 Dead backdrop with drifting mist, vignette, and optional scanlines.
  */
 @Composable
 fun L4DBackground(
@@ -43,6 +44,79 @@ fun L4DBackground(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val palette = L4DTheme.colors
+    val visualStyle = L4DTheme.style
+    val isModern = L4DTheme.isModern
+
+    if (isModern) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(palette.background),
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            palette.backgroundTop,
+                            palette.backgroundMid,
+                            palette.backgroundBottom,
+                        ),
+                    ),
+                )
+
+                // Ultra-subtle ambient radial wash in top-right (Epic Games subtle lighting)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            palette.accent.copy(alpha = 0.08f),
+                            palette.mistPrimary.copy(alpha = 0.06f),
+                            Color.Transparent,
+                        ),
+                        center = Offset(w * 0.85f, h * 0.08f),
+                        radius = w * 0.55f,
+                    ),
+                    center = Offset(w * 0.85f, h * 0.08f),
+                    radius = w * 0.55f,
+                )
+
+                if (visualStyle.showScanlines) {
+                    val step = 4.dp.toPx()
+                    var y = 0f
+                    while (y < h) {
+                        drawLine(
+                            color = Color.Black.copy(alpha = 0.07f),
+                            start = Offset(0f, y),
+                            end = Offset(w, y),
+                            strokeWidth = 1f,
+                        )
+                        y += step
+                    }
+                }
+            }
+
+            if (showMascotSilhouette && visualStyle.showMascotSilhouette) {
+                val desaturateMatrix = ColorMatrix().apply { setToSaturation(0.25f) }
+                Image(
+                    painter = painterResource(Res.drawable.INSTANCE_DEFAULT),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    colorFilter = ColorFilter.colorMatrix(desaturateMatrix),
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .offset(x = 30.dp, y = 20.dp)
+                        .size(340.dp)
+                        .alpha(0.06f),
+                )
+            }
+
+            content()
+        }
+        return
+    }
+
     val transition = rememberInfiniteTransition(label = "l4d_fog")
     val fogShiftX by transition.animateFloat(
         initialValue = -0.08f,
@@ -115,7 +189,7 @@ fun L4DBackground(
                     colors = listOf(
                         Color.Transparent,
                         palette.backgroundMid.copy(alpha = 0.25f),
-                        Color(0xFF050706).copy(alpha = 0.90f),
+                        palette.backgroundBottom.copy(alpha = 0.90f),
                     ),
                     startY = h * 0.55f,
                     endY = h,
@@ -123,7 +197,6 @@ fun L4DBackground(
             )
         }
 
-        val visualStyle = L4DTheme.style
         if (showMascotSilhouette && visualStyle.showMascotSilhouette) {
             val desaturateMatrix = ColorMatrix().apply { setToSaturation(0.35f) }
             Image(

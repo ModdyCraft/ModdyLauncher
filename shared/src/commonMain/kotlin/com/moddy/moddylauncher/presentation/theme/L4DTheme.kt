@@ -10,13 +10,24 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moddy.moddylauncher.domain.model.AppTheme
+import com.moddy.moddylauncher.domain.model.LauncherLayoutMode
+import com.moddy.moddylauncher.domain.model.LauncherVisualStyle
+import com.moddy.moddylauncher.domain.repository.AddonRepository
+import com.moddy.moddylauncher.domain.repository.TranslationCatalog
+import com.moddy.moddylauncher.domain.repository.TranslationRepository
+import com.moddy.moddylauncher.domain.usecase.ObserveSettingsUseCase
+import org.koin.compose.koinInject
 
 @Immutable
 data class L4DPalette(
@@ -45,7 +56,42 @@ data class L4DPalette(
     val info: Color,
 )
 
-private val ClassicPalette = L4DPalette(
+/**
+ * Official Modern theme inspired by the Epic Games Launcher:
+ * deep matte obsidian surfaces, crisp 1px borders, focused Epic blue accents,
+ * and high-contrast typography.
+ */
+val ModernPalette = L4DPalette(
+    background = Color(0xFF121212),
+    backgroundTop = Color(0xFF141417),
+    backgroundMid = Color(0xFF121212),
+    backgroundBottom = Color(0xFF0E0E10),
+    mistPrimary = Color(0xFF112640),
+    mistSecondary = Color(0xFF161E2B),
+    panelBg = Color(0xFF181818),
+    surfaceElevated = Color(0xFF202022),
+    surfaceHover = Color(0xFF2A2A2E),
+    inputBg = Color(0xFF141416),
+    border = Color(0xFF2A2A2A),
+    borderStrong = Color(0xFF3A3A3F),
+    textPrimary = Color(0xFFF5F5F7),
+    textMenuIdle = Color(0xFFA3A3AD),
+    textSecondary = Color(0xFF8E8E98),
+    textDim = Color(0xFF5D5D66),
+    accent = Color(0xFF0074E4),
+    accentBright = Color(0xFF26A0FF),
+    accentMuted = Color(0xFF004C99),
+    statusReady = Color(0xFF22C55E),
+    danger = Color(0xFFDC3545),
+    dangerBright = Color(0xFFFF5C6C),
+    info = Color(0xFF38BDF8),
+)
+
+/**
+ * Official Old (Legacy) theme preserving the classic gritty Left 4 Dead dark-fog
+ * aesthetic with warm amber accents and tactical borders.
+ */
+val ClassicPalette = L4DPalette(
     background = Color(0xFF090C0A),
     backgroundTop = Color(0xFF0A0D0B),
     backgroundMid = Color(0xFF101612),
@@ -145,15 +191,37 @@ private val ModrinthNocturnePalette = ClassicPalette.copy(
 )
 
 fun paletteFor(theme: AppTheme): L4DPalette = when (theme) {
-    AppTheme.L4D_CLASSIC -> ClassicPalette
+    AppTheme.MODERN -> ModernPalette
+    AppTheme.OLD, AppTheme.L4D_CLASSIC -> ClassicPalette
     AppTheme.MODRINTH_NOCTURNE -> ModrinthNocturnePalette
     AppTheme.BLOOD_HARVEST -> BloodHarvestPalette
     AppTheme.DARK_CARNIVAL -> DarkCarnivalPalette
     AppTheme.DEAD_CENTER -> DeadCenterPalette
 }
 
-val LocalL4DPalette = staticCompositionLocalOf { ClassicPalette }
-val LocalL4DVisualStyle = staticCompositionLocalOf { com.moddy.moddylauncher.domain.model.LauncherVisualStyle() }
+fun visualStyleFor(theme: AppTheme): LauncherVisualStyle = when (theme) {
+    AppTheme.MODERN -> LauncherVisualStyle.ModernDefault
+    AppTheme.MODRINTH_NOCTURNE -> LauncherVisualStyle.ModernDefault.copy(
+        buttonCornerRadiusDp = 8f,
+        panelCornerRadiusDp = 10f,
+    )
+    AppTheme.OLD,
+    AppTheme.L4D_CLASSIC,
+    AppTheme.BLOOD_HARVEST,
+    AppTheme.DARK_CARNIVAL,
+    AppTheme.DEAD_CENTER,
+    -> LauncherVisualStyle.OldDefault
+}
+
+/**
+ * Computes crisp accessible foreground color for solid accent/status buttons
+ * across both dark blue (Modern) and bright amber/emerald (Old/Nocturne) accents.
+ */
+fun contrastOn(background: Color): Color =
+    if (background.luminance() > 0.42f) Color(0xFF0A0C0A) else Color(0xFFFFFFFF)
+
+val LocalL4DPalette = staticCompositionLocalOf { ModernPalette }
+val LocalL4DVisualStyle = staticCompositionLocalOf { LauncherVisualStyle.ModernDefault }
 
 object L4DTheme {
     val colors: L4DPalette
@@ -161,10 +229,15 @@ object L4DTheme {
         @ReadOnlyComposable
         get() = LocalL4DPalette.current
 
-    val style: com.moddy.moddylauncher.domain.model.LauncherVisualStyle
+    val style: LauncherVisualStyle
         @Composable
         @ReadOnlyComposable
         get() = LocalL4DVisualStyle.current
+
+    val isModern: Boolean
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalL4DVisualStyle.current.layoutMode == LauncherLayoutMode.MODERN
 }
 
 /**
@@ -191,33 +264,33 @@ object L4DColors {
     val Info: Color @Composable @ReadOnlyComposable get() = L4DTheme.colors.info
 }
 
-private fun typographyFor(p: L4DPalette) = Typography(
+private fun typographyFor(p: L4DPalette, isModern: Boolean) = Typography(
     displaySmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Black,
-        fontSize = 34.sp,
-        letterSpacing = 3.sp,
+        fontSize = if (isModern) 30.sp else 34.sp,
+        letterSpacing = if (isModern) (-0.5).sp else 3.sp,
         color = p.textPrimary,
     ),
     headlineMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.ExtraBold,
+        fontWeight = if (isModern) FontWeight.Bold else FontWeight.ExtraBold,
         fontSize = 22.sp,
-        letterSpacing = 2.sp,
+        letterSpacing = if (isModern) (-0.2).sp else 2.sp,
         color = p.textPrimary,
     ),
     titleLarge = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Bold,
         fontSize = 18.sp,
-        letterSpacing = 1.6.sp,
+        letterSpacing = if (isModern) 0.sp else 1.6.sp,
         color = p.textPrimary,
     ),
     titleMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.SemiBold,
         fontSize = 15.sp,
-        letterSpacing = 0.8.sp,
+        letterSpacing = if (isModern) 0.sp else 0.8.sp,
         color = p.textPrimary,
     ),
     bodyMedium = TextStyle(
@@ -236,44 +309,74 @@ private fun typographyFor(p: L4DPalette) = Typography(
     ),
     labelLarge = TextStyle(
         fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Bold,
+        fontWeight = if (isModern) FontWeight.SemiBold else FontWeight.Bold,
         fontSize = 13.sp,
-        letterSpacing = 1.4.sp,
+        letterSpacing = if (isModern) 0.2.sp else 1.4.sp,
         color = p.textPrimary,
     ),
     labelSmall = TextStyle(
         fontFamily = FontFamily.Monospace,
         fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
-        letterSpacing = 0.8.sp,
+        letterSpacing = if (isModern) 0.3.sp else 0.8.sp,
         color = p.textSecondary,
     ),
 )
 
-private fun shapesFor(style: com.moddy.moddylauncher.domain.model.LauncherVisualStyle) = Shapes(
+private fun shapesFor(style: LauncherVisualStyle) = Shapes(
     extraSmall = RoundedCornerShape(style.badgeCornerRadiusDp.dp),
     small = RoundedCornerShape(style.buttonCornerRadiusDp.dp),
     medium = RoundedCornerShape(style.panelCornerRadiusDp.dp),
     large = RoundedCornerShape(style.panelCornerRadiusDp.dp),
 )
 
+/**
+ * Wraps any root window or secondary DialogWindow with the live resolved theme
+ * (official Modern/Old preset + installed addons + sandboxed Lua patches + i18n catalog).
+ */
+@Composable
+fun ModdyActiveTheme(
+    content: @Composable () -> Unit,
+) {
+    val observeSettings: ObserveSettingsUseCase = koinInject()
+    val addonRepository: AddonRepository = koinInject()
+    val translationRepository: TranslationRepository = koinInject()
+
+    val settings by observeSettings().collectAsState()
+    val addons by addonRepository.observeAddons().collectAsState()
+    val catalog by translationRepository.observeCatalog().collectAsState()
+
+    val appearance = remember(settings, addons) {
+        addonRepository.resolveAppearance(settings)
+    }
+
+    ModdyL4DTheme(
+        appTheme = settings.theme,
+        paletteOverride = appearance.palette,
+        visualStyle = appearance.style,
+        strings = catalog,
+        content = content,
+    )
+}
+
 @Composable
 fun ModdyL4DTheme(
-    appTheme: AppTheme = AppTheme.L4D_CLASSIC,
+    appTheme: AppTheme = AppTheme.MODERN,
     paletteOverride: L4DPalette? = null,
-    visualStyle: com.moddy.moddylauncher.domain.model.LauncherVisualStyle = com.moddy.moddylauncher.domain.model.LauncherVisualStyle(),
-    strings: com.moddy.moddylauncher.domain.repository.TranslationCatalog? = null,
+    visualStyle: LauncherVisualStyle = visualStyleFor(appTheme),
+    strings: TranslationCatalog? = null,
     content: @Composable () -> Unit,
 ) {
     val palette = paletteOverride ?: paletteFor(appTheme)
     val safeStyle = visualStyle.normalized()
+    val isModern = safeStyle.layoutMode == LauncherLayoutMode.MODERN
     val colorScheme = darkColorScheme(
         primary = palette.accent,
-        onPrimary = Color(0xFF0B0D0B),
+        onPrimary = contrastOn(palette.accent),
         primaryContainer = palette.accentMuted,
         onPrimaryContainer = palette.textPrimary,
         secondary = palette.statusReady,
-        onSecondary = Color(0xFF0B0D0B),
+        onSecondary = contrastOn(palette.statusReady),
         background = palette.background,
         onBackground = palette.textPrimary,
         surface = palette.panelBg,
@@ -282,7 +385,7 @@ fun ModdyL4DTheme(
         onSurfaceVariant = palette.textSecondary,
         outline = palette.border,
         error = palette.danger,
-        onError = palette.textPrimary,
+        onError = contrastOn(palette.danger),
     )
 
     val providedLocals = buildList {
@@ -296,7 +399,7 @@ fun ModdyL4DTheme(
     CompositionLocalProvider(*providedLocals) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = typographyFor(palette),
+            typography = typographyFor(palette, isModern),
             shapes = shapesFor(safeStyle),
             content = content,
         )

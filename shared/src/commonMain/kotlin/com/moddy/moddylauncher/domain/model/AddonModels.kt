@@ -20,18 +20,33 @@ enum class ButtonStyleVariant {
     }
 }
 
+@Serializable
+enum class LauncherLayoutMode {
+    MODERN,
+    OLD,
+    ;
+
+    companion object {
+        fun fromName(raw: String?): LauncherLayoutMode {
+            if (raw.isNullOrBlank()) return MODERN
+            return entries.find { it.name.equals(raw.trim(), ignoreCase = true) } ?: MODERN
+        }
+    }
+}
+
 @Immutable
 @Serializable
 data class LauncherVisualStyle(
+    val layoutMode: LauncherLayoutMode = LauncherLayoutMode.MODERN,
     val buttonStyle: ButtonStyleVariant = ButtonStyleVariant.SOLID,
-    val buttonCornerRadiusDp: Float = 3f,
-    val panelCornerRadiusDp: Float = 4f,
-    val inputCornerRadiusDp: Float = 3f,
-    val badgeCornerRadiusDp: Float = 2f,
+    val buttonCornerRadiusDp: Float = 8f,
+    val panelCornerRadiusDp: Float = 12f,
+    val inputCornerRadiusDp: Float = 8f,
+    val badgeCornerRadiusDp: Float = 6f,
     val buttonBorderWidthDp: Float = 1f,
-    val buttonUppercase: Boolean = true,
-    val showScanlines: Boolean = true,
-    val showMascotSilhouette: Boolean = true,
+    val buttonUppercase: Boolean = false,
+    val showScanlines: Boolean = false,
+    val showMascotSilhouette: Boolean = false,
     val bannerText: String = "",
 ) {
     fun normalized(): LauncherVisualStyle = copy(
@@ -42,6 +57,22 @@ data class LauncherVisualStyle(
         buttonBorderWidthDp = buttonBorderWidthDp.coerceIn(0.5f, 3f),
         bannerText = bannerText.take(64),
     )
+
+    companion object {
+        val ModernDefault = LauncherVisualStyle()
+        val OldDefault = LauncherVisualStyle(
+            layoutMode = LauncherLayoutMode.OLD,
+            buttonStyle = ButtonStyleVariant.SOLID,
+            buttonCornerRadiusDp = 3f,
+            panelCornerRadiusDp = 4f,
+            inputCornerRadiusDp = 2f,
+            badgeCornerRadiusDp = 2f,
+            buttonBorderWidthDp = 1f,
+            buttonUppercase = true,
+            showScanlines = true,
+            showMascotSilhouette = true,
+        )
+    }
 }
 
 @Serializable
@@ -73,6 +104,7 @@ data class AddonPaletteConfig(
 
 @Serializable
 data class AddonStyleConfig(
+    val layoutMode: String? = null,
     val buttonStyle: String? = null,
     val buttonCornerRadiusDp: Float? = null,
     val panelCornerRadiusDp: Float? = null,
@@ -112,6 +144,7 @@ data class InstalledLauncherAddon(
 
 data class LuaVisualPatch(
     val colorOverrides: Map<String, String> = emptyMap(),
+    val layoutMode: LauncherLayoutMode? = null,
     val buttonStyle: ButtonStyleVariant? = null,
     val buttonCornerRadiusDp: Float? = null,
     val panelCornerRadiusDp: Float? = null,

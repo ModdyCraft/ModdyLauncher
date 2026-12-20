@@ -3,7 +3,10 @@ package com.moddy.moddylauncher.presentation.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moddy.moddylauncher.domain.model.CatalogFilterPreset
+import com.moddy.moddylauncher.domain.model.ClientType
 import com.moddy.moddylauncher.domain.model.DownloadNotificationState
+import com.moddy.moddylauncher.domain.model.DownloadTask
+import com.moddy.moddylauncher.domain.model.DownloadTaskKind
 import com.moddy.moddylauncher.domain.model.InstanceCreatePreset
 import com.moddy.moddylauncher.domain.model.InstanceData
 import com.moddy.moddylauncher.domain.model.InstanceDiskSummary
@@ -26,6 +29,7 @@ import com.moddy.moddylauncher.domain.usecase.ImportMrpackUseCase
 import com.moddy.moddylauncher.domain.usecase.ObserveSettingsUseCase
 import com.moddy.moddylauncher.domain.usecase.PrepareInstanceUseCase
 import com.moddy.moddylauncher.domain.usecase.UpdateSettingsUseCase
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,9 +44,16 @@ import javax.swing.JFileChooser
 import javax.swing.SwingUtilities
 import javax.swing.filechooser.FileNameExtensionFilter
 
+enum class InstanceSortMode {
+    RECENT,
+    NAME,
+    PLAYTIME,
+}
+
 sealed interface MenuPanel {
     data object Overview : MenuPanel
     data object Play : MenuPanel
+    data object Downloads : MenuPanel
     data class InstanceDetail(val instanceId: Int) : MenuPanel
     data class CreateInstance(val preset: InstanceCreatePreset? = null) : MenuPanel
     data class Resources(val filterPreset: CatalogFilterPreset? = null) : MenuPanel
@@ -61,17 +72,21 @@ data class HomeUiState(
     val diskSummaries: Map<Int, InstanceDiskSummary> = emptyMap(),
     val playStats: Map<Int, InstancePlayStats> = emptyMap(),
     val instanceViewMode: InstanceViewMode = InstanceViewMode.LIST,
+    val instanceSearchQuery: String = "",
+    val instanceLoaderFilter: ClientType? = null,
+    val instanceSortMode: InstanceSortMode = InstanceSortMode.RECENT,
     val selectedInstanceId: Int? = null,
     val activePanel: MenuPanel = MenuPanel.Overview,
     val consoleInstanceId: Int? = null,
     val pendingDeleteId: Int? = null,
     val downloadState: DownloadNotificationState = DownloadNotificationState(),
+    val downloadTasks: List<DownloadTask> = emptyList(),
     val profileInput: String = "",
     val profileError: String? = null,
     val profileSavedMessage: String? = null,
     val hubStatusMessage: String? = null,
 ) {
-    val username: String get() = activeAccount?.username ?: "Jugador"
+    val username: String get() = activeAccount?.username ?: "Player"
     val userUuid: String get() = activeAccount?.id.orEmpty()
 
     val selectedInstance: InstanceData?
@@ -79,6 +94,34 @@ data class HomeUiState(
 
     val isDownloading: Boolean
         get() = downloadState.isActive
+
+    val activeDownloadCount: Int
+        get() = downloadTasks.count { it.isActive }
+
+    val filteredInstances: List<InstanceData>
+        get() {
+            val q = instanceSearchQuery.trim().lowercase()
+            val loader = instanceLoaderFilter
+            val filtered = instances.filter { inst ->
+                val matchesQuery = q.isBlank() ||
+                    inst.instanceName.lowercase().contains(q) ||
+                    inst.version.lowercase().contains(q) ||
+                    inst.clientFilter.lowercase().contains(q)
+                val matchesLoader = loader == null || ClientType.fromName(inst.clientFilter) == loader
+                matchesQuery && matchesLoader
+            }
+            return when (instanceSortMode) {
+                InstanceSortMode.RECENT -> filtered.sortedByDescending { inst ->
+                    playStats[inst.id]?.lastPlayedEpochMillis?.takeIf { it > 0L }
+                        ?: diskSummaries[inst.id]?.lastUsedMillis
+                        ?: inst.id.toLong()
+                }
+                InstanceSortMode.NAME -> filtered.sortedBy { it.instanceName.lowercase() }
+                InstanceSortMode.PLAYTIME -> filtered.sortedByDescending { inst ->
+                    playStats[inst.id]?.playTimeSeconds ?: 0L
+                }
+            }
+        }
 }
 
 class HomeViewModel(
@@ -101,6 +144,7 @@ class HomeViewModel(
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
     private var msLoginJob: Job? = null
+    private var activePrepJob: Job? = null
 
     init {
         observeAccounts()
@@ -148,6 +192,44 @@ class HomeViewModel(
                 }
             }
         }
+        viewModelScope.launch {
+            downloadTracker.tasks.collect { list ->
+                _uiState.update { it.copy(downloadTasks = list) }
+            }
+        }
+    }
+
+    fun onInstanceSearchChange(query: String) {
+        _uiState.update { it.copy(instanceSearchQuery = query) }
+    }
+
+    fun onInstanceLoaderFilterChange(loader: ClientType?) {
+        _uiState.update { it.copy(instanceLoaderFilter = loader) }
+    }
+
+    fun onInstanceSortModeChange(mode: InstanceSortMode) {
+        _uiState.update { it.copy(instanceSortMode = mode) }
+    }
+
+    fun clearInstanceFilters() {
+        _uiState.update {
+            it.copy(
+                instanceSearchQuery = "",
+                instanceLoaderFilter = null,
+            )
+        }
+    }
+
+    fun cancelDownloadTask(taskId: String) {
+        downloadTracker.cancelTask(taskId)
+    }
+
+    fun retryDownloadTask(taskId: String) {
+        downloadTracker.retryTask(taskId)
+    }
+
+    fun clearCompletedDownloads() {
+        downloadTracker.clearCompleted()
     }
 
     fun loadInstances(selectLatest: Boolean = false, selectId: Int? = null) {
@@ -283,39 +365,57 @@ class HomeViewModel(
     }
 
     fun launchInstance(id: Int) {
+        // Guard against duplicate launches of the same running instance
+        if (_uiState.value.consoleInstanceId == id) return
         if (_uiState.value.isDownloading) return
         val instance = _uiState.value.instances.find { it.id == id } ?: return
 
-        _uiState.update { it.copy(selectedInstanceId = id) }
+        _uiState.update { it.copy(selectedInstanceId = id, hubStatusMessage = null) }
 
-        viewModelScope.launch {
-            val ready = withContext(Dispatchers.IO) { prepareInstanceUseCase.isReady(instance) }
-            if (ready) {
-                _uiState.update { it.copy(consoleInstanceId = id) }
-                return@launch
-            }
+        val taskId = downloadTracker.enqueueTask(
+            title = instance.instanceName,
+            kind = DownloadTaskKind.INSTANCE_PREP,
+            stage = "Checking instance files...",
+            instanceId = instance.id,
+            onRetry = { launchInstance(id) },
+        )
 
-            val prepResult = runCatching {
+        val job = viewModelScope.launch {
+            try {
+                val ready = withContext(Dispatchers.IO) { prepareInstanceUseCase.isReady(instance) }
+                if (ready) {
+                    downloadTracker.completeTask(taskId, "Files verified — launching game")
+                    _uiState.update { it.copy(consoleInstanceId = id) }
+                    return@launch
+                }
+
                 withContext(Dispatchers.IO) {
                     prepareInstanceUseCase(instance)
                 }
-            }
 
-            if (prepResult.isSuccess) {
                 val verifiedReady = withContext(Dispatchers.IO) { prepareInstanceUseCase.isReady(instance) }
                 if (verifiedReady) {
                     refreshReadinessWorldsAndDisk()
                     _uiState.update { it.copy(consoleInstanceId = id, hubStatusMessage = null) }
                 } else {
-                    _uiState.update {
-                        it.copy(hubStatusMessage = "Files for '${instance.instanceName}' are incomplete. Retry download.")
-                    }
+                    val msg = "Files for '${instance.instanceName}' are incomplete. Retry download."
+                    downloadTracker.failTask(taskId, msg)
+                    _uiState.update { it.copy(hubStatusMessage = msg) }
                 }
-            } else {
-                val msg = prepResult.exceptionOrNull()?.message ?: "Failed to prepare instance."
+            } catch (_: CancellationException) {
+                refreshReadinessWorldsAndDisk()
+            } catch (e: Exception) {
+                val msg = e.message ?: "Failed to prepare instance."
+                downloadTracker.failTask(taskId, msg)
                 _uiState.update { it.copy(hubStatusMessage = msg) }
             }
         }
+        activePrepJob = job
+        downloadTracker.registerTaskControls(
+            taskId = taskId,
+            onCancel = { job.cancel() },
+            onRetry = { launchInstance(id) },
+        )
     }
 
     fun prepareInstanceOnly(id: Int) {
@@ -323,17 +423,35 @@ class HomeViewModel(
         val instance = _uiState.value.instances.find { it.id == id } ?: return
         _uiState.update { it.copy(selectedInstanceId = id, hubStatusMessage = null) }
 
-        viewModelScope.launch {
-            val res = runCatching {
+        val taskId = downloadTracker.enqueueTask(
+            title = instance.instanceName,
+            kind = DownloadTaskKind.INSTANCE_PREP,
+            stage = "Downloading runtime & game files...",
+            instanceId = instance.id,
+            onRetry = { prepareInstanceOnly(id) },
+        )
+
+        val job = viewModelScope.launch {
+            try {
                 withContext(Dispatchers.IO) {
                     prepareInstanceUseCase(instance)
                 }
-            }
-            refreshReadinessWorldsAndDisk()
-            res.onFailure { err ->
-                _uiState.update { it.copy(hubStatusMessage = err.message ?: "Download failed.") }
+                refreshReadinessWorldsAndDisk()
+            } catch (_: CancellationException) {
+                refreshReadinessWorldsAndDisk()
+            } catch (err: Exception) {
+                val msg = err.message ?: "Download failed."
+                downloadTracker.failTask(taskId, msg)
+                refreshReadinessWorldsAndDisk()
+                _uiState.update { it.copy(hubStatusMessage = msg) }
             }
         }
+        activePrepJob = job
+        downloadTracker.registerTaskControls(
+            taskId = taskId,
+            onCancel = { job.cancel() },
+            onRetry = { prepareInstanceOnly(id) },
+        )
     }
 
     fun duplicateInstance(id: Int) {
@@ -360,27 +478,41 @@ class HomeViewModel(
             }
             if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
                 val file = chooser.selectedFile ?: return@invokeLater
-                viewModelScope.launch {
-                    val result = runCatching {
-                        withContext(Dispatchers.IO) { importMrpackUseCase(file) }
-                    }
-                    if (result.isSuccess) {
-                        val imported = result.getOrThrow()
-                        loadInstances(selectId = imported.id)
-                        _uiState.update {
-                            it.copy(
-                                activePanel = MenuPanel.InstanceDetail(imported.id),
-                                hubStatusMessage = "Imported modpack '${imported.instanceName}'.",
-                            )
-                        }
-                    } else {
-                        _uiState.update {
-                            it.copy(hubStatusMessage = result.exceptionOrNull()?.message ?: "Failed to import .mrpack.")
-                        }
-                    }
-                }
+                importMrpackFile(file)
             }
         }
+    }
+
+    private fun importMrpackFile(file: java.io.File) {
+        val taskId = downloadTracker.enqueueTask(
+            title = file.nameWithoutExtension,
+            kind = DownloadTaskKind.MODPACK,
+            stage = "Importing .mrpack...",
+            onRetry = { importMrpackFile(file) },
+        )
+        val job = viewModelScope.launch {
+            try {
+                val imported = withContext(Dispatchers.IO) { importMrpackUseCase(file) }
+                loadInstances(selectId = imported.id)
+                _uiState.update {
+                    it.copy(
+                        activePanel = MenuPanel.InstanceDetail(imported.id),
+                        hubStatusMessage = "Imported modpack '${imported.instanceName}'.",
+                    )
+                }
+            } catch (_: CancellationException) {
+                loadInstances()
+            } catch (e: Exception) {
+                val msg = e.message ?: "Failed to import .mrpack."
+                downloadTracker.failTask(taskId, msg)
+                _uiState.update { it.copy(hubStatusMessage = msg) }
+            }
+        }
+        downloadTracker.registerTaskControls(
+            taskId = taskId,
+            onCancel = { job.cancel() },
+            onRetry = { importMrpackFile(file) },
+        )
     }
 
     fun dismissDownloadNotification() {

@@ -9,12 +9,14 @@ import com.moddy.moddylauncher.domain.model.AppTheme
 import com.moddy.moddylauncher.domain.model.ButtonStyleVariant
 import com.moddy.moddylauncher.domain.model.InstalledLauncherAddon
 import com.moddy.moddylauncher.domain.model.LauncherAddonManifest
+import com.moddy.moddylauncher.domain.model.LauncherLayoutMode
 import com.moddy.moddylauncher.domain.model.LauncherSettings
 import com.moddy.moddylauncher.domain.model.LauncherVisualStyle
 import com.moddy.moddylauncher.domain.repository.AddonRepository
 import com.moddy.moddylauncher.domain.repository.ResolvedLauncherAppearance
 import com.moddy.moddylauncher.presentation.theme.L4DPalette
 import com.moddy.moddylauncher.presentation.theme.paletteFor
+import com.moddy.moddylauncher.presentation.theme.visualStyleFor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -50,11 +52,48 @@ class AddonRepositoryImpl(
 
             val builtInDefinitions = listOf(
                 BuiltInThemeSpec(
+                    id = addonIdFor(AppTheme.MODERN),
+                    theme = AppTheme.MODERN,
+                    name = "Modern (Official)",
+                    description = "Epic Games Launcher inspired matte obsidian surfaces, sleek sidebar rail, crisp 1px borders and electric blue accents.",
+                    style = AddonStyleConfig(
+                        layoutMode = LauncherLayoutMode.MODERN.name,
+                        buttonStyle = ButtonStyleVariant.SOLID.name,
+                        buttonCornerRadiusDp = 8f,
+                        panelCornerRadiusDp = 12f,
+                        inputCornerRadiusDp = 8f,
+                        badgeCornerRadiusDp = 6f,
+                        buttonBorderWidthDp = 1f,
+                        buttonUppercase = false,
+                        showScanlines = false,
+                        showMascotSilhouette = false,
+                    ),
+                ),
+                BuiltInThemeSpec(
+                    id = addonIdFor(AppTheme.OLD),
+                    theme = AppTheme.OLD,
+                    name = "Old — Left 4 Dead (Official)",
+                    description = "Classic gritty Left 4 Dead inspired theme with dark nocturnal fog, amber tactical accents and sharp retro borders.",
+                    style = AddonStyleConfig(
+                        layoutMode = LauncherLayoutMode.OLD.name,
+                        buttonStyle = ButtonStyleVariant.SOLID.name,
+                        buttonCornerRadiusDp = 3f,
+                        panelCornerRadiusDp = 4f,
+                        inputCornerRadiusDp = 2f,
+                        badgeCornerRadiusDp = 2f,
+                        buttonBorderWidthDp = 1f,
+                        buttonUppercase = true,
+                        showScanlines = true,
+                        showMascotSilhouette = true,
+                    ),
+                ),
+                BuiltInThemeSpec(
                     id = addonIdFor(AppTheme.L4D_CLASSIC),
                     theme = AppTheme.L4D_CLASSIC,
                     name = "L4D Classic",
                     description = "Warm amber tactical HUD with dark nocturnal fog.",
                     style = AddonStyleConfig(
+                        layoutMode = LauncherLayoutMode.OLD.name,
                         buttonStyle = ButtonStyleVariant.SOLID.name,
                         buttonCornerRadiusDp = 3f,
                         panelCornerRadiusDp = 4f,
@@ -72,15 +111,16 @@ class AddonRepositoryImpl(
                     name = "Modrinth Nocturne",
                     description = "Emerald accents on deep graphite with modern rounded buttons.",
                     style = AddonStyleConfig(
+                        layoutMode = LauncherLayoutMode.MODERN.name,
                         buttonStyle = ButtonStyleVariant.SOLID.name,
                         buttonCornerRadiusDp = 8f,
-                        panelCornerRadiusDp = 8f,
+                        panelCornerRadiusDp = 10f,
                         inputCornerRadiusDp = 6f,
-                        badgeCornerRadiusDp = 4f,
+                        badgeCornerRadiusDp = 6f,
                         buttonBorderWidthDp = 1f,
-                        buttonUppercase = true,
+                        buttonUppercase = false,
                         showScanlines = false,
-                        showMascotSilhouette = true,
+                        showMascotSilhouette = false,
                     ),
                 ),
                 BuiltInThemeSpec(
@@ -89,6 +129,7 @@ class AddonRepositoryImpl(
                     name = "Blood Harvest",
                     description = "Crimson and dark steel with sharp square tactical corners.",
                     style = AddonStyleConfig(
+                        layoutMode = LauncherLayoutMode.OLD.name,
                         buttonStyle = ButtonStyleVariant.SOLID.name,
                         buttonCornerRadiusDp = 2f,
                         panelCornerRadiusDp = 3f,
@@ -106,6 +147,7 @@ class AddonRepositoryImpl(
                     name = "Dark Carnival",
                     description = "Toxic green highlights with crisp outline button styling.",
                     style = AddonStyleConfig(
+                        layoutMode = LauncherLayoutMode.OLD.name,
                         buttonStyle = ButtonStyleVariant.OUTLINE.name,
                         buttonCornerRadiusDp = 5f,
                         panelCornerRadiusDp = 6f,
@@ -123,6 +165,7 @@ class AddonRepositoryImpl(
                     name = "Dead Center",
                     description = "Cold steel blue fog with translucent glass buttons.",
                     style = AddonStyleConfig(
+                        layoutMode = LauncherLayoutMode.OLD.name,
                         buttonStyle = ButtonStyleVariant.GLASS.name,
                         buttonCornerRadiusDp = 6f,
                         panelCornerRadiusDp = 6f,
@@ -145,7 +188,7 @@ class AddonRepositoryImpl(
                         id = spec.id,
                         name = spec.name,
                         author = "ModdyLauncher",
-                        version = "1.0.8",
+                        version = "1.0.10",
                         description = spec.description,
                         builtIn = true,
                         isTheme = true,
@@ -240,7 +283,7 @@ class AddonRepositoryImpl(
             ?: addonIdFor(settings.theme)
 
         var palette = paletteFor(settings.theme)
-        var style = LauncherVisualStyle()
+        var style = visualStyleFor(settings.theme)
         val luaErrors = linkedMapOf<String, String>()
         val luaLogs = linkedMapOf<String, List<String>>()
 
@@ -258,6 +301,7 @@ class AddonRepositoryImpl(
                     palette = applyColorMap(palette, patch.colorOverrides)
                 }
                 style = style.copy(
+                    layoutMode = patch.layoutMode ?: style.layoutMode,
                     buttonStyle = patch.buttonStyle ?: style.buttonStyle,
                     buttonCornerRadiusDp = patch.buttonCornerRadiusDp ?: style.buttonCornerRadiusDp,
                     panelCornerRadiusDp = patch.panelCornerRadiusDp ?: style.panelCornerRadiusDp,
@@ -353,6 +397,7 @@ class AddonRepositoryImpl(
             isTheme = true,
             palette = paletteToConfig(palette),
             style = AddonStyleConfig(
+                layoutMode = style.layoutMode.name,
                 buttonStyle = style.buttonStyle.name,
                 buttonCornerRadiusDp = style.buttonCornerRadiusDp,
                 panelCornerRadiusDp = style.panelCornerRadiusDp,
@@ -486,6 +531,8 @@ class AddonRepositoryImpl(
         const val SAMPLE_LUA_ADDON_ID = "neon_pill_lua"
 
         fun addonIdFor(theme: AppTheme): String = when (theme) {
+            AppTheme.MODERN -> "modern"
+            AppTheme.OLD -> "old"
             AppTheme.L4D_CLASSIC -> "l4d_classic"
             AppTheme.MODRINTH_NOCTURNE -> "modrinth_nocturne"
             AppTheme.BLOOD_HARVEST -> "blood_harvest"
@@ -494,6 +541,8 @@ class AddonRepositoryImpl(
         }
 
         fun appThemeForAddonId(addonId: String): AppTheme? = when (addonId) {
+            "modern" -> AppTheme.MODERN
+            "old" -> AppTheme.OLD
             "l4d_classic" -> AppTheme.L4D_CLASSIC
             "modrinth_nocturne" -> AppTheme.MODRINTH_NOCTURNE
             "blood_harvest" -> AppTheme.BLOOD_HARVEST
@@ -607,6 +656,7 @@ class AddonRepositoryImpl(
         )
 
         fun applyStyleConfig(base: LauncherVisualStyle, cfg: AddonStyleConfig): LauncherVisualStyle = base.copy(
+            layoutMode = cfg.layoutMode?.let { LauncherLayoutMode.fromName(it) } ?: base.layoutMode,
             buttonStyle = cfg.buttonStyle?.let { ButtonStyleVariant.fromName(it) } ?: base.buttonStyle,
             buttonCornerRadiusDp = cfg.buttonCornerRadiusDp ?: base.buttonCornerRadiusDp,
             panelCornerRadiusDp = cfg.panelCornerRadiusDp ?: base.panelCornerRadiusDp,

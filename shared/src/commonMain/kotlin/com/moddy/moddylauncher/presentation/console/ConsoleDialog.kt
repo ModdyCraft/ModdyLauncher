@@ -37,13 +37,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogWindow
 import androidx.compose.ui.window.rememberDialogState
-import com.moddy.moddylauncher.domain.usecase.ObserveSettingsUseCase
 import com.moddy.moddylauncher.presentation.components.L4DButton
 import com.moddy.moddylauncher.presentation.components.L4DButtonVariant
 import com.moddy.moddylauncher.presentation.components.L4DIcons
 import com.moddy.moddylauncher.presentation.theme.L4DColors
-import com.moddy.moddylauncher.presentation.theme.ModdyL4DTheme
-import org.koin.compose.koinInject
+import com.moddy.moddylauncher.presentation.theme.ModdyActiveTheme
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -52,9 +50,6 @@ fun ConsoleDialog(
     onCloseRequest: () -> Unit,
     viewModel: ConsoleViewModel = koinViewModel(),
 ) {
-    val observeSettings: ObserveSettingsUseCase = koinInject()
-    val settings by observeSettings().collectAsState()
-
     DisposableEffect(Unit) {
         onDispose { viewModel.stopGame() }
     }
@@ -70,12 +65,12 @@ fun ConsoleDialog(
             viewModel.stopGame()
             onCloseRequest()
         },
-        title = "ModdyLauncher — Consola",
+        title = "ModdyLauncher — Console",
         state = rememberDialogState(
             size = DpSize(width = 920.dp, height = 560.dp),
         ),
     ) {
-        ModdyL4DTheme(appTheme = settings.theme) {
+        ModdyActiveTheme {
             ConsoleContent(
                 uiState = uiState,
                 onStop = viewModel::stopGame,

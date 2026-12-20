@@ -66,6 +66,8 @@
     <string name="menu.play_empty">Sin instancias</string>
     <string name="menu.additional_content">Contenido adicional</string>
     <string name="menu.additional_content_sub">Mods, modpacks, shaders y packs</string>
+    <string name="menu.downloads">Descargas</string>
+    <string name="menu.downloads_active">%1$d activas</string>
     <string name="menu.settings">Configuracion</string>
     <string name="menu.accounts">Cuentas</string>
     <string name="menu.console">Consola del juego</string>
@@ -95,12 +97,42 @@
     <string name="playhub.view_list">Lista</string>
     <string name="playhub.view_grid">Cuadricula</string>
     <string name="playhub.empty_instances">Sin instancias creadas</string>
+    <string name="playhub.search_placeholder">Buscar instancias por nombre, version o loader...</string>
+    <string name="playhub.sort_recent">Recientes</string>
+    <string name="playhub.sort_name">Nombre</string>
+    <string name="playhub.sort_playtime">Tiempo jugado</string>
+    <string name="playhub.no_matches">Ninguna instancia coincide con el filtro actual.</string>
+    <string name="playhub.clear_search">Limpiar filtros</string>
+    <string name="playhub.repair_download">Descargar / Reparar</string>
+    <string name="playhub.missing_files_hint">Faltan archivos del juego o runtime — haz clic para descargar</string>
     <string name="playhub.played_time">Jugado %1$s</string>
     <string name="playhub.ctx_manage">Administrar instancia</string>
     <string name="playhub.ctx_download_play">Descargar y jugar</string>
     <string name="playhub.ctx_download_only">Solo descargar archivos</string>
     <string name="playhub.ctx_duplicate">Duplicar instancia</string>
     <string name="playhub.ctx_delete">Eliminar instancia y carpeta</string>
+
+    <!-- Descargas y Cola de Tareas -->
+    <string name="downloads.title">Descargas</string>
+    <string name="downloads.subtitle">Transferencias activas, fallidas y completadas de runtimes, instancias, mods y actualizaciones.</string>
+    <string name="downloads.clear_completed">Limpiar terminadas</string>
+    <string name="downloads.filter.all">Todas</string>
+    <string name="downloads.filter.active">Activas</string>
+    <string name="downloads.filter.failed">Fallidas</string>
+    <string name="downloads.filter.completed">Completadas</string>
+    <string name="downloads.empty_title">No hay descargas en esta vista</string>
+    <string name="downloads.empty_desc">Las instalaciones de instancias, Java, mods, modpacks y actualizaciones apareceran aqui.</string>
+    <string name="downloads.retry">Reintentar</string>
+    <string name="downloads.status.running">En curso</string>
+    <string name="downloads.status.queued">En cola</string>
+    <string name="downloads.status.completed">Completada</string>
+    <string name="downloads.status.failed">Fallida</string>
+    <string name="downloads.status.cancelled">Cancelada</string>
+    <string name="downloads.kind.instance">Instancia</string>
+    <string name="downloads.kind.java">Runtime Java</string>
+    <string name="downloads.kind.mod">Recurso</string>
+    <string name="downloads.kind.modpack">Modpack</string>
+    <string name="downloads.kind.update">Actualizacion</string>
 
     <!-- Gestor de cuentas -->
     <string name="accounts.title">Cuentas</string>
@@ -171,12 +203,20 @@
 
     <!-- Configuracion -->
     <string name="settings.title">Configuracion</string>
-    <string name="settings.subtitle">Ajustes globales del launcher, idioma, addons visuales, Java y actualizaciones.</string>
+    <string name="settings.subtitle">Ajustes globales del launcher, temas oficiales, idioma, addons, Java y actualizaciones.</string>
     <string name="settings.tab_general">General</string>
     <string name="settings.tab_addons">Addons y Estilo</string>
     <string name="settings.tab_instances">Instancias</string>
     <string name="settings.tab_java">Java</string>
     <string name="settings.tab_updates">Actualizaciones</string>
+
+    <string name="theme.section_official">Tema Oficial del Launcher</string>
+    <string name="theme.modern_title">Moderno</string>
+    <string name="theme.modern_badge">Predeterminado</string>
+    <string name="theme.modern_desc">Superficies oscuras mate, barra lateral limpia, bordes finos y acentos azul electrico.</string>
+    <string name="theme.old_title">Clasico</string>
+    <string name="theme.old_badge">Legacy</string>
+    <string name="theme.old_desc">Estilo clasico Left 4 Dead con niebla oscura, acentos ambar tacticos, scanlines y bordes retro.</string>
 
     <string name="settings.language_section">Idioma del Launcher (XML)</string>
     <string name="settings.language_label">Idioma activo</string>
@@ -219,7 +259,7 @@
     <string name="addons.badge_lua">Lua Visual</string>
     <string name="addons.edit_lua">Editar Lua</string>
     <string name="addons.lua_editor_title">Editor Lua Solo Visual</string>
-    <string name="addons.lua_editor_hint">API disponible: ui.setColor, ui.setPalette, ui.setButtonStyle, ui.setButtonRadius, ui.setPanelRadius, ui.setShowScanlines, ui.setBannerText, ui.lighten, ui.darken, ui.mixColor.</string>
+    <string name="addons.lua_editor_hint">API disponible: ui.setLayoutMode, ui.setColor, ui.setPalette, ui.setButtonStyle, ui.setButtonRadius, ui.setPanelRadius, ui.setShowScanlines, ui.setBannerText, ui.lighten, ui.darken, ui.mixColor.</string>
     <string name="addons.lua_apply">Guardar y aplicar Lua</string>
     <string name="addons.export_name_label">Nombre del nuevo addon</string>
     <string name="addons.export_placeholder">Mi Tema Personalizado</string>

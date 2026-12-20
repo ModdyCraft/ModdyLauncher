@@ -81,6 +81,7 @@ import com.moddy.moddylauncher.presentation.components.drawableForInstanceIcon
 import com.moddy.moddylauncher.presentation.components.loaderAccentColor
 import com.moddy.moddylauncher.presentation.components.openUrlInSystemBrowser
 import com.moddy.moddylauncher.presentation.console.ConsoleDialog
+import com.moddy.moddylauncher.presentation.downloads.DownloadsPanel
 import com.moddy.moddylauncher.presentation.instance.InstanceDetailPanel
 import com.moddy.moddylauncher.presentation.instance.InstanceEditorPanel
 import com.moddy.moddylauncher.presentation.mods.ModsPanel
@@ -107,11 +108,19 @@ fun HomeScreen(
         uiState = uiState,
         onOpenPlay = { viewModel.openPanel(MenuPanel.Play) },
         onOpenResources = { viewModel.openPanel(MenuPanel.Resources(null)) },
+        onOpenDownloads = { viewModel.openPanel(MenuPanel.Downloads) },
         onOpenCreateInstance = { viewModel.openCreateInstance(null) },
         onImportMrpack = viewModel::importLocalMrpack,
         onOpenInstanceDetail = viewModel::openInstanceDetail,
         onDuplicateInstance = viewModel::duplicateInstance,
         onChangeViewMode = viewModel::setInstanceViewMode,
+        onSearchQueryChange = viewModel::onInstanceSearchChange,
+        onLoaderFilterChange = viewModel::onInstanceLoaderFilterChange,
+        onSortModeChange = viewModel::onInstanceSortModeChange,
+        onClearInstanceFilters = viewModel::clearInstanceFilters,
+        onCancelDownloadTask = viewModel::cancelDownloadTask,
+        onRetryDownloadTask = viewModel::retryDownloadTask,
+        onClearCompletedDownloads = viewModel::clearCompletedDownloads,
         onOpenSettings = { viewModel.openPanel(MenuPanel.Settings) },
         onOpenProfile = { viewModel.openPanel(MenuPanel.Profile) },
         onClosePanel = viewModel::closePanel,
@@ -184,11 +193,19 @@ fun HomeScreenContent(
     uiState: HomeUiState,
     onOpenPlay: () -> Unit,
     onOpenResources: () -> Unit,
+    onOpenDownloads: () -> Unit = {},
     onOpenCreateInstance: () -> Unit,
     onImportMrpack: () -> Unit = {},
     onOpenInstanceDetail: (Int) -> Unit,
     onDuplicateInstance: (Int) -> Unit = {},
     onChangeViewMode: (InstanceViewMode) -> Unit,
+    onSearchQueryChange: (String) -> Unit = {},
+    onLoaderFilterChange: (ClientType?) -> Unit = {},
+    onSortModeChange: (InstanceSortMode) -> Unit = {},
+    onClearInstanceFilters: () -> Unit = {},
+    onCancelDownloadTask: (String) -> Unit = {},
+    onRetryDownloadTask: (String) -> Unit = {},
+    onClearCompletedDownloads: () -> Unit = {},
     onOpenSettings: () -> Unit,
     onOpenProfile: () -> Unit,
     onClosePanel: () -> Unit,
@@ -211,6 +228,7 @@ fun HomeScreenContent(
     resourcesContent: @Composable (preset: CatalogFilterPreset?) -> Unit = {},
     settingsContent: @Composable () -> Unit = {},
 ) {
+    val isModern = L4DTheme.isModern
     val selected = uiState.selectedInstance
     val showDim = uiState.activePanel != MenuPanel.Overview
     val isDownloading = uiState.isDownloading
@@ -222,56 +240,71 @@ fun HomeScreenContent(
         dimForOverlay = showDim,
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // Main Left 4 Dead split: Iconic Left Menu + Right Contextual Stage
+            // Dual-mode shell:
+            // - Modern: sleek Epic Games docked matte sidebar rail + spacious main stage
+            // - Old: iconic Left 4 Dead open split menu over nocturnal fog
             Row(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(horizontal = 46.dp, vertical = 30.dp),
+                    .padding(
+                        horizontal = if (isModern) 0.dp else 46.dp,
+                        vertical = if (isModern) 0.dp else 30.dp,
+                    ),
             ) {
-                // LEFT COLUMN — Classic Ultra-Simple Left 4 Dead Menu + Active Account Pill
+                // LEFT NAVIGATION SIDEBAR
                 Column(
                     modifier = Modifier
-                        .width(305.dp)
-                        .fillMaxHeight(),
+                        .width(if (isModern) 256.dp else 305.dp)
+                        .fillMaxHeight()
+                        .then(
+                            if (isModern) {
+                                Modifier
+                                    .background(L4DColors.PanelBg)
+                                    .padding(horizontal = 16.dp, vertical = 20.dp)
+                            } else {
+                                Modifier
+                            },
+                        ),
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
-                            .padding(start = 15.dp)
+                            .padding(start = if (isModern) 6.dp else 15.dp)
                             .clickable(onClick = onClosePanel)
                             .pointerHoverIcon(PointerIcon.Hand),
                     ) {
+                        val logoShape = RoundedCornerShape(if (isModern) 8.dp else 3.dp)
                         Image(
                             painter = painterResource(Res.drawable.INSTANCE_DEFAULT),
                             contentDescription = "ModdyLauncher",
                             modifier = Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(3.dp))
-                                .border(1.dp, L4DColors.BorderStrong, RoundedCornerShape(3.dp)),
+                                .size(if (isModern) 36.dp else 40.dp)
+                                .clip(logoShape)
+                                .border(1.dp, L4DColors.BorderStrong, logoShape),
                         )
                         Spacer(Modifier.width(12.dp))
                         Column {
                             Text(
                                 text = tr("app.brand"),
                                 color = L4DColors.TextPrimary,
-                                fontSize = 30.sp,
+                                fontSize = if (isModern) 20.sp else 30.sp,
                                 fontWeight = FontWeight.Black,
-                                letterSpacing = 4.5.sp,
+                                letterSpacing = if (isModern) 1.2.sp else 4.5.sp,
                             )
                             Text(
                                 text = tr("app.brand_sub"),
-                                color = L4DColors.Accent,
-                                fontSize = 11.sp,
+                                color = L4DColors.AccentBright,
+                                fontSize = if (isModern) 9.5.sp else 11.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = 5.5.sp,
+                                letterSpacing = if (isModern) 2.5.sp else 5.5.sp,
                             )
                         }
                     }
 
-                    Spacer(Modifier.height(42.dp))
+                    Spacer(Modifier.height(if (isModern) 24.dp else 42.dp))
 
-                    // 1. PLAY
+                    // 1. PLAY / LIBRARY
                     L4DMenuItem(
                         label = tr("menu.play"),
                         subtitle = when {
@@ -279,6 +312,7 @@ fun HomeScreenContent(
                             uiState.instances.isEmpty() -> tr("menu.play_empty")
                             else -> tr("menu.play_count", uiState.instances.size)
                         },
+                        icon = L4DIcons.Play,
                         isPrimary = true,
                         selected = uiState.activePanel == MenuPanel.Play ||
                             uiState.activePanel is MenuPanel.InstanceDetail ||
@@ -286,28 +320,46 @@ fun HomeScreenContent(
                         onClick = onOpenPlay,
                     )
 
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(if (isModern) 6.dp else 10.dp))
 
-                    // 2. ADDITIONAL CONTENT
+                    // 2. ADDITIONAL CONTENT / DISCOVER
                     L4DMenuItem(
                         label = tr("menu.additional_content"),
                         subtitle = tr("menu.additional_content_sub"),
+                        icon = L4DIcons.Explore,
                         selected = uiState.activePanel is MenuPanel.Resources,
                         onClick = onOpenResources,
                     )
 
                     Spacer(Modifier.height(6.dp))
 
-                    // 3. SETTINGS
+                    // 3. DOWNLOADS & QUEUE
+                    L4DMenuItem(
+                        label = tr("menu.downloads"),
+                        subtitle = if (uiState.activeDownloadCount > 0) {
+                            tr("menu.downloads_active", uiState.activeDownloadCount)
+                        } else {
+                            null
+                        },
+                        icon = L4DIcons.Download,
+                        badgeCount = uiState.activeDownloadCount,
+                        selected = uiState.activePanel == MenuPanel.Downloads,
+                        onClick = onOpenDownloads,
+                    )
+
+                    Spacer(Modifier.height(6.dp))
+
+                    // 4. SETTINGS
                     L4DMenuItem(
                         label = tr("menu.settings"),
+                        icon = L4DIcons.Settings,
                         selected = uiState.activePanel == MenuPanel.Settings,
                         onClick = onOpenSettings,
                     )
 
                     Spacer(Modifier.height(6.dp))
 
-                    // 4. ACCOUNTS / PROFILE
+                    // 5. ACCOUNTS / PROFILE
                     L4DMenuItem(
                         label = tr("menu.accounts"),
                         subtitle = if (activeAccount?.isOfficial == true) {
@@ -315,46 +367,63 @@ fun HomeScreenContent(
                         } else {
                             "${uiState.username} • ${tr("common.offline")}"
                         },
+                        icon = L4DIcons.Account,
                         selected = uiState.activePanel == MenuPanel.Profile,
                         onClick = onOpenProfile,
                     )
 
                     Spacer(Modifier.weight(1f))
 
-                    // Compact Active Account Card (Modrinth App meets L4D aesthetic)
+                    // Compact Active Account Card
                     SidebarAccountCard(
                         account = activeAccount,
                         fallbackUsername = uiState.username,
                         onClick = onOpenProfile,
-                        modifier = Modifier.padding(start = 15.dp, end = 10.dp),
+                        modifier = Modifier.padding(
+                            start = if (isModern) 0.dp else 15.dp,
+                            end = if (isModern) 0.dp else 10.dp,
+                        ),
                     )
 
                     Spacer(Modifier.height(12.dp))
 
                     HorizontalDivider(
                         thickness = 1.dp,
-                        color = L4DColors.Border.copy(alpha = 0.6f),
-                        modifier = Modifier
-                            .padding(start = 15.dp)
-                            .width(200.dp),
+                        color = L4DColors.Border.copy(alpha = if (isModern) 1f else 0.6f),
+                        modifier = if (isModern) {
+                            Modifier.fillMaxWidth()
+                        } else {
+                            Modifier.padding(start = 15.dp).width(200.dp)
+                        },
                     )
 
                     Spacer(Modifier.height(8.dp))
 
                     L4DMenuItem(
                         label = tr("menu.exit"),
+                        icon = L4DIcons.Power,
                         isDanger = true,
                         onClick = onExitApp,
                     )
                 }
 
-                Spacer(Modifier.width(34.dp))
+                if (isModern) {
+                    Box(
+                        modifier = Modifier
+                            .width(1.dp)
+                            .fillMaxHeight()
+                            .background(L4DColors.Border),
+                    )
+                } else {
+                    Spacer(Modifier.width(34.dp))
+                }
 
                 // RIGHT COLUMN — Clean Contextual Stage
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxHeight(),
+                        .fillMaxHeight()
+                        .padding(if (isModern) 24.dp else 0.dp),
                 ) {
                     AnimatedContent(
                         targetState = uiState.activePanel,
@@ -376,7 +445,11 @@ fun HomeScreenContent(
 
                             MenuPanel.Play -> PlayHubPanel(
                                 recentWorlds = uiState.recentWorlds,
-                                instances = uiState.instances,
+                                allInstancesCount = uiState.instances.size,
+                                instances = uiState.filteredInstances,
+                                searchQuery = uiState.instanceSearchQuery,
+                                loaderFilter = uiState.instanceLoaderFilter,
+                                sortMode = uiState.instanceSortMode,
                                 readyIds = uiState.readyInstanceIds,
                                 diskSummaries = uiState.diskSummaries,
                                 playStats = uiState.playStats,
@@ -386,7 +459,12 @@ fun HomeScreenContent(
                                 pendingDeleteId = uiState.pendingDeleteId,
                                 isDownloading = isDownloading,
                                 downloadingInstanceId = uiState.downloadState.instanceId,
+                                downloadProgress = uiState.downloadState.progress,
                                 statusMessage = uiState.hubStatusMessage,
+                                onSearchQueryChange = onSearchQueryChange,
+                                onLoaderFilterChange = onLoaderFilterChange,
+                                onSortModeChange = onSortModeChange,
+                                onClearFilters = onClearInstanceFilters,
                                 onChangeViewMode = onChangeViewMode,
                                 onOpenInstanceDetail = onOpenInstanceDetail,
                                 onDuplicateInstance = onDuplicateInstance,
@@ -398,6 +476,15 @@ fun HomeScreenContent(
                                 onCreateNew = onOpenCreateInstance,
                                 onImportMrpack = onImportMrpack,
                                 onClose = onClosePanel,
+                            )
+
+                            MenuPanel.Downloads -> DownloadsPanel(
+                                tasks = uiState.downloadTasks,
+                                onCancelTask = onCancelDownloadTask,
+                                onRetryTask = onRetryDownloadTask,
+                                onClearCompleted = onClearCompletedDownloads,
+                                onClose = onClosePanel,
+                                modifier = Modifier.fillMaxSize(),
                             )
 
                             is MenuPanel.InstanceDetail -> instanceDetailContent(panel.instanceId)
@@ -437,7 +524,7 @@ fun HomeScreenContent(
 
             HorizontalDivider(
                 thickness = 1.dp,
-                color = L4DColors.Border.copy(alpha = 0.55f),
+                color = L4DColors.Border.copy(alpha = if (isModern) 1f else 0.55f),
             )
 
             // BOTTOM STATUS STRIP
@@ -446,9 +533,9 @@ fun HomeScreenContent(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(36.dp)
-                    .background(L4DColors.PanelBg.copy(alpha = 0.88f))
-                    .padding(horizontal = 46.dp),
+                    .height(34.dp)
+                    .background(if (isModern) L4DColors.PanelBg else L4DColors.PanelBg.copy(alpha = 0.88f))
+                    .padding(horizontal = if (isModern) 20.dp else 46.dp),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -461,11 +548,15 @@ fun HomeScreenContent(
                             .background(if (isDownloading) L4DColors.Accent else L4DColors.StatusReady),
                     )
                     Text(
-                        text = tr("footer.player", uiState.username.uppercase()).uppercase(),
+                        text = if (isModern) {
+                            tr("footer.player", uiState.username)
+                        } else {
+                            tr("footer.player", uiState.username.uppercase()).uppercase()
+                        },
                         color = L4DColors.TextSecondary,
                         fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace,
-                        letterSpacing = 1.2.sp,
+                        fontFamily = if (isModern) FontFamily.SansSerif else FontFamily.Monospace,
+                        letterSpacing = if (isModern) 0.1.sp else 1.2.sp,
                     )
                     L4DBadge(
                         text = if (activeAccount?.isOfficial == true) tr("common.official") else tr("common.offline"),
@@ -478,19 +569,24 @@ fun HomeScreenContent(
                 }
 
                 Text(
-                    text = "${tr("app.name").uppercase()}  v${AppConfig.APP_VERSION}",
+                    text = if (isModern) {
+                        "${tr("app.name")}  v${AppConfig.APP_VERSION}"
+                    } else {
+                        "${tr("app.name").uppercase()}  v${AppConfig.APP_VERSION}"
+                    },
                     color = L4DColors.TextDim,
                     fontSize = 11.sp,
                     fontFamily = FontFamily.Monospace,
-                    letterSpacing = 1.2.sp,
+                    letterSpacing = if (isModern) 0.3.sp else 1.2.sp,
                 )
             }
         }
 
-        // Floating In-App Download Notification HUD
+        // Floating In-App Download Notification HUD (click opens Downloads queue)
         DownloadNotificationHud(
             state = uiState.downloadState,
             onDismiss = onDismissNotification,
+            onOpenDownloads = onOpenDownloads,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(bottom = 48.dp, end = 24.dp),
@@ -720,7 +816,11 @@ private fun OverviewLobbyStage(
 @Composable
 private fun PlayHubPanel(
     recentWorlds: List<RecentWorldInfo>,
+    allInstancesCount: Int,
     instances: List<InstanceData>,
+    searchQuery: String,
+    loaderFilter: ClientType?,
+    sortMode: InstanceSortMode,
     readyIds: Set<Int>,
     diskSummaries: Map<Int, InstanceDiskSummary>,
     playStats: Map<Int, InstancePlayStats>,
@@ -730,7 +830,12 @@ private fun PlayHubPanel(
     pendingDeleteId: Int?,
     isDownloading: Boolean,
     downloadingInstanceId: Int?,
+    downloadProgress: Float,
     statusMessage: String?,
+    onSearchQueryChange: (String) -> Unit,
+    onLoaderFilterChange: (ClientType?) -> Unit,
+    onSortModeChange: (InstanceSortMode) -> Unit,
+    onClearFilters: () -> Unit,
     onChangeViewMode: (InstanceViewMode) -> Unit,
     onOpenInstanceDetail: (Int) -> Unit,
     onDuplicateInstance: (Int) -> Unit,
@@ -743,6 +848,7 @@ private fun PlayHubPanel(
     onImportMrpack: () -> Unit,
     onClose: () -> Unit,
 ) {
+    val isModern = L4DTheme.isModern
     val pillShape = RoundedCornerShape(L4DTheme.style.buttonCornerRadiusDp.coerceAtMost(12f).dp)
     L4DPanel(
         title = tr("playhub.title"),
@@ -772,22 +878,44 @@ private fun PlayHubPanel(
         },
     ) {
         if (!statusMessage.isNullOrBlank()) {
-            Text(
-                text = statusMessage,
-                color = L4DColors.StatusReady,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(Modifier.height(6.dp))
+            val isError = statusMessage.contains("fail", ignoreCase = true) ||
+                statusMessage.contains("error", ignoreCase = true) ||
+                statusMessage.contains("incomplete", ignoreCase = true) ||
+                statusMessage.contains("close", ignoreCase = true)
+            val statusColor = if (isError) L4DColors.DangerBright else L4DColors.StatusReady
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(pillShape)
+                    .background(statusColor.copy(alpha = 0.12f))
+                    .border(1.dp, statusColor.copy(alpha = 0.45f), pillShape)
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+            ) {
+                Icon(
+                    imageVector = if (isError) L4DIcons.Warning else L4DIcons.Check,
+                    contentDescription = null,
+                    tint = statusColor,
+                    modifier = Modifier.size(14.dp),
+                )
+                Text(
+                    text = statusMessage,
+                    color = statusColor,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            Spacer(Modifier.height(10.dp))
         }
 
         // Section 1: Last 2 Played Worlds
         Text(
-            text = tr("playhub.recent_worlds").uppercase(),
+            text = if (isModern) tr("playhub.recent_worlds") else tr("playhub.recent_worlds").uppercase(),
             color = L4DColors.TextSecondary,
-            fontSize = 10.5.sp,
+            fontSize = if (isModern) 12.sp else 10.5.sp,
             fontWeight = FontWeight.Bold,
-            letterSpacing = 1.4.sp,
+            letterSpacing = if (isModern) 0.1.sp else 1.4.sp,
         )
         Spacer(Modifier.height(7.dp))
 
@@ -814,7 +942,7 @@ private fun PlayHubPanel(
                 recentWorlds.take(2).forEach { world ->
                     RecentWorldCard(
                         world = world,
-                        enabled = !isDownloading,
+                        enabled = !isDownloading && runningInstanceId != world.instanceId,
                         onPlay = { onPlayInstance(world.instanceId) },
                         modifier = Modifier.weight(1f),
                     )
@@ -834,11 +962,15 @@ private fun PlayHubPanel(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = tr("playhub.created_instances", instances.size).uppercase(),
+                text = if (isModern) {
+                    tr("playhub.created_instances", allInstancesCount)
+                } else {
+                    tr("playhub.created_instances", allInstancesCount).uppercase()
+                },
                 color = L4DColors.TextSecondary,
-                fontSize = 10.5.sp,
+                fontSize = if (isModern) 12.sp else 10.5.sp,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = 1.4.sp,
+                letterSpacing = if (isModern) 0.1.sp else 1.4.sp,
             )
 
             Row(
@@ -854,7 +986,7 @@ private fun PlayHubPanel(
                         .border(1.dp, L4DColors.Border, pillShape)
                         .clickable(enabled = !isDownloading, onClick = onImportMrpack)
                         .pointerHoverIcon(if (!isDownloading) PointerIcon.Hand else PointerIcon.Default)
-                        .padding(horizontal = 9.dp, vertical = 6.dp),
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
                 ) {
                     Icon(
                         imageVector = L4DIcons.Upload,
@@ -863,11 +995,11 @@ private fun PlayHubPanel(
                         modifier = Modifier.size(13.dp),
                     )
                     Text(
-                        text = tr("playhub.import_mrpack").uppercase(),
+                        text = if (isModern) tr("playhub.import_mrpack") else tr("playhub.import_mrpack").uppercase(),
                         color = L4DColors.TextPrimary,
-                        fontSize = 9.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.8.sp,
+                        fontSize = if (isModern) 11.sp else 9.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = if (isModern) 0.1.sp else 0.8.sp,
                     )
                 }
 
@@ -878,22 +1010,124 @@ private fun PlayHubPanel(
             }
         }
 
-        Spacer(Modifier.height(8.dp))
+        // Search + Loader Filter + Sort toolbar (shown whenever library has at least 1 instance)
+        if (allInstancesCount > 0) {
+            Spacer(Modifier.height(10.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                L4DTextField(
+                    value = searchQuery,
+                    onValueChange = onSearchQueryChange,
+                    label = "",
+                    placeholder = tr("playhub.search_placeholder"),
+                    modifier = Modifier.weight(1f),
+                )
 
-        if (instances.isEmpty()) {
+                // Sort selector pills
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier
+                        .clip(pillShape)
+                        .background(L4DColors.InputBg)
+                        .border(1.dp, L4DColors.Border, pillShape)
+                        .padding(2.dp),
+                ) {
+                    val sortOptions = listOf(
+                        InstanceSortMode.RECENT to tr("playhub.sort_recent"),
+                        InstanceSortMode.NAME to tr("playhub.sort_name"),
+                        InstanceSortMode.PLAYTIME to tr("playhub.sort_playtime"),
+                    )
+                    sortOptions.forEach { (mode, label) ->
+                        val active = mode == sortMode
+                        Box(
+                            modifier = Modifier
+                                .clip(pillShape)
+                                .background(if (active) L4DColors.Accent.copy(alpha = 0.22f) else Color.Transparent)
+                                .clickable { onSortModeChange(mode) }
+                                .pointerHoverIcon(PointerIcon.Hand)
+                                .padding(horizontal = 9.dp, vertical = 6.dp),
+                        ) {
+                            Text(
+                                text = if (isModern) label else label.uppercase(),
+                                color = if (active) L4DColors.AccentBright else L4DColors.TextSecondary,
+                                fontSize = if (isModern) 11.sp else 9.5.sp,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(7.dp))
+
+            // Loader filter chips
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                val filterItems: List<Pair<ClientType?, String>> = listOf(
+                    null to tr("common.all"),
+                    ClientType.vanilla to ClientType.vanilla.displayName,
+                    ClientType.fabric to ClientType.fabric.displayName,
+                    ClientType.forge to ClientType.forge.displayName,
+                    ClientType.neo_forge to ClientType.neo_forge.displayName,
+                    ClientType.quilt to ClientType.quilt.displayName,
+                )
+                filterItems.forEach { (loader, title) ->
+                    val active = loader == loaderFilter
+                    val chipAccent = if (loader == null) L4DColors.AccentBright else loaderAccentColor(loader)
+                    Box(
+                        modifier = Modifier
+                            .clip(pillShape)
+                            .background(if (active) chipAccent.copy(alpha = 0.18f) else L4DColors.InputBg)
+                            .border(1.dp, if (active) chipAccent else L4DColors.Border, pillShape)
+                            .clickable { onLoaderFilterChange(loader) }
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                    ) {
+                        Text(
+                            text = title,
+                            color = if (active) chipAccent else L4DColors.TextSecondary,
+                            fontSize = 11.sp,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        if (allInstancesCount == 0) {
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(L4DTheme.style.panelCornerRadiusDp.dp))
+                    .background(L4DColors.InputBg)
+                    .border(1.dp, L4DColors.Border, RoundedCornerShape(L4DTheme.style.panelCornerRadiusDp.dp))
+                    .padding(24.dp),
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = tr("playhub.empty_instances").uppercase(),
-                        color = L4DColors.TextMenuIdle,
-                        fontSize = 13.sp,
+                        text = if (isModern) tr("playhub.empty_instances") else tr("playhub.empty_instances").uppercase(),
+                        color = L4DColors.TextPrimary,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.6.sp,
+                        letterSpacing = if (isModern) 0.sp else 1.6.sp,
                     )
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = tr("hero.no_instances_desc"),
+                        color = L4DColors.TextSecondary,
+                        fontSize = 12.sp,
+                    )
+                    Spacer(Modifier.height(14.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         L4DButton(
                             text = tr("hero.create_first"),
@@ -908,6 +1142,38 @@ private fun PlayHubPanel(
                             onClick = onImportMrpack,
                         )
                     }
+                }
+            }
+        } else if (instances.isEmpty()) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(L4DTheme.style.panelCornerRadiusDp.dp))
+                    .background(L4DColors.InputBg)
+                    .border(1.dp, L4DColors.Border, RoundedCornerShape(L4DTheme.style.panelCornerRadiusDp.dp))
+                    .padding(24.dp),
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(
+                        imageVector = L4DIcons.Search,
+                        contentDescription = null,
+                        tint = L4DColors.TextDim,
+                        modifier = Modifier.size(28.dp),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = tr("playhub.no_matches"),
+                        color = L4DColors.TextSecondary,
+                        fontSize = 13.sp,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    L4DButton(
+                        text = tr("playhub.clear_search"),
+                        variant = L4DButtonVariant.Secondary,
+                        onClick = onClearFilters,
+                    )
                 }
             }
         } else {
@@ -930,6 +1196,7 @@ private fun PlayHubPanel(
                             isRunning = instance.id == runningInstanceId,
                             isReady = isReady,
                             isThisDownloading = thisDownloading,
+                            downloadProgress = if (thisDownloading) downloadProgress else 0f,
                             isAnyDownloading = isDownloading,
                             isConfirmingDelete = instance.id == pendingDeleteId,
                             onOpenDetail = { onOpenInstanceDetail(instance.id) },
@@ -967,6 +1234,7 @@ private fun PlayHubPanel(
                                         isRunning = instance.id == runningInstanceId,
                                         isReady = isReady,
                                         isThisDownloading = thisDownloading,
+                                        downloadProgress = if (thisDownloading) downloadProgress else 0f,
                                         isAnyDownloading = isDownloading,
                                         isConfirmingDelete = instance.id == pendingDeleteId,
                                         onOpenDetail = { onOpenInstanceDetail(instance.id) },
@@ -996,6 +1264,7 @@ private fun InstanceViewModeToggle(
     viewMode: InstanceViewMode,
     onSelect: (InstanceViewMode) -> Unit,
 ) {
+    val isModern = L4DTheme.isModern
     val toggleShape = RoundedCornerShape(L4DTheme.style.buttonCornerRadiusDp.coerceAtMost(12f).dp)
     Row(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -1028,11 +1297,11 @@ private fun InstanceViewModeToggle(
                     modifier = Modifier.size(14.dp),
                 )
                 Text(
-                    text = label.uppercase(),
+                    text = if (isModern) label else label.uppercase(),
                     color = if (active) L4DColors.AccentBright else L4DColors.TextDim,
-                    fontSize = 9.5.sp,
-                    fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
-                    letterSpacing = 0.9.sp,
+                    fontSize = if (isModern) 11.sp else 9.5.sp,
+                    fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
+                    letterSpacing = if (isModern) 0.1.sp else 0.9.sp,
                 )
             }
         }
@@ -1048,16 +1317,17 @@ private fun RecentWorldCard(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
+    val cardShape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
-            .clip(RoundedCornerShape(3.dp))
-            .background(if (hovered && enabled) L4DColors.SurfaceHover else L4DColors.InputBg.copy(alpha = 0.88f))
+            .clip(cardShape)
+            .background(if (hovered && enabled) L4DColors.SurfaceHover else L4DColors.SurfaceElevated.copy(alpha = 0.72f))
             .border(
                 width = 1.dp,
                 color = if (hovered && enabled) L4DColors.Accent else L4DColors.Border,
-                shape = RoundedCornerShape(3.dp),
+                shape = cardShape,
             )
             .clickable(
                 enabled = enabled,
@@ -1068,12 +1338,13 @@ private fun RecentWorldCard(
             .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default)
             .padding(10.dp),
     ) {
+        val iconShape = RoundedCornerShape(if (L4DTheme.isModern) 6.dp else 2.dp)
         LocalFileBitmap(
             filePath = world.worldIconPath,
             modifier = Modifier
                 .size(44.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .border(1.dp, L4DColors.BorderStrong, RoundedCornerShape(2.dp)),
+                .clip(iconShape)
+                .border(1.dp, L4DColors.BorderStrong, iconShape),
             fallback = {
                 Image(
                     painter = painterResource(drawableForInstanceIcon(world.instanceIconKey)),
@@ -1081,8 +1352,8 @@ private fun RecentWorldCard(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .size(44.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .border(1.dp, L4DColors.BorderStrong, RoundedCornerShape(2.dp)),
+                        .clip(iconShape)
+                        .border(1.dp, L4DColors.BorderStrong, iconShape),
                 )
             },
         )
@@ -1102,7 +1373,7 @@ private fun RecentWorldCard(
             Text(
                 text = "${world.instanceName} • ${world.minecraftVersion}",
                 color = L4DColors.TextSecondary,
-                fontSize = 10.5.sp,
+                fontSize = 11.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -1112,7 +1383,7 @@ private fun RecentWorldCard(
 
         Icon(
             imageVector = L4DIcons.Play,
-            contentDescription = "Jugar mundo",
+            contentDescription = tr("common.play"),
             tint = if (hovered && enabled) L4DColors.AccentBright else L4DColors.Accent,
             modifier = Modifier.size(18.dp),
         )
@@ -1128,6 +1399,7 @@ private fun InstanceListRow(
     isRunning: Boolean,
     isReady: Boolean,
     isThisDownloading: Boolean,
+    downloadProgress: Float,
     isAnyDownloading: Boolean,
     isConfirmingDelete: Boolean,
     onOpenDetail: () -> Unit,
@@ -1161,9 +1433,10 @@ private fun InstanceListRow(
     }
 
     val rowShape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
+    val iconShape = RoundedCornerShape(if (L4DTheme.isModern) 8.dp else 3.dp)
     val ctxManage = tr("playhub.ctx_manage")
     val ctxPlay = if (isReady) tr("common.play") else tr("playhub.ctx_download_play")
-    val ctxDownloadOnly = tr("playhub.ctx_download_only")
+    val ctxDownloadOnly = tr("playhub.repair_download")
     val ctxDuplicate = tr("playhub.ctx_duplicate")
     val ctxDelete = tr("playhub.ctx_delete")
 
@@ -1171,19 +1444,20 @@ private fun InstanceListRow(
         items = {
             buildList {
                 add(ContextMenuItem(ctxManage) { onOpenDetail() })
-                if (!isAnyDownloading) {
+                if (!isAnyDownloading && !isRunning) {
                     add(ContextMenuItem(ctxPlay) { onPlay() })
                     if (!isReady) {
                         add(ContextMenuItem(ctxDownloadOnly) { onPrepare() })
                     }
                 }
                 add(ContextMenuItem(ctxDuplicate) { onDuplicate() })
-                add(ContextMenuItem(ctxDelete) { onRequestDelete() })
+                if (!isRunning) {
+                    add(ContextMenuItem(ctxDelete) { onRequestDelete() })
+                }
             }
         },
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(rowShape)
@@ -1191,7 +1465,7 @@ private fun InstanceListRow(
                     when {
                         isSelected -> L4DColors.SurfaceHover
                         hovered -> L4DColors.SurfaceElevated
-                        else -> L4DColors.InputBg.copy(alpha = 0.82f)
+                        else -> L4DColors.SurfaceElevated.copy(alpha = 0.65f)
                     },
                 )
                 .border(
@@ -1204,106 +1478,148 @@ private fun InstanceListRow(
                     indication = null,
                     onClick = onOpenDetail,
                 )
-                .pointerHoverIcon(PointerIcon.Hand)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .pointerHoverIcon(PointerIcon.Hand),
         ) {
-            Box(
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .width(3.dp)
-                    .height(38.dp)
-                    .background(if (isSelected || isRunning) L4DColors.Accent else Color.Transparent),
-            )
-            Spacer(Modifier.width(10.dp))
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(3.dp)
+                        .height(38.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(
+                            when {
+                                isRunning -> L4DColors.StatusReady
+                                isSelected -> L4DColors.Accent
+                                else -> Color.Transparent
+                            },
+                        ),
+                )
+                Spacer(Modifier.width(10.dp))
 
-            Image(
-                painter = painterResource(drawableForInstanceIcon(instance.iconKey)),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(42.dp)
-                    .clip(RoundedCornerShape(3.dp)),
-            )
-            Spacer(Modifier.width(12.dp))
+                Image(
+                    painter = painterResource(drawableForInstanceIcon(instance.iconKey)),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(iconShape)
+                        .border(1.dp, L4DColors.BorderStrong, iconShape),
+                )
+                Spacer(Modifier.width(12.dp))
 
-            Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        text = instance.instanceName,
-                        color = L4DColors.TextPrimary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    L4DBadge(text = instance.version, accentColor = L4DColors.Info)
-                    L4DBadge(text = clientType.displayName, accentColor = loaderAccentColor(clientType))
-                    if (isRunning) {
-                        L4DBadge(text = tr("common.running"), accentColor = L4DColors.StatusReady)
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = instance.instanceName,
+                            color = L4DColors.TextPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        L4DBadge(text = instance.version, accentColor = L4DColors.Info)
+                        L4DBadge(text = clientType.displayName, accentColor = loaderAccentColor(clientType))
+                        if (isRunning) {
+                            L4DBadge(text = tr("common.running"), accentColor = L4DColors.StatusReady)
+                        } else if (!isReady && !isThisDownloading) {
+                            L4DBadge(text = tr("common.not_downloaded"), accentColor = L4DColors.TextDim)
+                        }
+                    }
+                    if (metaLine.isNotBlank()) {
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = metaLine,
+                            color = L4DColors.TextSecondary,
+                            fontSize = 10.5.sp,
+                            fontFamily = FontFamily.Monospace,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    } else if (!isReady && !isThisDownloading) {
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = tr("playhub.missing_files_hint"),
+                            color = L4DColors.TextDim,
+                            fontSize = 10.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
-                if (metaLine.isNotBlank()) {
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        text = metaLine,
-                        color = L4DColors.TextSecondary,
-                        fontSize = 10.sp,
-                        fontFamily = FontFamily.Monospace,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+
+                Spacer(Modifier.width(10.dp))
+
+                if (isConfirmingDelete) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        L4DButton(
+                            text = tr("common.delete"),
+                            variant = L4DButtonVariant.Danger,
+                            onClick = onConfirmDelete,
+                        )
+                        L4DButton(
+                            text = tr("common.no"),
+                            variant = L4DButtonVariant.Secondary,
+                            onClick = onCancelDelete,
+                        )
+                    }
+                } else {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        if (!isReady && !isThisDownloading && !isRunning) {
+                            IconAction(
+                                icon = L4DIcons.Download,
+                                contentDescription = tr("playhub.repair_download"),
+                                tint = L4DColors.Info,
+                                enabled = !isAnyDownloading,
+                                onClick = onPrepare,
+                            )
+                        }
+                        L4DButton(
+                            text = when {
+                                isRunning -> tr("common.running")
+                                isThisDownloading -> "${(downloadProgress * 100).toInt()}%"
+                                isReady -> tr("common.play")
+                                else -> tr("common.install")
+                            },
+                            icon = if (isRunning) L4DIcons.Terminal else if (isReady) L4DIcons.Play else L4DIcons.Download,
+                            variant = if (isSelected && !isRunning) L4DButtonVariant.Primary else L4DButtonVariant.Secondary,
+                            enabled = !isAnyDownloading && !isRunning,
+                            onClick = onPlay,
+                        )
+                        IconAction(
+                            icon = L4DIcons.Delete,
+                            contentDescription = tr("common.delete"),
+                            tint = L4DColors.DangerBright,
+                            enabled = !isRunning && !isThisDownloading,
+                            onClick = onRequestDelete,
+                        )
+                    }
                 }
             }
 
-            Spacer(Modifier.width(10.dp))
-
-            if (isConfirmingDelete) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    L4DButton(
-                        text = tr("common.delete"),
-                        variant = L4DButtonVariant.Danger,
-                        onClick = onConfirmDelete,
-                    )
-                    L4DButton(
-                        text = tr("common.no"),
-                        variant = L4DButtonVariant.Secondary,
-                        onClick = onCancelDelete,
-                    )
-                }
-            } else {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+            if (isThisDownloading) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .background(L4DColors.InputBg),
                 ) {
-                    if (!isReady && !isThisDownloading) {
-                        IconAction(
-                            icon = L4DIcons.Download,
-                            contentDescription = tr("playhub.ctx_download_only"),
-                            tint = L4DColors.Info,
-                            enabled = !isAnyDownloading,
-                            onClick = onPrepare,
-                        )
-                    }
-                    L4DButton(
-                        text = when {
-                            isRunning -> tr("common.console")
-                            isThisDownloading -> tr("common.downloading")
-                            isReady -> tr("common.play")
-                            else -> tr("common.install")
-                        },
-                        icon = if (isRunning) L4DIcons.Terminal else if (isReady) L4DIcons.Play else L4DIcons.Download,
-                        variant = if (isSelected) L4DButtonVariant.Primary else L4DButtonVariant.Secondary,
-                        enabled = !isAnyDownloading,
-                        onClick = onPlay,
-                    )
-                    IconAction(
-                        icon = L4DIcons.Delete,
-                        contentDescription = tr("common.delete"),
-                        tint = L4DColors.DangerBright,
-                        onClick = onRequestDelete,
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth(downloadProgress.coerceIn(0.03f, 1f))
+                            .background(L4DColors.AccentBright),
                     )
                 }
             }
@@ -1319,6 +1635,7 @@ private fun InstanceGridCard(
     isRunning: Boolean,
     isReady: Boolean,
     isThisDownloading: Boolean,
+    downloadProgress: Float,
     isAnyDownloading: Boolean,
     isConfirmingDelete: Boolean,
     onOpenDetail: () -> Unit,
@@ -1334,9 +1651,10 @@ private fun InstanceGridCard(
     val hovered by interactionSource.collectIsHoveredAsState()
     val clientType = ClientType.fromName(instance.clientFilter)
     val cardShape = RoundedCornerShape(L4DTheme.style.panelCornerRadiusDp.coerceAtMost(14f).dp)
+    val iconShape = RoundedCornerShape(if (L4DTheme.isModern) 8.dp else 3.dp)
     val ctxManage = tr("playhub.ctx_manage")
     val ctxPlay = if (isReady) tr("common.play") else tr("playhub.ctx_download_play")
-    val ctxDownloadOnly = tr("playhub.ctx_download_only")
+    val ctxDownloadOnly = tr("playhub.repair_download")
     val ctxDuplicate = tr("playhub.ctx_duplicate")
     val ctxDelete = tr("playhub.ctx_delete")
 
@@ -1345,14 +1663,16 @@ private fun InstanceGridCard(
             items = {
                 buildList {
                     add(ContextMenuItem(ctxManage) { onOpenDetail() })
-                    if (!isAnyDownloading) {
+                    if (!isAnyDownloading && !isRunning) {
                         add(ContextMenuItem(ctxPlay) { onPlay() })
                         if (!isReady) {
                             add(ContextMenuItem(ctxDownloadOnly) { onPrepare() })
                         }
                     }
                     add(ContextMenuItem(ctxDuplicate) { onDuplicate() })
-                    add(ContextMenuItem(ctxDelete) { onRequestDelete() })
+                    if (!isRunning) {
+                        add(ContextMenuItem(ctxDelete) { onRequestDelete() })
+                    }
                 }
             },
         ) {
@@ -1364,7 +1684,7 @@ private fun InstanceGridCard(
                         when {
                             isSelected -> L4DColors.SurfaceHover
                             hovered -> L4DColors.SurfaceElevated
-                            else -> L4DColors.InputBg.copy(alpha = 0.86f)
+                            else -> L4DColors.SurfaceElevated.copy(alpha = 0.65f)
                         },
                     )
                     .border(
@@ -1377,103 +1697,130 @@ private fun InstanceGridCard(
                         indication = null,
                         onClick = onOpenDetail,
                     )
-                    .pointerHoverIcon(PointerIcon.Hand)
-                    .padding(12.dp),
+                    .pointerHoverIcon(PointerIcon.Hand),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Image(
-                        painter = painterResource(drawableForInstanceIcon(instance.iconKey)),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(RoundedCornerShape(3.dp))
-                            .border(1.dp, L4DColors.BorderStrong, RoundedCornerShape(3.dp)),
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = instance.instanceName,
-                            color = L4DColors.TextPrimary,
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                Column(modifier = Modifier.padding(13.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Image(
+                            painter = painterResource(drawableForInstanceIcon(instance.iconKey)),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(iconShape)
+                                .border(1.dp, L4DColors.BorderStrong, iconShape),
                         )
-                        Spacer(Modifier.height(4.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            L4DBadge(text = instance.version, accentColor = L4DColors.Info)
-                            L4DBadge(text = clientType.displayName, accentColor = loaderAccentColor(clientType))
+                        Spacer(Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = instance.instanceName,
+                                color = L4DColors.TextPrimary,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                L4DBadge(text = instance.version, accentColor = L4DColors.Info)
+                                L4DBadge(text = clientType.displayName, accentColor = loaderAccentColor(clientType))
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = when {
+                                    isRunning -> tr("common.running")
+                                    isThisDownloading -> "${tr("common.downloading")} ${(downloadProgress * 100).toInt()}%"
+                                    (playStats?.playTimeSeconds ?: 0L) > 0L -> tr("playhub.played_time", PlaytimeFormatter.format(playStats!!.playTimeSeconds))
+                                    isReady -> tr("common.ready")
+                                    else -> tr("common.not_downloaded")
+                                },
+                                color = when {
+                                    isRunning || isReady -> L4DColors.StatusReady
+                                    isThisDownloading -> L4DColors.AccentBright
+                                    else -> L4DColors.TextDim
+                                },
+                                fontSize = 10.sp,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = when {
-                                isRunning -> tr("common.running").uppercase()
-                                isThisDownloading -> tr("common.downloading").uppercase()
-                                (playStats?.playTimeSeconds ?: 0L) > 0L -> tr("playhub.played_time", PlaytimeFormatter.format(playStats!!.playTimeSeconds)).uppercase()
-                                isReady -> tr("common.ready").uppercase()
-                                else -> tr("common.not_downloaded").uppercase()
-                            },
-                            color = when {
-                                isRunning || isReady -> L4DColors.StatusReady
-                                isThisDownloading -> L4DColors.AccentBright
-                                else -> L4DColors.TextDim
-                            },
-                            fontSize = 9.sp,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                    }
+
+                    Spacer(Modifier.height(11.dp))
+
+                    if (isConfirmingDelete) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            L4DButton(
+                                text = tr("common.delete"),
+                                variant = L4DButtonVariant.Danger,
+                                onClick = onConfirmDelete,
+                                modifier = Modifier.weight(1f),
+                            )
+                            L4DButton(
+                                text = tr("common.no"),
+                                variant = L4DButtonVariant.Secondary,
+                                onClick = onCancelDelete,
+                            )
+                        }
+                    } else {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            L4DButton(
+                                text = when {
+                                    isRunning -> tr("common.running")
+                                    isThisDownloading -> "${(downloadProgress * 100).toInt()}%"
+                                    isReady -> tr("common.play")
+                                    else -> tr("common.install")
+                                },
+                                icon = if (isRunning) L4DIcons.Terminal else if (isReady) L4DIcons.Play else L4DIcons.Download,
+                                variant = if (isSelected && !isRunning) L4DButtonVariant.Primary else L4DButtonVariant.Secondary,
+                                enabled = !isAnyDownloading && !isRunning,
+                                onClick = onPlay,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (!isReady && !isThisDownloading && !isRunning) {
+                                IconAction(
+                                    icon = L4DIcons.Download,
+                                    contentDescription = tr("playhub.repair_download"),
+                                    tint = L4DColors.Info,
+                                    enabled = !isAnyDownloading,
+                                    onClick = onPrepare,
+                                )
+                            }
+                            IconAction(
+                                icon = L4DIcons.Delete,
+                                contentDescription = tr("common.delete"),
+                                tint = L4DColors.DangerBright,
+                                enabled = !isRunning && !isThisDownloading,
+                                onClick = onRequestDelete,
+                            )
+                        }
                     }
                 }
 
-                Spacer(Modifier.height(10.dp))
-
-                if (isConfirmingDelete) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.fillMaxWidth(),
+                if (isThisDownloading) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(3.dp)
+                            .background(L4DColors.InputBg),
                     ) {
-                        L4DButton(
-                            text = tr("common.delete"),
-                            variant = L4DButtonVariant.Danger,
-                            onClick = onConfirmDelete,
-                            modifier = Modifier.weight(1f),
-                        )
-                        L4DButton(
-                            text = tr("common.no"),
-                            variant = L4DButtonVariant.Secondary,
-                            onClick = onCancelDelete,
-                        )
-                    }
-                } else {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        L4DButton(
-                            text = when {
-                                isRunning -> tr("common.console")
-                                isThisDownloading -> tr("common.downloading")
-                                isReady -> tr("common.play")
-                                else -> tr("common.install")
-                            },
-                            icon = if (isRunning) L4DIcons.Terminal else if (isReady) L4DIcons.Play else L4DIcons.Download,
-                            variant = if (isSelected) L4DButtonVariant.Primary else L4DButtonVariant.Secondary,
-                            enabled = !isAnyDownloading,
-                            onClick = onPlay,
-                            modifier = Modifier.weight(1f),
-                        )
-                        IconAction(
-                            icon = L4DIcons.Delete,
-                            contentDescription = tr("common.delete"),
-                            tint = L4DColors.DangerBright,
-                            onClick = onRequestDelete,
+                        Box(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .fillMaxWidth(downloadProgress.coerceIn(0.03f, 1f))
+                                .background(L4DColors.AccentBright),
                         )
                     }
                 }

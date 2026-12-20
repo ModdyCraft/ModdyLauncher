@@ -22,8 +22,8 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "ModdyLauncher"
-            packageVersion = "1.0.9"
-            description = "Open-source Minecraft launcher with Modrinth/CurseForge catalog, Microsoft login, visual Lua addons, and XML i18n."
+            packageVersion = "1.0.10"
+            description = "Open-source Minecraft launcher with Modern & Legacy themes, Downloads queue, Modrinth/CurseForge catalog, Microsoft login, visual Lua addons, and XML i18n."
             vendor = "ModdyCraft"
 
             modules(
@@ -50,7 +50,7 @@ compose.desktop {
             linux {
                 shortcut = true
                 menuGroup = "Game"
-                debPackageVersion = "1.0.9"
+                debPackageVersion = "1.0.10"
                 iconFile.set(project.file("src/main/resources/icon.png"))
             }
         }

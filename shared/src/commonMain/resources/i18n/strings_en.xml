@@ -83,6 +83,8 @@
     <string name="menu.play_empty">No instances yet</string>
     <string name="menu.additional_content">Additional Content</string>
     <string name="menu.additional_content_sub">Mods, modpacks, shaders &amp; packs</string>
+    <string name="menu.downloads">Downloads</string>
+    <string name="menu.downloads_active">%1$d active</string>
     <string name="menu.settings">Settings</string>
     <string name="menu.accounts">Accounts</string>
     <string name="menu.console">Game Console</string>
@@ -112,12 +114,42 @@
     <string name="playhub.view_list">List</string>
     <string name="playhub.view_grid">Grid</string>
     <string name="playhub.empty_instances">No created instances</string>
+    <string name="playhub.search_placeholder">Search instances by name, version, or loader...</string>
+    <string name="playhub.sort_recent">Recent</string>
+    <string name="playhub.sort_name">Name</string>
+    <string name="playhub.sort_playtime">Playtime</string>
+    <string name="playhub.no_matches">No instances match your current filter.</string>
+    <string name="playhub.clear_search">Reset filters</string>
+    <string name="playhub.repair_download">Download / Repair</string>
+    <string name="playhub.missing_files_hint">Runtime or game files missing — click to download</string>
     <string name="playhub.played_time">Played %1$s</string>
     <string name="playhub.ctx_manage">Manage instance</string>
     <string name="playhub.ctx_download_play">Download and play</string>
     <string name="playhub.ctx_download_only">Download files only</string>
     <string name="playhub.ctx_duplicate">Duplicate instance</string>
     <string name="playhub.ctx_delete">Delete instance &amp; folder</string>
+
+    <!-- Downloads & Task Queue -->
+    <string name="downloads.title">Downloads</string>
+    <string name="downloads.subtitle">Active, failed and completed transfers for runtimes, instances, mods and updates.</string>
+    <string name="downloads.clear_completed">Clear finished</string>
+    <string name="downloads.filter.all">All</string>
+    <string name="downloads.filter.active">Active</string>
+    <string name="downloads.filter.failed">Failed</string>
+    <string name="downloads.filter.completed">Completed</string>
+    <string name="downloads.empty_title">No downloads in this view</string>
+    <string name="downloads.empty_desc">Instance setups, Java runtimes, mods, modpacks and updates will appear here.</string>
+    <string name="downloads.retry">Retry</string>
+    <string name="downloads.status.running">Running</string>
+    <string name="downloads.status.queued">Queued</string>
+    <string name="downloads.status.completed">Completed</string>
+    <string name="downloads.status.failed">Failed</string>
+    <string name="downloads.status.cancelled">Cancelled</string>
+    <string name="downloads.kind.instance">Instance</string>
+    <string name="downloads.kind.java">Java Runtime</string>
+    <string name="downloads.kind.mod">Resource</string>
+    <string name="downloads.kind.modpack">Modpack</string>
+    <string name="downloads.kind.update">App Update</string>
 
     <!-- Accounts manager -->
     <string name="accounts.title">Accounts</string>
@@ -188,12 +220,20 @@
 
     <!-- Settings -->
     <string name="settings.title">Settings</string>
-    <string name="settings.subtitle">Global launcher options, language, visual addons, Java and updates.</string>
+    <string name="settings.subtitle">Global launcher options, official themes, language, addons, Java and updates.</string>
     <string name="settings.tab_general">General</string>
     <string name="settings.tab_addons">Addons &amp; Style</string>
     <string name="settings.tab_instances">Instances</string>
     <string name="settings.tab_java">Java</string>
     <string name="settings.tab_updates">Updates</string>
+
+    <string name="theme.section_official">Official Launcher Theme</string>
+    <string name="theme.modern_title">Modern</string>
+    <string name="theme.modern_badge">Default</string>
+    <string name="theme.modern_desc">Matte obsidian surfaces, sleek docked sidebar, crisp borders and focused electric blue accents.</string>
+    <string name="theme.old_title">Old</string>
+    <string name="theme.old_badge">Legacy</string>
+    <string name="theme.old_desc">Classic Left 4 Dead dark fog atmosphere, amber tactical accents, scanlines and retro borders.</string>
 
     <string name="settings.language_section">Launcher Language (XML)</string>
     <string name="settings.language_label">Active language</string>
@@ -236,7 +276,7 @@
     <string name="addons.badge_lua">Lua Visual</string>
     <string name="addons.edit_lua">Edit Lua</string>
     <string name="addons.lua_editor_title">Visual-Only Lua Editor</string>
-    <string name="addons.lua_editor_hint">Available API: ui.setColor, ui.setPalette, ui.setButtonStyle, ui.setButtonRadius, ui.setPanelRadius, ui.setShowScanlines, ui.setBannerText, ui.lighten, ui.darken, ui.mixColor.</string>
+    <string name="addons.lua_editor_hint">Available API: ui.setLayoutMode, ui.setColor, ui.setPalette, ui.setButtonStyle, ui.setButtonRadius, ui.setPanelRadius, ui.setShowScanlines, ui.setBannerText, ui.lighten, ui.darken, ui.mixColor.</string>
     <string name="addons.lua_apply">Save &amp; Apply Lua</string>
     <string name="addons.export_name_label">New addon name</string>
     <string name="addons.export_placeholder">My Custom Theme</string>

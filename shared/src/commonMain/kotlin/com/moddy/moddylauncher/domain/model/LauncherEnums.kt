@@ -62,12 +62,14 @@ enum class MemoryRam(val gb: Int, val flagValue: String) {
 }
 
 @Serializable
-enum class AppTheme(val displayName: String, val subtitle: String) {
-    L4D_CLASSIC("L4D Clasico", "Ambar y niebla nocturna"),
-    MODRINTH_NOCTURNE("Modrinth Nocturne", "Esmeralda y grafito oscuro"),
-    BLOOD_HARVEST("Blood Harvest", "Carmesi y acero oscuro"),
-    DARK_CARNIVAL("Dark Carnival", "Verde toxico y neon tenue"),
-    DEAD_CENTER("Dead Center", "Acero frio y niebla azul"),
+enum class AppTheme(val displayName: String, val subtitle: String, val isOfficial: Boolean = false) {
+    MODERN("Modern", "Matte obsidian & Epic-inspired clarity", isOfficial = true),
+    OLD("Old", "Classic Left 4 Dead tactical dark HUD", isOfficial = true),
+    L4D_CLASSIC("L4D Classic", "Legacy amber & nocturnal fog"),
+    MODRINTH_NOCTURNE("Modrinth Nocturne", "Emerald & deep graphite"),
+    BLOOD_HARVEST("Blood Harvest", "Crimson & dark steel"),
+    DARK_CARNIVAL("Dark Carnival", "Toxic green & subtle neon"),
+    DEAD_CENTER("Dead Center", "Cold steel & blue mist"),
 }
 
 enum class InstanceIcon(val key: String, val label: String) {

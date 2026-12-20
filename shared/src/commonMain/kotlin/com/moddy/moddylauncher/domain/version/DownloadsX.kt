@@ -4,5 +4,6 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class DownloadsX(
-    val artifact: Artifact? = null
+    val artifact: Artifact? = null,
+    val classifiers: Map<String, Artifact>? = null,
 )

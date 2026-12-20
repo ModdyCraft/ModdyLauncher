@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import com.moddy.moddylauncher.core.config.AppConfig
 import com.moddy.moddylauncher.domain.model.ClientType
 import com.moddy.moddylauncher.domain.model.InstanceData
+import com.moddy.moddylauncher.presentation.components.DownloadNotificationHud
 import com.moddy.moddylauncher.presentation.components.L4DBackground
 import com.moddy.moddylauncher.presentation.components.L4DButton
 import com.moddy.moddylauncher.presentation.components.L4DButtonVariant
@@ -60,8 +61,10 @@ import com.moddy.moddylauncher.presentation.components.L4DIcons
 import com.moddy.moddylauncher.presentation.components.L4DMenuItem
 import com.moddy.moddylauncher.presentation.components.L4DPanel
 import com.moddy.moddylauncher.presentation.components.L4DTextField
+import com.moddy.moddylauncher.presentation.components.drawableForInstanceIcon
 import com.moddy.moddylauncher.presentation.console.ConsoleDialog
 import com.moddy.moddylauncher.presentation.instance.InstanceEditorPanel
+import com.moddy.moddylauncher.presentation.settings.SettingsPanel
 import com.moddy.moddylauncher.presentation.theme.L4DColors
 import moddylauncher.shared.generated.resources.INSTANCE_DEFAULT
 import moddylauncher.shared.generated.resources.Res
@@ -81,10 +84,13 @@ fun HomeScreen(
         onOpenInstances = { viewModel.openPanel(MenuPanel.Instances) },
         onOpenCreateInstance = { viewModel.openPanel(MenuPanel.Editor(null)) },
         onOpenEditInstance = { id -> viewModel.openPanel(MenuPanel.Editor(id)) },
+        onOpenSettings = { viewModel.openPanel(MenuPanel.Settings) },
         onOpenProfile = { viewModel.openPanel(MenuPanel.Profile) },
         onClosePanel = viewModel::closePanel,
         onSelectInstance = viewModel::selectInstance,
         onLaunchInstance = viewModel::launchInstance,
+        onPrepareInstance = viewModel::prepareInstanceOnly,
+        onDismissNotification = viewModel::dismissDownloadNotification,
         onRequestDelete = viewModel::requestDeleteInstance,
         onCancelDelete = viewModel::cancelDeleteInstance,
         onConfirmDelete = viewModel::confirmDeleteInstance,
@@ -97,6 +103,12 @@ fun HomeScreen(
                 onCancel = viewModel::closePanel,
                 onSaved = { viewModel.onInstanceSaved(wasNew = editingId == null) },
                 modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        settingsContent = {
+            SettingsPanel(
+                onClose = viewModel::closePanel,
+                modifier = Modifier.fillMaxSize(),
             )
         },
     )
@@ -116,10 +128,13 @@ fun HomeScreenContent(
     onOpenInstances: () -> Unit,
     onOpenCreateInstance: () -> Unit,
     onOpenEditInstance: (Int) -> Unit,
+    onOpenSettings: () -> Unit,
     onOpenProfile: () -> Unit,
     onClosePanel: () -> Unit,
     onSelectInstance: (Int) -> Unit,
     onLaunchInstance: (Int) -> Unit,
+    onPrepareInstance: (Int) -> Unit,
+    onDismissNotification: () -> Unit,
     onRequestDelete: (Int) -> Unit,
     onCancelDelete: () -> Unit,
     onConfirmDelete: (Int) -> Unit,
@@ -127,9 +142,12 @@ fun HomeScreenContent(
     onSaveProfile: () -> Unit,
     onExitApp: () -> Unit,
     editorContent: @Composable (editingId: Int?) -> Unit = {},
+    settingsContent: @Composable () -> Unit = {},
 ) {
     val selected = uiState.selectedInstance
     val showDim = uiState.activePanel != MenuPanel.Overview
+    val isDownloading = uiState.isDownloading
+    val selectedReady = selected != null && selected.id in uiState.readyInstanceIds
 
     L4DBackground(
         showMascotSilhouette = true,
@@ -184,34 +202,35 @@ fun HomeScreenContent(
                         }
                     }
 
-                    Spacer(Modifier.height(48.dp))
+                    Spacer(Modifier.height(42.dp))
 
                     // Primary Menu Actions (Clean, Bold, Uncluttered)
                     L4DMenuItem(
-                        label = "Jugar",
-                        subtitle = if (selected != null) {
-                            "${selected.instanceName}  •  ${selected.version}"
-                        } else {
-                            "Crea tu primera instancia"
+                        label = if (isDownloading) "Descargando..." else "Jugar",
+                        subtitle = when {
+                            isDownloading -> "${(uiState.downloadState.progress * 100).toInt()}% • Espera a completar"
+                            selected != null -> "${selected.instanceName}  •  ${selected.version}"
+                            else -> "Crea tu primera instancia"
                         },
                         isPrimary = true,
+                        enabled = !isDownloading,
                         onClick = onPlayPrimary,
                     )
 
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(8.dp))
 
                     L4DMenuItem(
                         label = "Instancias",
                         subtitle = when (uiState.instances.size) {
                             0 -> "Ninguna creada"
-                            1 -> "1 instancia lista"
-                            else -> "${uiState.instances.size} instancias listas"
+                            1 -> "1 instancia"
+                            else -> "${uiState.instances.size} instancias"
                         },
                         selected = uiState.activePanel == MenuPanel.Instances,
                         onClick = onOpenInstances,
                     )
 
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(2.dp))
 
                     L4DMenuItem(
                         label = "Nueva instancia",
@@ -221,7 +240,15 @@ fun HomeScreenContent(
                         onClick = onOpenCreateInstance,
                     )
 
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(2.dp))
+
+                    L4DMenuItem(
+                        label = "Configuracion",
+                        selected = uiState.activePanel == MenuPanel.Settings,
+                        onClick = onOpenSettings,
+                    )
+
+                    Spacer(Modifier.height(2.dp))
 
                     L4DMenuItem(
                         label = "Perfil",
@@ -266,6 +293,8 @@ fun HomeScreenContent(
                         when (panel) {
                             MenuPanel.Overview -> OverviewLobbyStage(
                                 selectedInstance = selected,
+                                isReady = selectedReady,
+                                isDownloading = isDownloading,
                                 onPlay = onPlayPrimary,
                                 onChangeInstance = onOpenInstances,
                                 onEditInstance = { selected?.let { onOpenEditInstance(it.id) } },
@@ -274,10 +303,14 @@ fun HomeScreenContent(
 
                             MenuPanel.Instances -> InstancesDrawerPanel(
                                 instances = uiState.instances,
+                                readyIds = uiState.readyInstanceIds,
                                 selectedId = selected?.id,
                                 pendingDeleteId = uiState.pendingDeleteId,
+                                isDownloading = isDownloading,
+                                downloadingInstanceId = uiState.downloadState.instanceId,
                                 onSelect = onSelectInstance,
                                 onPlay = onLaunchInstance,
+                                onPrepare = onPrepareInstance,
                                 onEdit = onOpenEditInstance,
                                 onRequestDelete = onRequestDelete,
                                 onCancelDelete = onCancelDelete,
@@ -292,6 +325,8 @@ fun HomeScreenContent(
                             ) {
                                 editorContent(panel.instanceId)
                             }
+
+                            MenuPanel.Settings -> settingsContent()
 
                             MenuPanel.Profile -> ProfileDrawerPanel(
                                 usernameInput = uiState.profileInput,
@@ -327,7 +362,7 @@ fun HomeScreenContent(
                         modifier = Modifier
                             .size(7.dp)
                             .clip(CircleShape)
-                            .background(L4DColors.StatusReady),
+                            .background(if (isDownloading) L4DColors.Accent else L4DColors.StatusReady),
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
@@ -348,23 +383,33 @@ fun HomeScreenContent(
                 )
             }
         }
+
+        // Floating In-App Download Notification HUD (Bottom-Right above footer)
+        DownloadNotificationHud(
+            state = uiState.downloadState,
+            onDismiss = onDismissNotification,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(bottom = 48.dp, end = 24.dp),
+        )
     }
 }
 
 @Composable
 private fun OverviewLobbyStage(
     selectedInstance: InstanceData?,
+    isReady: Boolean,
+    isDownloading: Boolean,
     onPlay: () -> Unit,
     onChangeInstance: () -> Unit,
     onEditInstance: () -> Unit,
     onCreateFirst: () -> Unit,
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
-        // Compact smoked Active Campaign / Instance card anchored at bottom-right
         Box(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .width(380.dp)
+                .width(390.dp)
                 .clip(RoundedCornerShape(3.dp))
                 .background(L4DColors.PanelBg.copy(alpha = 0.84f))
                 .border(1.dp, L4DColors.Border, RoundedCornerShape(3.dp))
@@ -373,22 +418,44 @@ private fun OverviewLobbyStage(
             if (selectedInstance != null) {
                 val clientDisplay = ClientType.fromName(selectedInstance.clientFilter).displayName
                 Column {
-                    Text(
-                        text = "INSTANCIA ACTIVA",
-                        color = L4DColors.Accent,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 2.sp,
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "INSTANCIA ACTIVA",
+                            color = L4DColors.Accent,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 2.sp,
+                        )
+                        Text(
+                            text = when {
+                                isDownloading -> "DESCARGANDO..."
+                                isReady -> "ARCHIVOS LISTOS"
+                                else -> "REQUIERE DESCARGA"
+                            },
+                            color = when {
+                                isDownloading -> L4DColors.AccentBright
+                                isReady -> L4DColors.StatusReady
+                                else -> L4DColors.TextDim
+                            },
+                            fontSize = 10.sp,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+
                     Spacer(Modifier.height(10.dp))
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Image(
-                            painter = painterResource(Res.drawable.INSTANCE_DEFAULT),
+                            painter = painterResource(drawableForInstanceIcon(selectedInstance.iconKey)),
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
-                                .size(52.dp)
+                                .size(54.dp)
                                 .clip(RoundedCornerShape(2.dp))
                                 .border(1.dp, L4DColors.BorderStrong, RoundedCornerShape(2.dp)),
                         )
@@ -419,9 +486,14 @@ private fun OverviewLobbyStage(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         L4DButton(
-                            text = "Jugar",
-                            icon = L4DIcons.Play,
+                            text = when {
+                                isDownloading -> "Descargando..."
+                                isReady -> "Jugar"
+                                else -> "Descargar y jugar"
+                            },
+                            icon = if (isReady) L4DIcons.Play else L4DIcons.Download,
                             variant = L4DButtonVariant.Primary,
+                            enabled = !isDownloading,
                             onClick = onPlay,
                             modifier = Modifier.weight(1f),
                         )
@@ -477,10 +549,14 @@ private fun OverviewLobbyStage(
 @Composable
 private fun InstancesDrawerPanel(
     instances: List<InstanceData>,
+    readyIds: Set<Int>,
     selectedId: Int?,
     pendingDeleteId: Int?,
+    isDownloading: Boolean,
+    downloadingInstanceId: Int?,
     onSelect: (Int) -> Unit,
     onPlay: (Int) -> Unit,
+    onPrepare: (Int) -> Unit,
     onEdit: (Int) -> Unit,
     onRequestDelete: (Int) -> Unit,
     onCancelDelete: () -> Unit,
@@ -490,7 +566,7 @@ private fun InstancesDrawerPanel(
 ) {
     L4DPanel(
         title = "Instancias",
-        subtitle = "Selecciona una instancia o haz clic en Jugar.",
+        subtitle = "Selecciona una instancia, descarga sus archivos o haz clic en Jugar.",
         modifier = Modifier.fillMaxSize(),
         headerAction = {
             Row(
@@ -546,12 +622,18 @@ private fun InstancesDrawerPanel(
                     items = instances,
                     key = { it.id },
                 ) { instance ->
+                    val isReady = instance.id in readyIds
+                    val thisDownloading = isDownloading && downloadingInstanceId == instance.id
                     InstanceListRow(
                         instance = instance,
                         isSelected = instance.id == selectedId,
+                        isReady = isReady,
+                        isThisDownloading = thisDownloading,
+                        isAnyDownloading = isDownloading,
                         isConfirmingDelete = instance.id == pendingDeleteId,
                         onSelect = { onSelect(instance.id) },
                         onPlay = { onPlay(instance.id) },
+                        onPrepare = { onPrepare(instance.id) },
                         onEdit = { onEdit(instance.id) },
                         onRequestDelete = { onRequestDelete(instance.id) },
                         onCancelDelete = onCancelDelete,
@@ -567,9 +649,13 @@ private fun InstancesDrawerPanel(
 private fun InstanceListRow(
     instance: InstanceData,
     isSelected: Boolean,
+    isReady: Boolean,
+    isThisDownloading: Boolean,
+    isAnyDownloading: Boolean,
     isConfirmingDelete: Boolean,
     onSelect: () -> Unit,
     onPlay: () -> Unit,
+    onPrepare: () -> Unit,
     onEdit: () -> Unit,
     onRequestDelete: () -> Unit,
     onCancelDelete: () -> Unit,
@@ -581,11 +667,16 @@ private fun InstanceListRow(
 
     ContextMenuArea(
         items = {
-            listOf(
-                ContextMenuItem("Jugar") { onPlay() },
-                ContextMenuItem("Editar instancia") { onEdit() },
-                ContextMenuItem("Eliminar instancia") { onRequestDelete() },
-            )
+            buildList {
+                if (!isAnyDownloading) {
+                    add(ContextMenuItem(if (isReady) "Jugar" else "Descargar y jugar") { onPlay() })
+                    if (!isReady) {
+                        add(ContextMenuItem("Solo descargar archivos") { onPrepare() })
+                    }
+                }
+                add(ContextMenuItem("Editar instancia") { onEdit() })
+                add(ContextMenuItem("Eliminar instancia") { onRequestDelete() })
+            }
         },
     ) {
         Row(
@@ -613,7 +704,6 @@ private fun InstanceListRow(
                 .pointerHoverIcon(PointerIcon.Hand)
                 .padding(horizontal = 12.dp, vertical = 10.dp),
         ) {
-            // Active vertical stripe
             Box(
                 modifier = Modifier
                     .width(3.dp)
@@ -623,11 +713,11 @@ private fun InstanceListRow(
             Spacer(Modifier.width(10.dp))
 
             Image(
-                painter = painterResource(Res.drawable.INSTANCE_DEFAULT),
+                painter = painterResource(drawableForInstanceIcon(instance.iconKey)),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(40.dp)
                     .clip(RoundedCornerShape(2.dp)),
             )
             Spacer(Modifier.width(12.dp))
@@ -643,8 +733,8 @@ private fun InstanceListRow(
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "${instance.version}  •  $clientDisplay  •  Java ${instance.javaExec}",
-                    color = L4DColors.TextSecondary,
+                    text = "${instance.version}  •  $clientDisplay  •  ${if (isReady) "Listo" else "Sin descargar"}",
+                    color = if (isReady) L4DColors.TextSecondary else L4DColors.AccentBright.copy(alpha = 0.85f),
                     fontSize = 11.sp,
                     fontFamily = FontFamily.Monospace,
                     maxLines = 1,
@@ -672,10 +762,24 @@ private fun InstanceListRow(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                    if (!isReady && !isThisDownloading) {
+                        IconAction(
+                            icon = L4DIcons.Download,
+                            contentDescription = "Descargar archivos",
+                            tint = L4DColors.Info,
+                            enabled = !isAnyDownloading,
+                            onClick = onPrepare,
+                        )
+                    }
                     L4DButton(
-                        text = "Jugar",
-                        icon = L4DIcons.Play,
+                        text = when {
+                            isThisDownloading -> "Bajando..."
+                            isReady -> "Jugar"
+                            else -> "Instalar"
+                        },
+                        icon = if (isReady) L4DIcons.Play else L4DIcons.Download,
                         variant = if (isSelected) L4DButtonVariant.Primary else L4DButtonVariant.Secondary,
+                        enabled = !isAnyDownloading,
                         onClick = onPlay,
                     )
                     IconAction(
@@ -701,6 +805,7 @@ private fun IconAction(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     contentDescription: String,
     tint: Color,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -711,18 +816,23 @@ private fun IconAction(
         modifier = Modifier
             .size(34.dp)
             .clip(RoundedCornerShape(2.dp))
-            .background(if (hovered) Color.White.copy(alpha = 0.10f) else Color.Transparent)
+            .background(if (hovered && enabled) Color.White.copy(alpha = 0.10f) else Color.Transparent)
             .clickable(
+                enabled = enabled,
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick,
             )
-            .pointerHoverIcon(PointerIcon.Hand),
+            .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default),
     ) {
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = if (hovered) Color.White else tint,
+            tint = when {
+                !enabled -> L4DColors.TextDim
+                hovered -> Color.White
+                else -> tint
+            },
             modifier = Modifier.size(16.dp),
         )
     }

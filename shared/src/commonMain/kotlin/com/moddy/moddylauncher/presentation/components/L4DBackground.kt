@@ -26,14 +26,14 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
-import com.moddy.moddylauncher.presentation.theme.L4DColors
+import com.moddy.moddylauncher.presentation.theme.L4DTheme
 import moddylauncher.shared.generated.resources.INSTANCE_DEFAULT
 import moddylauncher.shared.generated.resources.Res
 import org.jetbrains.compose.resources.painterResource
 
 /**
- * Atmospheric dark foggy Left 4 Dead-inspired backdrop with slow drifting mist,
- * gritty vignette, subtle film scanlines, and a low-key Moddy mascot silhouette.
+ * Atmospheric dark foggy Left 4 Dead-inspired backdrop reacting dynamically
+ * to the active L4DTheme palette.
  */
 @Composable
 fun L4DBackground(
@@ -42,6 +42,7 @@ fun L4DBackground(
     dimForOverlay: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val palette = L4DTheme.colors
     val transition = rememberInfiniteTransition(label = "l4d_fog")
     val fogShiftX by transition.animateFloat(
         initialValue = -0.08f,
@@ -65,30 +66,27 @@ fun L4DBackground(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(L4DColors.Background),
+            .background(palette.background),
     ) {
-        // Layer 1: Base moody fog + distant warm tungsten glow
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
 
-            // Deep atmospheric vertical base gradient
             drawRect(
                 brush = Brush.verticalGradient(
                     colors = listOf(
-                        Color(0xFF0A0D0B),
-                        Color(0xFF101612),
-                        Color(0xFF080A09),
+                        palette.backgroundTop,
+                        palette.backgroundMid,
+                        palette.backgroundBottom,
                     ),
                 ),
             )
 
-            // Drifting olive-green night mist (classic L4D mood)
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        Color(0xFF223025).copy(alpha = 0.34f * fogPulse),
-                        Color(0xFF141C16).copy(alpha = 0.14f),
+                        palette.mistPrimary.copy(alpha = 0.36f * fogPulse),
+                        palette.backgroundMid.copy(alpha = 0.14f),
                         Color.Transparent,
                     ),
                     center = Offset(w * (0.28f + fogShiftX), h * 0.32f),
@@ -98,12 +96,11 @@ fun L4DBackground(
                 radius = w * 0.65f,
             )
 
-            // Distant warm amber-orange streetlight glow on right side
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        L4DColors.Accent.copy(alpha = 0.16f * fogPulse),
-                        Color(0xFF3A210D).copy(alpha = 0.09f),
+                        palette.accent.copy(alpha = 0.16f * fogPulse),
+                        palette.mistSecondary.copy(alpha = 0.09f),
                         Color.Transparent,
                     ),
                     center = Offset(w * (0.78f - fogShiftX * 0.6f), h * 0.42f),
@@ -113,12 +110,11 @@ fun L4DBackground(
                 radius = w * 0.50f,
             )
 
-            // Lower rolling ground fog
             drawRect(
                 brush = Brush.verticalGradient(
                     colors = listOf(
                         Color.Transparent,
-                        Color(0xFF161E18).copy(alpha = 0.25f),
+                        palette.backgroundMid.copy(alpha = 0.25f),
                         Color(0xFF050706).copy(alpha = 0.90f),
                     ),
                     startY = h * 0.55f,
@@ -127,7 +123,6 @@ fun L4DBackground(
             )
         }
 
-        // Layer 2: Subtle cinematic Moddy mascot silhouette in the right shadow
         if (showMascotSilhouette) {
             val desaturateMatrix = ColorMatrix().apply { setToSaturation(0.35f) }
             Image(
@@ -143,12 +138,10 @@ fun L4DBackground(
             )
         }
 
-        // Layer 3: Film vignette & subtle 35mm scanlines
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
 
-            // Left-to-right readability shadow behind menu column
             drawRect(
                 brush = Brush.horizontalGradient(
                     colors = listOf(
@@ -160,7 +153,6 @@ fun L4DBackground(
                 ),
             )
 
-            // Subtle gritty scanlines
             val step = 4.dp.toPx()
             var y = 0f
             while (y < h) {
@@ -178,7 +170,6 @@ fun L4DBackground(
             }
         }
 
-        // Layer 4: Foreground UI
         content()
     }
 }

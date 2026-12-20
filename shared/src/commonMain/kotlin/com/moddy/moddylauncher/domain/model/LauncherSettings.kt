@@ -1,0 +1,26 @@
+package com.moddy.moddylauncher.domain.model
+
+import com.moddy.moddylauncher.core.config.AppConfig
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class LauncherSettings(
+    val theme: AppTheme = AppTheme.L4D_CLASSIC,
+    val defaultRamGb: Int = 4,
+    val defaultJvmArgs: String = AppConfig.DEFAULT_JVM_ARGS,
+    val defaultJavaExec: String = "Default",
+    val defaultWidth: Long = 0L,
+    val defaultHeight: Long = 0L,
+    val defaultFullWindow: Boolean = false,
+    val enableSnapshots: Boolean = true,
+    val enableOldVersions: Boolean = true,
+    val autoCheckUpdates: Boolean = true,
+)
+
+data class JavaRequirementInfo(
+    val majorVersion: Int,
+    val label: String,
+    val minecraftRange: String,
+    val installed: Boolean,
+    val downloading: Boolean = false,
+)

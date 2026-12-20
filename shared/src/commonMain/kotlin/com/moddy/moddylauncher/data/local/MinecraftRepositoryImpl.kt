@@ -1,9 +1,11 @@
 package com.moddy.moddylauncher.data.local
 
 import com.moddy.moddylauncher.core.config.LauncherPaths
+import com.moddy.moddylauncher.core.util.ByteFormatter
 import com.moddy.moddylauncher.domain.model.InstanceData
 import com.moddy.moddylauncher.domain.repository.AdoptiumRepository
 import com.moddy.moddylauncher.domain.repository.DownloadRepository
+import com.moddy.moddylauncher.domain.repository.DownloadStateTracker
 import com.moddy.moddylauncher.domain.repository.MinecraftApi
 import com.moddy.moddylauncher.domain.repository.MinecraftLauncher
 import com.moddy.moddylauncher.domain.repository.MinecraftRepository
@@ -17,6 +19,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
+import java.util.zip.ZipInputStream
 
 class MinecraftRepositoryImpl(
     private val api: MinecraftApi,
@@ -24,55 +27,190 @@ class MinecraftRepositoryImpl(
     private val client: HttpClient,
     private val launcher: MinecraftLauncher,
     private val jreRepository: AdoptiumRepository,
+    private val downloadTracker: DownloadStateTracker,
     private val json: Json,
 ) : MinecraftRepository {
 
+    private data class PreparedArtifacts(
+        val version: VersionManifest,
+        val jre: File,
+        val libraries: List<Pair<String, File>>,
+    )
+
+    override fun isInstanceReady(instance: InstanceData): Boolean {
+        val jarFile = File(LauncherPaths.versions, "${instance.version}.jar")
+        val manifestFile = File(LauncherPaths.versions, "${instance.version}.json")
+        if (!jarFile.exists() || jarFile.length() == 0L || !manifestFile.exists()) {
+            return false
+        }
+        val manifest = runCatching {
+            json.decodeFromString<VersionManifest>(manifestFile.readText())
+        }.getOrNull() ?: return false
+
+        val targetJava = resolveJavaMajorVersion(instance, manifest).toIntOrNull() ?: 8
+        return LauncherPaths.isManagedJreInstalled(targetJava)
+    }
+
+    override suspend fun prepareInstance(instance: InstanceData, output: (String) -> Unit) {
+        downloadAndVerifyAll(instance, output)
+    }
+
     override suspend fun playVersion(instance: InstanceData, output: (String) -> Unit): Process {
-        output("[MANIFEST] Fetching Minecraft ${instance.version}...")
-        val version = api.getVersion(instance.version)
-        output("[MANIFEST] Loaded version ${version.id} (${version.type})")
+        val prepared = downloadAndVerifyAll(instance, output)
 
-        output("[CLIENT] Checking Minecraft client JAR...")
-        downloader.downloadFile(
-            url = version.downloads.client.url,
-            destination = File(LauncherPaths.versions, "${version.id}.jar"),
-            output = output,
-        )
-
-        output("[LIBRARIES] Resolving platform libraries...")
-        val libraries = version.libraries.mapNotNull { library ->
-            if (!isLibraryAllowed(library)) return@mapNotNull null
-            library.downloads.artifact?.let { artifact ->
-                artifact.url to File(LauncherPaths.libraries, artifact.path)
-            }
+        // Verify critical files before allowing game execution
+        val clientJar = File(LauncherPaths.versions, "${prepared.version.id}.jar")
+        require(clientJar.exists() && clientJar.length() > 0L) {
+            "El archivo cliente de Minecraft (${clientJar.name}) no se descargo correctamente."
         }
-        output("[LIBRARIES] Resolved ${libraries.size} libraries.")
-
-        val targetJavaVersion = if (instance.javaExec.equals("Default", ignoreCase = true) || instance.javaExec.isBlank()) {
-            version.javaVersion.majorVersion.toString()
-        } else {
-            instance.javaExec
+        require(prepared.jre.exists()) {
+            "El ejecutable de Java (${prepared.jre.absolutePath}) no existe."
         }
-        output("[JRE] Preparing Java $targetJavaVersion runtime...")
-        val jre = jreRepository.downloadAdoptium(targetJavaVersion, output = output)
-
-        output("[LIBRARIES] Downloading libraries...")
-        downloader.downloadFilesInParallel(libraries, maxParallelDownloads = 6, output = output)
-
-        output("[ASSETS] Checking game assets...")
-        downloadAssets(version, output)
-
-        output("[MANIFEST] Saving local version manifest...")
-        LauncherPaths.versions.mkdirs()
-        File(LauncherPaths.versions, "${version.id}.json").writeText(json.encodeToString(version))
 
         return launcher.launch(
-            version = version,
+            version = prepared.version,
             instance = instance,
-            jre = jre,
-            libraries = libraries,
+            jre = prepared.jre,
+            libraries = prepared.libraries,
             output = output,
         )
+    }
+
+    private suspend fun downloadAndVerifyAll(
+        instance: InstanceData,
+        output: (String) -> Unit,
+    ): PreparedArtifacts {
+        downloadTracker.start(
+            instanceId = instance.id,
+            title = instance.instanceName,
+            stage = "Obteniendo manifest de ${instance.version}...",
+        )
+
+        try {
+            output("[MANIFEST] Fetching Minecraft ${instance.version}...")
+            val version = api.getVersion(instance.version)
+            output("[MANIFEST] Loaded version ${version.id} (${version.type})")
+
+            // 1. Client JAR (0.05 -> 0.25)
+            downloadTracker.updateProgress(
+                stage = "Descargando cliente Minecraft ${version.id}...",
+                detail = "Verificando JAR del cliente",
+                progress = 0.08f,
+            )
+            output("[CLIENT] Checking Minecraft client JAR...")
+            val clientJar = File(LauncherPaths.versions, "${version.id}.jar")
+            downloader.downloadFile(
+                url = version.downloads.client.url,
+                destination = clientJar,
+                output = output,
+                onProgress = { downloaded, total ->
+                    val ratio = if (total > 0) downloaded.toFloat() / total else 0.5f
+                    val detail = if (total > 0) {
+                        "${ByteFormatter.format(downloaded)} / ${ByteFormatter.format(total)}"
+                    } else {
+                        ByteFormatter.format(downloaded)
+                    }
+                    downloadTracker.updateProgress(
+                        stage = "Descargando cliente Minecraft ${version.id}...",
+                        detail = detail,
+                        progress = 0.08f + ratio * 0.17f,
+                    )
+                },
+            )
+
+            // 2. Resolve Libraries & Legacy Natives
+            output("[LIBRARIES] Resolving platform libraries...")
+            val libraries = mutableListOf<Pair<String, File>>()
+            val nativeJars = mutableListOf<Pair<String, File>>()
+            val currentOs = LauncherPaths.currentMojangOs()
+
+            for (library in version.libraries) {
+                if (!isLibraryAllowed(library)) continue
+                library.downloads?.artifact?.let { artifact ->
+                    libraries += artifact.url to File(LauncherPaths.libraries, artifact.path)
+                }
+
+                // Legacy natives classifier support (for old versions like 1.8.9 / 1.12.2 / b1.7.3)
+                val classifierKey = library.natives?.get(currentOs)?.replace("\${arch}", "64")
+                if (classifierKey != null) {
+                    val nativeArtifact = library.downloads?.classifiers?.get(classifierKey)
+                    if (nativeArtifact != null) {
+                        nativeJars += nativeArtifact.url to File(LauncherPaths.libraries, nativeArtifact.path)
+                    }
+                }
+            }
+            output("[LIBRARIES] Resolved ${libraries.size} libraries and ${nativeJars.size} natives.")
+
+            // 3. Java Runtime (0.25 -> 0.45)
+            val targetJavaVersion = resolveJavaMajorVersion(instance, version)
+            downloadTracker.updateProgress(
+                stage = "Verificando Java $targetJavaVersion...",
+                detail = "Preparando entorno de ejecucion",
+                progress = 0.28f,
+            )
+            output("[JRE] Preparing Java $targetJavaVersion runtime...")
+            val jre = jreRepository.downloadAdoptium(targetJavaVersion) { jreLog ->
+                output(jreLog)
+                downloadTracker.updateProgress(
+                    stage = "Preparando Java $targetJavaVersion...",
+                    detail = jreLog.removePrefix("[JRE] ").removePrefix("[DOWNLOAD] "),
+                    progress = 0.36f,
+                )
+            }
+
+            // 4. Libraries + Natives (0.45 -> 0.72)
+            val allLibFiles = libraries + nativeJars
+            downloadTracker.updateProgress(
+                stage = "Descargando librerias...",
+                detail = "0 / ${allLibFiles.size} archivos",
+                progress = 0.45f,
+            )
+            output("[LIBRARIES] Downloading libraries...")
+            downloader.downloadFilesInParallel(
+                files = allLibFiles,
+                maxParallelDownloads = 6,
+                output = output,
+                onBatchProgress = { done, total ->
+                    val ratio = if (total > 0) done.toFloat() / total else 1f
+                    downloadTracker.updateProgress(
+                        stage = "Descargando librerias...",
+                        detail = "$done / $total archivos",
+                        progress = 0.45f + ratio * 0.25f,
+                    )
+                },
+            )
+
+            if (nativeJars.isNotEmpty()) {
+                extractLegacyNatives(nativeJars.map { it.second }, output)
+            }
+
+            // 5. Assets (0.72 -> 0.96)
+            downloadTracker.updateProgress(
+                stage = "Descargando recursos (assets)...",
+                detail = "Verificando indice de assets",
+                progress = 0.72f,
+            )
+            output("[ASSETS] Checking game assets...")
+            downloadAssets(version, output)
+
+            // 6. Save local manifest (0.96 -> 1.0)
+            output("[MANIFEST] Saving local version manifest...")
+            LauncherPaths.versions.mkdirs()
+            File(LauncherPaths.versions, "${version.id}.json").writeText(json.encodeToString(version))
+
+            downloadTracker.complete("${instance.instanceName} (${version.id}) listo para jugar.")
+            return PreparedArtifacts(version = version, jre = jre, libraries = libraries)
+        } catch (e: Exception) {
+            downloadTracker.fail(e.message ?: "Error preparando ${instance.instanceName}")
+            throw e
+        }
+    }
+
+    private fun resolveJavaMajorVersion(instance: InstanceData, version: VersionManifest): String {
+        if (!instance.javaExec.equals("Default", ignoreCase = true) && instance.javaExec.isNotBlank()) {
+            return instance.javaExec
+        }
+        return (version.javaVersion?.majorVersion ?: 8).toString()
     }
 
     private suspend fun downloadAssets(version: VersionManifest, output: (String) -> Unit) {
@@ -99,7 +237,46 @@ class MinecraftRepositoryImpl(
             url to destination
         }
 
-        downloader.downloadFilesInParallel(assets, maxParallelDownloads = 12, output = output)
+        downloader.downloadFilesInParallel(
+            files = assets,
+            maxParallelDownloads = 12,
+            output = output,
+            onBatchProgress = { done, total ->
+                val ratio = if (total > 0) done.toFloat() / total else 1f
+                downloadTracker.updateProgress(
+                    stage = "Descargando recursos (assets)...",
+                    detail = "$done / $total archivos",
+                    progress = 0.72f + ratio * 0.24f,
+                )
+            },
+        )
+    }
+
+    private fun extractLegacyNatives(nativeJars: List<File>, output: (String) -> Unit) {
+        val targetDir = LauncherPaths.nativeDirectory.canonicalFile
+        targetDir.mkdirs()
+        output("[NATIVES] Extracting ${nativeJars.size} native archives...")
+
+        nativeJars.forEach { jar ->
+            if (!jar.exists()) return@forEach
+            runCatching {
+                ZipInputStream(jar.inputStream().buffered()).use { zip ->
+                    while (true) {
+                        val entry = zip.nextEntry ?: break
+                        if (entry.isDirectory || entry.name.startsWith("META-INF/")) {
+                            zip.closeEntry()
+                            continue
+                        }
+                        val outFile = File(targetDir, entry.name).canonicalFile
+                        if (outFile.path.startsWith(targetDir.path + File.separator)) {
+                            outFile.parentFile?.mkdirs()
+                            outFile.outputStream().buffered().use { zip.copyTo(it) }
+                        }
+                        zip.closeEntry()
+                    }
+                }
+            }
+        }
     }
 
     private fun isLibraryAllowed(library: Library): Boolean {

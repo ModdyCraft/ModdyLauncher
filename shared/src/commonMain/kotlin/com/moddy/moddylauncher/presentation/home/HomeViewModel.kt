@@ -2,11 +2,14 @@ package com.moddy.moddylauncher.presentation.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.moddy.moddylauncher.domain.model.DownloadNotificationState
 import com.moddy.moddylauncher.domain.model.InstanceData
+import com.moddy.moddylauncher.domain.repository.DownloadStateTracker
 import com.moddy.moddylauncher.domain.usecase.CreateUserUseCase
 import com.moddy.moddylauncher.domain.usecase.DeleteInstanceUseCase
 import com.moddy.moddylauncher.domain.usecase.GetInstancesUseCase
 import com.moddy.moddylauncher.domain.usecase.GetUserUseCase
+import com.moddy.moddylauncher.domain.usecase.PrepareInstanceUseCase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,6 +22,7 @@ sealed interface MenuPanel {
     data object Overview : MenuPanel
     data object Instances : MenuPanel
     data class Editor(val instanceId: Int? = null) : MenuPanel
+    data object Settings : MenuPanel
     data object Profile : MenuPanel
 }
 
@@ -26,16 +30,21 @@ data class HomeUiState(
     val username: String = "Jugador",
     val userUuid: String = "",
     val instances: List<InstanceData> = emptyList(),
+    val readyInstanceIds: Set<Int> = emptySet(),
     val selectedInstanceId: Int? = null,
     val activePanel: MenuPanel = MenuPanel.Overview,
     val consoleInstanceId: Int? = null,
     val pendingDeleteId: Int? = null,
+    val downloadState: DownloadNotificationState = DownloadNotificationState(),
     val profileInput: String = "",
     val profileError: String? = null,
     val profileSavedMessage: String? = null,
 ) {
     val selectedInstance: InstanceData?
         get() = instances.find { it.id == selectedInstanceId } ?: instances.firstOrNull()
+
+    val isDownloading: Boolean
+        get() = downloadState.isActive
 }
 
 class HomeViewModel(
@@ -43,6 +52,8 @@ class HomeViewModel(
     private val createUser: CreateUserUseCase,
     private val getInstances: GetInstancesUseCase,
     private val deleteInstanceUseCase: DeleteInstanceUseCase,
+    private val prepareInstanceUseCase: PrepareInstanceUseCase,
+    private val downloadTracker: DownloadStateTracker,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -51,6 +62,18 @@ class HomeViewModel(
     init {
         loadUser()
         loadInstances()
+        observeDownloads()
+    }
+
+    private fun observeDownloads() {
+        viewModelScope.launch {
+            downloadTracker.state.collect { dlState ->
+                _uiState.update { it.copy(downloadState = dlState) }
+                if (dlState.completed) {
+                    refreshReadiness()
+                }
+            }
+        }
     }
 
     private fun loadUser() {
@@ -71,6 +94,9 @@ class HomeViewModel(
     fun loadInstances(selectLatest: Boolean = false) {
         viewModelScope.launch {
             val list = withContext(Dispatchers.IO) { getInstances() }
+            val readyIds = withContext(Dispatchers.IO) {
+                list.filter { prepareInstanceUseCase.isReady(it) }.map { it.id }.toSet()
+            }
             _uiState.update { state ->
                 val resolvedSelection = when {
                     selectLatest && list.isNotEmpty() -> list.last().id
@@ -79,10 +105,21 @@ class HomeViewModel(
                 }
                 state.copy(
                     instances = list,
+                    readyInstanceIds = readyIds,
                     selectedInstanceId = resolvedSelection,
                     pendingDeleteId = null,
                 )
             }
+        }
+    }
+
+    private fun refreshReadiness() {
+        viewModelScope.launch {
+            val list = _uiState.value.instances
+            val readyIds = withContext(Dispatchers.IO) {
+                list.filter { prepareInstanceUseCase.isReady(it) }.map { it.id }.toSet()
+            }
+            _uiState.update { it.copy(readyInstanceIds = readyIds) }
         }
     }
 
@@ -112,6 +149,7 @@ class HomeViewModel(
     }
 
     fun playSelectedOrCreate() {
+        if (_uiState.value.isDownloading) return
         val selected = _uiState.value.selectedInstance
         if (selected != null) {
             launchInstance(selected.id)
@@ -120,17 +158,62 @@ class HomeViewModel(
         }
     }
 
+    /**
+     * Ensures all required instance files are downloaded before allowing Minecraft to execute.
+     * While files are downloading, Play actions are blocked and progress is shown in the in-app HUD.
+     */
     fun launchInstance(id: Int) {
-        _uiState.update {
-            it.copy(
-                selectedInstanceId = id,
-                consoleInstanceId = id,
-            )
+        if (_uiState.value.isDownloading) return
+        val instance = _uiState.value.instances.find { it.id == id } ?: return
+
+        _uiState.update { it.copy(selectedInstanceId = id) }
+
+        viewModelScope.launch {
+            val ready = withContext(Dispatchers.IO) { prepareInstanceUseCase.isReady(instance) }
+            if (ready) {
+                _uiState.update { it.copy(consoleInstanceId = id) }
+                return@launch
+            }
+
+            // Download required files first; game execution remains blocked until 100% complete
+            val prepResult = runCatching {
+                withContext(Dispatchers.IO) {
+                    prepareInstanceUseCase(instance)
+                }
+            }
+
+            if (prepResult.isSuccess) {
+                val verifiedReady = withContext(Dispatchers.IO) { prepareInstanceUseCase.isReady(instance) }
+                if (verifiedReady) {
+                    refreshReadiness()
+                    _uiState.update { it.copy(consoleInstanceId = id) }
+                }
+            }
         }
+    }
+
+    fun prepareInstanceOnly(id: Int) {
+        if (_uiState.value.isDownloading) return
+        val instance = _uiState.value.instances.find { it.id == id } ?: return
+        _uiState.update { it.copy(selectedInstanceId = id) }
+
+        viewModelScope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    prepareInstanceUseCase(instance)
+                }
+            }
+            refreshReadiness()
+        }
+    }
+
+    fun dismissDownloadNotification() {
+        downloadTracker.dismiss()
     }
 
     fun closeConsole() {
         _uiState.update { it.copy(consoleInstanceId = null) }
+        refreshReadiness()
     }
 
     fun requestDeleteInstance(id: Int) {

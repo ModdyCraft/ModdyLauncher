@@ -14,6 +14,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
 
 class DownloadRepositoryImpl(
     private val client: HttpClient,
@@ -23,16 +24,20 @@ class DownloadRepositoryImpl(
         url: String,
         destination: File,
         output: (String) -> Unit,
+        onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit,
     ) {
         destination.parentFile?.mkdirs()
 
         if (destination.exists() && destination.length() > 0L) {
+            val size = destination.length()
+            onProgress(size, size)
             return
         }
 
         val tempFile = File(destination.parentFile, "${destination.name}.part")
 
         output("[DOWNLOAD] ${destination.name} (0%)")
+        onProgress(0L, -1L)
 
         try {
             client.prepareGet(url).execute { response ->
@@ -43,6 +48,7 @@ class DownloadRepositoryImpl(
                 val totalBytes = response.contentLength() ?: -1L
                 var downloadedBytes = 0L
                 var lastReportedPercent = 0
+                var lastCallbackPercent = -1
 
                 tempFile.outputStream().buffered().use { fileOutput ->
                     val channel = response.bodyAsChannel()
@@ -57,12 +63,18 @@ class DownloadRepositoryImpl(
 
                         if (totalBytes > 0) {
                             val percent = ((downloadedBytes * 100) / totalBytes).toInt()
+                            if (percent > lastCallbackPercent) {
+                                lastCallbackPercent = percent
+                                onProgress(downloadedBytes, totalBytes)
+                            }
                             if (percent >= lastReportedPercent + 25 && percent < 100) {
                                 lastReportedPercent = percent
                                 output(
                                     "[DOWNLOAD] ${destination.name} ($percent% - ${ByteFormatter.format(downloadedBytes)} / ${ByteFormatter.format(totalBytes)})"
                                 )
                             }
+                        } else {
+                            onProgress(downloadedBytes, -1L)
                         }
                     }
                 }
@@ -76,7 +88,9 @@ class DownloadRepositoryImpl(
                 error("No se pudo mover ${tempFile.absolutePath} a ${destination.absolutePath}")
             }
 
-            output("[DOWNLOAD] ${destination.name} (100% - ${ByteFormatter.format(destination.length())})")
+            val finalSize = destination.length()
+            onProgress(finalSize, finalSize)
+            output("[DOWNLOAD] ${destination.name} (100% - ${ByteFormatter.format(finalSize)})")
         } catch (e: Exception) {
             if (tempFile.exists()) tempFile.delete()
             throw e
@@ -87,16 +101,23 @@ class DownloadRepositoryImpl(
         files: List<Pair<String, File>>,
         maxParallelDownloads: Int,
         output: (String) -> Unit,
+        onBatchProgress: (completedFiles: Int, totalFiles: Int) -> Unit,
     ) = coroutineScope {
         val uniqueFiles = files.distinctBy { it.second }
+        val total = uniqueFiles.size
         val pending = uniqueFiles.filter { !it.second.exists() || it.second.length() == 0L }
+        val alreadyDone = total - pending.size
 
         if (pending.isEmpty()) {
-            output("[DOWNLOAD] All ${uniqueFiles.size} files already cached.")
+            onBatchProgress(total, total)
+            output("[DOWNLOAD] All $total files already cached.")
             return@coroutineScope
         }
 
-        output("[DOWNLOAD] Downloading ${pending.size} of ${uniqueFiles.size} files...")
+        val completedCounter = AtomicInteger(alreadyDone)
+        onBatchProgress(alreadyDone, total)
+        output("[DOWNLOAD] Downloading ${pending.size} of $total files...")
+
         val semaphore = Semaphore(maxParallelDownloads)
 
         pending.map { (url, destination) ->
@@ -107,6 +128,8 @@ class DownloadRepositoryImpl(
                         destination = destination,
                         output = output,
                     )
+                    val done = completedCounter.incrementAndGet()
+                    onBatchProgress(done, total)
                 }
             }
         }.awaitAll()

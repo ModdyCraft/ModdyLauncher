@@ -31,6 +31,7 @@ class InstanceRepositoryImpl(
             fullWindow = entity.fullWindow,
             javaExecutable = entity.javaExecutable,
             clienteFIlter = entity.clienteFIlter,
+            iconKey = entity.iconKey,
         )
     }
 
@@ -47,6 +48,7 @@ class InstanceRepositoryImpl(
             fullWindow = entity.fullWindow,
             javaExecutable = entity.javaExecutable,
             clienteFIlter = entity.clienteFIlter,
+            iconKey = entity.iconKey,
             id = entity.id,
         )
     }

@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,7 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.moddy.moddylauncher.domain.model.VersionType
+import com.moddy.moddylauncher.presentation.components.InstanceIconPicker
 import com.moddy.moddylauncher.presentation.components.L4DButton
 import com.moddy.moddylauncher.presentation.components.L4DButtonVariant
 import com.moddy.moddylauncher.presentation.components.L4DDropdown
@@ -64,6 +63,7 @@ fun InstanceEditorPanel(
     InstanceEditorPanelContent(
         uiState = uiState,
         onNameChange = viewModel::setInstanceName,
+        onIconSelect = viewModel::setIconKey,
         onVersionFilterChange = viewModel::setVersionFilter,
         onVersionChange = viewModel::setVersion,
         onJavaChange = viewModel::setJavaExecutable,
@@ -82,6 +82,7 @@ fun InstanceEditorPanel(
 fun InstanceEditorPanelContent(
     uiState: InstanceEditorUiState,
     onNameChange: (String) -> Unit,
+    onIconSelect: (String) -> Unit,
     onVersionFilterChange: (String) -> Unit,
     onVersionChange: (String) -> Unit,
     onJavaChange: (String) -> Unit,
@@ -98,7 +99,7 @@ fun InstanceEditorPanelContent(
 
     L4DPanel(
         title = if (uiState.isEditing) "Editar instancia" else "Nueva instancia",
-        subtitle = "Configura lo esencial y empieza a jugar.",
+        subtitle = "Elige un icono, version y empieza a jugar.",
         modifier = modifier,
         headerAction = {
             Icon(
@@ -125,9 +126,15 @@ fun InstanceEditorPanelContent(
             modifier = Modifier
                 .weight(1f, fill = false)
                 .verticalScroll(scrollState),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // 1. Instance Name
+            // 1. Instance Icon Picker
+            InstanceIconPicker(
+                selectedKey = uiState.iconKey,
+                onSelect = onIconSelect,
+            )
+
+            // 2. Instance Name
             L4DTextField(
                 value = uiState.instanceName,
                 onValueChange = onNameChange,
@@ -135,15 +142,15 @@ fun InstanceEditorPanelContent(
                 placeholder = uiState.instanceNamePlaceholder,
             )
 
-            // 2. Version Type (Release / Snapshot / Old Beta)
+            // 3. Version Type (filtered by global compatibility settings)
             L4DSegmentedChoice(
                 label = "Tipo de version",
-                options = VersionType.entries.map { it.name to it.displayName },
+                options = uiState.availableVersionTypes.map { it.name to it.displayName },
                 selectedKey = uiState.versionFilter.name,
                 onSelect = onVersionFilterChange,
             )
 
-            // 3. Minecraft Version
+            // 4. Minecraft Version
             L4DDropdown(
                 label = "Version de Minecraft",
                 options = uiState.versions,
@@ -160,7 +167,7 @@ fun InstanceEditorPanelContent(
                 )
             }
 
-            // Collapsible Advanced Settings (keeps default form super clean & simple)
+            // Collapsible Advanced Settings (pre-filled from global defaults)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,

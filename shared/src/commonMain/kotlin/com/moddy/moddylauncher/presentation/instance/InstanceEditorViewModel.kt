@@ -5,10 +5,12 @@ import androidx.lifecycle.viewModelScope
 import com.moddy.moddylauncher.core.config.AppConfig
 import com.moddy.moddylauncher.domain.model.ClientType
 import com.moddy.moddylauncher.domain.model.InstanceData
+import com.moddy.moddylauncher.domain.model.InstanceIcon
 import com.moddy.moddylauncher.domain.model.VersionType
 import com.moddy.moddylauncher.domain.usecase.GetInstanceByIdUseCase
 import com.moddy.moddylauncher.domain.usecase.GetJreListUseCase
 import com.moddy.moddylauncher.domain.usecase.GetMinecraftVersionsUseCase
+import com.moddy.moddylauncher.domain.usecase.ObserveSettingsUseCase
 import com.moddy.moddylauncher.domain.usecase.SaveInstanceUseCase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,6 +24,8 @@ data class InstanceEditorUiState(
     val editingId: Int? = null,
     val instanceName: String = "",
     val instanceNamePlaceholder: String = "Nueva Instancia",
+    val iconKey: String = InstanceIcon.DEFAULT.key,
+    val availableVersionTypes: List<VersionType> = listOf(VersionType.release, VersionType.snapshot, VersionType.old_beta, VersionType.old_alpha),
     val versionFilter: VersionType = VersionType.release,
     val clientFilter: ClientType = ClientType.vanilla,
     val version: String = "",
@@ -44,6 +48,7 @@ class InstanceEditorViewModel(
     private val getJreList: GetJreListUseCase,
     private val getInstanceById: GetInstanceByIdUseCase,
     private val saveInstance: SaveInstanceUseCase,
+    private val observeSettings: ObserveSettingsUseCase,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(InstanceEditorUiState())
@@ -53,8 +58,20 @@ class InstanceEditorViewModel(
 
     fun load(instanceId: Int?) {
         viewModelScope.launch {
+            val globalSettings = observeSettings().value
+            val allowedTypes = VersionType.availableFor(
+                enableSnapshots = globalSettings.enableSnapshots,
+                enableOldVersions = globalSettings.enableOldVersions,
+            )
+
             _uiState.value = InstanceEditorUiState(
                 editingId = instanceId,
+                availableVersionTypes = allowedTypes,
+                javaExecutable = globalSettings.defaultJavaExec,
+                jvmArgs = globalSettings.defaultJvmArgs,
+                width = globalSettings.defaultWidth.takeIf { it > 0 }?.toString().orEmpty(),
+                height = globalSettings.defaultHeight.takeIf { it > 0 }?.toString().orEmpty(),
+                fullWindow = globalSettings.defaultFullWindow,
                 loading = true,
             )
 
@@ -64,6 +81,7 @@ class InstanceEditorViewModel(
             loadedInstance = existing
 
             val targetFilter = existing?.let { VersionType.fromName(it.versionFilter) } ?: VersionType.release
+            val effectiveTypes = if (targetFilter !in allowedTypes) allowedTypes + targetFilter else allowedTypes
             val targetClient = existing?.let { ClientType.fromName(it.clientFilter) } ?: ClientType.vanilla
 
             val jres = runCatching {
@@ -73,7 +91,7 @@ class InstanceEditorViewModel(
             val jreOptions = buildList {
                 add("Default")
                 addAll(jres.map { it.toString() })
-            }
+            }.distinct()
 
             val versionsResult = runCatching {
                 withContext(Dispatchers.IO) { getVersions(targetFilter).map { it.id } }
@@ -88,16 +106,21 @@ class InstanceEditorViewModel(
                     editingId = existing?.id,
                     instanceName = existing?.instanceName.orEmpty(),
                     instanceNamePlaceholder = selectedVersion.ifBlank { "Minecraft" },
+                    iconKey = existing?.iconKey ?: InstanceIcon.DEFAULT.key,
+                    availableVersionTypes = effectiveTypes,
                     versionFilter = targetFilter,
                     clientFilter = targetClient,
                     version = selectedVersion,
                     versions = versionIds.ifEmpty { listOfNotNull(selectedVersion.takeIf { v -> v.isNotBlank() }) },
-                    javaExecutable = existing?.javaExec?.ifBlank { "Default" } ?: "Default",
+                    javaExecutable = existing?.javaExec?.ifBlank { globalSettings.defaultJavaExec }
+                        ?: globalSettings.defaultJavaExec,
                     jreList = jreOptions,
-                    jvmArgs = existing?.jvmArgs ?: AppConfig.DEFAULT_JVM_ARGS,
-                    width = existing?.width?.takeIf { w -> w > 0 }?.toString().orEmpty(),
-                    height = existing?.height?.takeIf { h -> h > 0 }?.toString().orEmpty(),
-                    fullWindow = existing?.fullWindow ?: false,
+                    jvmArgs = existing?.jvmArgs ?: globalSettings.defaultJvmArgs,
+                    width = existing?.width?.takeIf { w -> w > 0 }?.toString()
+                        ?: globalSettings.defaultWidth.takeIf { w -> w > 0 }?.toString().orEmpty(),
+                    height = existing?.height?.takeIf { h -> h > 0 }?.toString()
+                        ?: globalSettings.defaultHeight.takeIf { h -> h > 0 }?.toString().orEmpty(),
+                    fullWindow = existing?.fullWindow ?: globalSettings.defaultFullWindow,
                     loading = false,
                     error = if (versionsResult.isFailure && versionIds.isEmpty()) {
                         "No se pudieron cargar las versiones. Verifica tu conexion."
@@ -111,6 +134,10 @@ class InstanceEditorViewModel(
 
     fun setInstanceName(name: String) {
         _uiState.update { it.copy(instanceName = name) }
+    }
+
+    fun setIconKey(iconKey: String) {
+        _uiState.update { it.copy(iconKey = iconKey) }
     }
 
     fun setVersionFilter(filterName: String) {
@@ -185,6 +212,7 @@ class InstanceEditorViewModel(
                 versionFilter = state.versionFilter.name,
                 clientFilter = state.clientFilter.name,
                 version = state.version,
+                iconKey = state.iconKey,
             )).copy(
                 instanceName = finalName,
                 versionFilter = state.versionFilter.name,
@@ -195,6 +223,7 @@ class InstanceEditorViewModel(
                 width = state.width.toLongOrNull() ?: 0L,
                 height = state.height.toLongOrNull() ?: 0L,
                 fullWindow = state.fullWindow,
+                iconKey = state.iconKey,
             )
 
             withContext(Dispatchers.IO) {

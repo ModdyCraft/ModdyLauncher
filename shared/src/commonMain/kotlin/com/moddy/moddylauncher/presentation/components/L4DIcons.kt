@@ -151,6 +151,61 @@ object L4DIcons {
         }
     }
 
+    val Download: ImageVector by lazy {
+        icon("download") {
+            moveTo(12f, 16f)
+            lineTo(7f, 11f)
+            lineTo(8.4f, 9.55f)
+            lineTo(11f, 12.15f)
+            verticalLineTo(4f)
+            horizontalLineTo(13f)
+            verticalLineTo(12.15f)
+            lineTo(15.6f, 9.55f)
+            lineTo(17f, 11f)
+            close()
+            moveTo(5f, 19f)
+            verticalLineTo(15f)
+            horizontalLineTo(7f)
+            verticalLineTo(17f)
+            horizontalLineTo(17f)
+            verticalLineTo(15f)
+            horizontalLineTo(19f)
+            verticalLineTo(19f)
+            close()
+        }
+    }
+
+    val Check: ImageVector by lazy {
+        icon("check") {
+            moveTo(9f, 16.2f)
+            lineTo(4.8f, 12f)
+            lineTo(3.4f, 13.4f)
+            lineTo(9f, 19f)
+            lineTo(21f, 7f)
+            lineTo(19.6f, 5.6f)
+            close()
+        }
+    }
+
+    val Refresh: ImageVector by lazy {
+        icon("refresh") {
+            moveTo(17.65f, 6.35f)
+            curveTo(16.2f, 4.9f, 14.21f, 4f, 12f, 4f)
+            curveTo(7.58f, 4f, 4.01f, 7.58f, 4.01f, 12f)
+            curveTo(4.01f, 16.42f, 7.58f, 20f, 12f, 20f)
+            curveTo(15.73f, 20f, 18.84f, 17.45f, 19.73f, 14f)
+            horizontalLineTo(17.65f)
+            curveTo(16.83f, 16.33f, 14.61f, 18f, 12f, 18f)
+            curveTo(8.69f, 18f, 6f, 15.31f, 6f, 12f)
+            curveTo(6f, 8.69f, 8.69f, 6f, 12f, 6f)
+            curveTo(13.66f, 6f, 15.14f, 6.69f, 16.22f, 7.78f)
+            lineTo(13f, 11f)
+            horizontalLineTo(20f)
+            verticalLineTo(4f)
+            close()
+        }
+    }
+
     private fun icon(
         name: String,
         pathBuilder: androidx.compose.ui.graphics.vector.PathBuilder.() -> Unit,

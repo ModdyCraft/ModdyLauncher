@@ -5,11 +5,16 @@ import com.moddy.moddylauncher.domain.adoptium.AssetItem
 import com.moddy.moddylauncher.domain.manifest.Latest
 import com.moddy.moddylauncher.domain.manifest.ManifestV2
 import com.moddy.moddylauncher.domain.manifest.Version
+import com.moddy.moddylauncher.domain.model.DownloadNotificationState
 import com.moddy.moddylauncher.domain.model.InstanceData
+import com.moddy.moddylauncher.domain.model.LauncherSettings
 import com.moddy.moddylauncher.domain.model.MemoryRam
+import com.moddy.moddylauncher.domain.model.UpdateCheckResult
+import com.moddy.moddylauncher.domain.model.UpdateInfo
 import com.moddy.moddylauncher.domain.model.VersionType
 import com.moddy.moddylauncher.domain.version.DefaultUserJvm
 import com.moddy.moddylauncher.domain.version.VersionManifest
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.json.JsonElement
 import java.io.File
 
@@ -30,15 +35,24 @@ interface AdoptiumRepository {
 }
 
 interface DownloadRepository {
-    suspend fun downloadFile(url: String, destination: File, output: (String) -> Unit)
+    suspend fun downloadFile(
+        url: String,
+        destination: File,
+        output: (String) -> Unit = {},
+        onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> },
+    )
+
     suspend fun downloadFilesInParallel(
         files: List<Pair<String, File>>,
         maxParallelDownloads: Int = 3,
         output: (String) -> Unit = {},
+        onBatchProgress: (completedFiles: Int, totalFiles: Int) -> Unit = { _, _ -> },
     )
 }
 
 interface MinecraftRepository {
+    fun isInstanceReady(instance: InstanceData): Boolean
+    suspend fun prepareInstance(instance: InstanceData, output: (String) -> Unit = {})
     suspend fun playVersion(instance: InstanceData, output: (String) -> Unit): Process
 }
 
@@ -67,6 +81,16 @@ interface MinecraftLauncher {
         height: String,
     ): List<String>
 
+    fun buildLegacyGameArgs(
+        minecraftArguments: String,
+        assetIndex: String,
+        versionId: String,
+        directory: String,
+        versionType: String,
+        width: String,
+        height: String,
+    ): List<String>
+
     fun buildJvmArgs(
         args: List<JsonElement>,
         launcherName: String,
@@ -74,4 +98,27 @@ interface MinecraftLauncher {
     ): List<String>
 
     fun buildClasspath(libraries: List<Pair<String, File>>, versionId: String): String
+}
+
+interface SettingsRepository {
+    val settings: StateFlow<LauncherSettings>
+    fun getSettings(): LauncherSettings
+    fun updateSettings(transform: (LauncherSettings) -> LauncherSettings): LauncherSettings
+}
+
+interface DownloadStateTracker {
+    val state: StateFlow<DownloadNotificationState>
+    fun start(instanceId: Int?, title: String, stage: String)
+    fun updateProgress(stage: String, detail: String, progress: Float)
+    fun complete(detail: String)
+    fun fail(message: String)
+    fun dismiss()
+}
+
+interface AppUpdaterRepository {
+    suspend fun checkForUpdates(): UpdateCheckResult
+    suspend fun downloadAndLaunchUpdate(
+        info: UpdateInfo,
+        onProgress: (progress: Float, detail: String) -> Unit,
+    ): File
 }

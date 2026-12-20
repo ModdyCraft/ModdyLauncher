@@ -32,27 +32,49 @@ class MinecraftLauncherImpl(
     ): Process {
         output("[LAUNCHING] Preparing game arguments...")
 
-        val gameArgs = version.arguments?.let { arguments ->
-            buildGameArgs(
-                args = arguments.game,
+        val width = instance.width.takeIf { it > 0 && !instance.fullWindow }?.toString().orEmpty()
+        val height = instance.height.takeIf { it > 0 && !instance.fullWindow }?.toString().orEmpty()
+
+        val gameArgs = when {
+            version.arguments != null -> buildGameArgs(
+                args = version.arguments.game,
                 assetIndex = version.assetIndex.id,
                 versionId = version.id,
                 versionType = version.type,
                 directory = instance.id.toString(),
-                width = instance.width.takeIf { it > 0 && !instance.fullWindow }?.toString().orEmpty(),
-                height = instance.height.takeIf { it > 0 && !instance.fullWindow }?.toString().orEmpty(),
+                width = width,
+                height = height,
             )
-        } ?: emptyList()
+
+            !version.minecraftArguments.isNullOrBlank() -> buildLegacyGameArgs(
+                minecraftArguments = version.minecraftArguments,
+                assetIndex = version.assetIndex.id,
+                versionId = version.id,
+                versionType = version.type,
+                directory = instance.id.toString(),
+                width = width,
+                height = height,
+            )
+
+            else -> emptyList()
+        }
 
         output("[LAUNCHING] Preparing JVM arguments...")
 
-        val jvmArgs = version.arguments?.let {
+        val jvmArgs = if (version.arguments != null) {
             buildJvmArgs(
-                args = it.jvm,
+                args = version.arguments.jvm,
                 launcherName = AppConfig.APP_NAME,
                 launcherVersion = AppConfig.APP_VERSION,
             )
-        } ?: emptyList()
+        } else {
+            // Legacy Minecraft (pre-1.13 / old_beta / old_alpha) requires explicit natives path
+            listOf(
+                "-Djava.library.path=${LauncherPaths.nativeDirectory.absolutePath}",
+                "-Dminecraft.launcher.brand=${AppConfig.APP_NAME}",
+                "-Dminecraft.launcher.version=${AppConfig.APP_VERSION}",
+            )
+        }
 
         output("[LAUNCHING] Building classpath (${libraries.size} libraries)...")
         val classPath = buildClasspath(libraries = libraries, versionId = version.id)
@@ -178,6 +200,43 @@ class MinecraftLauncherImpl(
                     userData = user,
                 )
             }
+    }
+
+    override fun buildLegacyGameArgs(
+        minecraftArguments: String,
+        assetIndex: String,
+        versionId: String,
+        directory: String,
+        versionType: String,
+        width: String,
+        height: String,
+    ): List<String> {
+        val user = userRepository.getUser() ?: UserData(username = "Survivor")
+        val profilePath = LauncherPaths.newProfile(directory).root.absolutePath
+
+        val tokens = minecraftArguments
+            .trim()
+            .split(Regex("\\s+"))
+            .filter { it.isNotBlank() }
+            .map { token ->
+                LaunchArgResolver.resolveGameArgument(
+                    argument = token,
+                    versionId = versionId,
+                    assetIndex = assetIndex,
+                    versionType = versionType,
+                    directory = profilePath,
+                    width = width,
+                    height = height,
+                    userData = user,
+                )
+            }
+            .toMutableList()
+
+        if (width.isNotBlank() && height.isNotBlank() && !tokens.contains("--width")) {
+            tokens += listOf("--width", width, "--height", height)
+        }
+
+        return tokens
     }
 
     override fun buildJvmArgs(

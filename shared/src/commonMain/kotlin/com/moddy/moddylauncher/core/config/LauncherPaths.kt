@@ -20,6 +20,12 @@ object LauncherPaths {
     /** Carpeta raiz del launcher */
     val launcher = File(baseDir, ".ModdyLauncher")
 
+    /** Archivo de configuracion global del launcher */
+    val settingsFile = File(launcher, "settings.json")
+
+    /** Carpeta para descargas de actualizaciones del launcher */
+    val updatesDir = File(launcher, "updates")
+
     /** Carpeta de runtimes JRE gestionados */
     val javaJRE = File(launcher, "jre")
 
@@ -83,6 +89,12 @@ object LauncherPaths {
         return candidates.firstOrNull { it.exists() } ?: candidates.first()
     }
 
+    /** Verifica si un JRE gestionado por el launcher (ej. 8, 17, 21) esta instalado localmente. */
+    fun isManagedJreInstalled(majorVersion: Int): Boolean {
+        val dir = File(javaJRE, "$majorVersion-jre")
+        return dir.exists() && resolveJavaExecutable(dir).exists()
+    }
+
     class ProfileDirectory(val root: File) {
         val dataPacks = File(root, "datapacks")
         val crashReports = File(root, "crash-reports")
@@ -110,6 +122,7 @@ object LauncherPaths {
     fun initBaseStructure() {
         val baseFolders = listOf(
             launcher,
+            updatesDir,
             javaJRE,
             launcherLogs,
             meta,

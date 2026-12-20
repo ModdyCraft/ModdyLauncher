@@ -55,7 +55,7 @@ import com.moddy.moddylauncher.domain.model.MinecraftAccount
 import com.moddy.moddylauncher.presentation.components.L4DBadge
 import com.moddy.moddylauncher.presentation.components.L4DIcons
 import com.moddy.moddylauncher.presentation.components.RemoteResourceLogo
-import com.moddy.moddylauncher.presentation.components.drawableForInstanceIcon
+import com.moddy.moddylauncher.presentation.components.InstanceIconImage
 import com.moddy.moddylauncher.presentation.theme.L4DColors
 import com.moddy.moddylauncher.presentation.theme.contrastOn
 import com.moddy.moddylauncher.presentation.theme.tr
@@ -196,8 +196,8 @@ fun EpicTopBar(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    Image(
-                                        painter = painterResource(drawableForInstanceIcon(inst.iconKey)),
+                                    InstanceIconImage(
+                                        iconKey = inst.iconKey,
                                         contentDescription = null,
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier

@@ -13,6 +13,7 @@ import com.moddy.moddylauncher.domain.usecase.GetJreListUseCase
 import com.moddy.moddylauncher.domain.usecase.GetLoaderVersionsUseCase
 import com.moddy.moddylauncher.domain.usecase.GetMinecraftVersionsUseCase
 import com.moddy.moddylauncher.domain.usecase.ObserveSettingsUseCase
+import com.moddy.moddylauncher.domain.usecase.ResourceCompatibilityMatcher
 import com.moddy.moddylauncher.domain.usecase.SaveInstanceUseCase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -26,7 +27,7 @@ import kotlinx.coroutines.withContext
 data class InstanceEditorUiState(
     val editingId: Int? = null,
     val instanceName: String = "",
-    val instanceNamePlaceholder: String = "Nueva Instancia",
+    val instanceNamePlaceholder: String = "New Instance",
     val iconKey: String = InstanceIcon.DEFAULT.key,
     val availableVersionTypes: List<VersionType> = listOf(
         VersionType.release,
@@ -41,6 +42,7 @@ data class InstanceEditorUiState(
     val loaderVersion: String = "",
     val loaderVersions: List<String> = emptyList(),
     val loadingLoaderVersions: Boolean = false,
+    val ramGb: Int = 4,
     val javaExecutable: String = "Default",
     val jreList: List<String> = listOf("Default"),
     val jvmArgs: String = AppConfig.DEFAULT_JVM_ARGS,
@@ -127,6 +129,10 @@ class InstanceEditorViewModel(
                 addAll(versionIds)
             }
 
+            val effectiveJvmArgs = existing?.jvmArgs?.ifBlank { globalSettings.defaultJvmArgs }
+                ?: globalSettings.defaultJvmArgs
+            val parsedRam = ResourceCompatibilityMatcher.parseRamGb(effectiveJvmArgs, globalSettings.defaultRamGb)
+
             _uiState.update {
                 it.copy(
                     editingId = existing?.id,
@@ -139,10 +145,11 @@ class InstanceEditorViewModel(
                     version = selectedVersion,
                     versions = finalVersions,
                     loaderVersion = existing?.loaderVersion.orEmpty(),
+                    ramGb = parsedRam,
                     javaExecutable = existing?.javaExec?.ifBlank { globalSettings.defaultJavaExec }
                         ?: globalSettings.defaultJavaExec,
                     jreList = jreOptions,
-                    jvmArgs = existing?.jvmArgs ?: globalSettings.defaultJvmArgs,
+                    jvmArgs = effectiveJvmArgs,
                     width = existing?.width?.takeIf { w -> w > 0 }?.toString()
                         ?: globalSettings.defaultWidth.takeIf { w -> w > 0 }?.toString().orEmpty(),
                     height = existing?.height?.takeIf { h -> h > 0 }?.toString()
@@ -150,7 +157,7 @@ class InstanceEditorViewModel(
                     fullWindow = existing?.fullWindow ?: globalSettings.defaultFullWindow,
                     loading = false,
                     error = if (versionsResult.isFailure && versionIds.isEmpty()) {
-                        "No se pudieron cargar las versiones. Verifica tu conexion."
+                        "Could not load Minecraft versions. Check your internet connection."
                     } else {
                         null
                     },
@@ -198,8 +205,8 @@ class InstanceEditorViewModel(
                     loaderVersion = selected,
                     loadingLoaderVersions = false,
                     error = when {
-                        result.isFailure -> "No se pudieron cargar versiones de ${loader.displayName}."
-                        list.isEmpty() -> "${loader.displayName} no tiene builds publicados para Minecraft $mcVersion."
+                        result.isFailure -> "Could not load ${loader.displayName} builds."
+                        list.isEmpty() -> "${loader.displayName} has no published builds for Minecraft $mcVersion."
                         else -> null
                     },
                 )
@@ -208,7 +215,7 @@ class InstanceEditorViewModel(
     }
 
     fun setInstanceName(name: String) {
-        _uiState.update { it.copy(instanceName = name) }
+        _uiState.update { it.copy(instanceName = name, error = null) }
     }
 
     fun setIconKey(iconKey: String) {
@@ -223,7 +230,7 @@ class InstanceEditorViewModel(
     }
 
     fun setLoaderVersion(loaderVer: String) {
-        _uiState.update { it.copy(loaderVersion = loaderVer) }
+        _uiState.update { it.copy(loaderVersion = loaderVer, error = null) }
     }
 
     fun setVersionFilter(filterName: String) {
@@ -244,7 +251,7 @@ class InstanceEditorViewModel(
                     version = chosenVersion,
                     instanceNamePlaceholder = chosenVersion.ifBlank { "Minecraft" },
                     loading = false,
-                    error = if (versionsResult.isFailure) "Error cargando lista de versiones." else null,
+                    error = if (versionsResult.isFailure) "Error loading Minecraft versions." else null,
                 )
             }
             if (_uiState.value.clientFilter != ClientType.vanilla) {
@@ -258,10 +265,21 @@ class InstanceEditorViewModel(
             it.copy(
                 version = version,
                 instanceNamePlaceholder = version.ifBlank { "Minecraft" },
+                error = null,
             )
         }
         if (_uiState.value.clientFilter != ClientType.vanilla) {
             refreshLoaderVersions(_uiState.value.clientFilter, version)
+        }
+    }
+
+    fun setRamGb(ramGb: Int) {
+        val clamped = ramGb.coerceIn(2, 16)
+        _uiState.update { state ->
+            state.copy(
+                ramGb = clamped,
+                jvmArgs = ResourceCompatibilityMatcher.applyRamGb(state.jvmArgs, clamped),
+            )
         }
     }
 
@@ -270,7 +288,12 @@ class InstanceEditorViewModel(
     }
 
     fun setJvmArgs(args: String) {
-        _uiState.update { it.copy(jvmArgs = args) }
+        _uiState.update {
+            it.copy(
+                jvmArgs = args,
+                ramGb = ResourceCompatibilityMatcher.parseRamGb(args, it.ramGb),
+            )
+        }
     }
 
     fun setWidth(width: String) {

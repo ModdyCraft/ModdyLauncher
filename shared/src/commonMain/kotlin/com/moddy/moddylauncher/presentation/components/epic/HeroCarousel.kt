@@ -54,7 +54,7 @@ import com.moddy.moddylauncher.presentation.components.L4DButtonVariant
 import com.moddy.moddylauncher.presentation.components.L4DIcons
 import com.moddy.moddylauncher.presentation.components.LocalFileBitmap
 import com.moddy.moddylauncher.presentation.components.RemoteResourceLogo
-import com.moddy.moddylauncher.presentation.components.drawableForInstanceIcon
+import com.moddy.moddylauncher.presentation.components.InstanceIconImage
 import com.moddy.moddylauncher.presentation.components.loaderAccentColor
 import com.moddy.moddylauncher.presentation.theme.L4DColors
 import com.moddy.moddylauncher.presentation.theme.L4DTheme
@@ -321,8 +321,8 @@ private fun HeroCarousel(
                     val stats = playStats[inst.id]
 
                     // Full-bleed atmospheric backdrop art from instance artwork
-                    Image(
-                        painter = painterResource(drawableForInstanceIcon(inst.iconKey)),
+                    InstanceIconImage(
+                        iconKey = inst.iconKey,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
@@ -544,8 +544,8 @@ private fun HeroCarousel(
                     )
                     when (slide) {
                         is HeroSlide.LocalInstance -> {
-                            Image(
-                                painter = painterResource(drawableForInstanceIcon(slide.instance.iconKey)),
+                            InstanceIconImage(
+                                iconKey = slide.instance.iconKey,
                                 contentDescription = null,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.size(38.dp).clip(RoundedCornerShape(6.dp)),
@@ -659,8 +659,8 @@ private fun RecentWorldShelfCard(
             filePath = world.worldIconPath,
             modifier = Modifier.size(52.dp).clip(RoundedCornerShape(6.dp)),
             fallback = {
-                Image(
-                    painter = painterResource(drawableForInstanceIcon(world.instanceIconKey)),
+                InstanceIconImage(
+                    iconKey = world.instanceIconKey,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.size(52.dp).clip(RoundedCornerShape(6.dp)),

@@ -64,7 +64,7 @@ import com.moddy.moddylauncher.presentation.components.L4DButtonVariant
 import com.moddy.moddylauncher.presentation.components.L4DDropdown
 import com.moddy.moddylauncher.presentation.components.L4DIcons
 import com.moddy.moddylauncher.presentation.components.L4DTextField
-import com.moddy.moddylauncher.presentation.components.drawableForInstanceIcon
+import com.moddy.moddylauncher.presentation.components.InstanceIconImage
 import com.moddy.moddylauncher.presentation.components.loaderAccentColor
 import com.moddy.moddylauncher.presentation.home.InstanceSortMode
 import com.moddy.moddylauncher.presentation.home.InstanceStatusFilter
@@ -572,8 +572,8 @@ fun InstancePosterCard(
                 .aspectRatio(0.86f)
                 .background(L4DColors.SurfaceElevated),
         ) {
-            Image(
-                painter = painterResource(drawableForInstanceIcon(instance.iconKey)),
+            InstanceIconImage(
+                iconKey = instance.iconKey,
                 contentDescription = instance.instanceName,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
@@ -786,8 +786,8 @@ fun InstanceRowItem(
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 10.dp),
         ) {
-            Image(
-                painter = painterResource(drawableForInstanceIcon(instance.iconKey)),
+            InstanceIconImage(
+                iconKey = instance.iconKey,
                 contentDescription = instance.instanceName,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier

@@ -38,6 +38,9 @@ object LauncherPaths {
     /** Carpeta de archivos XML de traducciones del launcher */
     val languagesDir = File(launcher, "languages")
 
+    /** Carpeta gestionada de iconos personalizados y de modpacks (redimensionados a PNG) */
+    val iconsDir = File(launcher, "icons")
+
     /** Carpeta de runtimes JRE gestionados */
     val javaJRE = File(launcher, "jre")
 

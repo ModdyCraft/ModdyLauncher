@@ -217,12 +217,47 @@
     <string name="detail.logs_filter">Filter log lines...</string>
     <string name="detail.logs_empty">No log or crash report files found yet.</string>
     <string name="detail.screenshots_empty">No screenshots found in this instance yet.</string>
+    <string name="detail.utilities_title">Instance Storage &amp; Actions</string>
 
     <!-- Instance Editor -->
-    <string name="editor.new_title">New instance</string>
-    <string name="editor.edit_title">Edit instance</string>
+    <string name="editor.new_title">New Instance</string>
+    <string name="editor.edit_title">Edit Instance</string>
     <string name="editor.subtitle">Choose Minecraft version, modloader, icon and memory.</string>
-    <string name="editor.create_button">Create instance</string>
+    <string name="editor.create_button">Create Instance</string>
+    <string name="editor.sections_header">Configuration</string>
+    <string name="editor.section_identity">General &amp; Identity</string>
+    <string name="editor.section_identity_desc">Name and custom artwork</string>
+    <string name="editor.section_version">Version &amp; Loader</string>
+    <string name="editor.section_version_desc">Minecraft build and modloader</string>
+    <string name="editor.section_java">Java &amp; Memory</string>
+    <string name="editor.section_java_desc">RAM allocation, JRE and JVM flags</string>
+    <string name="editor.section_window">Game Window</string>
+    <string name="editor.section_window_desc">Default resolution and fullscreen behavior</string>
+    <string name="editor.mc_version">Minecraft Version</string>
+    <string name="editor.loader_version">%1$s Version</string>
+    <string name="editor.no_builds">No compatible builds</string>
+    <string name="editor.live_preview">Preview</string>
+    <string name="editor.validation_incomplete">Select a valid Minecraft and loader version to continue.</string>
+
+    <!-- Instance Icon Picker & Custom Upload -->
+    <string name="icon.section_label">Instance Icon</string>
+    <string name="icon.change_button">Change Icon</string>
+    <string name="icon.builtin_badge">Built-in</string>
+    <string name="icon.custom_badge">Custom</string>
+    <string name="icon.custom_label">Custom Image</string>
+    <string name="icon.picker_hint">Click preview or Change Icon to pick a preset or upload an image.</string>
+    <string name="icon.modal_title">Select Instance Icon</string>
+    <string name="icon.modal_subtitle">Pick a built-in instance icon or import your own image.</string>
+    <string name="icon.builtin_section_title">Built-in Instance Icons</string>
+    <string name="icon.custom_section_title">Custom Image</string>
+    <string name="icon.custom_formats_hint">PNG, JPG, JPEG or WebP • auto-resized and cached safely inside launcher.</string>
+    <string name="icon.add_custom_button">Add Custom Image...</string>
+    <string name="icon.file_chooser_title">Choose Custom Instance Icon</string>
+    <string name="icon.error_not_found">The selected image file could not be found.</string>
+    <string name="icon.error_unsupported">Unsupported format. Choose a PNG, JPG, JPEG, or WebP image.</string>
+    <string name="icon.error_too_large">Image file is too large (maximum 20 MB).</string>
+    <string name="icon.error_corrupt">Could not read image. The file may be corrupted or unsupported.</string>
+    <string name="icon.error_io">Could not save the icon into launcher storage. Check disk permissions.</string>
 
     <!-- Additional Content / Mods Catalog -->
     <string name="catalog.title">Additional Content</string>

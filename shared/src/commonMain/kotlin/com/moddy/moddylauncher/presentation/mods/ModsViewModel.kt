@@ -364,13 +364,25 @@ class ModsViewModel(
                     ""
                 }
 
+                val modpackIconUrl = compatibility.resource.iconUrl?.takeIf { it.isNotBlank() }
+                    ?: resource.iconUrl?.takeIf { it.isNotBlank() }
+                val resolvedIconKey = if (modpackIconUrl != null) {
+                    withContext(Dispatchers.IO) {
+                        com.moddy.moddylauncher.core.icon.InstanceIconManager
+                            .importCustomIconFromUrl(modpackIconUrl)
+                            .getOrNull()
+                    } ?: InstanceIcon.MODDED.key
+                } else {
+                    InstanceIcon.MODDED.key
+                }
+
                 _uiState.update {
                     it.copy(
                         installModal = InstallModalState.CreateModpackInstance(
                             modpack = compatibility.resource,
                             compatibility = compatibility,
                             instanceName = resource.title.take(40),
-                            iconKey = InstanceIcon.MODDED.key,
+                            iconKey = resolvedIconKey,
                             minecraftVersion = mcVersion,
                             loader = loader,
                             loaderVersion = loaderVersion,

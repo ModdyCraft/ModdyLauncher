@@ -121,6 +121,14 @@ class ExportMrpackUseCase(
                 optionsFile.inputStream().buffered().use { it.copyTo(zip) }
                 zip.closeEntry()
             }
+
+            val customIconFile = com.moddy.moddylauncher.core.icon.InstanceIconManager
+                .resolveCustomIconFile(instance.iconKey)
+            if (customIconFile != null && customIconFile.exists()) {
+                zip.putNextEntry(ZipEntry("icon.png"))
+                customIconFile.inputStream().buffered().use { it.copyTo(zip) }
+                zip.closeEntry()
+            }
         }
         return outFile
     }
@@ -128,7 +136,8 @@ class ExportMrpackUseCase(
 
 /**
  * Imports a local Modrinth .mrpack file into a brand-new instance, automatically reading MC version,
- * modloader + version from modrinth.index.json, unpacking overrides, and downloading all mod files.
+ * modloader + version from modrinth.index.json, extracting any bundled modpack icon, unpacking
+ * overrides, and downloading all mod files.
  */
 class ImportMrpackUseCase(
     private val saveInstance: SaveInstanceUseCase,
@@ -141,6 +150,7 @@ class ImportMrpackUseCase(
         mrpackFile: File,
         customName: String? = null,
         profilesDir: File = LauncherPaths.profiles,
+        iconsDir: File = LauncherPaths.iconsDir,
     ): InstanceData {
         require(mrpackFile.exists() && mrpackFile.isFile) { "Archivo .mrpack no encontrado." }
 
@@ -157,6 +167,10 @@ class ImportMrpackUseCase(
             ?: parsedIndex.name.takeIf { it.isNotBlank() }
             ?: mrpackFile.nameWithoutExtension
 
+        val autoIconKey = com.moddy.moddylauncher.core.icon.InstanceIconManager
+            .extractIconFromMrpack(mrpackFile, iconsDir)
+            ?: InstanceIcon.MODDED.key
+
         val settings = settingsRepository.getSettings()
         val created = saveInstance(
             InstanceData(
@@ -170,7 +184,7 @@ class ImportMrpackUseCase(
                 width = settings.defaultWidth,
                 height = settings.defaultHeight,
                 fullWindow = settings.defaultFullWindow,
-                iconKey = InstanceIcon.MODDED.key,
+                iconKey = autoIconKey,
             ),
         )
 

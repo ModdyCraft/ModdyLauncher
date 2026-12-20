@@ -77,7 +77,7 @@ import com.moddy.moddylauncher.presentation.components.L4DPanel
 import com.moddy.moddylauncher.presentation.components.L4DTextField
 import com.moddy.moddylauncher.presentation.components.LocalFileBitmap
 import com.moddy.moddylauncher.presentation.components.RemoteResourceLogo
-import com.moddy.moddylauncher.presentation.components.drawableForInstanceIcon
+import com.moddy.moddylauncher.presentation.components.InstanceIconImage
 import com.moddy.moddylauncher.presentation.components.loaderAccentColor
 import com.moddy.moddylauncher.presentation.components.openUrlInSystemBrowser
 import com.moddy.moddylauncher.presentation.components.epic.EpicDiscoverHub
@@ -959,8 +959,8 @@ private fun OverviewLobbyStage(
                             .clickable(onClick = onOpenSelectedDetail)
                             .pointerHoverIcon(PointerIcon.Hand),
                     ) {
-                        Image(
-                            painter = painterResource(drawableForInstanceIcon(selectedInstance.iconKey)),
+                        InstanceIconImage(
+                            iconKey = selectedInstance.iconKey,
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
@@ -1589,8 +1589,8 @@ private fun RecentWorldCard(
                 .clip(iconShape)
                 .border(1.dp, L4DColors.BorderStrong, iconShape),
             fallback = {
-                Image(
-                    painter = painterResource(drawableForInstanceIcon(world.instanceIconKey)),
+                InstanceIconImage(
+                    iconKey = world.instanceIconKey,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
@@ -1744,8 +1744,8 @@ private fun InstanceListRow(
                 )
                 Spacer(Modifier.width(10.dp))
 
-                Image(
-                    painter = painterResource(drawableForInstanceIcon(instance.iconKey)),
+                InstanceIconImage(
+                    iconKey = instance.iconKey,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
@@ -1947,8 +1947,8 @@ private fun InstanceGridCard(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Image(
-                            painter = painterResource(drawableForInstanceIcon(instance.iconKey)),
+                        InstanceIconImage(
+                            iconKey = instance.iconKey,
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier

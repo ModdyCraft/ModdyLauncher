@@ -200,12 +200,47 @@
     <string name="detail.logs_filter">Filtrar lineas del registro...</string>
     <string name="detail.logs_empty">Aun no hay registros ni reportes de crash.</string>
     <string name="detail.screenshots_empty">Aun no hay capturas en esta instancia.</string>
+    <string name="detail.utilities_title">Almacenamiento y Acciones</string>
 
     <!-- Editor de instancias -->
-    <string name="editor.new_title">Nueva instancia</string>
-    <string name="editor.edit_title">Editar instancia</string>
+    <string name="editor.new_title">Nueva Instancia</string>
+    <string name="editor.edit_title">Editar Instancia</string>
     <string name="editor.subtitle">Elige version de Minecraft, modloader, icono y memoria.</string>
-    <string name="editor.create_button">Crear instancia</string>
+    <string name="editor.create_button">Crear Instancia</string>
+    <string name="editor.sections_header">Configuracion</string>
+    <string name="editor.section_identity">General e Identidad</string>
+    <string name="editor.section_identity_desc">Nombre e icono personalizado</string>
+    <string name="editor.section_version">Version y Loader</string>
+    <string name="editor.section_version_desc">Version de Minecraft y modloader</string>
+    <string name="editor.section_java">Java y Memoria</string>
+    <string name="editor.section_java_desc">RAM asignada, JRE y argumentos JVM</string>
+    <string name="editor.section_window">Ventana del Juego</string>
+    <string name="editor.section_window_desc">Resolucion inicial y pantalla completa</string>
+    <string name="editor.mc_version">Version de Minecraft</string>
+    <string name="editor.loader_version">Version de %1$s</string>
+    <string name="editor.no_builds">Sin builds compatibles</string>
+    <string name="editor.live_preview">Vista previa</string>
+    <string name="editor.validation_incomplete">Selecciona una version valida de Minecraft y loader para continuar.</string>
+
+    <!-- Selector de Icono de Instancia -->
+    <string name="icon.section_label">Icono de Instancia</string>
+    <string name="icon.change_button">Cambiar Icono</string>
+    <string name="icon.builtin_badge">Integrado</string>
+    <string name="icon.custom_badge">Personalizado</string>
+    <string name="icon.custom_label">Imagen Personalizada</string>
+    <string name="icon.picker_hint">Haz clic en la vista previa o Cambiar Icono para elegir o subir una imagen.</string>
+    <string name="icon.modal_title">Seleccionar Icono de Instancia</string>
+    <string name="icon.modal_subtitle">Elige un icono integrado o importa tu propia imagen.</string>
+    <string name="icon.builtin_section_title">Iconos Integrados</string>
+    <string name="icon.custom_section_title">Imagen Personalizada</string>
+    <string name="icon.custom_formats_hint">PNG, JPG, JPEG o WebP • redimensionado y guardado de forma segura en el launcher.</string>
+    <string name="icon.add_custom_button">Agregar Imagen...</string>
+    <string name="icon.file_chooser_title">Elegir Icono Personalizado</string>
+    <string name="icon.error_not_found">No se encontro el archivo de imagen seleccionado.</string>
+    <string name="icon.error_unsupported">Formato no soportado. Usa una imagen PNG, JPG, JPEG o WebP.</string>
+    <string name="icon.error_too_large">La imagen supera el tamano maximo permitido (20 MB).</string>
+    <string name="icon.error_corrupt">No se pudo leer la imagen. El archivo puede estar danado o ser invalido.</string>
+    <string name="icon.error_io">No se pudo guardar el icono en el launcher. Verifica los permisos de disco.</string>
 
     <!-- Contenido adicional / Catalogo -->
     <string name="catalog.title">Contenido adicional</string>

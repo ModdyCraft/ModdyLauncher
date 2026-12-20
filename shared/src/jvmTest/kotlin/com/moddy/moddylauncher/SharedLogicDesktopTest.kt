@@ -1062,6 +1062,157 @@ class SharedLogicDesktopTest {
         }
     }
 
+    @Test
+    fun instanceIconManagerFiltersResizesSurvivesSourceDeleteAndExtractsMrpackIcon() {
+        val mgr = com.moddy.moddylauncher.core.icon.InstanceIconManager
+
+        // 1. Dynamic "instance"-filtered discovery excludes non-instance assets
+        val filtered = mgr.filterInstanceDrawableNames(
+            listOf(
+                "logo",
+                "compose_multiplatform",
+                "instance_survival",
+                "INSTANCE_DEFAULT",
+                "banner_hero",
+                "custom_Instance_skyblock",
+                "instance_end",
+            ),
+        )
+        assertEquals(
+            listOf("INSTANCE_DEFAULT", "custom_Instance_skyblock", "instance_end", "instance_survival"),
+            filtered,
+        )
+        assertEquals("default", mgr.normalizeBuiltInIconKey("INSTANCE_DEFAULT"))
+        assertEquals("survival", mgr.normalizeBuiltInIconKey("instance_survival"))
+        assertEquals("Hardcore", mgr.displayLabelForResourceName("instance_hardcore"))
+
+        val tempDir = Files.createTempDirectory("moddy-icon-manager-test").toFile()
+        try {
+            val iconsDir = File(tempDir, "icons")
+            val userSource = File(tempDir, "user_banner.png")
+
+            // Create a large 800x400 image to verify square center-crop + downscale <= 256x256
+            val bigImg = java.awt.image.BufferedImage(800, 400, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+            val g = bigImg.createGraphics()
+            g.color = java.awt.Color(0x00, 0x74, 0xE4)
+            g.fillRect(0, 0, 800, 400)
+            g.dispose()
+            javax.imageio.ImageIO.write(bigImg, "png", userSource)
+
+            val importRes = mgr.importCustomIconFromFile(userSource, iconsDir)
+            assertTrue(importRes.isSuccess, "Expected PNG import to succeed: ${importRes.exceptionOrNull()}")
+            val managedKey = importRes.getOrThrow()
+            assertTrue(mgr.isCustomIconKey(managedKey))
+
+            // Delete the user's original source image — launcher copy MUST remain intact!
+            assertTrue(userSource.delete())
+            assertFalse(userSource.exists())
+
+            val cachedFile = mgr.resolveCustomIconFile(managedKey, iconsDir)
+            assertTrue(cachedFile != null && cachedFile.exists(), "Cached icon should survive original deletion")
+            val cachedImg = javax.imageio.ImageIO.read(cachedFile)
+            assertEquals(256, cachedImg.width)
+            assertEquals(256, cachedImg.height)
+
+            // Path traversal blocked
+            assertEquals(null, mgr.resolveCustomIconFile("custom:../escape.png", iconsDir))
+            assertEquals(null, mgr.resolveCustomIconFile("custom:sub/icon.png", iconsDir))
+
+            // Error handling: unsupported format, corrupt image, missing file
+            val txtFile = File(tempDir, "notes.txt").apply { writeText("not an image") }
+            val unsupportedErr = mgr.importCustomIconFromFile(txtFile, iconsDir).exceptionOrNull()
+                as? com.moddy.moddylauncher.core.icon.IconImportException
+            assertEquals(com.moddy.moddylauncher.core.icon.IconImportErrorCode.UNSUPPORTED_FORMAT, unsupportedErr?.code)
+
+            val corruptPng = File(tempDir, "broken.png").apply { writeBytes(byteArrayOf(1, 2, 3, 4, 5)) }
+            val corruptErr = mgr.importCustomIconFromFile(corruptPng, iconsDir).exceptionOrNull()
+                as? com.moddy.moddylauncher.core.icon.IconImportException
+            assertEquals(com.moddy.moddylauncher.core.icon.IconImportErrorCode.CORRUPT_OR_INVALID_IMAGE, corruptErr?.code)
+
+            val missingErr = mgr.importCustomIconFromFile(File(tempDir, "nope.png"), iconsDir).exceptionOrNull()
+                as? com.moddy.moddylauncher.core.icon.IconImportException
+            assertEquals(com.moddy.moddylauncher.core.icon.IconImportErrorCode.FILE_NOT_FOUND, missingErr?.code)
+
+            // 2. Auto-icon extraction from .mrpack archive
+            val mrpackWithIcon = File(tempDir, "with_icon.mrpack")
+            java.util.zip.ZipOutputStream(mrpackWithIcon.outputStream()).use { zip ->
+                zip.putNextEntry(java.util.zip.ZipEntry("modrinth.index.json"))
+                zip.write("""{"formatVersion":1,"game":"minecraft","versionId":"1.0","name":"Pack","dependencies":{"minecraft":"1.21.4"}}""".toByteArray())
+                zip.closeEntry()
+
+                val iconOut = java.io.ByteArrayOutputStream()
+                javax.imageio.ImageIO.write(bigImg, "png", iconOut)
+                zip.putNextEntry(java.util.zip.ZipEntry("icon.png"))
+                zip.write(iconOut.toByteArray())
+                zip.closeEntry()
+            }
+            val extractedKey = mgr.extractIconFromMrpack(mrpackWithIcon, iconsDir)
+            assertTrue(extractedKey != null && mgr.isCustomIconKey(extractedKey))
+            assertTrue(mgr.resolveCustomIconFile(extractedKey, iconsDir)?.exists() == true)
+
+            // .mrpack with corrupt/missing icon gracefully returns null instead of crashing
+            val mrpackCorruptIcon = File(tempDir, "corrupt_icon.mrpack")
+            java.util.zip.ZipOutputStream(mrpackCorruptIcon.outputStream()).use { zip ->
+                zip.putNextEntry(java.util.zip.ZipEntry("icon.png"))
+                zip.write("not-a-valid-png".toByteArray())
+                zip.closeEntry()
+            }
+            assertEquals(null, mgr.extractIconFromMrpack(mrpackCorruptIcon, iconsDir))
+
+            // 3. New Editor & Icon Picker XML localization keys exist in EN & ES
+            val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+            val settingsRepo = SettingsRepositoryImpl(json, File(tempDir, "settings.json"))
+            val translationRepo = TranslationRepositoryImpl(settingsRepo, File(tempDir, "languages"))
+            val requiredKeys = listOf(
+                "detail.utilities_title",
+                "editor.sections_header",
+                "editor.section_identity",
+                "editor.section_identity_desc",
+                "editor.section_version",
+                "editor.section_version_desc",
+                "editor.section_java",
+                "editor.section_java_desc",
+                "editor.section_window",
+                "editor.section_window_desc",
+                "editor.mc_version",
+                "editor.loader_version",
+                "editor.no_builds",
+                "editor.live_preview",
+                "editor.validation_incomplete",
+                "icon.section_label",
+                "icon.change_button",
+                "icon.builtin_badge",
+                "icon.custom_badge",
+                "icon.custom_label",
+                "icon.picker_hint",
+                "icon.modal_title",
+                "icon.modal_subtitle",
+                "icon.builtin_section_title",
+                "icon.custom_section_title",
+                "icon.custom_formats_hint",
+                "icon.add_custom_button",
+                "icon.file_chooser_title",
+                "icon.error_not_found",
+                "icon.error_unsupported",
+                "icon.error_too_large",
+                "icon.error_corrupt",
+                "icon.error_io",
+            )
+            translationRepo.setLanguage("en")
+            val enCatalog = translationRepo.getCurrentCatalog()
+            requiredKeys.forEach { key ->
+                assertTrue(enCatalog.get(key) != key, "Missing EN key: $key")
+            }
+            translationRepo.setLanguage("es")
+            val esCatalog = translationRepo.getCurrentCatalog()
+            requiredKeys.forEach { key ->
+                assertTrue(esCatalog.get(key) != key, "Missing ES key: $key")
+            }
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
     private class FakeMicrosoftAuthRepository : MicrosoftAuthRepository {
         override suspend fun requestDeviceCode(): MicrosoftDeviceCodeInfo =
             MicrosoftDeviceCodeInfo("ABCD-1234", "dev", "https://microsoft.com/link", 900, 5, "")

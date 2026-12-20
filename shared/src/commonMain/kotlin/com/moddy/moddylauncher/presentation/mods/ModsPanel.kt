@@ -1317,6 +1317,8 @@ private fun CreateModpackInstanceModal(
         InstanceIconPicker(
             selectedKey = modal.iconKey,
             onSelect = { if (!modal.creating) onIconSelect(it) },
+            previewSize = 52.dp,
+            enabled = !modal.creating,
         )
 
         if (!modal.error.isNullOrBlank()) {

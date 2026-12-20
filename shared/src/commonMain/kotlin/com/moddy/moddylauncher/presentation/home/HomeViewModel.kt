@@ -3,15 +3,21 @@ package com.moddy.moddylauncher.presentation.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moddy.moddylauncher.domain.model.DownloadNotificationState
+import com.moddy.moddylauncher.domain.model.InstanceCreatePreset
 import com.moddy.moddylauncher.domain.model.InstanceData
+import com.moddy.moddylauncher.domain.model.InstanceDiskSummary
+import com.moddy.moddylauncher.domain.model.InstanceViewMode
 import com.moddy.moddylauncher.domain.model.RecentWorldInfo
 import com.moddy.moddylauncher.domain.repository.DownloadStateTracker
 import com.moddy.moddylauncher.domain.usecase.CreateUserUseCase
 import com.moddy.moddylauncher.domain.usecase.DeleteInstanceUseCase
+import com.moddy.moddylauncher.domain.usecase.GetInstanceDiskSummaryUseCase
 import com.moddy.moddylauncher.domain.usecase.GetInstancesUseCase
 import com.moddy.moddylauncher.domain.usecase.GetRecentWorldsUseCase
 import com.moddy.moddylauncher.domain.usecase.GetUserUseCase
+import com.moddy.moddylauncher.domain.usecase.ObserveSettingsUseCase
 import com.moddy.moddylauncher.domain.usecase.PrepareInstanceUseCase
+import com.moddy.moddylauncher.domain.usecase.UpdateSettingsUseCase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,8 +29,9 @@ import kotlinx.coroutines.withContext
 sealed interface MenuPanel {
     data object Overview : MenuPanel
     data object Play : MenuPanel
+    data class InstanceDetail(val instanceId: Int) : MenuPanel
+    data class CreateInstance(val preset: InstanceCreatePreset? = null) : MenuPanel
     data object Resources : MenuPanel
-    data class Editor(val instanceId: Int? = null) : MenuPanel
     data object Settings : MenuPanel
     data object Profile : MenuPanel
 }
@@ -35,6 +42,8 @@ data class HomeUiState(
     val instances: List<InstanceData> = emptyList(),
     val recentWorlds: List<RecentWorldInfo> = emptyList(),
     val readyInstanceIds: Set<Int> = emptySet(),
+    val diskSummaries: Map<Int, InstanceDiskSummary> = emptyMap(),
+    val instanceViewMode: InstanceViewMode = InstanceViewMode.LIST,
     val selectedInstanceId: Int? = null,
     val activePanel: MenuPanel = MenuPanel.Overview,
     val consoleInstanceId: Int? = null,
@@ -56,8 +65,11 @@ class HomeViewModel(
     private val createUser: CreateUserUseCase,
     private val getInstances: GetInstancesUseCase,
     private val getRecentWorlds: GetRecentWorldsUseCase,
+    private val getInstanceDiskSummary: GetInstanceDiskSummaryUseCase,
     private val deleteInstanceUseCase: DeleteInstanceUseCase,
     private val prepareInstanceUseCase: PrepareInstanceUseCase,
+    private val observeSettings: ObserveSettingsUseCase,
+    private val updateSettings: UpdateSettingsUseCase,
     private val downloadTracker: DownloadStateTracker,
 ) : ViewModel() {
 
@@ -68,6 +80,15 @@ class HomeViewModel(
         loadUser()
         loadInstances()
         observeDownloads()
+        observeViewModePreference()
+    }
+
+    private fun observeViewModePreference() {
+        viewModelScope.launch {
+            observeSettings().collect { settings ->
+                _uiState.update { it.copy(instanceViewMode = settings.instanceViewMode) }
+            }
+        }
     }
 
     private fun observeDownloads() {
@@ -75,7 +96,7 @@ class HomeViewModel(
             downloadTracker.state.collect { dlState ->
                 _uiState.update { it.copy(downloadState = dlState) }
                 if (dlState.completed) {
-                    refreshReadinessAndWorlds()
+                    refreshReadinessWorldsAndDisk()
                 }
             }
         }
@@ -96,7 +117,7 @@ class HomeViewModel(
         }
     }
 
-    fun loadInstances(selectLatest: Boolean = false) {
+    fun loadInstances(selectLatest: Boolean = false, selectId: Int? = null) {
         viewModelScope.launch {
             val list = withContext(Dispatchers.IO) { getInstances() }
             val readyIds = withContext(Dispatchers.IO) {
@@ -105,8 +126,12 @@ class HomeViewModel(
             val recent = withContext(Dispatchers.IO) {
                 getRecentWorlds(list, limit = 2)
             }
+            val summaries = withContext(Dispatchers.IO) {
+                getInstanceDiskSummary(list)
+            }
             _uiState.update { state ->
                 val resolvedSelection = when {
+                    selectId != null && list.any { it.id == selectId } -> selectId
                     selectLatest && list.isNotEmpty() -> list.last().id
                     state.selectedInstanceId != null && list.any { it.id == state.selectedInstanceId } -> state.selectedInstanceId
                     else -> list.firstOrNull()?.id
@@ -115,6 +140,7 @@ class HomeViewModel(
                     instances = list,
                     recentWorlds = recent,
                     readyInstanceIds = readyIds,
+                    diskSummaries = summaries,
                     selectedInstanceId = resolvedSelection,
                     pendingDeleteId = null,
                 )
@@ -122,7 +148,7 @@ class HomeViewModel(
         }
     }
 
-    private fun refreshReadinessAndWorlds() {
+    private fun refreshReadinessWorldsAndDisk() {
         viewModelScope.launch {
             val list = _uiState.value.instances
             val readyIds = withContext(Dispatchers.IO) {
@@ -131,7 +157,24 @@ class HomeViewModel(
             val recent = withContext(Dispatchers.IO) {
                 getRecentWorlds(list, limit = 2)
             }
-            _uiState.update { it.copy(readyInstanceIds = readyIds, recentWorlds = recent) }
+            val summaries = withContext(Dispatchers.IO) {
+                getInstanceDiskSummary(list)
+            }
+            _uiState.update {
+                it.copy(
+                    readyInstanceIds = readyIds,
+                    recentWorlds = recent,
+                    diskSummaries = summaries,
+                )
+            }
+        }
+    }
+
+    fun setInstanceViewMode(mode: InstanceViewMode) {
+        if (_uiState.value.instanceViewMode == mode) return
+        _uiState.update { it.copy(instanceViewMode = mode) }
+        viewModelScope.launch(Dispatchers.IO) {
+            updateSettings { it.copy(instanceViewMode = mode) }
         }
     }
 
@@ -146,8 +189,37 @@ class HomeViewModel(
             )
         }
         if (panel == MenuPanel.Play) {
-            refreshReadinessAndWorlds()
+            loadInstances()
         }
+    }
+
+    fun openInstanceDetail(instanceId: Int) {
+        _uiState.update {
+            it.copy(
+                selectedInstanceId = instanceId,
+                activePanel = MenuPanel.InstanceDetail(instanceId),
+                pendingDeleteId = null,
+            )
+        }
+    }
+
+    fun openCreateInstance(preset: InstanceCreatePreset? = null) {
+        _uiState.update {
+            it.copy(
+                activePanel = MenuPanel.CreateInstance(preset),
+                pendingDeleteId = null,
+            )
+        }
+    }
+
+    fun backToPlayHub() {
+        _uiState.update {
+            it.copy(
+                activePanel = MenuPanel.Play,
+                pendingDeleteId = null,
+            )
+        }
+        loadInstances()
     }
 
     fun closePanel() {
@@ -159,14 +231,6 @@ class HomeViewModel(
         }
     }
 
-    fun selectInstance(id: Int) {
-        _uiState.update { it.copy(selectedInstanceId = id, pendingDeleteId = null) }
-    }
-
-    /**
-     * Ensures all required instance files are downloaded before allowing Minecraft to execute.
-     * While files are downloading, Play actions are blocked and progress is shown in the in-app HUD.
-     */
     fun launchInstance(id: Int) {
         if (_uiState.value.isDownloading) return
         val instance = _uiState.value.instances.find { it.id == id } ?: return
@@ -189,7 +253,7 @@ class HomeViewModel(
             if (prepResult.isSuccess) {
                 val verifiedReady = withContext(Dispatchers.IO) { prepareInstanceUseCase.isReady(instance) }
                 if (verifiedReady) {
-                    refreshReadinessAndWorlds()
+                    refreshReadinessWorldsAndDisk()
                     _uiState.update { it.copy(consoleInstanceId = id) }
                 }
             }
@@ -207,7 +271,7 @@ class HomeViewModel(
                     prepareInstanceUseCase(instance)
                 }
             }
-            refreshReadinessAndWorlds()
+            refreshReadinessWorldsAndDisk()
         }
     }
 
@@ -217,7 +281,7 @@ class HomeViewModel(
 
     fun closeConsole() {
         _uiState.update { it.copy(consoleInstanceId = null) }
-        refreshReadinessAndWorlds()
+        refreshReadinessWorldsAndDisk()
     }
 
     fun requestDeleteInstance(id: Int) {
@@ -235,8 +299,22 @@ class HomeViewModel(
         }
     }
 
-    fun onInstanceSaved(wasNew: Boolean) {
-        loadInstances(selectLatest = wasNew)
+    fun onInstanceCreated() {
+        loadInstances(selectLatest = true)
+        _uiState.update { it.copy(activePanel = MenuPanel.Play) }
+    }
+
+    fun onModpackInstanceCreated(instanceId: Int) {
+        loadInstances(selectId = instanceId)
+        _uiState.update { it.copy(activePanel = MenuPanel.InstanceDetail(instanceId)) }
+    }
+
+    fun onInstanceDetailUpdated() {
+        loadInstances()
+    }
+
+    fun onInstanceDetailDeleted() {
+        loadInstances()
         _uiState.update { it.copy(activePanel = MenuPanel.Play) }
     }
 

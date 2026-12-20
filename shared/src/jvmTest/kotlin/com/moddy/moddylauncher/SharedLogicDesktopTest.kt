@@ -16,6 +16,10 @@ import com.moddy.moddylauncher.domain.model.CurseForgeFile
 import com.moddy.moddylauncher.domain.model.GitHubReleaseAsset
 import com.moddy.moddylauncher.domain.model.InstanceData
 import com.moddy.moddylauncher.domain.model.InstanceIcon
+import com.moddy.moddylauncher.domain.model.InstanceViewMode
+import com.moddy.moddylauncher.domain.model.ModPlatform
+import com.moddy.moddylauncher.domain.model.ModSearchItem
+import com.moddy.moddylauncher.domain.model.ResourceCompatibilityInfo
 import com.moddy.moddylauncher.domain.model.ResourceSearchPage
 import com.moddy.moddylauncher.domain.model.ResourceType
 import com.moddy.moddylauncher.domain.model.UserData
@@ -24,8 +28,12 @@ import com.moddy.moddylauncher.domain.repository.InstanceRepository
 import com.moddy.moddylauncher.domain.repository.UserRepository
 import com.moddy.moddylauncher.domain.usecase.CreateUserUseCase
 import com.moddy.moddylauncher.domain.usecase.DeleteInstanceUseCase
+import com.moddy.moddylauncher.domain.usecase.DeleteInstanceWorldUseCase
+import com.moddy.moddylauncher.domain.usecase.GetInstanceDiskSummaryUseCase
+import com.moddy.moddylauncher.domain.usecase.GetInstanceWorldsUseCase
 import com.moddy.moddylauncher.domain.usecase.GetInstancesUseCase
 import com.moddy.moddylauncher.domain.usecase.GetRecentWorldsUseCase
+import com.moddy.moddylauncher.domain.usecase.ResourceCompatibilityMatcher
 import com.moddy.moddylauncher.domain.usecase.SaveInstanceUseCase
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -328,6 +336,115 @@ class SharedLogicDesktopTest {
         assertEquals("1.00 KB", ByteFormatter.format(1024))
         assertEquals("2.00 MB", ByteFormatter.format(2L * 1024 * 1024))
         assertEquals("Unknown", ByteFormatter.format(-1))
+    }
+
+    @Test
+    fun globalSearchFacetsSupportDatapacksAndUnfilteredQueries() {
+        assertEquals(
+            """[["project_type:mod"]]""",
+            ModCatalogRepositoryImpl.buildModrinthFacets(ResourceType.MOD),
+        )
+        assertEquals(
+            """[["project_type:datapack"]]""",
+            ModCatalogRepositoryImpl.buildModrinthFacets(ResourceType.DATAPACK),
+        )
+        assertEquals(
+            """[["project_type:datapack"],["versions:1.21.4"]]""",
+            ModCatalogRepositoryImpl.buildModrinthFacets(ResourceType.DATAPACK, "1.21.4", ClientType.fabric),
+        )
+    }
+
+    @Test
+    fun resourceCompatibilityMatcherFiltersByLoaderAndVersion() {
+        val vanilla1214 = InstanceData(id = 1, instanceName = "Vanilla", versionFilter = "release", clientFilter = "vanilla", version = "1.21.4")
+        val fabric1214 = InstanceData(id = 2, instanceName = "Fabric 21.4", versionFilter = "release", clientFilter = "fabric", version = "1.21.4")
+        val forge1214 = InstanceData(id = 3, instanceName = "Forge 21.4", versionFilter = "release", clientFilter = "forge", version = "1.21.4")
+        val fabric1201 = InstanceData(id = 4, instanceName = "Fabric 20.1", versionFilter = "release", clientFilter = "fabric", version = "1.20.1")
+        val all = listOf(vanilla1214, fabric1214, forge1214, fabric1201)
+
+        val modItem = ModSearchItem(
+            id = "sodium",
+            slug = "sodium",
+            title = "Sodium",
+            description = "",
+            author = "jellysquid3",
+            downloads = 1000,
+            platform = ModPlatform.MODRINTH,
+            resourceType = ResourceType.MOD,
+        )
+        val modCompat = ResourceCompatibilityInfo(
+            resource = modItem,
+            supportedGameVersions = setOf("1.21.4"),
+            supportedLoaders = setOf(ClientType.fabric, ClientType.neo_forge),
+        )
+        val matchedMod = ResourceCompatibilityMatcher.filterCompatibleInstances(all, modCompat)
+        assertEquals(listOf(2), matchedMod.map { it.id })
+
+        val shaderItem = modItem.copy(id = "bsl", title = "BSL Shaders", resourceType = ResourceType.SHADER)
+        val shaderCompat = ResourceCompatibilityInfo(
+            resource = shaderItem,
+            supportedGameVersions = setOf("1.21.4"),
+            supportedLoaders = emptySet(),
+        )
+        val matchedShader = ResourceCompatibilityMatcher.filterCompatibleInstances(all, shaderCompat)
+        assertEquals(listOf(1, 2, 3), matchedShader.map { it.id })
+    }
+
+    @Test
+    fun ramJvmArgHelpersParseAndUpdateWithoutLosingCustomFlags() {
+        val initial = "-Xms2G -Xmx4G -XX:+AlwaysPreTouch -XX:+UseStringDeduplication"
+        assertEquals(4, ResourceCompatibilityMatcher.parseRamGb(initial))
+
+        val updated = ResourceCompatibilityMatcher.applyRamGb(initial, 8)
+        assertEquals(8, ResourceCompatibilityMatcher.parseRamGb(updated))
+        assertTrue(updated.contains("-Xms4G"))
+        assertTrue(updated.contains("-Xmx8G"))
+        assertTrue(updated.contains("-XX:+AlwaysPreTouch"))
+    }
+
+    @Test
+    fun settingsRepositoryPersistsInstanceViewModePreference() {
+        val tempDir = Files.createTempDirectory("moddy-viewmode-test").toFile()
+        try {
+            val file = File(tempDir, "settings.json")
+            val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
+            val repo = SettingsRepositoryImpl(json = json, file = file)
+            assertEquals(InstanceViewMode.LIST, repo.getSettings().instanceViewMode)
+
+            repo.updateSettings { it.copy(instanceViewMode = InstanceViewMode.GRID) }
+            val reloaded = SettingsRepositoryImpl(json = json, file = file).getSettings()
+            assertEquals(InstanceViewMode.GRID, reloaded.instanceViewMode)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun instanceWorldsAndDiskSummaryInspectAndDeleteSafely() {
+        val tempProfiles = Files.createTempDirectory("moddy-detail-test").toFile()
+        try {
+            val inst = InstanceData(id = 7, instanceName = "Modded", versionFilter = "release", clientFilter = "fabric", version = "1.21.4")
+            val worldDir = File(tempProfiles, "7/saves/My_Castle").apply { mkdirs() }
+            File(worldDir, "level.dat").writeBytes(ByteArray(256))
+            File(tempProfiles, "7/mods").apply { mkdirs() }
+            File(tempProfiles, "7/mods/sodium.jar").writeBytes(ByteArray(512))
+
+            val worlds = GetInstanceWorldsUseCase()(inst, profilesDir = tempProfiles)
+            assertEquals(1, worlds.size)
+            assertEquals("My Castle", worlds.first().displayName)
+            assertEquals(256L, worlds.first().sizeBytes)
+
+            val summary = GetInstanceDiskSummaryUseCase()(listOf(inst), profilesDir = tempProfiles)[7]
+            assertTrue(summary != null)
+            assertEquals(1, summary.modCount)
+            assertTrue(summary.totalSizeBytes >= 768L)
+
+            assertFalse(DeleteInstanceWorldUseCase()(inst, "../mods", profilesDir = tempProfiles))
+            assertTrue(DeleteInstanceWorldUseCase()(inst, "My_Castle", profilesDir = tempProfiles))
+            assertEquals(0, GetInstanceWorldsUseCase()(inst, profilesDir = tempProfiles).size)
+        } finally {
+            tempProfiles.deleteRecursively()
+        }
     }
 
     private class InMemoryUserRepository : UserRepository {

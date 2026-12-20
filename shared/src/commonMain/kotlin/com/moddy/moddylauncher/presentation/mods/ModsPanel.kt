@@ -1,8 +1,10 @@
 package com.moddy.moddylauncher.presentation.mods
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,8 +25,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,21 +36,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.moddy.moddylauncher.core.util.ByteFormatter
-import com.moddy.moddylauncher.domain.model.InstalledModFile
+import com.moddy.moddylauncher.domain.model.ClientType
+import com.moddy.moddylauncher.domain.model.InstanceCreatePreset
 import com.moddy.moddylauncher.domain.model.InstanceData
 import com.moddy.moddylauncher.domain.model.ModPlatform
 import com.moddy.moddylauncher.domain.model.ModSearchItem
 import com.moddy.moddylauncher.domain.model.ResourceSortOption
 import com.moddy.moddylauncher.domain.model.ResourceType
+import com.moddy.moddylauncher.presentation.components.InstanceIconPicker
 import com.moddy.moddylauncher.presentation.components.L4DButton
 import com.moddy.moddylauncher.presentation.components.L4DButtonVariant
 import com.moddy.moddylauncher.presentation.components.L4DDropdown
@@ -57,20 +61,22 @@ import com.moddy.moddylauncher.presentation.components.L4DIcons
 import com.moddy.moddylauncher.presentation.components.L4DPanel
 import com.moddy.moddylauncher.presentation.components.L4DTextField
 import com.moddy.moddylauncher.presentation.components.RemoteResourceLogo
+import com.moddy.moddylauncher.presentation.components.drawableForInstanceIcon
 import com.moddy.moddylauncher.presentation.theme.L4DColors
+import org.jetbrains.compose.resources.painterResource
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
 fun ModsPanel(
-    instance: InstanceData?,
-    onEditInstance: (Int) -> Unit,
     onOpenSettings: () -> Unit,
+    onCreateCompatibleInstance: (InstanceCreatePreset) -> Unit,
+    onModpackInstanceCreated: (Int) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ModsViewModel = koinViewModel(),
 ) {
-    LaunchedEffect(instance?.id, instance?.clientFilter, instance?.version) {
-        viewModel.bindInstance(instance)
+    LaunchedEffect(Unit) {
+        viewModel.ensureLoaded()
     }
 
     val uiState by viewModel.uiState.collectAsState()
@@ -78,7 +84,6 @@ fun ModsPanel(
 
     ModsPanelContent(
         uiState = uiState,
-        onSelectTab = viewModel::selectTab,
         onSelectResourceType = viewModel::selectResourceType,
         onSelectPlatform = viewModel::selectPlatform,
         onSelectSort = viewModel::selectSortOption,
@@ -86,11 +91,17 @@ fun ModsPanel(
         onSearch = viewModel::search,
         onPreviousPage = viewModel::previousPage,
         onNextPage = viewModel::nextPage,
-        onInstallResource = viewModel::installResource,
+        onRequestInstall = viewModel::requestInstall,
         onInspectResource = { selectedResourceForDetail = it },
-        onToggleInstalled = viewModel::toggleInstalled,
-        onDeleteInstalled = viewModel::deleteInstalled,
-        onEditInstance = { instance?.let { onEditInstance(it.id) } },
+        onDismissModal = viewModel::dismissInstallModal,
+        onSelectInstallInstance = viewModel::installIntoInstance,
+        onCreateCompatibleInstance = { compat ->
+            viewModel.dismissInstallModal()
+            onCreateCompatibleInstance(viewModel.buildPresetForCompatibility(compat))
+        },
+        onModpackNameChange = viewModel::updateModpackInstanceName,
+        onModpackIconChange = viewModel::updateModpackInstanceIcon,
+        onConfirmModpackCreate = { viewModel.confirmCreateModpackInstance(onModpackInstanceCreated) },
         onOpenSettings = onOpenSettings,
         onClose = onClose,
         modifier = modifier,
@@ -101,8 +112,11 @@ fun ModsPanel(
             mod = item,
             isInstalling = uiState.installingId == item.id,
             isInstalled = item.id in uiState.installedIdsThisSession,
-            canInstall = uiState.canInstallCurrentType,
-            onInstall = { viewModel.installResource(item) },
+            canInstall = uiState.installingId == null,
+            onInstall = {
+                selectedResourceForDetail = null
+                viewModel.requestInstall(item)
+            },
             onCloseRequest = { selectedResourceForDetail = null },
         )
     }
@@ -111,7 +125,6 @@ fun ModsPanel(
 @Composable
 fun ModsPanelContent(
     uiState: ModsUiState,
-    onSelectTab: (ModsTab) -> Unit,
     onSelectResourceType: (ResourceType) -> Unit,
     onSelectPlatform: (ModPlatform) -> Unit,
     onSelectSort: (ResourceSortOption) -> Unit,
@@ -119,61 +132,24 @@ fun ModsPanelContent(
     onSearch: () -> Unit,
     onPreviousPage: () -> Unit,
     onNextPage: () -> Unit,
-    onInstallResource: (ModSearchItem) -> Unit,
+    onRequestInstall: (ModSearchItem) -> Unit,
     onInspectResource: (ModSearchItem) -> Unit = {},
-    onToggleInstalled: (String) -> Unit,
-    onDeleteInstalled: (String) -> Unit,
-    onEditInstance: () -> Unit,
+    onDismissModal: () -> Unit = {},
+    onSelectInstallInstance: (ModSearchItem, InstanceData) -> Unit = { _, _ -> },
+    onCreateCompatibleInstance: (com.moddy.moddylauncher.domain.model.ResourceCompatibilityInfo) -> Unit = {},
+    onModpackNameChange: (String) -> Unit = {},
+    onModpackIconChange: (String) -> Unit = {},
+    onConfirmModpackCreate: () -> Unit = {},
     onOpenSettings: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val instance = uiState.instance
-    val subtitle = if (instance != null) {
-        "${instance.instanceName}  •  ${instance.version}  •  ${uiState.loader.displayName}"
-    } else {
-        "Crea o selecciona una instancia en Jugar para instalar contenido adicional."
-    }
-
-    L4DPanel(
-        title = "Contenido adicional",
-        subtitle = subtitle,
-        modifier = modifier.fillMaxSize(),
-        headerAction = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                ModsTab.entries.forEach { tab ->
-                    val active = tab == uiState.activeTab
-                    val label = if (tab == ModsTab.INSTALLED) {
-                        "${tab.title} (${uiState.installedItems.size})"
-                    } else {
-                        tab.title
-                    }
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(if (active) L4DColors.Accent.copy(alpha = 0.22f) else L4DColors.InputBg)
-                            .border(
-                                width = 1.dp,
-                                color = if (active) L4DColors.Accent else L4DColors.Border,
-                                shape = RoundedCornerShape(2.dp),
-                            )
-                            .clickable { onSelectTab(tab) }
-                            .pointerHoverIcon(PointerIcon.Hand)
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                    ) {
-                        Text(
-                            text = label.uppercase(),
-                            color = if (active) L4DColors.AccentBright else L4DColors.TextMenuIdle,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.sp,
-                        )
-                    }
-                }
+    Box(modifier = modifier.fillMaxSize()) {
+        L4DPanel(
+            title = "Contenido adicional",
+            subtitle = "Catalogo global de mods, modpacks, shaders, resource packs y datapacks.",
+            modifier = Modifier.fillMaxSize(),
+            headerAction = {
                 Icon(
                     imageVector = L4DIcons.Close,
                     contentDescription = "Cerrar",
@@ -183,86 +159,46 @@ fun ModsPanelContent(
                         .clickable(onClick = onClose)
                         .pointerHoverIcon(PointerIcon.Hand),
                 )
-            }
-        },
-    ) {
-        if (instance == null) {
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                Text(
-                    text = "NO HAY INSTANCIA ACTIVA — CREA UNA EN JUGAR",
-                    color = L4DColors.TextMenuIdle,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.4.sp,
-                )
-            }
-            return@L4DPanel
-        }
-
-        // Resource Type Filter Bar: Mods / Modpacks / Shaders / Resource Packs
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.fillMaxWidth(),
+            },
         ) {
-            ResourceType.entries.forEach { type ->
-                val active = type == uiState.resourceType
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(if (active) L4DColors.Accent.copy(alpha = 0.22f) else L4DColors.InputBg)
-                        .border(
-                            width = 1.dp,
-                            color = if (active) L4DColors.Accent else L4DColors.Border,
-                            shape = RoundedCornerShape(2.dp),
+            // Resource Type Filter Bar: Mods / Modpacks / Shaders / Resource Packs / Datapacks
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                ResourceType.entries.forEach { type ->
+                    val active = type == uiState.resourceType
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(if (active) L4DColors.Accent.copy(alpha = 0.22f) else L4DColors.InputBg)
+                            .border(
+                                width = 1.dp,
+                                color = if (active) L4DColors.Accent else L4DColors.Border,
+                                shape = RoundedCornerShape(2.dp),
+                            )
+                            .clickable { onSelectResourceType(type) }
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .padding(horizontal = 4.dp, vertical = 7.dp),
+                    ) {
+                        Text(
+                            text = type.displayName.uppercase(),
+                            color = if (active) L4DColors.AccentBright else L4DColors.TextMenuIdle,
+                            fontSize = 9.5.sp,
+                            fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
+                            letterSpacing = 0.8.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
-                        .clickable { onSelectResourceType(type) }
-                        .pointerHoverIcon(PointerIcon.Hand)
-                        .padding(vertical = 7.dp),
-                ) {
-                    Text(
-                        text = type.displayName.uppercase(),
-                        color = if (active) L4DColors.AccentBright else L4DColors.TextMenuIdle,
-                        fontSize = 10.sp,
-                        fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
-                        letterSpacing = 1.sp,
-                        maxLines = 1,
-                    )
+                    }
                 }
             }
-        }
 
-        Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(10.dp))
 
-        if (uiState.requiresModLoaderWarning) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(L4DColors.Accent.copy(alpha = 0.12f))
-                    .border(1.dp, L4DColors.Accent.copy(alpha = 0.5f), RoundedCornerShape(2.dp))
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-            ) {
-                Text(
-                    text = "Instancia Vanilla: cambia a Fabric, Forge o NeoForge para instalar mods.",
-                    color = L4DColors.AccentBright,
-                    fontSize = 11.sp,
-                    modifier = Modifier.weight(1f).padding(end = 10.dp),
-                )
-                L4DButton(
-                    text = "Editar loader",
-                    variant = L4DButtonVariant.Secondary,
-                    onClick = onEditInstance,
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-        }
-
-        when (uiState.activeTab) {
-            ModsTab.BROWSE -> BrowseResourcesContent(
+            BrowseResourcesContent(
                 uiState = uiState,
                 onSelectPlatform = onSelectPlatform,
                 onSelectSort = onSelectSort,
@@ -270,17 +206,60 @@ fun ModsPanelContent(
                 onSearch = onSearch,
                 onPreviousPage = onPreviousPage,
                 onNextPage = onNextPage,
-                onInstallResource = onInstallResource,
+                onRequestInstall = onRequestInstall,
                 onInspectResource = onInspectResource,
                 onOpenSettings = onOpenSettings,
             )
+        }
 
-            ModsTab.INSTALLED -> InstalledResourcesContent(
-                resourceType = uiState.resourceType,
-                items = uiState.installedItems,
-                onToggle = onToggleInstalled,
-                onDelete = onDeleteInstalled,
-            )
+        // Modal Overlay: Compatibility Check / Instance Picker / Auto Modpack Instance Creation
+        if (uiState.installModal != InstallModalState.Hidden) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.72f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onDismissModal,
+                    )
+                    .padding(20.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.92f)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {},
+                        ),
+                ) {
+                    when (val modal = uiState.installModal) {
+                        InstallModalState.Hidden -> Unit
+
+                        is InstallModalState.LoadingCompatibility -> LoadingCompatibilityCard(
+                            resource = modal.resource,
+                            onCancel = onDismissModal,
+                        )
+
+                        is InstallModalState.SelectInstance -> SelectCompatibleInstanceModal(
+                            modal = modal,
+                            onSelectInstance = { instance -> onSelectInstallInstance(modal.resource, instance) },
+                            onCreateCompatible = { onCreateCompatibleInstance(modal.compatibility) },
+                            onDismiss = onDismissModal,
+                        )
+
+                        is InstallModalState.CreateModpackInstance -> CreateModpackInstanceModal(
+                            modal = modal,
+                            onNameChange = onModpackNameChange,
+                            onIconSelect = onModpackIconChange,
+                            onConfirm = onConfirmModpackCreate,
+                            onDismiss = onDismissModal,
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -294,7 +273,7 @@ private fun BrowseResourcesContent(
     onSearch: () -> Unit,
     onPreviousPage: () -> Unit,
     onNextPage: () -> Unit,
-    onInstallResource: (ModSearchItem) -> Unit,
+    onRequestInstall: (ModSearchItem) -> Unit,
     onInspectResource: (ModSearchItem) -> Unit,
     onOpenSettings: () -> Unit,
 ) {
@@ -305,7 +284,6 @@ private fun BrowseResourcesContent(
             verticalAlignment = Alignment.Bottom,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            // Platform chips
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 ModPlatform.entries.forEach { platform ->
                     val active = platform == uiState.platform
@@ -432,7 +410,7 @@ private fun BrowseResourcesContent(
         if (uiState.results.isEmpty() && !uiState.searching) {
             Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f).fillMaxWidth()) {
                 Text(
-                    text = "SIN RESULTADOS PARA ${uiState.resourceType.displayName.uppercase()} (${uiState.instance?.version.orEmpty()})",
+                    text = "SIN RESULTADOS PARA ${uiState.resourceType.displayName.uppercase()}",
                     color = L4DColors.TextDim,
                     fontSize = 11.sp,
                     fontFamily = FontFamily.Monospace,
@@ -454,10 +432,9 @@ private fun BrowseResourcesContent(
                         item = item,
                         isInstalling = isInstalling,
                         isInstalled = isInstalled,
-                        canInstall = uiState.canInstallCurrentType,
                         anyInstalling = uiState.installingId != null,
                         onInspect = { onInspectResource(item) },
-                        onInstall = { onInstallResource(item) },
+                        onInstall = { onRequestInstall(item) },
                     )
                 }
             }
@@ -503,7 +480,6 @@ private fun ResourceResultRow(
     item: ModSearchItem,
     isInstalling: Boolean,
     isInstalled: Boolean,
-    canInstall: Boolean,
     anyInstalling: Boolean,
     onInspect: () -> Unit,
     onInstall: () -> Unit,
@@ -576,12 +552,13 @@ private fun ResourceResultRow(
             L4DButton(
                 text = when {
                     isInstalling -> "Bajando..."
-                    isInstalled -> "Instalado"
+                    item.resourceType == ResourceType.MODPACK -> "Instalar"
+                    isInstalled -> "Instalar +"
                     else -> "Instalar"
                 },
                 icon = if (isInstalled) L4DIcons.Check else L4DIcons.Download,
-                variant = if (isInstalled) L4DButtonVariant.Secondary else L4DButtonVariant.Primary,
-                enabled = canInstall && !anyInstalling && !isInstalled,
+                variant = L4DButtonVariant.Primary,
+                enabled = !anyInstalling,
                 onClick = onInstall,
             )
         }
@@ -589,85 +566,438 @@ private fun ResourceResultRow(
 }
 
 @Composable
-private fun InstalledResourcesContent(
-    resourceType: ResourceType,
-    items: List<InstalledModFile>,
-    onToggle: (String) -> Unit,
-    onDelete: (String) -> Unit,
+private fun LoadingCompatibilityCard(
+    resource: ModSearchItem,
+    onCancel: () -> Unit,
 ) {
-    if (items.isEmpty()) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-            Text(
-                text = "NO HAY ${resourceType.displayName.uppercase()} INSTALADOS EN ESTA INSTANCIA",
-                color = L4DColors.TextDim,
-                fontSize = 11.sp,
-                fontFamily = FontFamily.Monospace,
-                letterSpacing = 1.2.sp,
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(3.dp))
+            .background(L4DColors.PanelBg)
+            .border(1.dp, L4DColors.Accent.copy(alpha = 0.7f), RoundedCornerShape(3.dp))
+            .padding(20.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            RemoteResourceLogo(
+                url = resource.iconUrl,
+                fallbackLetter = resource.title,
+                modifier = Modifier.size(40.dp),
             )
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = resource.title,
+                    color = L4DColors.TextPrimary,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = if (resource.resourceType == ResourceType.MODPACK) {
+                        "Leyendo metadatos del modpack (version y loader)..."
+                    } else {
+                        "Verificando versiones y modloaders compatibles..."
+                    },
+                    color = L4DColors.TextSecondary,
+                    fontSize = 11.sp,
+                )
+            }
         }
-        return
+        Spacer(Modifier.height(14.dp))
+        LinearProgressIndicator(
+            color = L4DColors.Accent,
+            trackColor = L4DColors.SurfaceElevated,
+            modifier = Modifier.fillMaxWidth().height(3.dp),
+        )
+        Spacer(Modifier.height(14.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            L4DButton(text = "Cancelar", variant = L4DButtonVariant.Ghost, onClick = onCancel)
+        }
+    }
+}
+
+@Composable
+private fun SelectCompatibleInstanceModal(
+    modal: InstallModalState.SelectInstance,
+    onSelectInstance: (InstanceData) -> Unit,
+    onCreateCompatible: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val compat = modal.compatibility
+    val versionSummary = compat.supportedGameVersions
+        .toList()
+        .takeLast(4)
+        .reversed()
+        .joinToString(", ")
+        .ifBlank { "Cualquier version" }
+    val loaderSummary = if (modal.resource.resourceType.requiresModLoader) {
+        compat.supportedLoaders.joinToString(", ") { it.displayName }.ifBlank { "Fabric / Forge / NeoForge" }
+    } else {
+        "Vanilla o Modded"
     }
 
-    LazyColumn(
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxSize(),
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(3.dp))
+            .background(L4DColors.PanelBg)
+            .border(1.dp, L4DColors.Accent.copy(alpha = 0.75f), RoundedCornerShape(3.dp))
+            .padding(18.dp),
     ) {
-        items(
-            items = items,
-            key = { it.fileName },
-        ) { mod ->
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                RemoteResourceLogo(
+                    url = modal.resource.iconUrl,
+                    fallbackLetter = modal.resource.title,
+                    modifier = Modifier.size(42.dp),
+                )
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "INSTALAR ${modal.resource.resourceType.displayName.uppercase()}",
+                        color = L4DColors.AccentBright,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 1.6.sp,
+                    )
+                    Text(
+                        text = modal.resource.title,
+                        color = L4DColors.TextPrimary,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Icon(
+                imageVector = L4DIcons.Close,
+                contentDescription = "Cerrar",
+                tint = L4DColors.TextSecondary,
+                modifier = Modifier
+                    .size(20.dp)
+                    .clickable(onClick = onDismiss)
+                    .pointerHoverIcon(PointerIcon.Hand),
+            )
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        Text(
+            text = "Compatible con: $loaderSummary  •  MC $versionSummary",
+            color = L4DColors.TextSecondary,
+            fontSize = 11.sp,
+            fontFamily = FontFamily.Monospace,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+
+        Spacer(Modifier.height(12.dp))
+        HorizontalDivider(thickness = 1.dp, color = L4DColors.Border)
+        Spacer(Modifier.height(12.dp))
+
+        if (modal.compatibleInstances.isEmpty()) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(2.dp))
                     .background(L4DColors.InputBg)
                     .border(1.dp, L4DColors.Border, RoundedCornerShape(2.dp))
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(16.dp),
             ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                    Text(
-                        text = mod.displayName,
-                        color = if (mod.enabled) L4DColors.TextPrimary else L4DColors.TextDim,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                Text(
+                    text = if (modal.totalInstanceCount == 0) {
+                        "NO TIENES INSTANCIAS CREADAS"
+                    } else {
+                        "NINGUNA INSTANCIA ES COMPATIBLE"
+                    },
+                    color = L4DColors.AccentBright,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.2.sp,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "Este recurso requiere $loaderSummary para Minecraft $versionSummary. Crea una instancia con estos requisitos para instalarlo.",
+                    color = L4DColors.TextSecondary,
+                    fontSize = 12.sp,
+                )
+                Spacer(Modifier.height(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    L4DButton(
+                        text = "Cancelar",
+                        variant = L4DButtonVariant.Secondary,
+                        onClick = onDismiss,
                     )
-                    Text(
-                        text = "${ByteFormatter.format(mod.sizeBytes)}  •  ${if (mod.enabled) "ACTIVO" else "DESACTIVADO"}",
-                        color = if (mod.enabled) L4DColors.StatusReady else L4DColors.TextDim,
-                        fontSize = 10.sp,
-                        fontFamily = FontFamily.Monospace,
-                    )
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Switch(
-                        checked = mod.enabled,
-                        onCheckedChange = { onToggle(mod.fileName) },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = L4DColors.Background,
-                            checkedTrackColor = L4DColors.Accent,
-                            uncheckedThumbColor = L4DColors.TextSecondary,
-                            uncheckedTrackColor = L4DColors.SurfaceElevated,
-                        ),
-                    )
-                    Icon(
-                        imageVector = L4DIcons.Delete,
-                        contentDescription = "Eliminar",
-                        tint = L4DColors.DangerBright,
-                        modifier = Modifier
-                            .size(18.dp)
-                            .clickable { onDelete(mod.fileName) }
-                            .pointerHoverIcon(PointerIcon.Hand),
+                    L4DButton(
+                        text = "Crear instancia compatible",
+                        icon = L4DIcons.Add,
+                        variant = L4DButtonVariant.Primary,
+                        onClick = onCreateCompatible,
                     )
                 }
             }
+        } else {
+            Text(
+                text = "ELIGE UNA INSTANCIA COMPATIBLE (${modal.compatibleInstances.size})",
+                color = L4DColors.TextSecondary,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.3.sp,
+            )
+            Spacer(Modifier.height(8.dp))
+
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp),
+            ) {
+                items(modal.compatibleInstances, key = { it.id }) { instance ->
+                    val loaderLabel = ClientType.fromName(instance.clientFilter).displayName
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(L4DColors.InputBg)
+                            .border(1.dp, L4DColors.Border, RoundedCornerShape(2.dp))
+                            .clickable { onSelectInstance(instance) }
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Image(
+                                painter = painterResource(drawableForInstanceIcon(instance.iconKey)),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.size(34.dp).clip(RoundedCornerShape(2.dp)),
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = instance.instanceName,
+                                    color = L4DColors.TextPrimary,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = "MC ${instance.version}  •  $loaderLabel",
+                                    color = L4DColors.TextSecondary,
+                                    fontSize = 10.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                )
+                            }
+                        }
+                        L4DButton(
+                            text = "Instalar",
+                            icon = L4DIcons.Download,
+                            variant = L4DButtonVariant.Primary,
+                            onClick = { onSelectInstance(instance) },
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                L4DButton(
+                    text = "Crear otra instancia",
+                    icon = L4DIcons.Add,
+                    variant = L4DButtonVariant.Ghost,
+                    onClick = onCreateCompatible,
+                )
+                L4DButton(
+                    text = "Cancelar",
+                    variant = L4DButtonVariant.Secondary,
+                    onClick = onDismiss,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CreateModpackInstanceModal(
+    modal: InstallModalState.CreateModpackInstance,
+    onNameChange: (String) -> Unit,
+    onIconSelect: (String) -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val loaderSummary = if (modal.loaderVersion.isNotBlank()) {
+        "${modal.loader.displayName} ${modal.loaderVersion}"
+    } else {
+        modal.loader.displayName
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(3.dp))
+            .background(L4DColors.PanelBg)
+            .border(1.dp, L4DColors.Accent.copy(alpha = 0.8f), RoundedCornerShape(3.dp))
+            .padding(18.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                RemoteResourceLogo(
+                    url = modal.modpack.iconUrl,
+                    fallbackLetter = modal.modpack.title,
+                    modifier = Modifier.size(44.dp),
+                )
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "NUEVA INSTANCIA DESDE MODPACK",
+                        color = L4DColors.AccentBright,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 1.6.sp,
+                    )
+                    Text(
+                        text = modal.modpack.title,
+                        color = L4DColors.TextPrimary,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Icon(
+                imageVector = L4DIcons.Close,
+                contentDescription = "Cerrar",
+                tint = L4DColors.TextSecondary,
+                modifier = Modifier
+                    .size(20.dp)
+                    .clickable(enabled = !modal.creating, onClick = onDismiss)
+                    .pointerHoverIcon(if (modal.creating) PointerIcon.Default else PointerIcon.Hand),
+            )
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        // Detected modpack specs
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(2.dp))
+                .background(L4DColors.InputBg)
+                .border(1.dp, L4DColors.Border, RoundedCornerShape(2.dp))
+                .padding(horizontal = 12.dp, vertical = 9.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "MINECRAFT",
+                    color = L4DColors.TextDim,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.2.sp,
+                )
+                Text(
+                    text = modal.minecraftVersion.ifBlank { "Ultima" },
+                    color = L4DColors.TextPrimary,
+                    fontSize = 13.sp,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            Column(modifier = Modifier.weight(1.4f)) {
+                Text(
+                    text = "MODLOADER DETECTADO",
+                    color = L4DColors.TextDim,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.2.sp,
+                )
+                Text(
+                    text = loaderSummary,
+                    color = L4DColors.AccentBright,
+                    fontSize = 13.sp,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        L4DTextField(
+            value = modal.instanceName,
+            onValueChange = onNameChange,
+            label = "Nombre de la nueva instancia",
+            placeholder = modal.modpack.title,
+            enabled = !modal.creating,
+        )
+
+        Spacer(Modifier.height(10.dp))
+
+        InstanceIconPicker(
+            selectedKey = modal.iconKey,
+            onSelect = { if (!modal.creating) onIconSelect(it) },
+        )
+
+        if (!modal.error.isNullOrBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = modal.error,
+                color = L4DColors.DangerBright,
+                fontSize = 11.sp,
+            )
+        }
+
+        if (modal.creating) {
+            Spacer(Modifier.height(10.dp))
+            LinearProgressIndicator(
+                color = L4DColors.Accent,
+                trackColor = L4DColors.SurfaceElevated,
+                modifier = Modifier.fillMaxWidth().height(3.dp),
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "Creando instancia y descargando archivos del modpack...",
+                color = L4DColors.TextSecondary,
+                fontSize = 11.sp,
+            )
+        }
+
+        Spacer(Modifier.height(14.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+        ) {
+            L4DButton(
+                text = "Cancelar",
+                variant = L4DButtonVariant.Secondary,
+                enabled = !modal.creating,
+                onClick = onDismiss,
+            )
+            L4DButton(
+                text = if (modal.creating) "Instalando..." else "Crear e instalar",
+                icon = L4DIcons.Download,
+                variant = L4DButtonVariant.Primary,
+                enabled = !modal.creating,
+                onClick = onConfirm,
+            )
         }
     }
 }

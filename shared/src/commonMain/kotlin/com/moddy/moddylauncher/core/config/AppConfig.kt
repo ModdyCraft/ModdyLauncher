@@ -2,7 +2,7 @@ package com.moddy.moddylauncher.core.config
 
 object AppConfig {
     const val APP_NAME = "ModdyLauncher"
-    const val APP_VERSION = "1.0.5-beta"
+    const val APP_VERSION = "1.0.6-beta"
     const val GITHUB_OWNER = "ModdyCraft"
     const val GITHUB_REPO = "ModdyLauncher"
     const val MAX_USERNAME_LENGTH = 16

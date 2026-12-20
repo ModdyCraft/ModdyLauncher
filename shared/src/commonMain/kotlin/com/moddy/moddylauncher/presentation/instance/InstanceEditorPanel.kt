@@ -36,6 +36,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moddy.moddylauncher.domain.model.ClientType
+import com.moddy.moddylauncher.domain.model.InstanceCreatePreset
 import com.moddy.moddylauncher.presentation.components.InstanceIconPicker
 import com.moddy.moddylauncher.presentation.components.L4DButton
 import com.moddy.moddylauncher.presentation.components.L4DButtonVariant
@@ -57,13 +58,14 @@ private val SupportedModLoaders = listOf(
 @Composable
 fun InstanceEditorPanel(
     instanceId: Int?,
+    preset: InstanceCreatePreset? = null,
     onCancel: () -> Unit,
     onSaved: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: InstanceEditorViewModel = koinViewModel(),
 ) {
-    LaunchedEffect(instanceId) {
-        viewModel.load(instanceId)
+    LaunchedEffect(instanceId, preset) {
+        viewModel.load(instanceId, preset)
     }
 
     val uiState by viewModel.uiState.collectAsState()

@@ -18,11 +18,13 @@ class GetInstanceByIdUseCase(
 class SaveInstanceUseCase(
     private val instanceRepository: InstanceRepository,
 ) {
-    operator fun invoke(instance: InstanceData) {
-        if (instance.id == 0) {
+    operator fun invoke(instance: InstanceData): InstanceData {
+        return if (instance.id == 0) {
             instanceRepository.insert(instance)
+            instanceRepository.getAll().maxByOrNull { it.id } ?: instance
         } else {
             instanceRepository.update(instance)
+            instance
         }
     }
 }

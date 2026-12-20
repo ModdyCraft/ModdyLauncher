@@ -3,18 +3,24 @@ package com.moddy.moddylauncher.presentation.mods
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moddy.moddylauncher.domain.model.ClientType
-import com.moddy.moddylauncher.domain.model.InstalledModFile
+import com.moddy.moddylauncher.domain.model.InstanceCreatePreset
 import com.moddy.moddylauncher.domain.model.InstanceData
+import com.moddy.moddylauncher.domain.model.InstanceIcon
 import com.moddy.moddylauncher.domain.model.ModPlatform
 import com.moddy.moddylauncher.domain.model.ModSearchItem
+import com.moddy.moddylauncher.domain.model.ResourceCompatibilityInfo
 import com.moddy.moddylauncher.domain.model.ResourceSortOption
 import com.moddy.moddylauncher.domain.model.ResourceType
-import com.moddy.moddylauncher.domain.usecase.DeleteInstalledResourceUseCase
-import com.moddy.moddylauncher.domain.usecase.GetInstalledResourcesUseCase
+import com.moddy.moddylauncher.domain.model.VersionType
+import com.moddy.moddylauncher.domain.usecase.GetInstancesUseCase
+import com.moddy.moddylauncher.domain.usecase.GetLoaderVersionsUseCase
+import com.moddy.moddylauncher.domain.usecase.GetResourceCompatibilityUseCase
 import com.moddy.moddylauncher.domain.usecase.HasCurseForgeKeyUseCase
 import com.moddy.moddylauncher.domain.usecase.InstallResourceUseCase
+import com.moddy.moddylauncher.domain.usecase.ObserveSettingsUseCase
+import com.moddy.moddylauncher.domain.usecase.ResourceCompatibilityMatcher
+import com.moddy.moddylauncher.domain.usecase.SaveInstanceUseCase
 import com.moddy.moddylauncher.domain.usecase.SearchResourcesUseCase
-import com.moddy.moddylauncher.domain.usecase.ToggleResourceUseCase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,14 +29,35 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class ModsTab(val title: String) {
-    BROWSE("Explorar"),
-    INSTALLED("Instalados"),
+sealed interface InstallModalState {
+    data object Hidden : InstallModalState
+
+    data class LoadingCompatibility(
+        val resource: ModSearchItem,
+    ) : InstallModalState
+
+    data class SelectInstance(
+        val resource: ModSearchItem,
+        val compatibility: ResourceCompatibilityInfo,
+        val compatibleInstances: List<InstanceData>,
+        val totalInstanceCount: Int,
+        val error: String? = null,
+    ) : InstallModalState
+
+    data class CreateModpackInstance(
+        val modpack: ModSearchItem,
+        val compatibility: ResourceCompatibilityInfo,
+        val instanceName: String,
+        val iconKey: String,
+        val minecraftVersion: String,
+        val loader: ClientType,
+        val loaderVersion: String,
+        val creating: Boolean = false,
+        val error: String? = null,
+    ) : InstallModalState
 }
 
 data class ModsUiState(
-    val instance: InstanceData? = null,
-    val activeTab: ModsTab = ModsTab.BROWSE,
     val resourceType: ResourceType = ResourceType.MOD,
     val platform: ModPlatform = ModPlatform.MODRINTH,
     val sortOption: ResourceSortOption = ResourceSortOption.RELEVANCE,
@@ -42,69 +69,40 @@ data class ModsUiState(
     val installingId: String? = null,
     val installedIdsThisSession: Set<String> = emptySet(),
     val results: List<ModSearchItem> = emptyList(),
-    val installedItems: List<InstalledModFile> = emptyList(),
     val hasCurseForgeKey: Boolean = false,
     val error: String? = null,
     val statusMessage: String? = null,
+    val installModal: InstallModalState = InstallModalState.Hidden,
 ) {
-    val loader: ClientType
-        get() = instance?.let { ClientType.fromName(it.clientFilter) } ?: ClientType.vanilla
-
     val totalPages: Int
         get() = if (totalHits <= 0) 1 else ((totalHits + pageSize - 1) / pageSize).coerceAtLeast(1)
 
     val hasPreviousPage: Boolean get() = page > 0
     val hasNextPage: Boolean get() = (page + 1) < totalPages
-
-    val requiresModLoaderWarning: Boolean
-        get() = instance != null && resourceType == ResourceType.MOD && loader == ClientType.vanilla
-
-    val canInstallCurrentType: Boolean
-        get() = instance != null && !requiresModLoaderWarning
 }
 
 class ModsViewModel(
     private val searchResourcesUseCase: SearchResourcesUseCase,
+    private val getResourceCompatibilityUseCase: GetResourceCompatibilityUseCase,
     private val installResourceUseCase: InstallResourceUseCase,
-    private val getInstalledResourcesUseCase: GetInstalledResourcesUseCase,
-    private val toggleResourceUseCase: ToggleResourceUseCase,
-    private val deleteInstalledResourceUseCase: DeleteInstalledResourceUseCase,
+    private val getInstancesUseCase: GetInstancesUseCase,
+    private val getLoaderVersionsUseCase: GetLoaderVersionsUseCase,
+    private val saveInstanceUseCase: SaveInstanceUseCase,
+    private val observeSettingsUseCase: ObserveSettingsUseCase,
     private val hasCurseForgeKeyUseCase: HasCurseForgeKeyUseCase,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ModsUiState())
     val uiState: StateFlow<ModsUiState> = _uiState.asStateFlow()
 
-    fun bindInstance(instance: InstanceData?) {
-        val prev = _uiState.value.instance
-        val changed = prev?.id != instance?.id || prev?.clientFilter != instance?.clientFilter || prev?.version != instance?.version
+    private var initialized = false
 
-        // If user opens Contenido Adicional on a Vanilla instance, default smoothly to Shaders or keep Mods with hint
-        _uiState.update {
-            it.copy(
-                instance = instance,
-                hasCurseForgeKey = hasCurseForgeKeyUseCase(),
-                installedIdsThisSession = if (changed) emptySet() else it.installedIdsThisSession,
-                page = if (changed) 0 else it.page,
-                error = null,
-                statusMessage = null,
-            )
-        }
-
-        if (instance != null) {
-            refreshInstalled(instance, _uiState.value.resourceType)
-            if (changed || _uiState.value.results.isEmpty()) {
-                searchPage(0)
-            }
-        } else {
-            _uiState.update { it.copy(results = emptyList(), installedItems = emptyList(), totalHits = 0) }
-        }
-    }
-
-    fun selectTab(tab: ModsTab) {
-        _uiState.update { it.copy(activeTab = tab, error = null) }
-        if (tab == ModsTab.INSTALLED) {
-            _uiState.value.instance?.let { refreshInstalled(it, _uiState.value.resourceType) }
+    fun ensureLoaded() {
+        val hasKey = hasCurseForgeKeyUseCase()
+        _uiState.update { it.copy(hasCurseForgeKey = hasKey) }
+        if (!initialized) {
+            initialized = true
+            searchPage(0)
         }
     }
 
@@ -120,10 +118,7 @@ class ModsViewModel(
                 statusMessage = null,
             )
         }
-        _uiState.value.instance?.let { refreshInstalled(it, type) }
-        if (_uiState.value.activeTab == ModsTab.BROWSE) {
-            searchPage(0)
-        }
+        searchPage(0)
     }
 
     fun selectPlatform(platform: ModPlatform) {
@@ -173,9 +168,6 @@ class ModsViewModel(
 
     private fun searchPage(targetPage: Int) {
         val state = _uiState.value
-        val instance = state.instance ?: return
-        val loader = ClientType.fromName(instance.clientFilter)
-
         val hasKey = hasCurseForgeKeyUseCase()
         if (state.platform == ModPlatform.CURSEFORGE && !hasKey) {
             _uiState.update {
@@ -206,8 +198,8 @@ class ModsViewModel(
                         platform = state.platform,
                         resourceType = state.resourceType,
                         query = state.query,
-                        minecraftVersion = instance.version,
-                        loader = loader,
+                        minecraftVersion = "",
+                        loader = null,
                         sort = state.sortOption,
                         page = targetPage.coerceAtLeast(0),
                         pageSize = state.pageSize,
@@ -237,13 +229,99 @@ class ModsViewModel(
         }
     }
 
-    fun installResource(resource: ModSearchItem) {
-        val instance = _uiState.value.instance ?: return
+    /**
+     * Entry point when clicking "Instalar" on any resource in the global catalog.
+     * - For Modpacks: opens automatic instance creation dialog preconfigured from modpack metadata.
+     * - For Mods/Shaders/Resource Packs/Datapacks: resolves compatibility and opens compatible-instance picker modal.
+     */
+    fun requestInstall(resource: ModSearchItem) {
+        if (_uiState.value.installingId != null) return
+
+        _uiState.update {
+            it.copy(
+                error = null,
+                statusMessage = null,
+                installModal = InstallModalState.LoadingCompatibility(resource),
+            )
+        }
+
+        viewModelScope.launch {
+            val compatResult = runCatching {
+                withContext(Dispatchers.IO) { getResourceCompatibilityUseCase(resource) }
+            }
+
+            if (compatResult.isFailure) {
+                _uiState.update {
+                    it.copy(
+                        installModal = InstallModalState.Hidden,
+                        error = compatResult.exceptionOrNull()?.message
+                            ?: "No se pudo verificar compatibilidad de ${resource.title}.",
+                    )
+                }
+                return@launch
+            }
+
+            val compatibility = compatResult.getOrThrow()
+
+            if (resource.resourceType == ResourceType.MODPACK) {
+                val mcVersion = compatibility.recommendedMinecraftVersion.ifBlank { "1.21.4" }
+                val loader = compatibility.recommendedLoader
+                val loaderVersion = if (loader != ClientType.vanilla && mcVersion.isNotBlank()) {
+                    runCatching {
+                        withContext(Dispatchers.IO) {
+                            getLoaderVersionsUseCase(loader, mcVersion).firstOrNull()?.version.orEmpty()
+                        }
+                    }.getOrDefault("")
+                } else {
+                    ""
+                }
+
+                _uiState.update {
+                    it.copy(
+                        installModal = InstallModalState.CreateModpackInstance(
+                            modpack = compatibility.resource,
+                            compatibility = compatibility,
+                            instanceName = resource.title.take(40),
+                            iconKey = InstanceIcon.MODDED.key,
+                            minecraftVersion = mcVersion,
+                            loader = loader,
+                            loaderVersion = loaderVersion,
+                        ),
+                    )
+                }
+            } else {
+                val allInstances = withContext(Dispatchers.IO) { getInstancesUseCase() }
+                val compatible = ResourceCompatibilityMatcher.filterCompatibleInstances(
+                    instances = allInstances,
+                    compatibility = compatibility,
+                )
+                _uiState.update {
+                    it.copy(
+                        installModal = InstallModalState.SelectInstance(
+                            resource = compatibility.resource,
+                            compatibility = compatibility,
+                            compatibleInstances = compatible,
+                            totalInstanceCount = allInstances.size,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    fun dismissInstallModal() {
+        val modal = _uiState.value.installModal
+        if (modal is InstallModalState.CreateModpackInstance && modal.creating) return
+        _uiState.update { it.copy(installModal = InstallModalState.Hidden) }
+    }
+
+    fun installIntoInstance(resource: ModSearchItem, instance: InstanceData) {
         if (_uiState.value.installingId != null) return
 
         _uiState.update {
             it.copy(
                 installingId = resource.id,
+                installModal = InstallModalState.Hidden,
                 error = null,
                 statusMessage = null,
             )
@@ -257,7 +335,6 @@ class ModsViewModel(
             }
 
             if (result.isSuccess) {
-                refreshInstalled(instance, resource.resourceType)
                 _uiState.update {
                     it.copy(
                         installingId = null,
@@ -276,34 +353,110 @@ class ModsViewModel(
         }
     }
 
-    fun toggleInstalled(fileName: String) {
-        val state = _uiState.value
-        val instance = state.instance ?: return
-        viewModelScope.launch {
-            withContext(Dispatchers.IO) {
-                toggleResourceUseCase(instance, state.resourceType, fileName)
-            }
-            refreshInstalled(instance, state.resourceType)
+    fun updateModpackInstanceName(name: String) {
+        _uiState.update { state ->
+            val modal = state.installModal as? InstallModalState.CreateModpackInstance ?: return@update state
+            state.copy(installModal = modal.copy(instanceName = name, error = null))
         }
     }
 
-    fun deleteInstalled(fileName: String) {
-        val state = _uiState.value
-        val instance = state.instance ?: return
-        viewModelScope.launch {
-            withContext(Dispatchers.IO) {
-                deleteInstalledResourceUseCase(instance, state.resourceType, fileName)
-            }
-            refreshInstalled(instance, state.resourceType)
+    fun updateModpackInstanceIcon(iconKey: String) {
+        _uiState.update { state ->
+            val modal = state.installModal as? InstallModalState.CreateModpackInstance ?: return@update state
+            state.copy(installModal = modal.copy(iconKey = iconKey))
         }
     }
 
-    private fun refreshInstalled(instance: InstanceData, type: ResourceType) {
-        viewModelScope.launch {
-            val items = withContext(Dispatchers.IO) {
-                getInstalledResourcesUseCase(instance, type)
-            }
-            _uiState.update { it.copy(installedItems = items) }
+    fun confirmCreateModpackInstance(onInstanceCreated: (Int) -> Unit) {
+        val modal = _uiState.value.installModal as? InstallModalState.CreateModpackInstance ?: return
+        if (modal.creating) return
+
+        val finalName = modal.instanceName.trim().ifBlank { modal.modpack.title.ifBlank { "Modpack" } }
+        val mcVersion = modal.minecraftVersion.ifBlank { "1.21.4" }
+
+        _uiState.update {
+            it.copy(
+                installingId = modal.modpack.id,
+                installModal = modal.copy(creating = true, error = null),
+                error = null,
+                statusMessage = null,
+            )
         }
+
+        viewModelScope.launch {
+            val settings = observeSettingsUseCase().value
+            val createdResult = runCatching {
+                withContext(Dispatchers.IO) {
+                    val resolvedLoaderVersion = if (modal.loader != ClientType.vanilla) {
+                        modal.loaderVersion.ifBlank {
+                            runCatching {
+                                getLoaderVersionsUseCase(modal.loader, mcVersion).firstOrNull()?.version.orEmpty()
+                            }.getOrDefault("")
+                        }
+                    } else {
+                        ""
+                    }
+
+                    val newInstance = saveInstanceUseCase(
+                        InstanceData(
+                            instanceName = finalName,
+                            versionFilter = VersionType.release.name,
+                            clientFilter = modal.loader.name,
+                            version = mcVersion,
+                            loaderVersion = resolvedLoaderVersion,
+                            javaExec = settings.defaultJavaExec,
+                            jvmArgs = settings.defaultJvmArgs,
+                            width = settings.defaultWidth,
+                            height = settings.defaultHeight,
+                            fullWindow = settings.defaultFullWindow,
+                            iconKey = modal.iconKey,
+                        ),
+                    )
+                    installResourceUseCase(newInstance, modal.modpack)
+                    newInstance
+                }
+            }
+
+            if (createdResult.isSuccess) {
+                val created = createdResult.getOrThrow()
+                _uiState.update {
+                    it.copy(
+                        installingId = null,
+                        installModal = InstallModalState.Hidden,
+                        installedIdsThisSession = it.installedIdsThisSession + modal.modpack.id,
+                        statusMessage = "Instancia '${created.instanceName}' creada con ${modal.modpack.title}.",
+                    )
+                }
+                onInstanceCreated(created.id)
+            } else {
+                val errMsg = createdResult.exceptionOrNull()?.message
+                    ?: "No se pudo crear e instalar el modpack."
+                _uiState.update { state ->
+                    val currentModal = state.installModal as? InstallModalState.CreateModpackInstance
+                    state.copy(
+                        installingId = null,
+                        installModal = currentModal?.copy(creating = false, error = errMsg)
+                            ?: InstallModalState.Hidden,
+                        error = errMsg,
+                    )
+                }
+            }
+        }
+    }
+
+    fun buildPresetForCompatibility(compat: ResourceCompatibilityInfo): InstanceCreatePreset {
+        val loader = if (compat.resource.resourceType.requiresModLoader) {
+            compat.recommendedLoader.takeIf { it != ClientType.vanilla }
+                ?: compat.supportedLoaders.firstOrNull()
+                ?: ClientType.fabric
+        } else {
+            ClientType.vanilla
+        }
+        return InstanceCreatePreset(
+            suggestedName = "${compat.resource.title.take(24)} (${compat.recommendedMinecraftVersion.ifBlank { "MC" }})",
+            minecraftVersion = compat.recommendedMinecraftVersion,
+            loader = loader,
+            iconKey = if (loader == ClientType.vanilla) InstanceIcon.SURVIVAL.key else InstanceIcon.MODDED.key,
+        )
     }
 }

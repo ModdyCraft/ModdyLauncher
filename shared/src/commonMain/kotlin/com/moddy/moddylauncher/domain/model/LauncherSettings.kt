@@ -4,6 +4,12 @@ import com.moddy.moddylauncher.core.config.AppConfig
 import kotlinx.serialization.Serializable
 
 @Serializable
+enum class InstanceViewMode {
+    LIST,
+    GRID,
+}
+
+@Serializable
 data class LauncherSettings(
     val theme: AppTheme = AppTheme.L4D_CLASSIC,
     val defaultRamGb: Int = 4,
@@ -16,6 +22,7 @@ data class LauncherSettings(
     val enableOldVersions: Boolean = true,
     val autoCheckUpdates: Boolean = true,
     val curseForgeApiKey: String = "",
+    val instanceViewMode: InstanceViewMode = InstanceViewMode.LIST,
 )
 
 data class JavaRequirementInfo(

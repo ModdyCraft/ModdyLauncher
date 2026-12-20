@@ -18,6 +18,7 @@ enum class ResourceType(
     MODPACK("Modpacks", "modpack", 4471, false),
     SHADER("Shaders", "shader", 6552, false),
     RESOURCE_PACK("Resource Packs", "resourcepack", 12, false),
+    DATAPACK("Datapacks", "datapack", 6945, false),
 }
 
 enum class ResourceSortOption(
@@ -46,6 +47,44 @@ data class RecentWorldInfo(
     val instanceIconKey: String,
     val worldIconPath: String?,
     val lastPlayedMillis: Long,
+)
+
+data class InstanceWorldInfo(
+    val folderName: String,
+    val displayName: String,
+    val iconPath: String?,
+    val sizeBytes: Long,
+    val lastPlayedMillis: Long,
+)
+
+data class InstanceDiskSummary(
+    val instanceId: Int,
+    val totalSizeBytes: Long,
+    val lastUsedMillis: Long?,
+    val modCount: Int,
+)
+
+data class InstanceCreatePreset(
+    val suggestedName: String = "",
+    val minecraftVersion: String = "",
+    val loader: ClientType = ClientType.vanilla,
+    val iconKey: String = InstanceIcon.DEFAULT.key,
+)
+
+data class ResourceCompatibilityInfo(
+    val resource: ModSearchItem,
+    val supportedGameVersions: Set<String> = emptySet(),
+    val supportedLoaders: Set<ClientType> = emptySet(),
+    val rawLoaders: List<String> = emptyList(),
+    val recommendedMinecraftVersion: String = "",
+    val recommendedLoader: ClientType = ClientType.vanilla,
+    val recommendedLoaderVersion: String = "",
+)
+
+data class ResourceUpdateResult(
+    val updated: Boolean,
+    val message: String,
+    val newFileName: String? = null,
 )
 
 data class ModSearchItem(
@@ -166,7 +205,17 @@ data class ModrinthVersion(
     val id: String,
     @SerialName("version_number")
     val versionNumber: String = "",
+    val loaders: List<String> = emptyList(),
+    @SerialName("game_versions")
+    val gameVersions: List<String> = emptyList(),
     val files: List<ModrinthVersionFile> = emptyList(),
+)
+
+@Serializable
+data class ModrinthUpdateRequest(
+    val loaders: List<String> = emptyList(),
+    @SerialName("game_versions")
+    val gameVersions: List<String> = emptyList(),
 )
 
 @Serializable
@@ -180,6 +229,7 @@ data class ModrinthVersionFile(
 @Serializable
 data class ModrinthModpackIndex(
     val name: String = "",
+    val dependencies: Map<String, String> = emptyMap(),
     val files: List<ModrinthModpackFile> = emptyList(),
 )
 
@@ -242,6 +292,7 @@ data class CurseForgeFile(
     val fileName: String,
     val fileLength: Long = 0L,
     val downloadUrl: String? = null,
+    val gameVersions: List<String> = emptyList(),
 )
 
 // ==============================

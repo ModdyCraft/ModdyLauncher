@@ -19,10 +19,13 @@ import com.moddy.moddylauncher.domain.model.ModSearchItem
 import com.moddy.moddylauncher.domain.model.ModrinthModpackIndex
 import com.moddy.moddylauncher.domain.model.ModrinthProjectDetail
 import com.moddy.moddylauncher.domain.model.ModrinthSearchResponse
+import com.moddy.moddylauncher.domain.model.ModrinthUpdateRequest
 import com.moddy.moddylauncher.domain.model.ModrinthVersion
+import com.moddy.moddylauncher.domain.model.ResourceCompatibilityInfo
 import com.moddy.moddylauncher.domain.model.ResourceSearchPage
 import com.moddy.moddylauncher.domain.model.ResourceSortOption
 import com.moddy.moddylauncher.domain.model.ResourceType
+import com.moddy.moddylauncher.domain.model.ResourceUpdateResult
 import com.moddy.moddylauncher.domain.repository.DownloadRepository
 import com.moddy.moddylauncher.domain.repository.DownloadStateTracker
 import com.moddy.moddylauncher.domain.repository.ModCatalogRepository
@@ -32,10 +35,16 @@ import io.ktor.client.call.body
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.security.MessageDigest
 import java.util.zip.ZipFile
 
 class ModCatalogRepositoryImpl(
@@ -53,7 +62,7 @@ class ModCatalogRepositoryImpl(
         resourceType: ResourceType,
         query: String,
         minecraftVersion: String,
-        loader: ClientType,
+        loader: ClientType?,
         sort: ResourceSortOption,
         page: Int,
         pageSize: Int,
@@ -82,6 +91,11 @@ class ModCatalogRepositoryImpl(
     override suspend fun getModDetails(mod: ModSearchItem): ModDetailInfo = when (mod.platform) {
         ModPlatform.MODRINTH -> fetchModrinthDetails(mod)
         ModPlatform.CURSEFORGE -> fetchCurseForgeDetails(mod)
+    }
+
+    override suspend fun getResourceCompatibility(resource: ModSearchItem): ResourceCompatibilityInfo = when (resource.platform) {
+        ModPlatform.MODRINTH -> fetchModrinthCompatibility(resource)
+        ModPlatform.CURSEFORGE -> fetchCurseForgeCompatibility(resource)
     }
 
     override suspend fun resolveCompatibleFile(
@@ -144,7 +158,6 @@ class ModCatalogRepositoryImpl(
                 },
             )
 
-            // If Modrinth .mrpack modpack, also unpack overrides & download embedded mod files
             if (resource.resourceType == ResourceType.MODPACK && destination.name.endsWith(".mrpack", ignoreCase = true)) {
                 installMrpackIntoInstance(instance, destination, resource.title)
             }
@@ -153,6 +166,103 @@ class ModCatalogRepositoryImpl(
             return destination
         } catch (e: Exception) {
             downloadTracker.fail(e.message ?: "Error instalando ${resource.title}")
+            throw e
+        }
+    }
+
+    override suspend fun updateInstalledResource(
+        instance: InstanceData,
+        resourceType: ResourceType,
+        fileName: String,
+    ): ResourceUpdateResult {
+        val dir = directoryFor(instance, resourceType)
+        val currentFile = File(dir, fileName)
+        if (!currentFile.exists() || !currentFile.isFile) {
+            return ResourceUpdateResult(false, "El archivo ya no existe en disco.")
+        }
+
+        val sha1 = computeSha1(currentFile)
+        val loader = ClientType.fromName(instance.clientFilter)
+        val loaders = when (resourceType) {
+            ResourceType.MOD, ResourceType.MODPACK -> listOfNotNull(modrinthLoaderSlug(loader))
+            ResourceType.SHADER -> listOf("iris", "optifine", "canvas", "minecraft")
+            ResourceType.RESOURCE_PACK -> listOf("minecraft")
+            ResourceType.DATAPACK -> listOf("datapack", "minecraft")
+        }
+
+        val response = httpClient.post("https://api.modrinth.com/v2/version_file/$sha1/update") {
+            header(HttpHeaders.UserAgent, "${AppConfig.APP_NAME}/${AppConfig.APP_VERSION}")
+            parameter("algorithm", "sha1")
+            contentType(ContentType.Application.Json)
+            setBody(
+                ModrinthUpdateRequest(
+                    loaders = loaders,
+                    gameVersions = listOfNotNull(instance.version.takeIf { it.isNotBlank() }),
+                ),
+            )
+        }
+
+        if (response.status == HttpStatusCode.NotFound) {
+            return ResourceUpdateResult(
+                updated = false,
+                message = "No encontrado en Modrinth (archivo manual o de CurseForge).",
+            )
+        }
+        if (!response.status.isSuccess()) {
+            error("Modrinth devolvio HTTP ${response.status.value} al buscar actualizacion.")
+        }
+
+        val latestVersion = response.body<ModrinthVersion>()
+        val latestFile = latestVersion.files.firstOrNull { it.primary } ?: latestVersion.files.firstOrNull()
+            ?: return ResourceUpdateResult(false, "La version mas reciente no contiene archivos.")
+
+        val wasDisabled = fileName.endsWith(".disabled", ignoreCase = true)
+        val cleanCurrentName = fileName.removeSuffix(".disabled")
+        if (latestFile.filename.equals(cleanCurrentName, ignoreCase = true) && latestFile.size == currentFile.length()) {
+            return ResourceUpdateResult(
+                updated = false,
+                message = "Ya esta actualizado (${latestVersion.versionNumber}).",
+            )
+        }
+
+        val targetName = if (wasDisabled) "${latestFile.filename}.disabled" else latestFile.filename
+        val targetFile = File(dir, targetName)
+        val tempFile = File(dir, "$targetName.updating")
+
+        downloadTracker.start(
+            instanceId = instance.id,
+            title = cleanCurrentName,
+            stage = "Actualizando a ${latestVersion.versionNumber}...",
+        )
+        try {
+            downloader.downloadFile(
+                url = latestFile.url,
+                destination = tempFile,
+                onProgress = { downloaded, total ->
+                    val expected = if (total > 0) total else latestFile.size
+                    val ratio = if (expected > 0) downloaded.toFloat() / expected else 0.5f
+                    downloadTracker.updateProgress(
+                        stage = "Actualizando a ${latestVersion.versionNumber}...",
+                        detail = latestFile.filename,
+                        progress = 0.1f + ratio * 0.85f,
+                    )
+                },
+            )
+            if (currentFile.exists() && currentFile.canonicalFile != targetFile.canonicalFile) {
+                currentFile.delete()
+            } else if (targetFile.exists()) {
+                targetFile.delete()
+            }
+            tempFile.renameTo(targetFile)
+            downloadTracker.complete("Actualizado a ${latestVersion.versionNumber}.")
+            return ResourceUpdateResult(
+                updated = true,
+                message = "Actualizado a ${latestVersion.versionNumber}.",
+                newFileName = targetName,
+            )
+        } catch (e: Exception) {
+            tempFile.delete()
+            downloadTracker.fail(e.message ?: "Error al actualizar $cleanCurrentName")
             throw e
         }
     }
@@ -171,7 +281,6 @@ class ModCatalogRepositoryImpl(
                 index = runCatching { json.decodeFromString<ModrinthModpackIndex>(raw) }.getOrNull()
             }
 
-            // Copy overrides/* into profile root safely
             val entries = zip.entries()
             while (entries.hasMoreElements()) {
                 val entry = entries.nextElement()
@@ -231,7 +340,7 @@ class ModCatalogRepositoryImpl(
         val allowedExtensions = when (resourceType) {
             ResourceType.MOD -> listOf(".jar", ".jar.disabled")
             ResourceType.MODPACK -> listOf(".mrpack", ".zip", ".mrpack.disabled", ".zip.disabled")
-            ResourceType.SHADER, ResourceType.RESOURCE_PACK -> listOf(".zip", ".zip.disabled")
+            ResourceType.SHADER, ResourceType.RESOURCE_PACK, ResourceType.DATAPACK -> listOf(".zip", ".zip.disabled")
         }
 
         return dir.listFiles()
@@ -284,6 +393,7 @@ class ModCatalogRepositoryImpl(
             ResourceType.MOD -> profile.mods
             ResourceType.SHADER -> profile.shaderpacks
             ResourceType.RESOURCE_PACK -> profile.resourcepacks
+            ResourceType.DATAPACK -> profile.dataPacks
             ResourceType.MODPACK -> File(profile.root, "modpacks")
         }
     }
@@ -296,7 +406,7 @@ class ModCatalogRepositoryImpl(
         resourceType: ResourceType,
         query: String,
         minecraftVersion: String,
-        loader: ClientType,
+        loader: ClientType?,
         sort: ResourceSortOption,
         page: Int,
         pageSize: Int,
@@ -334,6 +444,47 @@ class ModCatalogRepositoryImpl(
             page = safePage,
             pageSize = pageSize,
             totalHits = body.totalHits,
+        )
+    }
+
+    private suspend fun fetchModrinthCompatibility(resource: ModSearchItem): ResourceCompatibilityInfo {
+        val projectResp = httpClient.get("https://api.modrinth.com/v2/project/${resource.id}") {
+            header(HttpHeaders.UserAgent, "${AppConfig.APP_NAME}/${AppConfig.APP_VERSION}")
+        }
+        if (!projectResp.status.isSuccess()) {
+            error("Modrinth devolvio HTTP ${projectResp.status.value} al verificar compatibilidad.")
+        }
+        val detail = projectResp.body<ModrinthProjectDetail>()
+
+        val latestVersion = runCatching {
+            val verResp = httpClient.get("https://api.modrinth.com/v2/project/${resource.id}/version") {
+                header(HttpHeaders.UserAgent, "${AppConfig.APP_NAME}/${AppConfig.APP_VERSION}")
+            }
+            if (verResp.status.isSuccess()) verResp.body<List<ModrinthVersion>>().firstOrNull() else null
+        }.getOrNull()
+
+        val allGameVersions = detail.gameVersions.ifEmpty { latestVersion?.gameVersions.orEmpty() }
+        val rawLoaders = detail.loaders.ifEmpty { latestVersion?.loaders.orEmpty() }
+        val supportedLoaders = rawLoaders.mapNotNull(::parseClientTypeFromLoaderName).toSet()
+
+        val recommendedMc = latestVersion?.gameVersions?.lastOrNull()
+            ?: allGameVersions.lastOrNull()
+            ?: ""
+        val latestLoaders = latestVersion?.loaders.orEmpty().mapNotNull(::parseClientTypeFromLoaderName)
+        val recommendedLoader = when {
+            !resource.resourceType.requiresModLoader && resource.resourceType != ResourceType.MODPACK -> ClientType.vanilla
+            latestLoaders.isNotEmpty() -> latestLoaders.first()
+            supportedLoaders.isNotEmpty() -> supportedLoaders.first()
+            else -> ClientType.vanilla
+        }
+
+        return ResourceCompatibilityInfo(
+            resource = resource.copy(iconUrl = detail.iconUrl ?: resource.iconUrl),
+            supportedGameVersions = allGameVersions.toSet(),
+            supportedLoaders = supportedLoaders,
+            rawLoaders = rawLoaders,
+            recommendedMinecraftVersion = recommendedMc,
+            recommendedLoader = recommendedLoader,
         )
     }
 
@@ -390,7 +541,7 @@ class ModCatalogRepositoryImpl(
         resourceType: ResourceType,
         query: String,
         minecraftVersion: String,
-        loader: ClientType,
+        loader: ClientType?,
         sort: ResourceSortOption,
         page: Int,
         pageSize: Int,
@@ -401,7 +552,7 @@ class ModCatalogRepositoryImpl(
         }
 
         val safePage = page.coerceAtLeast(0)
-        val loaderId = if (resourceType == ResourceType.MOD || resourceType == ResourceType.MODPACK) {
+        val loaderId = if ((resourceType == ResourceType.MOD || resourceType == ResourceType.MODPACK) && loader != null) {
             curseForgeLoaderId(loader)
         } else {
             null
@@ -445,6 +596,46 @@ class ModCatalogRepositoryImpl(
             page = safePage,
             pageSize = pageSize,
             totalHits = total,
+        )
+    }
+
+    private suspend fun fetchCurseForgeCompatibility(resource: ModSearchItem): ResourceCompatibilityInfo {
+        val apiKey = resolveCurseForgeKey()
+        require(apiKey.isNotBlank()) {
+            "Configura tu CurseForge API Key en Configuracion -> General."
+        }
+
+        val filesResp = httpClient.get("https://api.curseforge.com/v1/mods/${resource.id}/files") {
+            header("x-api-key", apiKey)
+            header(HttpHeaders.Accept, "application/json")
+            parameter("pageSize", 25)
+        }
+        if (!filesResp.status.isSuccess()) {
+            error("CurseForge devolvio HTTP ${filesResp.status.value} al verificar compatibilidad.")
+        }
+
+        val files = filesResp.body<CurseForgeFilesResponse>().data
+        val allTags = files.flatMap { it.gameVersions }
+        val supportedVersions = allTags.filter(::looksLikeMinecraftVersion).toSet()
+        val supportedLoaders = allTags.mapNotNull(::parseClientTypeFromLoaderName).toSet()
+
+        val latestTags = files.firstOrNull()?.gameVersions.orEmpty()
+        val recommendedMc = latestTags.firstOrNull(::looksLikeMinecraftVersion)
+            ?: supportedVersions.firstOrNull().orEmpty()
+        val recommendedLoader = when {
+            !resource.resourceType.requiresModLoader && resource.resourceType != ResourceType.MODPACK -> ClientType.vanilla
+            else -> latestTags.firstNotNullOfOrNull(::parseClientTypeFromLoaderName)
+                ?: supportedLoaders.firstOrNull()
+                ?: ClientType.vanilla
+        }
+
+        return ResourceCompatibilityInfo(
+            resource = resource,
+            supportedGameVersions = supportedVersions,
+            supportedLoaders = supportedLoaders,
+            rawLoaders = supportedLoaders.map { it.displayName },
+            recommendedMinecraftVersion = recommendedMc,
+            recommendedLoader = recommendedLoader,
         )
     }
 
@@ -506,6 +697,7 @@ class ModCatalogRepositoryImpl(
             ResourceType.MODPACK -> "modpack"
             ResourceType.SHADER -> "shader"
             ResourceType.RESOURCE_PACK -> "resourcepack"
+            ResourceType.DATAPACK -> "datapack"
         }
 
         return ModDetailInfo(
@@ -587,8 +779,31 @@ class ModCatalogRepositoryImpl(
         return System.getenv("CURSEFORGE_API_KEY")?.trim().orEmpty()
     }
 
+    private fun computeSha1(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-1")
+        file.inputStream().buffered().use { input ->
+            val buffer = ByteArray(8192)
+            var read = input.read(buffer)
+            while (read != -1) {
+                digest.update(buffer, 0, read)
+                read = input.read(buffer)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
     companion object {
         private const val MINECRAFT_CURSEFORGE_GAME_ID = 432
+        private val MC_VERSION_REGEX = Regex("""^\d+\.\d+(\.\d+)?$""")
+
+        fun looksLikeMinecraftVersion(tag: String): Boolean = MC_VERSION_REGEX.matches(tag.trim())
+
+        fun parseClientTypeFromLoaderName(raw: String): ClientType? = when (raw.trim().lowercase()) {
+            "fabric" -> ClientType.fabric
+            "forge" -> ClientType.forge
+            "neoforge", "neo_forge", "neo-forge" -> ClientType.neo_forge
+            else -> null
+        }
 
         fun modrinthLoaderSlug(loader: ClientType): String? = when (loader) {
             ClientType.fabric -> "fabric"
@@ -606,14 +821,14 @@ class ModCatalogRepositoryImpl(
 
         fun buildModrinthFacets(
             resourceType: ResourceType,
-            minecraftVersion: String,
-            loader: ClientType,
+            minecraftVersion: String = "",
+            loader: ClientType? = null,
         ): String {
             val parts = mutableListOf("""["project_type:${resourceType.modrinthProjectType}"]""")
             if (minecraftVersion.isNotBlank()) {
                 parts += """["versions:$minecraftVersion"]"""
             }
-            if (resourceType == ResourceType.MOD || resourceType == ResourceType.MODPACK) {
+            if ((resourceType == ResourceType.MOD || resourceType == ResourceType.MODPACK) && loader != null) {
                 modrinthLoaderSlug(loader)?.let { slug ->
                     parts += """["categories:$slug"]"""
                 }

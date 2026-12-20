@@ -9,9 +9,11 @@ import com.moddy.moddylauncher.domain.model.ModLoaderProfile
 import com.moddy.moddylauncher.domain.model.ModLoaderVersion
 import com.moddy.moddylauncher.domain.model.ModPlatform
 import com.moddy.moddylauncher.domain.model.ModSearchItem
+import com.moddy.moddylauncher.domain.model.ResourceCompatibilityInfo
 import com.moddy.moddylauncher.domain.model.ResourceSearchPage
 import com.moddy.moddylauncher.domain.model.ResourceSortOption
 import com.moddy.moddylauncher.domain.model.ResourceType
+import com.moddy.moddylauncher.domain.model.ResourceUpdateResult
 import java.io.File
 
 interface ModLoaderRepository {
@@ -32,14 +34,16 @@ interface ModCatalogRepository {
         platform: ModPlatform,
         resourceType: ResourceType,
         query: String,
-        minecraftVersion: String,
-        loader: ClientType,
+        minecraftVersion: String = "",
+        loader: ClientType? = null,
         sort: ResourceSortOption = ResourceSortOption.RELEVANCE,
         page: Int = 0,
         pageSize: Int = 12,
     ): ResourceSearchPage
 
     suspend fun getModDetails(mod: ModSearchItem): ModDetailInfo
+
+    suspend fun getResourceCompatibility(resource: ModSearchItem): ResourceCompatibilityInfo
 
     suspend fun resolveCompatibleFile(
         mod: ModSearchItem,
@@ -51,6 +55,12 @@ interface ModCatalogRepository {
         instance: InstanceData,
         resource: ModSearchItem,
     ): File
+
+    suspend fun updateInstalledResource(
+        instance: InstanceData,
+        resourceType: ResourceType,
+        fileName: String,
+    ): ResourceUpdateResult
 
     fun getInstalledResources(instance: InstanceData, resourceType: ResourceType): List<InstalledModFile>
     fun toggleResourceEnabled(instance: InstanceData, resourceType: ResourceType, fileName: String)

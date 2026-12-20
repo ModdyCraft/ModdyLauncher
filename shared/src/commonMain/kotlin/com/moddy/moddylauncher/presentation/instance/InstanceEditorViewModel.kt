@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moddy.moddylauncher.core.config.AppConfig
 import com.moddy.moddylauncher.domain.model.ClientType
+import com.moddy.moddylauncher.domain.model.InstanceCreatePreset
 import com.moddy.moddylauncher.domain.model.InstanceData
 import com.moddy.moddylauncher.domain.model.InstanceIcon
 import com.moddy.moddylauncher.domain.model.VersionType
@@ -69,7 +70,7 @@ class InstanceEditorViewModel(
     private var loadedInstance: InstanceData? = null
     private var loaderFetchJob: Job? = null
 
-    fun load(instanceId: Int?) {
+    fun load(instanceId: Int?, preset: InstanceCreatePreset? = null) {
         viewModelScope.launch {
             val globalSettings = observeSettings().value
             val allowedTypes = VersionType.availableFor(
@@ -95,7 +96,9 @@ class InstanceEditorViewModel(
 
             val targetFilter = existing?.let { VersionType.fromName(it.versionFilter) } ?: VersionType.release
             val effectiveTypes = if (targetFilter !in allowedTypes) allowedTypes + targetFilter else allowedTypes
-            val targetClient = existing?.let { ClientType.fromName(it.clientFilter) } ?: ClientType.vanilla
+            val targetClient = existing?.let { ClientType.fromName(it.clientFilter) }
+                ?: preset?.loader
+                ?: ClientType.vanilla
 
             val jres = runCatching {
                 withContext(Dispatchers.IO) { getJreList() }
@@ -111,20 +114,30 @@ class InstanceEditorViewModel(
             }
 
             val versionIds = versionsResult.getOrDefault(emptyList())
+            val presetVersion = preset?.minecraftVersion?.takeIf { it.isNotBlank() }
             val selectedVersion = existing?.version?.takeIf { it.isNotBlank() }
+                ?: presetVersion?.takeIf { it in versionIds || versionIds.isEmpty() }
+                ?: presetVersion
                 ?: versionIds.firstOrNull().orEmpty()
+
+            val finalVersions = buildList {
+                if (selectedVersion.isNotBlank() && selectedVersion !in versionIds) {
+                    add(selectedVersion)
+                }
+                addAll(versionIds)
+            }
 
             _uiState.update {
                 it.copy(
                     editingId = existing?.id,
-                    instanceName = existing?.instanceName.orEmpty(),
+                    instanceName = existing?.instanceName ?: preset?.suggestedName.orEmpty(),
                     instanceNamePlaceholder = selectedVersion.ifBlank { "Minecraft" },
-                    iconKey = existing?.iconKey ?: InstanceIcon.DEFAULT.key,
+                    iconKey = existing?.iconKey ?: preset?.iconKey ?: InstanceIcon.DEFAULT.key,
                     availableVersionTypes = effectiveTypes,
                     versionFilter = targetFilter,
                     clientFilter = targetClient,
                     version = selectedVersion,
-                    versions = versionIds.ifEmpty { listOfNotNull(selectedVersion.takeIf { v -> v.isNotBlank() }) },
+                    versions = finalVersions,
                     loaderVersion = existing?.loaderVersion.orEmpty(),
                     javaExecutable = existing?.javaExec?.ifBlank { globalSettings.defaultJavaExec }
                         ?: globalSettings.defaultJavaExec,

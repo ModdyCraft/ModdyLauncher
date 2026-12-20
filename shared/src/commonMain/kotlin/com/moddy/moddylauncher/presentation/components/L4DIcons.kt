@@ -206,6 +206,97 @@ object L4DIcons {
         }
     }
 
+    val ArrowBack: ImageVector by lazy {
+        icon("arrow_back") {
+            moveTo(20f, 11f)
+            horizontalLineTo(7.83f)
+            lineTo(13.42f, 5.41f)
+            lineTo(12f, 4f)
+            lineTo(4f, 12f)
+            lineTo(12f, 20f)
+            lineTo(13.41f, 18.59f)
+            lineTo(7.83f, 13f)
+            horizontalLineTo(20f)
+            close()
+        }
+    }
+
+    val Folder: ImageVector by lazy {
+        icon("folder") {
+            moveTo(10f, 4f)
+            horizontalLineTo(4f)
+            curveTo(2.9f, 4f, 2f, 4.9f, 2f, 6f)
+            verticalLineTo(18f)
+            curveTo(2f, 19.1f, 2.9f, 20f, 4f, 20f)
+            horizontalLineTo(20f)
+            curveTo(21.1f, 20f, 22f, 19.1f, 22f, 18f)
+            verticalLineTo(8f)
+            curveTo(22f, 6.9f, 21.1f, 6f, 20f, 6f)
+            horizontalLineTo(12f)
+            close()
+        }
+    }
+
+    val ViewList: ImageVector by lazy {
+        icon("view_list") {
+            moveTo(3f, 5f)
+            horizontalLineTo(7f)
+            verticalLineTo(9f)
+            horizontalLineTo(3f)
+            close()
+            moveTo(9f, 5f)
+            horizontalLineTo(21f)
+            verticalLineTo(9f)
+            horizontalLineTo(9f)
+            close()
+            moveTo(3f, 10f)
+            horizontalLineTo(7f)
+            verticalLineTo(14f)
+            horizontalLineTo(3f)
+            close()
+            moveTo(9f, 10f)
+            horizontalLineTo(21f)
+            verticalLineTo(14f)
+            horizontalLineTo(9f)
+            close()
+            moveTo(3f, 15f)
+            horizontalLineTo(7f)
+            verticalLineTo(19f)
+            horizontalLineTo(3f)
+            close()
+            moveTo(9f, 15f)
+            horizontalLineTo(21f)
+            verticalLineTo(19f)
+            horizontalLineTo(9f)
+            close()
+        }
+    }
+
+    val ViewGrid: ImageVector by lazy {
+        icon("view_grid") {
+            moveTo(3f, 3f)
+            horizontalLineTo(11f)
+            verticalLineTo(11f)
+            horizontalLineTo(3f)
+            close()
+            moveTo(13f, 3f)
+            horizontalLineTo(21f)
+            verticalLineTo(11f)
+            horizontalLineTo(13f)
+            close()
+            moveTo(3f, 13f)
+            horizontalLineTo(11f)
+            verticalLineTo(21f)
+            horizontalLineTo(3f)
+            close()
+            moveTo(13f, 13f)
+            horizontalLineTo(21f)
+            verticalLineTo(21f)
+            horizontalLineTo(13f)
+            close()
+        }
+    }
+
     private fun icon(
         name: String,
         pathBuilder: androidx.compose.ui.graphics.vector.PathBuilder.() -> Unit,

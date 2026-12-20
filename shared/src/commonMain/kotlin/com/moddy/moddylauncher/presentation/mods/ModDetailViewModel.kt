@@ -30,6 +30,7 @@ data class ModDetailUiState(
                         ResourceType.MODPACK -> "modpack"
                         ResourceType.SHADER -> "shader"
                         ResourceType.RESOURCE_PACK -> "resourcepack"
+                        ResourceType.DATAPACK -> "datapack"
                     }
                     "https://modrinth.com/$section/${item.slug.ifBlank { item.id }}"
                 }

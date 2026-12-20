@@ -648,6 +648,88 @@ object L4DIcons {
         }
     }
 
+    val Sparkle: ImageVector by lazy {
+        icon("sparkle") {
+            moveTo(12f, 2f)
+            lineTo(14.5f, 9.5f)
+            lineTo(22f, 12f)
+            lineTo(14.5f, 14.5f)
+            lineTo(12f, 22f)
+            lineTo(9.5f, 14.5f)
+            lineTo(2f, 12f)
+            lineTo(9.5f, 9.5f)
+            close()
+        }
+    }
+
+    val BarChart: ImageVector by lazy {
+        icon("bar_chart") {
+            moveTo(4f, 19f)
+            horizontalLineTo(8f)
+            verticalLineTo(11f)
+            horizontalLineTo(4f)
+            close()
+            moveTo(10f, 19f)
+            horizontalLineTo(14f)
+            verticalLineTo(5f)
+            horizontalLineTo(10f)
+            close()
+            moveTo(16f, 19f)
+            horizontalLineTo(20f)
+            verticalLineTo(14f)
+            horizontalLineTo(16f)
+            close()
+        }
+    }
+
+    val Info: ImageVector by lazy {
+        icon("info") {
+            moveTo(12f, 2f)
+            curveTo(6.48f, 2f, 2f, 6.48f, 2f, 12f)
+            curveTo(2f, 17.52f, 6.48f, 22f, 12f, 22f)
+            curveTo(17.52f, 22f, 22f, 17.52f, 22f, 12f)
+            curveTo(22f, 6.48f, 17.52f, 2f, 12f, 2f)
+            close()
+            moveTo(13f, 17f)
+            horizontalLineTo(11f)
+            verticalLineTo(11f)
+            horizontalLineTo(13f)
+            close()
+            moveTo(13f, 9f)
+            horizontalLineTo(11f)
+            verticalLineTo(7f)
+            horizontalLineTo(13f)
+            close()
+        }
+    }
+
+    val Skin: ImageVector by lazy {
+        icon("skin") {
+            moveTo(12f, 2f)
+            curveTo(13.66f, 2f, 15f, 3.34f, 15f, 5f)
+            curveTo(15f, 6.66f, 13.66f, 8f, 12f, 8f)
+            curveTo(10.34f, 8f, 9f, 6.66f, 9f, 5f)
+            curveTo(9f, 3.34f, 10.34f, 2f, 12f, 2f)
+            close()
+            moveTo(7f, 9f)
+            horizontalLineTo(17f)
+            curveTo(18.1f, 9f, 19f, 9.9f, 19f, 11f)
+            verticalLineTo(16f)
+            horizontalLineTo(16.5f)
+            verticalLineTo(22f)
+            horizontalLineTo(13f)
+            verticalLineTo(16.5f)
+            horizontalLineTo(11f)
+            verticalLineTo(22f)
+            horizontalLineTo(7.5f)
+            verticalLineTo(16f)
+            horizontalLineTo(5f)
+            verticalLineTo(11f)
+            curveTo(5f, 9.9f, 5.9f, 9f, 7f, 9f)
+            close()
+        }
+    }
+
     private fun icon(
         name: String,
         pathBuilder: androidx.compose.ui.graphics.vector.PathBuilder.() -> Unit,

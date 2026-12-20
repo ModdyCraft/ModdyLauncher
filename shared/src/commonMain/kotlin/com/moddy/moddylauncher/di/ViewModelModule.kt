@@ -27,6 +27,7 @@ val ViewModelModule = module {
             deleteInstance = get(),
             duplicateInstance = get(),
             exportMrpack = get(),
+            exportInstanceArchive = get(),
             repairInstanceUseCase = get(),
             installLoaderVersionUseCase = get(),
             checkInstalledResourceUpdatesUseCase = get(),

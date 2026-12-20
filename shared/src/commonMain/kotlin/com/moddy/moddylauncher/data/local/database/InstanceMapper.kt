@@ -18,6 +18,7 @@ internal fun Instance.toDomain(): InstanceData = InstanceData(
     height = height,
     fullWindow = fullWindow != 0L,
     iconKey = iconKey.ifBlank { InstanceIcon.DEFAULT.key },
+    sandboxEnabled = sandboxEnabled != 0L,
 )
 
 internal fun InstanceData.toEntity(): Instance = Instance(
@@ -34,4 +35,5 @@ internal fun InstanceData.toEntity(): Instance = Instance(
     fullWindow = if (fullWindow) 1L else 0L,
     iconKey = iconKey.ifBlank { InstanceIcon.DEFAULT.key },
     loaderVersion = loaderVersion,
+    sandboxEnabled = if (sandboxEnabled) 1L else 0L,
 )

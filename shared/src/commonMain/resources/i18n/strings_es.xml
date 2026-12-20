@@ -466,4 +466,135 @@
     <string name="sandbox.mech_macos_desc">Limita la escritura de archivos a la carpeta de la instancia activa y directorios temporales.</string>
     <string name="sandbox.mech_fallback">Contención de entorno (respaldo)</string>
     <string name="sandbox.mech_fallback_desc">No se detectó Bubblewrap (bwrap) ni Firejail en este sistema. Instala bubblewrap para aislamiento completo de archivos; mientras tanto solo se redirige HOME/TEMP.</string>
+
+    <!-- Navegación adicional -->
+    <string name="menu.skins">Skins 3D</string>
+    <string name="menu.statistics">Estadísticas</string>
+    <string name="menu.about">Acerca de</string>
+    <string name="detail.export_instance">Exportar instancia</string>
+
+    <!-- Requisito de cuenta oficial y cuentas offline -->
+    <string name="auth.offline_locked_title">Se requiere cuenta oficial de Minecraft</string>
+    <string name="auth.offline_locked_desc">Para respetar la licencia de Minecraft, inicia sesión primero con una cuenta oficial de Microsoft/Minecraft. Una vez verificada, se desbloquearán los perfiles sin conexión para pruebas locales.</string>
+    <string name="auth.go_to_official">Iniciar con Microsoft</string>
+    <string name="auth.locked_badge">BLOQUEADO</string>
+    <string name="auth.launch_official_required_title">Inicia sesión con cuenta oficial para jugar</string>
+    <string name="auth.launch_official_required_body">ModdyLauncher requiere una cuenta oficial de Microsoft/Minecraft antes de iniciar el juego. Abre Cuentas para iniciar sesión con Microsoft.</string>
+
+    <!-- Mundos y ordenamiento -->
+    <string name="worlds.view_all_count">Ver todos (%1$d)</string>
+    <string name="worlds.show_less">Ver menos</string>
+
+    <!-- Acerca de / Información de la app -->
+    <string name="about.subtitle">Launcher de Minecraft de código abierto creado con Kotlin y Compose Multiplatform</string>
+    <string name="about.ai_disclosure_title">Construido con la ayuda de un agente de IA</string>
+    <string name="about.ai_badge">ASISTIDO POR IA</string>
+    <string name="about.ai_disclosure_body">ModdyLauncher fue diseñado, programado y mejorado con la ayuda de un agente de programación de IA junto a su creador.</string>
+    <string name="about.release_title">Resumen de la última versión</string>
+    <string name="about.release_no_notes">No se incluyeron notas de lanzamiento para esta versión.</string>
+    <string name="about.view_release_github">Ver en GitHub</string>
+    <string name="about.release_offline_title">Ejecutando v%1$s (Modo sin conexión)</string>
+    <string name="about.release_offline_body">No se pudo conectar con GitHub Releases ahora mismo. Revisa tu conexión o abre GitHub en el navegador para ver los cambios más recientes.</string>
+    <string name="about.author_title">Acerca del autor</string>
+    <string name="about.author_offline">La información del autor se carga directamente desde GitHub cuando hay conexión.</string>
+    <string name="about.author_github_profile">Perfil de GitHub</string>
+    <string name="about.author_github_repo">Repositorio</string>
+    <string name="about.github_stars">%1$d estrellas</string>
+    <string name="about.github_forks">%1$d forks</string>
+    <string name="about.github_repos">%1$d repos públicos</string>
+    <string name="about.discord_title">Comunidad de Discord</string>
+    <string name="about.discord_desc">Únete al Discord de ModdyLauncher para compartir ideas, reportar errores y conversar con otros jugadores.</string>
+    <string name="about.discord_button">Unirse a Discord</string>
+    <string name="about.website_title">Sitio web oficial</string>
+    <string name="about.website_desc">Visita la página oficial de ModdyLauncher para guías, capturas y descargas.</string>
+    <string name="about.website_button">Abrir sitio web</string>
+    <string name="about.disclaimer_title">Proyecto no oficial — Apoya a Minecraft oficial</string>
+    <string name="about.disclaimer_body">ModdyLauncher es un proyecto comunitario no oficial y no está afiliado con Mojang ni Microsoft. No busca reemplazar al Minecraft Launcher oficial. Te animamos a apoyar a los desarrolladores comprando el juego oficial.</string>
+    <string name="about.buy_minecraft">Comprar Minecraft oficial</string>
+
+    <!-- Estadísticas -->
+    <string name="stats.title">Estadísticas</string>
+    <string name="stats.subtitle">Consulta tus horas jugadas, días activos, historial de sesiones y actividad por instancia.</string>
+    <string name="stats.total_hours">Horas jugadas</string>
+    <string name="stats.days_played">Días jugados</string>
+    <string name="stats.streak_active">Racha: %1$dd (mejor %2$dd)</string>
+    <string name="stats.streak_best">Mejor racha: %1$d día(s)</string>
+    <string name="stats.total_sessions">Sesiones totales</string>
+    <string name="stats.avg_session">Promedio: %1$s</string>
+    <string name="stats.no_sessions_yet">Aún sin sesiones registradas</string>
+    <string name="stats.most_played">Más jugada</string>
+    <string name="stats.per_instance_title">Desglose por instancia</string>
+    <string name="stats.instance_count">%1$d instancias</string>
+    <string name="stats.empty_instances">Crea y juega una instancia para comenzar a registrar tus estadísticas.</string>
+    <string name="stats.last_played_at">Última vez: %1$s</string>
+    <string name="stats.never_played">Sin jugar aún</string>
+    <string name="stats.sessions_and_days">%1$d sesiones • %2$d días</string>
+
+    <!-- Registros de actividad y exportación -->
+    <string name="logs.section_title">Registros de actividad del launcher</string>
+    <string name="logs.section_desc">Los registros diarios guardan inicios, cambios de cuenta, descargas, lanzamientos y errores en la carpeta logs/. Expórtalos para reportar errores.</string>
+    <string name="logs.open_folder">Abrir carpeta logs</string>
+    <string name="logs.export_button">Exportar logs</string>
+    <string name="logs.export_success">Logs exportados en: %1$s</string>
+
+    <!-- Exportar / Importar instancias y seguridad Sandbox -->
+    <string name="instance_io.sandbox_toggle_title">Ejecutar esta instancia en Modo Sandbox</string>
+    <string name="instance_io.sandbox_toggle_desc">Aísla esta instancia al iniciar. Se activa automáticamente por defecto en instancias importadas.</string>
+    <string name="instance_io.export_warning_title">Exportar "%1$s"</string>
+    <string name="instance_io.export_security_heading">Aviso de seguridad para instancias compartidas</string>
+    <string name="instance_io.export_security_body">Las instancias exportadas incluyen mods, configuraciones y scripts que ejecutan código al iniciar el juego. Compartir o importar instancias de terceros puede implicar riesgos de seguridad. Recomendamos encarecidamente jugar cualquier instancia importada en Modo Sandbox.</string>
+    <string name="instance_io.export_format_label">Formato de exportación</string>
+    <string name="instance_io.format_full_title">Instancia completa (.moddyinst)</string>
+    <string name="instance_io.format_full_desc">Incluye mods, configs, shaders, resource packs, mundos, ajustes e icono.</string>
+    <string name="instance_io.format_mrpack_title">Paquete Modrinth (.mrpack)</string>
+    <string name="instance_io.format_mrpack_desc">Archivo estándar .mrpack compatible con otros launchers.</string>
+    <string name="instance_io.export_continue">Elegir destino y exportar</string>
+    <string name="instance_io.import_sandbox_default_hint">Por seguridad, el Modo Sandbox se activará por defecto para esta instancia importada.</string>
+    <string name="instance_io.import_sandbox_notice_title">Modo Sandbox activado por defecto</string>
+    <string name="instance_io.import_sandbox_notice_body">"%1$s" se importó con el Modo Sandbox activado automáticamente para proteger tu PC frente a mods o configuraciones desconocidas. Puedes cambiarlo cuando quieras en la pestaña Configuración de la instancia.</string>
+
+    <!-- Editor / Visor de Skins 3D -->
+    <string name="skins.title">Visor y editor de Skins 3D</string>
+    <string name="skins.subtitle">Modelo 3D interactivo que sigue tu cursor. Importa, personaliza y exporta skins 64x64.</string>
+    <string name="skins.import_png">Importar skin (.png)</string>
+    <string name="skins.export_png">Exportar skin (.png)</string>
+    <string name="skins.viewport_hint">Mueve el cursor para guiar la mirada • Arrastra para rotar 360°</string>
+    <string name="skins.model_classic">Clásico (4px)</string>
+    <string name="skins.model_slim">Delgado (3px)</string>
+    <string name="skins.layer_on">Capa exterior: Sí</string>
+    <string name="skins.layer_off">Capa exterior: No</string>
+    <string name="skins.anim_walk">Caminar: Sí</string>
+    <string name="skins.anim_idle">Caminar: No</string>
+    <string name="skins.reset_camera">Reiniciar</string>
+    <string name="skins.library_title">Biblioteca de skins</string>
+    <string name="skins.badge_classic">CLÁSICO</string>
+    <string name="skins.badge_slim">DELGADO</string>
+    <string name="skins.editor_title">Personalizador rápido por zonas</string>
+    <string name="skins.editor_desc">Elige una zona del cuerpo y haz clic en un color para ver el cambio en vivo en 3D, luego guarda o exporta en PNG.</string>
+    <string name="skins.region_hair">Pelo / Gorro</string>
+    <string name="skins.region_shirt">Camisa</string>
+    <string name="skins.region_pants">Pantalón</string>
+    <string name="skins.region_shoes">Zapatos</string>
+    <string name="skins.region_eyes">Ojos</string>
+    <string name="skins.region_tone">Piel</string>
+    <string name="skins.save_name_label">Nombre de la skin</string>
+    <string name="skins.save_to_library">Guardar skin</string>
+
+    <!-- Selector de archivos interno (respaldo temático) -->
+    <string name="filepicker.up">Subir</string>
+    <string name="filepicker.go">Ir</string>
+    <string name="filepicker.places">Accesos rápidos</string>
+    <string name="filepicker.place_home">Inicio</string>
+    <string name="filepicker.place_desktop">Escritorio</string>
+    <string name="filepicker.place_downloads">Descargas</string>
+    <string name="filepicker.place_documents">Documentos</string>
+    <string name="filepicker.place_launcher">ModdyLauncher</string>
+    <string name="filepicker.show_hidden">Mostrar ocultos</string>
+    <string name="filepicker.empty_folder">No hay archivos compatibles en esta carpeta.</string>
+    <string name="filepicker.open_dir">Abrir</string>
+    <string name="filepicker.file_name">Nombre de archivo</string>
+    <string name="filepicker.invalid_path">Carpeta no encontrada: %1$s</string>
+    <string name="filepicker.open">Abrir</string>
+    <string name="filepicker.save">Guardar</string>
+    <string name="filepicker.select_folder">Elegir carpeta</string>
 </resources>

@@ -51,13 +51,20 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.moddy.moddylauncher.core.files.FilePickerController
+import com.moddy.moddylauncher.core.files.FilePickerFilter
+import com.moddy.moddylauncher.core.files.FilePickerMode
+import com.moddy.moddylauncher.core.logging.LauncherActivityLogger
+import com.moddy.moddylauncher.domain.usecase.ExportInstanceArchiveUseCase
 import java.awt.Desktop
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 import java.io.File
-import javax.swing.JFileChooser
-import javax.swing.SwingUtilities
-import javax.swing.filechooser.FileNameExtensionFilter
+
+enum class InstanceExportFormat {
+    MODDY_ARCHIVE,
+    MRPACK,
+}
 
 enum class InstanceDetailTab(val title: String) {
     CONFIG("Configuracion"),
@@ -115,7 +122,11 @@ data class InstanceDetailUiState(
     val width: String = "",
     val height: String = "",
     val fullWindow: Boolean = false,
+    val sandboxEnabled: Boolean = false,
     val instanceFolderPath: String = "",
+    // Export security warning dialog
+    val showExportWarningDialog: Boolean = false,
+    val exportFormat: InstanceExportFormat = InstanceExportFormat.MODDY_ARCHIVE,
     // Installed resources & worlds
     val installedResources: List<InstalledModFile> = emptyList(),
     val worlds: List<InstanceWorldInfo> = emptyList(),
@@ -192,6 +203,7 @@ class InstanceDetailViewModel(
     private val deleteInstance: DeleteInstanceUseCase,
     private val duplicateInstance: DuplicateInstanceUseCase,
     private val exportMrpack: ExportMrpackUseCase,
+    private val exportInstanceArchive: ExportInstanceArchiveUseCase,
     private val repairInstanceUseCase: RepairInstanceUseCase,
     private val installLoaderVersionUseCase: InstallLoaderVersionUseCase,
     private val checkInstalledResourceUpdatesUseCase: CheckInstalledResourceUpdatesUseCase,
@@ -297,6 +309,7 @@ class InstanceDetailViewModel(
                     width = instance.width.takeIf { w -> w > 0 }?.toString().orEmpty(),
                     height = instance.height.takeIf { h -> h > 0 }?.toString().orEmpty(),
                     fullWindow = instance.fullWindow,
+                    sandboxEnabled = instance.sandboxEnabled,
                     instanceFolderPath = profileDir.absolutePath,
                     loading = false,
                 )
@@ -546,6 +559,10 @@ class InstanceDetailViewModel(
         _uiState.update { it.copy(fullWindow = enabled, statusMessage = null) }
     }
 
+    fun toggleInstanceSandbox(enabled: Boolean) {
+        _uiState.update { it.copy(sandboxEnabled = enabled, statusMessage = null) }
+    }
+
     fun saveChanges(onSaved: () -> Unit) {
         val state = _uiState.value
         val existing = state.instance ?: return
@@ -572,8 +589,10 @@ class InstanceDetailViewModel(
                 height = state.height.toLongOrNull() ?: 0L,
                 fullWindow = state.fullWindow,
                 iconKey = state.iconKey,
+                sandboxEnabled = state.sandboxEnabled,
             )
             withContext(Dispatchers.IO) { saveInstance(updated) }
+            LauncherActivityLogger.info("INSTANCE", "Saved config for '${updated.instanceName}' (sandboxEnabled=${updated.sandboxEnabled})")
             _uiState.update {
                 it.copy(
                     instance = updated,
@@ -597,6 +616,7 @@ class InstanceDetailViewModel(
             }
             if (result.isSuccess) {
                 val clone = result.getOrThrow()
+                LauncherActivityLogger.info("INSTANCE", "Duplicated '${instance.instanceName}' as '${clone.instanceName}'")
                 _uiState.update {
                     it.copy(
                         busyAction = false,
@@ -615,36 +635,83 @@ class InstanceDetailViewModel(
         }
     }
 
-    fun exportCurrentInstanceToMrpack() {
-        val instance = _uiState.value.instance ?: return
-        if (_uiState.value.busyAction) return
+    fun requestExportInstance(format: InstanceExportFormat = InstanceExportFormat.MODDY_ARCHIVE) {
+        if (_uiState.value.instance == null || _uiState.value.busyAction) return
+        _uiState.update {
+            it.copy(
+                showExportWarningDialog = true,
+                exportFormat = format,
+                error = null,
+                statusMessage = null,
+            )
+        }
+    }
 
-        SwingUtilities.invokeLater {
-            val chooser = JFileChooser().apply {
-                dialogTitle = "Exportar instancia como .mrpack (Modrinth)"
-                fileFilter = FileNameExtensionFilter("Modrinth Modpack (*.mrpack)", "mrpack")
-                selectedFile = File("${instance.instanceName.replace(Regex("[^A-Za-z0-9._-]"), "_")}.mrpack")
+    fun selectExportFormat(format: InstanceExportFormat) {
+        _uiState.update { it.copy(exportFormat = format) }
+    }
+
+    fun dismissExportWarning() {
+        _uiState.update { it.copy(showExportWarningDialog = false) }
+    }
+
+    fun confirmExportInstance() {
+        val state = _uiState.value
+        val instance = state.instance ?: return
+        if (state.busyAction) return
+        val format = state.exportFormat
+        _uiState.update { it.copy(showExportWarningDialog = false) }
+
+        val safeName = instance.instanceName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        viewModelScope.launch {
+            val (title, defaultName, filters) = when (format) {
+                InstanceExportFormat.MODDY_ARCHIVE -> Triple(
+                    "Export Instance (.moddyinst)",
+                    "$safeName.moddyinst",
+                    listOf(
+                        FilePickerFilter("ModdyLauncher Instance (*.moddyinst, *.zip)", listOf("moddyinst", "zip")),
+                    ),
+                )
+                InstanceExportFormat.MRPACK -> Triple(
+                    "Export Modpack (.mrpack)",
+                    "$safeName.mrpack",
+                    listOf(
+                        FilePickerFilter("Modrinth Modpack (*.mrpack)", listOf("mrpack")),
+                    ),
+                )
             }
-            if (chooser.showSaveDialog(null) == JFileChooser.APPROVE_OPTION) {
-                val destination = chooser.selectedFile ?: return@invokeLater
-                _uiState.update { it.copy(busyAction = true, error = null, statusMessage = null) }
-                viewModelScope.launch {
-                    val result = runCatching {
-                        withContext(Dispatchers.IO) { exportMrpack(instance, destination) }
+
+            val destination = FilePickerController.pick(
+                mode = FilePickerMode.SAVE_FILE,
+                title = title,
+                defaultFileName = defaultName,
+                filters = filters,
+            ) ?: return@launch
+
+            _uiState.update { it.copy(busyAction = true, error = null, statusMessage = null) }
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    when (format) {
+                        InstanceExportFormat.MODDY_ARCHIVE -> exportInstanceArchive(instance, destination)
+                        InstanceExportFormat.MRPACK -> exportMrpack(instance, destination)
                     }
-                    _uiState.update {
-                        if (result.isSuccess) {
-                            it.copy(
-                                busyAction = false,
-                                statusMessage = "Exportado en ${result.getOrThrow().name}",
-                            )
-                        } else {
-                            it.copy(
-                                busyAction = false,
-                                error = result.exceptionOrNull()?.message ?: "Error al exportar .mrpack.",
-                            )
-                        }
-                    }
+                }
+            }
+            _uiState.update {
+                if (result.isSuccess) {
+                    val out = result.getOrThrow()
+                    LauncherActivityLogger.info("INSTANCE", "Exported '${instance.instanceName}' (${format.name}) -> ${out.absolutePath}")
+                    it.copy(
+                        busyAction = false,
+                        statusMessage = "Exported: ${out.name}",
+                    )
+                } else {
+                    val err = result.exceptionOrNull()?.message ?: "Export failed."
+                    LauncherActivityLogger.error("INSTANCE", "Export failed for '${instance.instanceName}'", result.exceptionOrNull())
+                    it.copy(
+                        busyAction = false,
+                        error = err,
+                    )
                 }
             }
         }

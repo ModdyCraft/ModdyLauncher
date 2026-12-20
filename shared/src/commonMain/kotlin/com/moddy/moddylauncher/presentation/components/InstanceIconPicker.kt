@@ -442,9 +442,9 @@ private fun InstanceIconPickerModal(
                         importError = null
                         importing = true
                         scope.launch {
-                            val chosen = withContext(Dispatchers.IO) {
-                                runCatching { InstanceIconManager.openCustomIconFileChooser(chooserTitle) }.getOrNull()
-                            }
+                            val chosen = runCatching {
+                                InstanceIconManager.pickCustomIconFile(chooserTitle)
+                            }.getOrNull()
                             if (chosen == null) {
                                 importing = false
                                 return@launch

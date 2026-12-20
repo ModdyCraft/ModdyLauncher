@@ -34,9 +34,16 @@ import com.moddy.moddylauncher.domain.usecase.ObserveSettingsUseCase
 import com.moddy.moddylauncher.domain.usecase.PrepareInstanceUseCase
 import com.moddy.moddylauncher.domain.usecase.SearchResourcesUseCase
 import com.moddy.moddylauncher.domain.usecase.UpdateSettingsUseCase
+import com.moddy.moddylauncher.core.auth.OfflineBypassConfig
+import com.moddy.moddylauncher.core.files.FilePickerController
+import com.moddy.moddylauncher.core.files.FilePickerFilter
+import com.moddy.moddylauncher.core.files.FilePickerMode
+import com.moddy.moddylauncher.core.logging.LauncherActivityLogger
+import com.moddy.moddylauncher.domain.usecase.ImportInstanceArchiveUseCase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,9 +52,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
-import javax.swing.JFileChooser
-import javax.swing.SwingUtilities
-import javax.swing.filechooser.FileNameExtensionFilter
 
 enum class InstanceSortMode {
     RECENT,
@@ -65,17 +69,22 @@ enum class InstanceStatusFilter {
 sealed interface MenuPanel {
     data object Overview : MenuPanel
     data object Play : MenuPanel
+    data object Skins : MenuPanel
+    data object Statistics : MenuPanel
     data object Downloads : MenuPanel
     data class InstanceDetail(val instanceId: Int, val openConsole: Boolean = false) : MenuPanel
     data class CreateInstance(val preset: InstanceCreatePreset? = null) : MenuPanel
     data class Resources(val filterPreset: CatalogFilterPreset? = null) : MenuPanel
     data object Settings : MenuPanel
+    data object About : MenuPanel
     data object Profile : MenuPanel
 }
 
 data class HomeUiState(
     val accounts: List<MinecraftAccount> = emptyList(),
     val activeAccount: MinecraftAccount? = null,
+    val offlineAccountsUnlocked: Boolean = false,
+    val showOfficialAccountRequiredDialog: Boolean = false,
     val msAuthStep: MicrosoftAuthStep = MicrosoftAuthStep.Idle,
     val msCodeCopied: Boolean = false,
     val instances: List<InstanceData> = emptyList(),
@@ -105,6 +114,7 @@ data class HomeUiState(
     val pendingMrpackImport: com.moddy.moddylauncher.domain.usecase.MrpackPreviewInfo? = null,
     val mrpackImportName: String = "",
     val mrpackImportMcVersion: String = "",
+    val importedSandboxNoticeInstanceName: String? = null,
 ) {
     val username: String get() = activeAccount?.username ?: "Player"
     val userUuid: String get() = activeAccount?.id.orEmpty()
@@ -175,6 +185,7 @@ class HomeViewModel(
     private val instanceStatsRepository: InstanceStatsRepository,
     private val duplicateInstanceUseCase: DuplicateInstanceUseCase,
     private val importMrpackUseCase: ImportMrpackUseCase,
+    private val importInstanceArchiveUseCase: ImportInstanceArchiveUseCase,
     private val deleteInstanceUseCase: DeleteInstanceUseCase,
     private val prepareInstanceUseCase: PrepareInstanceUseCase,
     private val searchResourcesUseCase: SearchResourcesUseCase,
@@ -236,7 +247,12 @@ class HomeViewModel(
     private fun observeAccounts() {
         viewModelScope.launch {
             accountRepository.observeAccounts().collect { list ->
-                _uiState.update { it.copy(accounts = list) }
+                _uiState.update {
+                    it.copy(
+                        accounts = list,
+                        offlineAccountsUnlocked = OfflineBypassConfig.isOfflineAccountUnlocked(list),
+                    )
+                }
             }
         }
         viewModelScope.launch {
@@ -271,8 +287,16 @@ class HomeViewModel(
         viewModelScope.launch {
             downloadTracker.state.collect { dlState ->
                 _uiState.update { it.copy(downloadState = dlState) }
-                if (dlState.completed) {
+                if (dlState.completed && !dlState.isActive && dlState.error.isNullOrBlank()) {
                     refreshReadinessWorldsAndDisk()
+                    val completedTaskId = dlState.taskId
+                    viewModelScope.launch {
+                        delay(1500L)
+                        val latest = downloadTracker.state.value
+                        if (latest.completed && !latest.isActive && latest.taskId == completedTaskId) {
+                            downloadTracker.dismiss()
+                        }
+                    }
                 }
             }
         }
@@ -349,7 +373,7 @@ class HomeViewModel(
                 list.filter { prepareInstanceUseCase.isReady(it) }.map { it.id }.toSet()
             }
             val recent = withContext(Dispatchers.IO) {
-                getRecentWorlds(list, limit = 2)
+                getRecentWorlds(list, limit = null)
             }
             val summaries = withContext(Dispatchers.IO) {
                 getInstanceDiskSummary(list)
@@ -380,7 +404,7 @@ class HomeViewModel(
                 list.filter { prepareInstanceUseCase.isReady(it) }.map { it.id }.toSet()
             }
             val recent = withContext(Dispatchers.IO) {
-                getRecentWorlds(list, limit = 2)
+                getRecentWorlds(list, limit = null)
             }
             val summaries = withContext(Dispatchers.IO) {
                 getInstanceDiskSummary(list)
@@ -474,6 +498,23 @@ class HomeViewModel(
         }
     }
 
+    fun dismissOfficialAccountDialog() {
+        _uiState.update { it.copy(showOfficialAccountRequiredDialog = false) }
+    }
+
+    fun openAccountsFromOfficialDialog() {
+        _uiState.update {
+            it.copy(
+                showOfficialAccountRequiredDialog = false,
+                activePanel = MenuPanel.Profile,
+            )
+        }
+    }
+
+    fun dismissImportedSandboxNotice() {
+        _uiState.update { it.copy(importedSandboxNoticeInstanceName = null) }
+    }
+
     fun launchInstance(id: Int, sandboxOverride: Boolean? = null) {
         // If already running, navigate straight to the embedded Console tab
         if (processManager.isRunning(id)) {
@@ -485,8 +526,14 @@ class HomeViewModel(
             }
             return
         }
-        if (_uiState.value.isDownloading) return
-        val instance = _uiState.value.instances.find { it.id == id } ?: return
+        val state = _uiState.value
+        if (!OfflineBypassConfig.canLaunchMinecraft(state.accounts, state.activeAccount)) {
+            LauncherActivityLogger.warn("AUTH", "Blocked game launch for instance #$id: official Microsoft/Minecraft account required")
+            _uiState.update { it.copy(showOfficialAccountRequiredDialog = true) }
+            return
+        }
+        if (state.isDownloading) return
+        val instance = state.instances.find { it.id == id } ?: return
 
         _uiState.update { it.copy(selectedInstanceId = id, hubStatusMessage = null) }
 
@@ -604,14 +651,50 @@ class HomeViewModel(
 
     fun importLocalMrpack() {
         if (_uiState.value.isDownloading) return
-        SwingUtilities.invokeLater {
-            val chooser = JFileChooser().apply {
-                dialogTitle = "Import Modpack (.mrpack)"
-                fileFilter = FileNameExtensionFilter("Modrinth Modpack (*.mrpack)", "mrpack")
+        viewModelScope.launch {
+            val file = FilePickerController.pick(
+                mode = FilePickerMode.OPEN_FILE,
+                title = "Import Instance or Modpack (.moddyinst, .mrpack, .zip)",
+                filters = listOf(
+                    FilePickerFilter("Instance / Modpack (*.moddyinst, *.mrpack, *.zip)", listOf("moddyinst", "mrpack", "zip")),
+                    FilePickerFilter("ModdyLauncher Instance (*.moddyinst, *.zip)", listOf("moddyinst", "zip")),
+                    FilePickerFilter("Modrinth Modpack (*.mrpack)", listOf("mrpack")),
+                ),
+            ) ?: return@launch
+
+            val isModdyArchive = withContext(Dispatchers.IO) {
+                runCatching {
+                    java.util.zip.ZipFile(file).use { zip ->
+                        zip.getEntry(com.moddy.moddylauncher.domain.usecase.ExportInstanceArchiveUseCase.MANIFEST_ENTRY) != null
+                    }
+                }.getOrDefault(false)
             }
-            if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
-                val file = chooser.selectedFile ?: return@invokeLater
+            if (isModdyArchive || file.extension.equals("moddyinst", ignoreCase = true)) {
+                importInstanceArchiveFile(file)
+            } else {
                 inspectLocalMrpack(file)
+            }
+        }
+    }
+
+    private fun importInstanceArchiveFile(file: java.io.File) {
+        viewModelScope.launch {
+            val result = runCatching {
+                withContext(Dispatchers.IO) { importInstanceArchiveUseCase(file) }
+            }
+            result.onSuccess { imported ->
+                loadInstances(selectId = imported.id)
+                _uiState.update {
+                    it.copy(
+                        activePanel = MenuPanel.InstanceDetail(imported.id),
+                        importedSandboxNoticeInstanceName = imported.instanceName,
+                        hubStatusMessage = "Imported '${imported.instanceName}' with Sandbox Mode enabled by default.",
+                    )
+                }
+            }.onFailure { err ->
+                val msg = err.message ?: "Failed to import instance archive."
+                LauncherActivityLogger.error("INSTANCE", "Import failed for ${file.name}", err)
+                _uiState.update { it.copy(hubStatusMessage = msg) }
             }
         }
     }
@@ -687,7 +770,8 @@ class HomeViewModel(
                 _uiState.update {
                     it.copy(
                         activePanel = MenuPanel.InstanceDetail(imported.id),
-                        hubStatusMessage = "Imported modpack '${imported.instanceName}'.",
+                        importedSandboxNoticeInstanceName = imported.instanceName,
+                        hubStatusMessage = "Imported '${imported.instanceName}' with Sandbox Mode enabled by default.",
                     )
                 }
             } catch (_: CancellationException) {
@@ -784,7 +868,18 @@ class HomeViewModel(
     }
 
     fun addOfflineAccount() {
-        val sanitized = CreateUserUseCase.sanitizeUsername(_uiState.value.profileInput)
+        val state = _uiState.value
+        val unlocked = OfflineBypassConfig.isOfflineAccountUnlocked(state.accounts)
+        if (!unlocked) {
+            _uiState.update {
+                it.copy(
+                    offlineAccountsUnlocked = false,
+                    profileError = "Sign in with an official Microsoft/Minecraft account first to unlock offline accounts.",
+                )
+            }
+            return
+        }
+        val sanitized = CreateUserUseCase.sanitizeUsername(state.profileInput)
         if (sanitized.length < 3) {
             _uiState.update {
                 it.copy(profileError = "Usa al menos 3 caracteres (letras, numeros o _).")
@@ -805,6 +900,17 @@ class HomeViewModel(
     }
 
     fun switchAccount(accountId: String) {
+        val state = _uiState.value
+        val target = state.accounts.find { it.id == accountId } ?: return
+        if (!target.isOfficial && !OfflineBypassConfig.isOfflineAccountUnlocked(state.accounts)) {
+            _uiState.update {
+                it.copy(
+                    offlineAccountsUnlocked = false,
+                    profileError = "Sign in with an official Microsoft/Minecraft account first to use offline accounts.",
+                )
+            }
+            return
+        }
         viewModelScope.launch(Dispatchers.IO) {
             accountRepository.setActiveAccount(accountId)
         }

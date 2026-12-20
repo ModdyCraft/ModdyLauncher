@@ -22,8 +22,8 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "ModdyLauncher"
-            packageVersion = "1.0.14"
-            description = "Open-source Minecraft launcher with modern Epic-inspired UI, Personalization (OLED & Compact modes), embedded console, Forge/NeoForge 1.20+ & 26.1+ support, Repair, scoped in-instance mod browser, Modrinth/CurseForge storefront, Microsoft login, optional Sandbox Mode, and XML i18n."
+            packageVersion = "1.0.15"
+            description = "Open-source Minecraft launcher with modern Epic-inspired UI, Personalization, 3D mouse-tracking Skin Viewer/Editor, Statistics, About hub, Activity Logs export, Instance Export/Import with Sandbox safety, Forge/NeoForge 1.20+ & 26.1+ support, and EN/ES XML i18n."
             vendor = "ModdyCraft"
 
             modules(
@@ -50,7 +50,7 @@ compose.desktop {
             linux {
                 shortcut = true
                 menuGroup = "Game"
-                debPackageVersion = "1.0.13"
+                debPackageVersion = "1.0.15"
                 iconFile.set(project.file("src/main/resources/icon.png"))
             }
         }

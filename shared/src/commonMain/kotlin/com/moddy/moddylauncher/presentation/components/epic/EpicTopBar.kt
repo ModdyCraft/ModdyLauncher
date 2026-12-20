@@ -37,19 +37,31 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import com.moddy.moddylauncher.domain.model.InstanceData
 import com.moddy.moddylauncher.domain.model.MinecraftAccount
 import com.moddy.moddylauncher.presentation.components.L4DBadge
@@ -99,6 +111,12 @@ fun EpicTopBar(
             .padding(start = 20.dp, end = if (chrome.isCustomChrome) 0.dp else 16.dp),
     ) {
         // Global Search Bar (Epic Store / Library unified search)
+        val searchFocusRequester = remember { FocusRequester() }
+        var searchFieldFocused by remember { mutableStateOf(false) }
+        val density = LocalDensity.current
+        val popupOffsetY = remember(density) { with(density) { 42.dp.roundToPx() } }
+        val showSearchPopup = searchMenuOpen && searchFieldFocused && globalQuery.isNotBlank()
+
         Box(modifier = Modifier.width(340.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -110,15 +128,22 @@ fun EpicTopBar(
                     .background(L4DColors.SurfaceElevated)
                     .border(
                         width = 1.dp,
-                        color = if (globalQuery.isNotBlank()) L4DColors.Accent else L4DColors.Border,
+                        color = if (searchFieldFocused || globalQuery.isNotBlank()) L4DColors.Accent else L4DColors.Border,
                         shape = searchShape,
                     )
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) {
+                        searchFocusRequester.requestFocus()
+                        if (globalQuery.isNotBlank()) searchMenuOpen = true
+                    }
                     .padding(horizontal = 13.dp),
             ) {
                 Icon(
                     imageVector = L4DIcons.Search,
                     contentDescription = tr("common.search"),
-                    tint = L4DColors.TextSecondary,
+                    tint = if (searchFieldFocused) L4DColors.AccentBright else L4DColors.TextSecondary,
                     modifier = Modifier.size(15.dp),
                 )
                 Box(
@@ -136,9 +161,9 @@ fun EpicTopBar(
                     }
                     BasicTextField(
                         value = globalQuery,
-                        onValueChange = {
-                            onGlobalQueryChange(it)
-                            searchMenuOpen = it.isNotBlank()
+                        onValueChange = { next ->
+                            onGlobalQueryChange(next)
+                            searchMenuOpen = next.isNotBlank()
                         },
                         singleLine = true,
                         cursorBrush = SolidColor(L4DColors.AccentBright),
@@ -153,7 +178,25 @@ fun EpicTopBar(
                                 onSubmitGlobalSearch(globalQuery)
                             },
                         ),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(searchFocusRequester)
+                            .onFocusChanged { state ->
+                                searchFieldFocused = state.isFocused
+                                if (!state.isFocused) {
+                                    searchMenuOpen = false
+                                } else if (globalQuery.isNotBlank()) {
+                                    searchMenuOpen = true
+                                }
+                            }
+                            .onPreviewKeyEvent { keyEvent ->
+                                if (keyEvent.type == KeyEventType.KeyDown && keyEvent.key == Key.Escape) {
+                                    searchMenuOpen = false
+                                    true
+                                } else {
+                                    false
+                                }
+                            },
                     )
                 }
                 if (globalQuery.isNotBlank()) {
@@ -166,45 +209,65 @@ fun EpicTopBar(
                             .clickable {
                                 onGlobalQueryChange("")
                                 searchMenuOpen = false
+                                searchFocusRequester.requestFocus()
                             }
                             .pointerHoverIcon(PointerIcon.Hand),
                     )
                 }
             }
 
-            DropdownMenu(
-                expanded = searchMenuOpen && globalQuery.isNotBlank(),
-                onDismissRequest = { searchMenuOpen = false },
-                modifier = Modifier
-                    .width(340.dp)
-                    .background(L4DColors.SurfaceElevated)
-                    .border(1.dp, L4DColors.BorderStrong),
-            ) {
-                if (matchingInstances.isNotEmpty()) {
-                    Text(
-                        text = tr("epic.nav_library").uppercase(),
-                        color = L4DColors.TextSecondary,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.8.sp,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                    )
-                    matchingInstances.take(4).forEach { inst ->
-                        DropdownMenuItem(
-                            text = {
+            // Non-focusable Popup prevents stealing keyboard focus from BasicTextField while typing
+            if (showSearchPopup) {
+                Popup(
+                    alignment = Alignment.TopStart,
+                    offset = IntOffset(0, popupOffsetY),
+                    onDismissRequest = { searchMenuOpen = false },
+                    properties = PopupProperties(focusable = false),
+                ) {
+                    val popupShape = RoundedCornerShape(10.dp)
+                    Column(
+                        modifier = Modifier
+                            .width(340.dp)
+                            .clip(popupShape)
+                            .background(L4DColors.SurfaceElevated)
+                            .border(1.dp, L4DColors.BorderStrong, popupShape)
+                            .padding(vertical = 6.dp),
+                    ) {
+                        if (matchingInstances.isNotEmpty()) {
+                            Text(
+                                text = tr("epic.nav_library").uppercase(),
+                                color = L4DColors.TextSecondary,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.8.sp,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            )
+                            matchingInstances.take(4).forEach { inst ->
+                                val itemInteraction = remember { MutableInteractionSource() }
+                                val itemHovered by itemInteraction.collectIsHoveredAsState()
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(if (itemHovered) L4DColors.SurfaceHover else Color.Transparent)
+                                        .clickable(interactionSource = itemInteraction, indication = null) {
+                                            searchMenuOpen = false
+                                            onGlobalQueryChange("")
+                                            onSelectInstance(inst.id)
+                                        }
+                                        .pointerHoverIcon(PointerIcon.Hand)
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
                                 ) {
                                     InstanceIconImage(
                                         iconKey = inst.iconKey,
                                         contentDescription = null,
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier
-                                            .size(22.dp)
+                                            .size(24.dp)
                                             .clip(RoundedCornerShape(4.dp)),
                                     )
-                                    Column {
+                                    Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = inst.instanceName,
                                             color = L4DColors.TextPrimary,
@@ -220,21 +283,27 @@ fun EpicTopBar(
                                         )
                                     }
                                 }
-                            },
-                            onClick = {
-                                searchMenuOpen = false
-                                onGlobalQueryChange("")
-                                onSelectInstance(inst.id)
-                            },
-                        )
-                    }
-                    HorizontalDivider(color = L4DColors.Border)
-                }
-                DropdownMenuItem(
-                    text = {
+                            }
+                            HorizontalDivider(
+                                color = L4DColors.Border,
+                                modifier = Modifier.padding(vertical = 4.dp),
+                            )
+                        }
+
+                        val storeInteraction = remember { MutableInteractionSource() }
+                        val storeHovered by storeInteraction.collectIsHoveredAsState()
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(if (storeHovered) L4DColors.SurfaceHover else Color.Transparent)
+                                .clickable(interactionSource = storeInteraction, indication = null) {
+                                    searchMenuOpen = false
+                                    onSubmitGlobalSearch(globalQuery)
+                                }
+                                .pointerHoverIcon(PointerIcon.Hand)
+                                .padding(horizontal = 12.dp, vertical = 9.dp),
                         ) {
                             Icon(
                                 imageVector = L4DIcons.Explore,
@@ -247,14 +316,12 @@ fun EpicTopBar(
                                 color = L4DColors.AccentBright,
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
-                    },
-                    onClick = {
-                        searchMenuOpen = false
-                        onSubmitGlobalSearch(globalQuery)
-                    },
-                )
+                    }
+                }
             }
         }
 

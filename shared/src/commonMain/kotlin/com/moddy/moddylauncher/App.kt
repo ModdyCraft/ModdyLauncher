@@ -20,6 +20,7 @@ fun App(
         ModdyActiveTheme {
             Surface(color = MaterialTheme.colorScheme.background) {
                 NavGraph(onExitApp = onExitApp)
+                com.moddy.moddylauncher.presentation.components.FilePickerHost()
             }
         }
     }

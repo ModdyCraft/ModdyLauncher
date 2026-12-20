@@ -130,9 +130,13 @@ fun InstanceDetailPanel(
         onWidthChange = viewModel::setWidth,
         onHeightChange = viewModel::setHeight,
         onToggleFullWindow = viewModel::toggleFullWindow,
+        onToggleInstanceSandbox = viewModel::toggleInstanceSandbox,
         onOpenInstanceFolder = viewModel::openInstanceFolder,
         onDuplicateInstance = { viewModel.duplicateCurrentInstance(onInstanceDuplicated) },
-        onExportMrpack = viewModel::exportCurrentInstanceToMrpack,
+        onExportMrpack = { viewModel.requestExportInstance(InstanceExportFormat.MODDY_ARCHIVE) },
+        onSelectExportFormat = viewModel::selectExportFormat,
+        onDismissExportWarning = viewModel::dismissExportWarning,
+        onConfirmExportInstance = viewModel::confirmExportInstance,
         onRepairInstance = { viewModel.repairCurrentInstance(onInstanceUpdated) },
         onUpdateLoader = { viewModel.updateLoaderToLatest(onInstanceUpdated) },
         onApplyPendingResourceUpdate = viewModel::applyPendingResourceUpdate,
@@ -192,9 +196,13 @@ fun InstanceDetailPanelContent(
     onWidthChange: (String) -> Unit,
     onHeightChange: (String) -> Unit,
     onToggleFullWindow: (Boolean) -> Unit,
+    onToggleInstanceSandbox: (Boolean) -> Unit = {},
     onOpenInstanceFolder: () -> Unit,
     onDuplicateInstance: () -> Unit,
     onExportMrpack: () -> Unit,
+    onSelectExportFormat: (InstanceExportFormat) -> Unit = {},
+    onDismissExportWarning: () -> Unit = {},
+    onConfirmExportInstance: () -> Unit = {},
     onRepairInstance: () -> Unit = {},
     onUpdateLoader: () -> Unit = {},
     onApplyPendingResourceUpdate: (PendingResourceUpdate) -> Unit = {},
@@ -287,7 +295,8 @@ fun InstanceDetailPanelContent(
                             L4DBadge(text = "MC ${uiState.version}", accentColor = L4DColors.Accent)
                             L4DBadge(text = loaderLabel, accentColor = loaderAccent)
                             L4DBadge(text = "${uiState.ramGb} GB", accentColor = L4DColors.Info)
-                            if (sandboxDefaultEnabled) {
+                            val effectiveSandbox = sandboxDefaultEnabled || uiState.sandboxEnabled
+                            if (effectiveSandbox) {
                                 L4DBadge(text = tr("sandbox.badge"), accentColor = L4DColors.StatusReady)
                             }
                             if (isRunning) {
@@ -330,8 +339,8 @@ fun InstanceDetailPanelContent(
                     variant = L4DButtonVariant.Secondary,
                     onClick = onBack,
                 )
-                // Instance Detail ONLY: secondary one-off "Play in Sandbox" button when global Sandbox is disabled
-                if (!sandboxDefaultEnabled && !isRunning && isReady) {
+                // Instance Detail ONLY: secondary one-off "Play in Sandbox" button when Sandbox is not already enabled
+                if (!sandboxDefaultEnabled && !uiState.sandboxEnabled && !isRunning && isReady) {
                     L4DButton(
                         text = tr("sandbox.play_button"),
                         icon = L4DIcons.Shield,
@@ -519,6 +528,7 @@ fun InstanceDetailPanelContent(
                     onWidthChange = onWidthChange,
                     onHeightChange = onHeightChange,
                     onToggleFullWindow = onToggleFullWindow,
+                    onToggleInstanceSandbox = onToggleInstanceSandbox,
                     onOpenInstanceFolder = onOpenInstanceFolder,
                     onDuplicateInstance = onDuplicateInstance,
                     onExportMrpack = onExportMrpack,
@@ -613,6 +623,16 @@ fun InstanceDetailPanelContent(
             onDismiss = onDismissPostLoaderUpdate,
         )
     }
+
+    if (uiState.showExportWarningDialog) {
+        ExportInstanceWarningDialog(
+            instanceName = uiState.instanceName.ifBlank { instance?.instanceName.orEmpty() },
+            selectedFormat = uiState.exportFormat,
+            onSelectFormat = onSelectExportFormat,
+            onDismiss = onDismissExportWarning,
+            onConfirm = onConfirmExportInstance,
+        )
+    }
 }
 
 @Composable
@@ -634,6 +654,7 @@ private fun InstanceConfigSection(
     onWidthChange: (String) -> Unit,
     onHeightChange: (String) -> Unit,
     onToggleFullWindow: (Boolean) -> Unit,
+    onToggleInstanceSandbox: (Boolean) -> Unit,
     onOpenInstanceFolder: () -> Unit,
     onDuplicateInstance: () -> Unit,
     onExportMrpack: () -> Unit,
@@ -724,6 +745,7 @@ private fun InstanceConfigSection(
                     onWidthChange = onWidthChange,
                     onHeightChange = onHeightChange,
                     onToggleFullWindow = onToggleFullWindow,
+                    onToggleInstanceSandbox = onToggleInstanceSandbox,
                     onOpenInstanceFolder = onOpenInstanceFolder,
                     onDuplicateInstance = onDuplicateInstance,
                     onExportMrpack = onExportMrpack,
@@ -805,6 +827,7 @@ private fun DetailConfigSectionBody(
     onWidthChange: (String) -> Unit,
     onHeightChange: (String) -> Unit,
     onToggleFullWindow: (Boolean) -> Unit,
+    onToggleInstanceSandbox: (Boolean) -> Unit,
     onOpenInstanceFolder: () -> Unit,
     onDuplicateInstance: () -> Unit,
     onExportMrpack: () -> Unit,
@@ -862,12 +885,61 @@ private fun DetailConfigSectionBody(
                         modifier = Modifier.weight(1f),
                     )
                     L4DButton(
-                        text = tr("detail.export_mrpack"),
+                        text = tr("detail.export_instance"),
                         icon = L4DIcons.Upload,
                         variant = L4DButtonVariant.Secondary,
                         enabled = !uiState.busyAction,
                         onClick = onExportMrpack,
                         modifier = Modifier.weight(1.2f),
+                    )
+                }
+
+                // Per-Instance Sandbox Mode toggle (automatically enabled for imported instances)
+                val sandboxCardShape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(sandboxCardShape)
+                        .background(L4DColors.InputBg)
+                        .border(
+                            width = 1.dp,
+                            color = if (uiState.sandboxEnabled) L4DColors.StatusReady.copy(alpha = 0.55f) else L4DColors.Border,
+                            shape = sandboxCardShape,
+                        )
+                        .clickable(enabled = !isRunning) { onToggleInstanceSandbox(!uiState.sandboxEnabled) }
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(
+                            imageVector = L4DIcons.Shield,
+                            contentDescription = null,
+                            tint = if (uiState.sandboxEnabled) L4DColors.StatusReady else L4DColors.TextSecondary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Column {
+                            Text(
+                                text = tr("instance_io.sandbox_toggle_title"),
+                                color = L4DColors.TextPrimary,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                text = tr("instance_io.sandbox_toggle_desc"),
+                                color = L4DColors.TextSecondary,
+                                fontSize = 11.sp,
+                            )
+                        }
+                    }
+                    L4DBadge(
+                        text = if (uiState.sandboxEnabled) tr("common.enabled") else tr("common.disabled"),
+                        accentColor = if (uiState.sandboxEnabled) L4DColors.StatusReady else L4DColors.TextSecondary,
                     )
                 }
 
@@ -1938,4 +2010,144 @@ private fun InstanceWorldsList(
 private fun formatShortDate(millis: Long): String {
     if (millis <= 0L) return "Sin fecha"
     return SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date(millis))
+}
+
+@Composable
+private fun ExportInstanceWarningDialog(
+    instanceName: String,
+    selectedFormat: InstanceExportFormat,
+    onSelectFormat: (InstanceExportFormat) -> Unit,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    val style = L4DTheme.style
+    val modalShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
+    val boxShape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
+
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            modifier = Modifier
+                .width(500.dp)
+                .clip(modalShape)
+                .background(L4DColors.PanelBg)
+                .border(1.dp, L4DColors.BorderStrong, modalShape)
+                .padding(22.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(
+                    imageVector = L4DIcons.Shield,
+                    contentDescription = null,
+                    tint = L4DColors.AccentBright,
+                    modifier = Modifier.size(22.dp),
+                )
+                Text(
+                    text = tr("instance_io.export_warning_title", instanceName),
+                    color = L4DColors.TextPrimary,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+
+            // Security Warning Card
+            Column(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(boxShape)
+                    .background(L4DColors.Danger.copy(alpha = 0.12f))
+                    .border(1.dp, L4DColors.Danger.copy(alpha = 0.5f), boxShape)
+                    .padding(14.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = L4DIcons.Warning,
+                        contentDescription = null,
+                        tint = L4DColors.DangerBright,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = tr("instance_io.export_security_heading"),
+                        color = L4DColors.DangerBright,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                Text(
+                    text = tr("instance_io.export_security_body"),
+                    color = L4DColors.TextSecondary,
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp,
+                )
+            }
+
+            // Format Selector (Full Instance Archive vs Modrinth .mrpack)
+            Text(
+                text = tr("instance_io.export_format_label").uppercase(),
+                color = L4DColors.TextSecondary,
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp,
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                listOf(
+                    InstanceExportFormat.MODDY_ARCHIVE to ("instance_io.format_full_title" to "instance_io.format_full_desc"),
+                    InstanceExportFormat.MRPACK to ("instance_io.format_mrpack_title" to "instance_io.format_mrpack_desc"),
+                ).forEach { (fmt, keys) ->
+                    val active = fmt == selectedFormat
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(boxShape)
+                            .background(if (active) L4DColors.Accent.copy(alpha = 0.18f) else L4DColors.SurfaceElevated)
+                            .border(1.dp, if (active) L4DColors.Accent else L4DColors.Border, boxShape)
+                            .clickable { onSelectFormat(fmt) }
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .padding(12.dp),
+                    ) {
+                        Text(
+                            text = tr(keys.first),
+                            color = if (active) L4DColors.AccentBright else L4DColors.TextPrimary,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = tr(keys.second),
+                            color = L4DColors.TextSecondary,
+                            fontSize = 11.sp,
+                            lineHeight = 15.sp,
+                        )
+                    }
+                }
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.End,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                L4DButton(
+                    text = tr("common.cancel"),
+                    variant = L4DButtonVariant.Secondary,
+                    onClick = onDismiss,
+                )
+                Spacer(Modifier.width(8.dp))
+                L4DButton(
+                    text = tr("instance_io.export_continue"),
+                    icon = L4DIcons.Upload,
+                    variant = L4DButtonVariant.Primary,
+                    onClick = onConfirm,
+                )
+            }
+        }
+    }
 }

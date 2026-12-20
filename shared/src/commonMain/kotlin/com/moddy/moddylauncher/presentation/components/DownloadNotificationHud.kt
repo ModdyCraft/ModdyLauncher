@@ -55,6 +55,12 @@ fun DownloadNotificationHud(
 ) {
     val visible = state.isActive || state.completed || !state.error.isNullOrBlank()
     val style = L4DTheme.style
+    androidx.compose.runtime.LaunchedEffect(state.completed, state.isActive, state.taskId) {
+        if (state.completed && !state.isActive && state.error.isNullOrBlank()) {
+            kotlinx.coroutines.delay(1400L)
+            onDismiss()
+        }
+    }
     val animatedProgress by animateFloatAsState(
         targetValue = state.progress.coerceIn(0f, 1f),
         animationSpec = tween(durationMillis = style.animMs(180)),

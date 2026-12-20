@@ -220,6 +220,7 @@ class ImportMrpackUseCase(
                 height = settings.defaultHeight,
                 fullWindow = settings.defaultFullWindow,
                 iconKey = autoIconKey,
+                sandboxEnabled = true,
             ),
         )
 

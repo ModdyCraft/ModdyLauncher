@@ -10,7 +10,9 @@ import com.moddy.moddylauncher.domain.usecase.DeleteInstanceWorldUseCase
 import com.moddy.moddylauncher.domain.usecase.DeleteUserUseCase
 import com.moddy.moddylauncher.domain.usecase.DownloadManifestUseCase
 import com.moddy.moddylauncher.domain.usecase.DuplicateInstanceUseCase
+import com.moddy.moddylauncher.domain.usecase.ExportInstanceArchiveUseCase
 import com.moddy.moddylauncher.domain.usecase.ExportMrpackUseCase
+import com.moddy.moddylauncher.domain.usecase.ImportInstanceArchiveUseCase
 import com.moddy.moddylauncher.domain.usecase.GetInstalledResourcesUseCase
 import com.moddy.moddylauncher.domain.usecase.GetInstanceByIdUseCase
 import com.moddy.moddylauncher.domain.usecase.GetInstanceDiskSummaryUseCase
@@ -63,6 +65,8 @@ val UseCaseModule = module {
     factoryOf(::DuplicateInstanceUseCase)
     factoryOf(::ExportMrpackUseCase)
     factoryOf(::ImportMrpackUseCase)
+    factoryOf(::ExportInstanceArchiveUseCase)
+    factoryOf(::ImportInstanceArchiveUseCase)
     factoryOf(::SaveInstanceUseCase)
     factory { DeleteInstanceUseCase(get(), get()) }
 

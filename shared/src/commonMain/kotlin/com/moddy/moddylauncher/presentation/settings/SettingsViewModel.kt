@@ -73,6 +73,10 @@ data class SettingsUiState(
     val downloadingUpdate: Boolean = false,
     val updateDownloadProgress: Float = 0f,
     val updateDownloadDetail: String = "",
+    // Activity Logs Export
+    val exportingLogs: Boolean = false,
+    val logsExportMessage: String? = null,
+    val logsExportError: Boolean = false,
 )
 
 class SettingsViewModel(
@@ -511,6 +515,56 @@ class SettingsViewModel(
                         updateStatusMessage = "Update failed: ${result.exceptionOrNull()?.message ?: "unknown"}",
                     )
                 }
+            }
+        }
+    }
+
+    fun exportLauncherLogs() {
+        if (_uiState.value.exportingLogs) return
+        viewModelScope.launch {
+            val today = java.time.LocalDate.now().toString()
+            val destination = com.moddy.moddylauncher.core.files.FilePickerController.pick(
+                mode = com.moddy.moddylauncher.core.files.FilePickerMode.SAVE_FILE,
+                title = "Export Launcher Logs",
+                defaultFileName = "moddylauncher-logs-$today.zip",
+                filters = listOf(
+                    com.moddy.moddylauncher.core.files.FilePickerFilter("ZIP Archive (*.zip)", listOf("zip")),
+                    com.moddy.moddylauncher.core.files.FilePickerFilter("Log File (*.log)", listOf("log")),
+                ),
+            ) ?: return@launch
+
+            _uiState.update { it.copy(exportingLogs = true, logsExportMessage = null, logsExportError = false) }
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    com.moddy.moddylauncher.core.logging.LauncherActivityLogger.exportLogs(destination)
+                }
+            }
+            _uiState.update { state ->
+                result.fold(
+                    onSuccess = { outFile ->
+                        state.copy(
+                            exportingLogs = false,
+                            logsExportMessage = outFile.absolutePath,
+                            logsExportError = false,
+                        )
+                    },
+                    onFailure = { err ->
+                        state.copy(
+                            exportingLogs = false,
+                            logsExportMessage = err.message ?: "Failed to export logs.",
+                            logsExportError = true,
+                        )
+                    },
+                )
+            }
+        }
+    }
+
+    fun openLogsDirectory() {
+        runCatching {
+            LauncherPaths.launcherLogs.mkdirs()
+            if (Desktop.isDesktopSupported()) {
+                Desktop.getDesktop().open(LauncherPaths.launcherLogs)
             }
         }
     }

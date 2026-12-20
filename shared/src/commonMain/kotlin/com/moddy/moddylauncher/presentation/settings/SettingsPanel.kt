@@ -119,6 +119,8 @@ fun SettingsPanel(
         onDownloadJava = viewModel::downloadRequiredJava,
         onCheckUpdates = viewModel::checkUpdatesNow,
         onInstallUpdate = viewModel::installAvailableUpdate,
+        onExportLogs = viewModel::exportLauncherLogs,
+        onOpenLogsDirectory = viewModel::openLogsDirectory,
         modifier = modifier,
     )
 }
@@ -164,6 +166,8 @@ fun SettingsPanelContent(
     onDownloadJava: (Int) -> Unit,
     onCheckUpdates: () -> Unit,
     onInstallUpdate: () -> Unit,
+    onExportLogs: () -> Unit = {},
+    onOpenLogsDirectory: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val style = L4DTheme.style
@@ -372,8 +376,11 @@ fun SettingsPanelContent(
                     )
 
                     SettingsTab.ADVANCED -> AdvancedDangerZoneSection(
+                        uiState = uiState,
                         onOpenFactoryReset = onOpenFactoryReset,
                         onOpenGameDirectory = onOpenGameDirectory,
+                        onExportLogs = onExportLogs,
+                        onOpenLogsDirectory = onOpenLogsDirectory,
                     )
                 }
             }
@@ -1249,8 +1256,11 @@ private fun UpdatesSection(
 
 @Composable
 private fun AdvancedDangerZoneSection(
+    uiState: SettingsUiState,
     onOpenFactoryReset: () -> Unit,
     onOpenGameDirectory: () -> Unit,
+    onExportLogs: () -> Unit,
+    onOpenLogsDirectory: () -> Unit,
 ) {
     SectionHeader(
         title = tr("reset.section_title"),
@@ -1284,6 +1294,80 @@ private fun AdvancedDangerZoneSection(
                 icon = L4DIcons.Folder,
                 variant = L4DButtonVariant.Secondary,
                 onClick = onOpenGameDirectory,
+            )
+        }
+    }
+
+    // Activity Logs & Export Card
+    SettingsCard {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.weight(1f).padding(end = 12.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = L4DIcons.Terminal,
+                        contentDescription = null,
+                        tint = L4DColors.AccentBright,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = tr("logs.section_title"),
+                        color = L4DColors.TextPrimary,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                Text(
+                    text = tr("logs.section_desc"),
+                    color = L4DColors.TextSecondary,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                )
+                Text(
+                    text = LauncherPaths.launcherLogs.absolutePath,
+                    color = L4DColors.TextDim,
+                    fontSize = 10.5.sp,
+                    fontFamily = FontFamily.Monospace,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                L4DButton(
+                    text = tr("logs.open_folder"),
+                    icon = L4DIcons.Folder,
+                    variant = L4DButtonVariant.Secondary,
+                    onClick = onOpenLogsDirectory,
+                )
+                L4DButton(
+                    text = if (uiState.exportingLogs) tr("common.loading") else tr("logs.export_button"),
+                    icon = L4DIcons.Download,
+                    variant = L4DButtonVariant.Primary,
+                    enabled = !uiState.exportingLogs,
+                    onClick = onExportLogs,
+                )
+            }
+        }
+        if (!uiState.logsExportMessage.isNullOrBlank()) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = if (uiState.logsExportError) {
+                    uiState.logsExportMessage
+                } else {
+                    tr("logs.export_success", uiState.logsExportMessage)
+                },
+                color = if (uiState.logsExportError) L4DColors.DangerBright else L4DColors.StatusReady,
+                fontSize = 11.5.sp,
+                fontFamily = FontFamily.Monospace,
             )
         }
     }

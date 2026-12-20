@@ -55,8 +55,11 @@ enum class EpicNavSection {
     DISCOVER,
     LIBRARY,
     BROWSE,
+    SKINS,
+    STATISTICS,
     DOWNLOADS,
     SETTINGS,
+    ABOUT,
     ACCOUNTS,
 }
 
@@ -76,8 +79,11 @@ fun EpicSidebar(
     onSelectDiscover: () -> Unit,
     onSelectLibrary: () -> Unit,
     onSelectBrowse: () -> Unit,
+    onSelectSkins: () -> Unit = {},
+    onSelectStatistics: () -> Unit = {},
     onSelectDownloads: () -> Unit,
     onSelectSettings: () -> Unit,
+    onSelectAbout: () -> Unit = {},
     onSelectAccounts: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -166,10 +172,26 @@ fun EpicSidebar(
             selected = activeSection == EpicNavSection.BROWSE,
             onClick = onSelectBrowse,
         )
+        Spacer(Modifier.height(if (style.compactMode) 2.dp else 4.dp))
+        EpicSidebarItem(
+            label = tr("menu.skins"),
+            icon = L4DIcons.Skin,
+            iconsOnly = iconsOnly,
+            selected = activeSection == EpicNavSection.SKINS,
+            onClick = onSelectSkins,
+        )
+        Spacer(Modifier.height(if (style.compactMode) 2.dp else 4.dp))
+        EpicSidebarItem(
+            label = tr("menu.statistics"),
+            icon = L4DIcons.BarChart,
+            iconsOnly = iconsOnly,
+            selected = activeSection == EpicNavSection.STATISTICS,
+            onClick = onSelectStatistics,
+        )
 
         Spacer(Modifier.weight(1f))
 
-        // Bottom Utility Section: Downloads (with live mini progress bar), Settings, Active Account
+        // Bottom Utility Section: Downloads, Settings, About, Active Account
         HorizontalDivider(color = if (style.showBorders) L4DColors.Border else L4DColors.SurfaceElevated, thickness = 1.dp)
         Spacer(Modifier.height(if (style.compactMode) 8.dp else 10.dp))
 
@@ -189,6 +211,16 @@ fun EpicSidebar(
             iconsOnly = iconsOnly,
             selected = activeSection == EpicNavSection.SETTINGS,
             onClick = onSelectSettings,
+        )
+
+        Spacer(Modifier.height(if (style.compactMode) 2.dp else 4.dp))
+
+        EpicSidebarItem(
+            label = tr("menu.about"),
+            icon = L4DIcons.Info,
+            iconsOnly = iconsOnly,
+            selected = activeSection == EpicNavSection.ABOUT,
+            onClick = onSelectAbout,
         )
 
         Spacer(Modifier.height(if (style.compactMode) 8.dp else 10.dp))

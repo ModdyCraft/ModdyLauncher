@@ -245,7 +245,7 @@ object ResourceCompatibilityMatcher {
 class GetRecentWorldsUseCase {
     operator fun invoke(
         instances: List<InstanceData>,
-        limit: Int = 2,
+        limit: Int? = null,
         profilesDir: File = LauncherPaths.profiles,
     ): List<RecentWorldInfo> {
         val worlds = mutableListOf<RecentWorldInfo>()
@@ -272,9 +272,8 @@ class GetRecentWorldsUseCase {
                     )
                 }
         }
-        return worlds
-            .sortedByDescending { it.lastPlayedMillis }
-            .take(limit)
+        val sorted = worlds.sortedByDescending { it.lastPlayedMillis }
+        return if (limit != null && limit > 0) sorted.take(limit) else sorted
     }
 }
 

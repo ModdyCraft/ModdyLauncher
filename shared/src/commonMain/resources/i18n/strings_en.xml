@@ -482,4 +482,135 @@
     <string name="sandbox.mech_macos_desc">Restricts file writes to the active instance folder and temporary runtime paths.</string>
     <string name="sandbox.mech_fallback">Environment Containment Fallback</string>
     <string name="sandbox.mech_fallback_desc">Bubblewrap (bwrap) or Firejail was not detected on this system. Install bubblewrap for full filesystem isolation; until then only HOME/TEMP redirection is applied.</string>
+
+    <!-- Navigation Additions -->
+    <string name="menu.skins">Skins 3D</string>
+    <string name="menu.statistics">Statistics</string>
+    <string name="menu.about">About</string>
+    <string name="detail.export_instance">Export Instance</string>
+
+    <!-- Official Account Requirement & Offline Gating -->
+    <string name="auth.offline_locked_title">Official Minecraft Account Required</string>
+    <string name="auth.offline_locked_desc">To respect Minecraft licensing, please sign in with an official Microsoft/Minecraft account first. Once verified, offline accounts are unlocked for local testing.</string>
+    <string name="auth.go_to_official">Sign in with Microsoft</string>
+    <string name="auth.locked_badge">LOCKED</string>
+    <string name="auth.launch_official_required_title">Official Sign-In Required to Play</string>
+    <string name="auth.launch_official_required_body">ModdyLauncher requires an official Microsoft/Minecraft account before launching Minecraft. Open Accounts to sign in with Microsoft.</string>
+
+    <!-- Worlds Sorting & View All -->
+    <string name="worlds.view_all_count">View All (%1$d)</string>
+    <string name="worlds.show_less">Show Less</string>
+
+    <!-- About / App Info -->
+    <string name="about.subtitle">Open-source Minecraft launcher crafted with Kotlin &amp; Compose Multiplatform</string>
+    <string name="about.ai_disclosure_title">Built with the Help of an AI Agent</string>
+    <string name="about.ai_badge">AI-ASSISTED</string>
+    <string name="about.ai_disclosure_body">ModdyLauncher was designed, engineered, and iterated with the help of an AI coding agent alongside its human creator.</string>
+    <string name="about.release_title">Latest Release Summary</string>
+    <string name="about.release_no_notes">No release notes were provided for this version.</string>
+    <string name="about.view_release_github">View on GitHub</string>
+    <string name="about.release_offline_title">Running v%1$s (Offline Mode)</string>
+    <string name="about.release_offline_body">Could not reach GitHub Releases right now. Check your internet connection or open GitHub in your browser to view the latest changelog.</string>
+    <string name="about.author_title">About the Author</string>
+    <string name="about.author_offline">Author details are loaded directly from GitHub when online.</string>
+    <string name="about.author_github_profile">GitHub Profile</string>
+    <string name="about.author_github_repo">Repository</string>
+    <string name="about.github_stars">%1$d Stars</string>
+    <string name="about.github_forks">%1$d Forks</string>
+    <string name="about.github_repos">%1$d Public Repos</string>
+    <string name="about.discord_title">Discord Community</string>
+    <string name="about.discord_desc">Join the ModdyLauncher Discord to share feedback, report bugs, and hang out with other players.</string>
+    <string name="about.discord_button">Join Discord</string>
+    <string name="about.website_title">Official Website</string>
+    <string name="about.website_desc">Visit the official ModdyLauncher web page for guides, screenshots, and release downloads.</string>
+    <string name="about.website_button">Open Website</string>
+    <string name="about.disclaimer_title">Unofficial Project — Support Official Minecraft</string>
+    <string name="about.disclaimer_body">ModdyLauncher is an unofficial community project and is not affiliated with Mojang or Microsoft. It does not aim to replace the official Minecraft Launcher. Please support the developers by purchasing an official copy of Minecraft.</string>
+    <string name="about.buy_minecraft">Buy Official Minecraft</string>
+
+    <!-- Statistics -->
+    <string name="stats.title">Statistics</string>
+    <string name="stats.subtitle">Track your total playtime, active days, session history, and per-instance activity.</string>
+    <string name="stats.total_hours">Total Hours Played</string>
+    <string name="stats.days_played">Days Played</string>
+    <string name="stats.streak_active">Streak: %1$dd (best %2$dd)</string>
+    <string name="stats.streak_best">Best streak: %1$d day(s)</string>
+    <string name="stats.total_sessions">Total Sessions</string>
+    <string name="stats.avg_session">Avg session: %1$s</string>
+    <string name="stats.no_sessions_yet">No sessions recorded yet</string>
+    <string name="stats.most_played">Most Played</string>
+    <string name="stats.per_instance_title">Per-Instance Breakdown</string>
+    <string name="stats.instance_count">%1$d instances</string>
+    <string name="stats.empty_instances">Create and launch an instance to start tracking your statistics.</string>
+    <string name="stats.last_played_at">Last played: %1$s</string>
+    <string name="stats.never_played">Not played yet</string>
+    <string name="stats.sessions_and_days">%1$d sessions • %2$d days</string>
+
+    <!-- Activity Logs & Export -->
+    <string name="logs.section_title">Launcher Activity Logs</string>
+    <string name="logs.section_desc">Structured daily logs record startup, account actions, downloads, launches, and errors inside the logs/ folder. Export them when reporting bugs.</string>
+    <string name="logs.open_folder">Open Logs Folder</string>
+    <string name="logs.export_button">Export Logs</string>
+    <string name="logs.export_success">Logs exported to: %1$s</string>
+
+    <!-- Instance Export / Import & Sandbox Safety -->
+    <string name="instance_io.sandbox_toggle_title">Launch this Instance in Sandbox Mode</string>
+    <string name="instance_io.sandbox_toggle_desc">Isolates this instance when launched. Enabled automatically by default for imported instances.</string>
+    <string name="instance_io.export_warning_title">Export "%1$s"</string>
+    <string name="instance_io.export_security_heading">Security Advisory for Shared Instances</string>
+    <string name="instance_io.export_security_body">Exported instances bundle mods, configs, and scripts that run code when launched. Anyone importing shared instances could be exposed to malicious mods or unsafe configs. We strongly recommend playing all imported instances in Sandbox Mode for safety.</string>
+    <string name="instance_io.export_format_label">Export Format</string>
+    <string name="instance_io.format_full_title">Full Instance (.moddyinst)</string>
+    <string name="instance_io.format_full_desc">Bundles mods, configs, shaders, resource packs, worlds, settings, and icon.</string>
+    <string name="instance_io.format_mrpack_title">Modrinth Pack (.mrpack)</string>
+    <string name="instance_io.format_mrpack_desc">Standard Modrinth modpack archive compatible with other launchers.</string>
+    <string name="instance_io.export_continue">Choose Destination &amp; Export</string>
+    <string name="instance_io.import_sandbox_default_hint">For your safety, Sandbox Mode will be enabled by default for this imported instance.</string>
+    <string name="instance_io.import_sandbox_notice_title">Sandbox Mode Enabled by Default</string>
+    <string name="instance_io.import_sandbox_notice_body">"%1$s" was imported with Sandbox Mode enabled automatically to protect your PC from untrusted mods or configs. You can adjust this anytime in the instance's Config tab.</string>
+
+    <!-- 3D Skin Editor / Viewer -->
+    <string name="skins.title">3D Skin Viewer &amp; Editor</string>
+    <string name="skins.subtitle">Interactive 3D player model that tracks your cursor. Import, customize, and export 64x64 skins.</string>
+    <string name="skins.import_png">Import Skin (.png)</string>
+    <string name="skins.export_png">Export Skin (.png)</string>
+    <string name="skins.viewport_hint">Move cursor to guide gaze • Drag to orbit 360°</string>
+    <string name="skins.model_classic">Classic (4px)</string>
+    <string name="skins.model_slim">Slim (3px)</string>
+    <string name="skins.layer_on">Outer Layer: On</string>
+    <string name="skins.layer_off">Outer Layer: Off</string>
+    <string name="skins.anim_walk">Walk: On</string>
+    <string name="skins.anim_idle">Walk: Off</string>
+    <string name="skins.reset_camera">Reset</string>
+    <string name="skins.library_title">Skin Library</string>
+    <string name="skins.badge_classic">CLASSIC</string>
+    <string name="skins.badge_slim">SLIM</string>
+    <string name="skins.editor_title">Quick Region Customizer</string>
+    <string name="skins.editor_desc">Pick a body region and click a swatch to live-recolor the 3D model, then save or export as PNG.</string>
+    <string name="skins.region_hair">Hair / Hat</string>
+    <string name="skins.region_shirt">Shirt</string>
+    <string name="skins.region_pants">Pants</string>
+    <string name="skins.region_shoes">Shoes</string>
+    <string name="skins.region_eyes">Eyes</string>
+    <string name="skins.region_tone">Skin Tone</string>
+    <string name="skins.save_name_label">Skin Name</string>
+    <string name="skins.save_to_library">Save Skin</string>
+
+    <!-- In-App Fallback File Picker -->
+    <string name="filepicker.up">Up</string>
+    <string name="filepicker.go">Go</string>
+    <string name="filepicker.places">Quick Places</string>
+    <string name="filepicker.place_home">Home</string>
+    <string name="filepicker.place_desktop">Desktop</string>
+    <string name="filepicker.place_downloads">Downloads</string>
+    <string name="filepicker.place_documents">Documents</string>
+    <string name="filepicker.place_launcher">ModdyLauncher</string>
+    <string name="filepicker.show_hidden">Show hidden files</string>
+    <string name="filepicker.empty_folder">No matching files in this folder.</string>
+    <string name="filepicker.open_dir">Open</string>
+    <string name="filepicker.file_name">File Name</string>
+    <string name="filepicker.invalid_path">Folder not found: %1$s</string>
+    <string name="filepicker.open">Open</string>
+    <string name="filepicker.save">Save</string>
+    <string name="filepicker.select_folder">Select Folder</string>
 </resources>

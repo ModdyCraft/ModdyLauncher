@@ -226,33 +226,77 @@ fun AuthScreenContent(
                     )
 
                     AuthMode.OFFLINE -> {
-                        L4DTextField(
-                            value = uiState.username,
-                            onValueChange = onUsernameChange,
-                            label = tr("auth.offline_label"),
-                            placeholder = tr("auth.offline_placeholder"),
-                            errorText = uiState.error,
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                            keyboardActions = KeyboardActions(onDone = { onSubmitOffline() }),
-                        )
+                        if (!uiState.offlineUnlocked) {
+                            val lockShape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(lockShape)
+                                    .background(L4DColors.SurfaceElevated)
+                                    .border(1.dp, L4DColors.BorderStrong, lockShape)
+                                    .padding(16.dp),
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = L4DIcons.Shield,
+                                        contentDescription = null,
+                                        tint = L4DColors.AccentBright,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Text(
+                                        text = tr("auth.offline_locked_title"),
+                                        color = L4DColors.TextPrimary,
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                                Text(
+                                    text = tr("auth.offline_locked_desc"),
+                                    color = L4DColors.TextSecondary,
+                                    fontSize = 12.sp,
+                                    lineHeight = 18.sp,
+                                )
+                                L4DButton(
+                                    text = tr("auth.go_to_official"),
+                                    icon = L4DIcons.Account,
+                                    variant = L4DButtonVariant.Primary,
+                                    onClick = { onSelectMode(AuthMode.MICROSOFT) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        } else {
+                            L4DTextField(
+                                value = uiState.username,
+                                onValueChange = onUsernameChange,
+                                label = tr("auth.offline_label"),
+                                placeholder = tr("auth.offline_placeholder"),
+                                errorText = uiState.error,
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                keyboardActions = KeyboardActions(onDone = { onSubmitOffline() }),
+                            )
 
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = tr("auth.offline_hint"),
-                            color = L4DColors.TextDim,
-                            fontSize = 11.sp,
-                            lineHeight = 16.sp,
-                        )
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = tr("auth.offline_hint"),
+                                color = L4DColors.TextDim,
+                                fontSize = 11.sp,
+                                lineHeight = 16.sp,
+                            )
 
-                        Spacer(Modifier.height(18.dp))
+                            Spacer(Modifier.height(18.dp))
 
-                        L4DButton(
-                            text = tr("auth.offline_enter"),
-                            icon = L4DIcons.Play,
-                            enabled = !uiState.loading,
-                            onClick = onSubmitOffline,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                            L4DButton(
+                                text = tr("auth.offline_enter"),
+                                icon = L4DIcons.Play,
+                                enabled = !uiState.loading,
+                                onClick = onSubmitOffline,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
                 }
             }

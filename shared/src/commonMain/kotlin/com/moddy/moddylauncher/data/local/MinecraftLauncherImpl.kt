@@ -40,6 +40,14 @@ class MinecraftLauncherImpl(
     ): Process {
         val account = accountRepository?.let { repo ->
             output("[AUTH] Verifying active account session...")
+            val allAccounts = repo.observeAccounts().value
+            val currentActive = repo.getActiveAccount()
+            if (!com.moddy.moddylauncher.core.auth.OfflineBypassConfig.canLaunchMinecraft(allAccounts, currentActive)) {
+                val msg = "An official Microsoft/Minecraft account is required to launch the game."
+                output("[ERROR] $msg")
+                com.moddy.moddylauncher.core.logging.LauncherActivityLogger.warn("AUTH", "Blocked launch for '${instance.instanceName}': no official account signed in")
+                error(msg)
+            }
             repo.ensureFreshActiveAccount()
         }
         activeLaunchAccount = account

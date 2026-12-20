@@ -1048,9 +1048,20 @@ class SharedLogicDesktopTest {
             kind = com.moddy.moddylauncher.domain.model.DownloadTaskKind.MOD,
         )
         tracker.completeTask(doneId, "Installed")
-        assertEquals(1, tracker.tasks.value.size)
-        tracker.clearCompleted()
+        // Completed tasks are automatically cleared from the Downloads queue
         assertEquals(0, tracker.tasks.value.size)
+        assertTrue(tracker.state.value.completed)
+
+        val failId = tracker.enqueueTask(
+            title = "BrokenMod",
+            kind = com.moddy.moddylauncher.domain.model.DownloadTaskKind.MOD,
+            onRetry = {},
+        )
+        tracker.failTask(failId, "Network timeout")
+        assertEquals(1, tracker.tasks.value.size)
+        assertEquals(com.moddy.moddylauncher.domain.model.DownloadTaskStatus.FAILED, tracker.tasks.value.first().status)
+        tracker.clearCompleted()
+        assertEquals(1, tracker.tasks.value.size) // Failed item stays for retry
 
         // Disk space guard rejects impossibly large downloads cleanly
         val tmpDir = Files.createTempDirectory("moddy-disk-test").toFile()
@@ -1496,6 +1507,135 @@ class SharedLogicDesktopTest {
             requiredKeys.forEach { key ->
                 assertTrue(esCatalog.get(key) != key, "Missing ES key: $key")
             }
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun v1015FeaturesOfflineBypassStatsActivityLogsInstanceArchiveAndSkinsWork() {
+        val tempDir = Files.createTempDirectory("moddy-v1015-test").toFile()
+        try {
+            // 1. Official account requirement + hidden .offline_bypass dotfile
+            val bypassFile = File(tempDir, ".offline_bypass")
+            val offlineAcc = MinecraftAccount(id = "off-1", username = "OfflineGuy", type = AccountType.OFFLINE)
+            val officialAcc = MinecraftAccount(id = "ms-1", username = "OfficialGuy", type = AccountType.MICROSOFT)
+
+            assertFalse(com.moddy.moddylauncher.core.auth.OfflineBypassConfig.isBypassEnabled(bypassFile))
+            assertFalse(com.moddy.moddylauncher.core.auth.OfflineBypassConfig.isOfflineAccountUnlocked(listOf(offlineAcc), bypassFile))
+            assertFalse(com.moddy.moddylauncher.core.auth.OfflineBypassConfig.canLaunchMinecraft(listOf(offlineAcc), offlineAcc, bypassFile))
+
+            // Official account unlocks offline profiles and launching
+            assertTrue(com.moddy.moddylauncher.core.auth.OfflineBypassConfig.isOfflineAccountUnlocked(listOf(officialAcc, offlineAcc), bypassFile))
+            assertTrue(com.moddy.moddylauncher.core.auth.OfflineBypassConfig.canLaunchMinecraft(listOf(officialAcc, offlineAcc), offlineAcc, bypassFile))
+
+            // Hidden bypass file unlocks offline accounts without an official sign-in
+            com.moddy.moddylauncher.core.auth.OfflineBypassConfig.writeHiddenBypassFile(enabled = true, file = bypassFile)
+            assertTrue(com.moddy.moddylauncher.core.auth.OfflineBypassConfig.isBypassEnabled(bypassFile))
+            assertTrue(com.moddy.moddylauncher.core.auth.OfflineBypassConfig.canLaunchMinecraft(listOf(offlineAcc), offlineAcc, bypassFile))
+
+            com.moddy.moddylauncher.core.auth.OfflineBypassConfig.writeHiddenBypassFile(enabled = false, file = bypassFile)
+            assertFalse(com.moddy.moddylauncher.core.auth.OfflineBypassConfig.isBypassEnabled(bypassFile))
+
+            // 2. Statistics Calculator (hours, days, streaks, sessions, per-instance share)
+            val instA = InstanceData(id = 1, instanceName = "Alpha", versionFilter = "release", clientFilter = "fabric", version = "1.21.4")
+            val instB = InstanceData(id = 2, instanceName = "Beta", versionFilter = "release", clientFilter = "vanilla", version = "1.20.4")
+            val today = java.time.LocalDate.of(2026, 12, 20)
+            val statsSummary = com.moddy.moddylauncher.domain.model.LauncherStatsCalculator.compute(
+                instances = listOf(instA, instB),
+                statsMap = mapOf(
+                    1 to com.moddy.moddylauncher.domain.model.InstancePlayStats(
+                        playTimeSeconds = 7200L,
+                        lastPlayedEpochMillis = 2000L,
+                        sessionCount = 4,
+                        activeDays = setOf("2026-12-18", "2026-12-19", "2026-12-20"),
+                    ),
+                    2 to com.moddy.moddylauncher.domain.model.InstancePlayStats(
+                        playTimeSeconds = 3600L,
+                        lastPlayedEpochMillis = 1000L,
+                        sessionCount = 2,
+                        activeDays = setOf("2026-12-15", "2026-12-20"),
+                    ),
+                ),
+                today = today,
+            )
+            assertEquals(10800L, statsSummary.totalPlayTimeSeconds)
+            assertEquals(3.0, statsSummary.totalHoursDecimal, 0.001)
+            assertEquals(4, statsSummary.totalActiveDays)
+            assertEquals(3, statsSummary.currentDayStreak)
+            assertEquals(3, statsSummary.bestDayStreak)
+            assertEquals(6, statsSummary.totalSessions)
+            assertEquals("Alpha", statsSummary.mostPlayedInstance?.instance?.instanceName)
+
+            // 3. Activity Logging + ZIP & LOG Export
+            val logsDir = File(tempDir, "logs")
+            val prevLogsDir = com.moddy.moddylauncher.core.logging.LauncherActivityLogger.logsDirectory
+            try {
+                com.moddy.moddylauncher.core.logging.LauncherActivityLogger.logsDirectory = logsDir
+                com.moddy.moddylauncher.core.logging.LauncherActivityLogger.info("TEST", "Launcher boot test")
+                com.moddy.moddylauncher.core.logging.LauncherActivityLogger.warn("TEST", "Warning test")
+                assertTrue(com.moddy.moddylauncher.core.logging.LauncherActivityLogger.listLogFiles(logsDir).isNotEmpty())
+
+                val zipExport = com.moddy.moddylauncher.core.logging.LauncherActivityLogger.exportLogs(
+                    File(tempDir, "exported-logs.zip"),
+                    logsDir,
+                )
+                assertTrue(zipExport.exists() && zipExport.length() > 0L)
+                java.util.zip.ZipFile(zipExport).use { z ->
+                    assertTrue(z.getEntry("system_summary.txt") != null)
+                }
+            } finally {
+                com.moddy.moddylauncher.core.logging.LauncherActivityLogger.logsDirectory = prevLogsDir
+            }
+
+            // 4. Instance Export & Import (Sandbox enabled by default on import!)
+            val testJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+            val profilesDir = File(tempDir, "profiles")
+            val iconsDir = File(tempDir, "icons")
+            val instRepo = InMemoryInstanceRepository()
+            val saveUseCase = SaveInstanceUseCase(instRepo)
+            val settingsRepo = SettingsRepositoryImpl(testJson, File(tempDir, "settings.json"))
+            val sourceInst = saveUseCase(
+                InstanceData(
+                    instanceName = "PackSource",
+                    versionFilter = "release",
+                    clientFilter = "fabric",
+                    version = "1.21.4",
+                    loaderVersion = "0.16.10",
+                    sandboxEnabled = false,
+                ),
+            )
+            File(profilesDir, "${sourceInst.id}/mods").apply { mkdirs() }.resolve("demo.jar").writeText("jar-bytes")
+            val exporter = com.moddy.moddylauncher.domain.usecase.ExportInstanceArchiveUseCase(testJson)
+            val archiveFile = exporter(sourceInst, File(tempDir, "pack_backup.moddyinst"), profilesDir = profilesDir)
+            assertTrue(archiveFile.exists())
+
+            val importer = com.moddy.moddylauncher.domain.usecase.ImportInstanceArchiveUseCase(saveUseCase, settingsRepo, testJson)
+            val importedInst = importer(archiveFile, profilesDir = profilesDir, iconsDir = iconsDir)
+            assertTrue(importedInst.sandboxEnabled, "Imported instances MUST enable Sandbox Mode by default")
+            assertEquals("1.21.4", importedInst.version)
+            assertTrue(File(profilesDir, "${importedInst.id}/mods/demo.jar").exists())
+
+            // 5. 3D Skin Library Manager + Region Paint + Export/Import roundtrip
+            val presets = com.moddy.moddylauncher.core.skin.SkinLibraryManager.builtInPresets()
+            assertTrue(presets.size >= 4)
+            val painted = com.moddy.moddylauncher.core.skin.SkinLibraryManager.applyRegionTint(
+                presets.first().pixels64x64,
+                com.moddy.moddylauncher.core.skin.SkinPaintRegion.SHIRT,
+                0xFF0078F2.toInt(),
+            )
+            val skinPng = com.moddy.moddylauncher.core.skin.SkinLibraryManager.exportSkinPng(painted, File(tempDir, "custom.png"))
+            assertTrue(skinPng.exists())
+            val importedSkin = com.moddy.moddylauncher.core.skin.SkinLibraryManager.importSkinFile(skinPng, File(tempDir, "skins")).getOrThrow()
+            assertEquals(64 * 64, importedSkin.pixels64x64.size)
+
+            // 6. Native/Custom FilePickerController filter & extension helpers
+            val normalized = com.moddy.moddylauncher.core.files.FilePickerController.normalizeSaveExtension(
+                File(tempDir, "backup"),
+                com.moddy.moddylauncher.core.files.FilePickerMode.SAVE_FILE,
+                listOf(com.moddy.moddylauncher.core.files.FilePickerFilter("Archive", listOf("moddyinst"))),
+            )
+            assertEquals("backup.moddyinst", normalized.name)
         } finally {
             tempDir.deleteRecursively()
         }

@@ -29,6 +29,7 @@ data class AuthUiState(
     val loading: Boolean = false,
     val msStep: MicrosoftAuthStep = MicrosoftAuthStep.Idle,
     val codeCopied: Boolean = false,
+    val offlineUnlocked: Boolean = false,
 )
 
 class AuthViewModel(
@@ -36,15 +37,36 @@ class AuthViewModel(
     private val microsoftAuthRepository: MicrosoftAuthRepository,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(AuthUiState())
+    private val _uiState = MutableStateFlow(
+        AuthUiState(
+            offlineUnlocked = com.moddy.moddylauncher.core.auth.OfflineBypassConfig.isOfflineAccountUnlocked(
+                accountRepository.observeAccounts().value,
+            ),
+        ),
+    )
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
 
     private var msLoginJob: Job? = null
 
+    init {
+        viewModelScope.launch {
+            accountRepository.observeAccounts().collect { accounts ->
+                _uiState.update {
+                    it.copy(
+                        offlineUnlocked = com.moddy.moddylauncher.core.auth.OfflineBypassConfig.isOfflineAccountUnlocked(accounts),
+                    )
+                }
+            }
+        }
+    }
+
     fun selectMode(mode: AuthMode) {
         if (mode == _uiState.value.mode) return
         cancelMicrosoftLogin()
-        _uiState.update { it.copy(mode = mode, error = null) }
+        val unlocked = com.moddy.moddylauncher.core.auth.OfflineBypassConfig.isOfflineAccountUnlocked(
+            accountRepository.observeAccounts().value,
+        )
+        _uiState.update { it.copy(mode = mode, error = null, offlineUnlocked = unlocked) }
     }
 
     fun onUsernameChange(value: String) {
@@ -57,6 +79,18 @@ class AuthViewModel(
     }
 
     fun submitOffline(onSuccess: () -> Unit) {
+        val unlocked = com.moddy.moddylauncher.core.auth.OfflineBypassConfig.isOfflineAccountUnlocked(
+            accountRepository.observeAccounts().value,
+        )
+        if (!unlocked) {
+            _uiState.update {
+                it.copy(
+                    offlineUnlocked = false,
+                    error = "Sign in with an official Microsoft/Minecraft account first to unlock offline accounts.",
+                )
+            }
+            return
+        }
         val sanitized = CreateUserUseCase.sanitizeUsername(_uiState.value.username)
         if (sanitized.length < 3) {
             _uiState.update {

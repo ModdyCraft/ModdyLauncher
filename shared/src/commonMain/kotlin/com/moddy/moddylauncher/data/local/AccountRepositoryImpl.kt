@@ -41,6 +41,10 @@ class AccountRepositoryImpl(
                 .filterNot { it.id == account.id || (it.type == AccountType.OFFLINE && account.type == AccountType.OFFLINE && it.username.equals(account.username, ignoreCase = true)) } + account
             val activeId = if (makeActive || _activeAccount.value == null) account.id else _activeAccount.value?.id
             persistAndEmit(updated, activeId)
+            com.moddy.moddylauncher.core.logging.LauncherActivityLogger.info(
+                "ACCOUNT",
+                "Saved ${account.type.name} account '${account.username}' (active=$makeActive)",
+            )
             return account
         }
     }
@@ -59,13 +63,18 @@ class AccountRepositoryImpl(
 
     override fun setActiveAccount(accountId: String) {
         synchronized(lock) {
-            if (_accounts.value.none { it.id == accountId }) return
+            val target = _accounts.value.find { it.id == accountId } ?: return
             persistAndEmit(_accounts.value, accountId)
+            com.moddy.moddylauncher.core.logging.LauncherActivityLogger.info(
+                "ACCOUNT",
+                "Switched active account to '${target.username}' (${target.type.name})",
+            )
         }
     }
 
     override fun removeAccount(accountId: String) {
         synchronized(lock) {
+            val removed = _accounts.value.find { it.id == accountId }
             val remaining = _accounts.value.filterNot { it.id == accountId }
             val nextActive = if (_activeAccount.value?.id == accountId) {
                 remaining.firstOrNull()?.id
@@ -73,6 +82,12 @@ class AccountRepositoryImpl(
                 _activeAccount.value?.id
             }
             persistAndEmit(remaining, nextActive)
+            if (removed != null) {
+                com.moddy.moddylauncher.core.logging.LauncherActivityLogger.info(
+                    "ACCOUNT",
+                    "Removed ${removed.type.name} account '${removed.username}'",
+                )
+            }
         }
     }
 
@@ -82,6 +97,7 @@ class AccountRepositoryImpl(
             _activeAccount.value = null
             syncLegacyUserRepo(null)
             runCatching { if (file.exists()) file.delete() }
+            com.moddy.moddylauncher.core.logging.LauncherActivityLogger.warn("ACCOUNT", "Cleared all saved accounts")
         }
     }
 

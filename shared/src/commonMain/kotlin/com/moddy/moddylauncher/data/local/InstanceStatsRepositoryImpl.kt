@@ -26,10 +26,15 @@ class InstanceStatsRepositoryImpl(
 
     override fun recordPlaySession(instanceId: Int, durationSeconds: Long) {
         synchronized(lock) {
+            val now = System.currentTimeMillis()
+            val today = java.time.LocalDate.now().toString()
             val existing = _stats.value[instanceId] ?: InstancePlayStats()
             val updated = existing.copy(
                 playTimeSeconds = existing.playTimeSeconds + durationSeconds.coerceAtLeast(0L),
-                lastPlayedEpochMillis = System.currentTimeMillis(),
+                lastPlayedEpochMillis = now,
+                sessionCount = existing.sessionCount + 1,
+                activeDays = existing.activeDays + today,
+                firstPlayedEpochMillis = if (existing.firstPlayedEpochMillis > 0L) existing.firstPlayedEpochMillis else now,
             )
             val nextMap = _stats.value + (instanceId to updated)
             _stats.value = nextMap

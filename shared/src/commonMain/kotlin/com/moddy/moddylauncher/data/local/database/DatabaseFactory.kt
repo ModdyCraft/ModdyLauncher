@@ -54,5 +54,15 @@ class DatabaseFactory : DatabaseDriverFactory {
                 )
             }
         }
+
+        if ("sandboxenabled" !in existingColumns) {
+            runCatching {
+                driver.execute(
+                    identifier = null,
+                    sql = "ALTER TABLE Instance ADD COLUMN sandboxEnabled INTEGER NOT NULL DEFAULT 0;",
+                    parameters = 0,
+                )
+            }
+        }
     }
 }

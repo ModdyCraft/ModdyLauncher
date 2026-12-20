@@ -84,14 +84,28 @@ fun EpicDiscoverHub(
     modifier: Modifier = Modifier,
 ) {
     val verticalScroll = rememberScrollState()
-    val heroItems = remember(instances, featuredModpacks) {
-        if (instances.isNotEmpty()) {
-            instances.take(5).map { HeroSlide.LocalInstance(it) }
+    var showAllWorlds by remember { androidx.compose.runtime.mutableStateOf(false) }
+
+    val sortedInstances = remember(instances, playStats) {
+        instances.sortedByDescending { inst ->
+            playStats[inst.id]?.lastPlayedEpochMillis?.takeIf { it > 0L } ?: inst.id.toLong()
+        }
+    }
+    val heroItems = remember(sortedInstances, featuredModpacks) {
+        if (sortedInstances.isNotEmpty()) {
+            sortedInstances.take(5).map { HeroSlide.LocalInstance(it) }
         } else {
             featuredModpacks.take(5).map { HeroSlide.FeaturedPack(it) }
         }
     }
-    var selectedSlideIdx by remember(heroItems.size) { mutableIntStateOf(0) }
+    val topHeroKey = remember(heroItems) {
+        when (val first = heroItems.firstOrNull()) {
+            is HeroSlide.LocalInstance -> "inst_${first.instance.id}"
+            is HeroSlide.FeaturedPack -> "pack_${first.pack.id}"
+            null -> "empty"
+        }
+    }
+    var selectedSlideIdx by remember(topHeroKey, heroItems.size) { mutableIntStateOf(0) }
     val safeIndex = selectedSlideIdx.coerceIn(0, (heroItems.size - 1).coerceAtLeast(0))
 
     Column(
@@ -101,7 +115,7 @@ fun EpicDiscoverHub(
             .verticalScroll(verticalScroll)
             .padding(horizontal = 28.dp, vertical = 20.dp),
     ) {
-        // 1. HERO CAROUSEL + VERTICAL MINI-LIST SWITCHER
+        // 1. HERO CAROUSEL + VERTICAL MINI-LIST SWITCHER (always defaults to Last Played instance)
         HeroCarousel(
             slides = heroItems,
             selectedIndex = safeIndex,
@@ -117,37 +131,74 @@ fun EpicDiscoverHub(
             onOpenBrowseModpack = onOpenBrowseModpacks,
         )
 
-        // 2. RECENTLY PLAYED WORLDS SHELF
+        // 2. RECENTLY PLAYED WORLDS SHELF (sorted by most recently played, with View All toggle)
         if (recentWorlds.isNotEmpty()) {
+            val worldActionLabel = when {
+                recentWorlds.size <= 3 -> tr("epic.view_library")
+                showAllWorlds -> tr("worlds.show_less")
+                else -> tr("worlds.view_all_count", recentWorlds.size)
+            }
             DiscoverShelfSection(
                 title = tr("epic.shelf_recently_played"),
-                actionLabel = tr("epic.view_library"),
-                onAction = onOpenLibrary,
+                actionLabel = worldActionLabel,
+                onAction = {
+                    if (recentWorlds.size <= 3) {
+                        onOpenLibrary()
+                    } else {
+                        showAllWorlds = !showAllWorlds
+                    }
+                },
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                ) {
-                    recentWorlds.forEach { world ->
-                        RecentWorldShelfCard(
-                            world = world,
-                            enabled = !isDownloading && runningInstanceId != world.instanceId,
-                            onPlay = { onLaunchInstance(world.instanceId) },
-                        )
+                if (showAllWorlds) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        recentWorlds.chunked(3).forEach { rowWorlds ->
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                rowWorlds.forEach { world ->
+                                    RecentWorldShelfCard(
+                                        world = world,
+                                        enabled = !isDownloading && runningInstanceId != world.instanceId,
+                                        onPlay = { onLaunchInstance(world.instanceId) },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                                repeat(3 - rowWorlds.size) {
+                                    Spacer(Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                    ) {
+                        recentWorlds.take(6).forEach { world ->
+                            RecentWorldShelfCard(
+                                world = world,
+                                enabled = !isDownloading && runningInstanceId != world.instanceId,
+                                onPlay = { onLaunchInstance(world.instanceId) },
+                            )
+                        }
                     }
                 }
             }
         }
 
-        // 3. QUICK LAUNCH (YOUR INSTANCES) SHELF
+        // 3. QUICK LAUNCH (YOUR INSTANCES, sorted by Last Played) SHELF
         DiscoverShelfSection(
             title = tr("epic.shelf_quick_launch"),
-            actionLabel = if (instances.isNotEmpty()) tr("epic.view_library") else tr("playhub.new_instance"),
-            onAction = if (instances.isNotEmpty()) onOpenLibrary else onCreateInstance,
+            actionLabel = if (sortedInstances.isNotEmpty()) tr("epic.view_library") else tr("playhub.new_instance"),
+            onAction = if (sortedInstances.isNotEmpty()) onOpenLibrary else onCreateInstance,
         ) {
-            if (instances.isEmpty()) {
+            if (sortedInstances.isEmpty()) {
                 EmptyLibraryBannerCard(
                     onCreateInstance = onCreateInstance,
                     onImportMrpack = onImportMrpack,
@@ -159,7 +210,7 @@ fun EpicDiscoverHub(
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
                 ) {
-                    instances.take(8).forEach { inst ->
+                    sortedInstances.take(8).forEach { inst ->
                         val isReady = inst.id in readyIds
                         val isRunning = inst.id == runningInstanceId
                         InstancePosterCard(
@@ -638,6 +689,7 @@ private fun RecentWorldShelfCard(
     world: RecentWorldInfo,
     enabled: Boolean,
     onPlay: () -> Unit,
+    modifier: Modifier = Modifier.width(300.dp),
 ) {
     val cardShape = RoundedCornerShape(8.dp)
     val interaction = remember { MutableInteractionSource() }
@@ -646,8 +698,7 @@ private fun RecentWorldShelfCard(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier
-            .width(300.dp)
+        modifier = modifier
             .clip(cardShape)
             .background(if (hovered && enabled) L4DColors.SurfaceHover else L4DColors.PanelBg)
             .border(1.dp, if (hovered && enabled) L4DColors.Accent else L4DColors.Border, cardShape)

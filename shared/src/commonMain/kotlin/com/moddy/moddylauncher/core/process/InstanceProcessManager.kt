@@ -106,6 +106,10 @@ class InstanceProcessManager(
                 instanceId,
                 "[INSTANCE] ${instance.instanceName} (Minecraft ${instance.version} • ${instance.clientFilter}${if (instance.loaderVersion.isNotBlank()) " ${instance.loaderVersion}" else ""})",
             )
+            com.moddy.moddylauncher.core.logging.LauncherActivityLogger.info(
+                "LAUNCH",
+                "Starting instance #${instance.id} '${instance.instanceName}' (MC ${instance.version}, loader=${instance.clientFilter} ${instance.loaderVersion}, sandboxOverride=$sandboxOverride, instanceSandbox=${instance.sandboxEnabled})",
+            )
 
             val startedAtMillis = System.currentTimeMillis()
             var launched = false
@@ -117,21 +121,39 @@ class InstanceProcessManager(
                 }
                 launched = true
                 processes[instanceId] = proc
+                val pid = runCatching { proc.pid() }.getOrNull()
                 _sessions.update { map ->
                     val cur = map[instanceId] ?: InstanceConsoleSession(instanceId)
-                    map + (instanceId to cur.copy(pid = runCatching { proc.pid() }.getOrNull()))
+                    map + (instanceId to cur.copy(pid = pid))
                 }
+                com.moddy.moddylauncher.core.logging.LauncherActivityLogger.info(
+                    "LAUNCH",
+                    "Minecraft process started for '${instance.instanceName}' (pid=${pid ?: "unknown"})",
+                )
                 exitCode = withContext(Dispatchers.IO) { proc.waitFor() }
+                com.moddy.moddylauncher.core.logging.LauncherActivityLogger.info(
+                    "LAUNCH",
+                    "Minecraft process exited for '${instance.instanceName}' (exitCode=$exitCode)",
+                )
             } catch (e: Exception) {
                 exitCode = -1
                 appendLine(instanceId, "[ERROR] Failed to launch Minecraft: ${e.message ?: e::class.simpleName}")
                 e.stackTrace.take(6).forEach { frame ->
                     appendLine(instanceId, "[ERROR]   at $frame")
                 }
+                com.moddy.moddylauncher.core.logging.LauncherActivityLogger.error(
+                    "LAUNCH",
+                    "Failed to launch '${instance.instanceName}'",
+                    e,
+                )
             } finally {
                 if (launched) {
                     val elapsedSeconds = ((System.currentTimeMillis() - startedAtMillis) / 1000L).coerceAtLeast(1L)
                     runCatching { instanceStatsRepository.recordPlaySession(instanceId, elapsedSeconds) }
+                    com.moddy.moddylauncher.core.logging.LauncherActivityLogger.info(
+                        "SESSION",
+                        "Recorded play session for '${instance.instanceName}' (${elapsedSeconds}s)",
+                    )
                 }
                 processes.remove(instanceId)
                 launchJobs.remove(instanceId)
@@ -147,6 +169,10 @@ class InstanceProcessManager(
         if (proc != null && proc.isAlive) {
             runCatching { proc.destroy() }
             appendLine(instanceId, "[PROCESS] Stop signal sent to Minecraft.")
+            com.moddy.moddylauncher.core.logging.LauncherActivityLogger.info(
+                "LAUNCH",
+                "Stop signal sent to instance #$instanceId",
+            )
         }
         markStopped(instanceId, exitCode = null)
     }

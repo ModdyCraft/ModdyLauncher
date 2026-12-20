@@ -145,6 +145,9 @@ data class McSkinInfo(
 data class InstancePlayStats(
     val playTimeSeconds: Long = 0L,
     val lastPlayedEpochMillis: Long = 0L,
+    val sessionCount: Int = 0,
+    val activeDays: Set<String> = emptySet(),
+    val firstPlayedEpochMillis: Long = 0L,
 )
 
 @Serializable

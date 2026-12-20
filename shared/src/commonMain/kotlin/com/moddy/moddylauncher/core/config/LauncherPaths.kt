@@ -38,6 +38,12 @@ object LauncherPaths {
     /** Carpeta gestionada de iconos personalizados y de modpacks (redimensionados a PNG) */
     val iconsDir = File(launcher, "icons")
 
+    /** Carpeta de skins guardadas para el editor/visor 3D */
+    val skinsDir = File(launcher, "skins")
+
+    /** Archivo oculto opcional que permite usar cuentas offline sin iniciar sesion oficial */
+    val offlineBypassFile = File(launcher, ".offline_bypass")
+
     /** Carpeta de runtimes JRE gestionados */
     val javaJRE = File(launcher, "jre")
 
@@ -139,6 +145,7 @@ object LauncherPaths {
             updatesDir,
             languagesDir,
             iconsDir,
+            skinsDir,
             javaJRE,
             launcherLogs,
             meta,

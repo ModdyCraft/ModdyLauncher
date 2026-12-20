@@ -11,10 +11,10 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.util.zip.ZipFile
+import com.moddy.moddylauncher.core.files.FilePickerController
+import com.moddy.moddylauncher.core.files.FilePickerFilter
+import com.moddy.moddylauncher.core.files.FilePickerMode
 import javax.imageio.ImageIO
-import javax.swing.JFileChooser
-import javax.swing.SwingUtilities
-import javax.swing.filechooser.FileNameExtensionFilter
 import kotlin.math.min
 
 enum class IconImportErrorCode {
@@ -417,32 +417,18 @@ object InstanceIconManager {
     }
 
     /**
-     * Opens a native desktop file chooser filtered to PNG, JPG, JPEG, and WebP images.
+     * Opens the native OS file dialog (or themed in-app fallback) filtered to PNG, JPG, JPEG, and WebP images.
      */
-    fun openCustomIconFileChooser(dialogTitle: String = "Select Instance Icon"): File? {
-        var chosen: File? = null
-        val runner = Runnable {
-            val chooser = JFileChooser().apply {
-                this.dialogTitle = dialogTitle
-                fileSelectionMode = JFileChooser.FILES_ONLY
-                isAcceptAllFileFilterUsed = false
-                fileFilter = FileNameExtensionFilter(
-                    "Image Files (*.png, *.jpg, *.jpeg, *.webp)",
-                    "png",
-                    "jpg",
-                    "jpeg",
-                    "webp",
-                )
-            }
-            if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
-                chosen = chooser.selectedFile
-            }
-        }
-        if (SwingUtilities.isEventDispatchThread()) {
-            runner.run()
-        } else {
-            SwingUtilities.invokeAndWait(runner)
-        }
-        return chosen
+    suspend fun pickCustomIconFile(dialogTitle: String = "Select Instance Icon"): File? {
+        return FilePickerController.pick(
+            mode = FilePickerMode.OPEN_FILE,
+            title = dialogTitle,
+            filters = listOf(
+                FilePickerFilter(
+                    description = "Image Files (*.png, *.jpg, *.jpeg, *.webp)",
+                    extensions = listOf("png", "jpg", "jpeg", "webp"),
+                ),
+            ),
+        )
     }
 }

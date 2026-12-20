@@ -56,6 +56,7 @@ class DownloadStateTrackerImpl : DownloadStateTracker {
         )
         _tasks.update { listOf(task) + it.take(MAX_HISTORY - 1) }
         activeLegacyTaskId = id
+        com.moddy.moddylauncher.core.logging.LauncherActivityLogger.info("DOWNLOAD", "Started [${kind.name}] '$title': $stage")
         syncNotification(preferredTaskId = id)
         return id
     }
@@ -126,38 +127,53 @@ class DownloadStateTrackerImpl : DownloadStateTracker {
 
     override fun completeTask(taskId: String, detail: String) {
         cancelHandlers.remove(taskId)
-        val now = System.currentTimeMillis()
-        _tasks.update { list ->
-            list.map { task ->
-                if (task.id != taskId) return@map task
-                val finalBytes = if (task.totalBytes > 0L) task.totalBytes else task.downloadedBytes
-                task.copy(
-                    stage = "Completed",
-                    detail = detail,
-                    progress = 1f,
-                    downloadedBytes = finalBytes,
-                    speedBytesPerSec = 0L,
-                    status = DownloadTaskStatus.COMPLETED,
-                    error = null,
-                    canCancel = false,
-                    canRetry = false,
-                    updatedAtMillis = now,
-                )
-            }
-        }
+        retryHandlers.remove(taskId)
+        val finished = _tasks.value.firstOrNull { it.id == taskId }
+        // Automatically remove completed tasks from the Downloads queue so finished entries do not pile up
+        _tasks.update { list -> list.filterNot { it.id == taskId } }
         if (activeLegacyTaskId == taskId) {
             activeLegacyTaskId = _tasks.value.firstOrNull { it.isActive }?.id
         }
-        syncNotification(preferredTaskId = taskId)
+        if (finished != null) {
+            com.moddy.moddylauncher.core.logging.LauncherActivityLogger.info(
+                "DOWNLOAD",
+                "Completed [${finished.kind.name}] '${finished.title}'${if (detail.isNotBlank()) ": $detail" else ""}",
+            )
+        }
+        val nextActive = _tasks.value.firstOrNull { it.isActive }
+        if (nextActive != null) {
+            syncNotification(preferredTaskId = nextActive.id)
+        } else if (finished != null) {
+            // Emit brief completion event (auto-dismissed by HUD / observer)
+            _state.value = DownloadNotificationState(
+                isActive = false,
+                taskId = finished.id,
+                instanceId = finished.instanceId,
+                title = finished.title,
+                stage = "Completed",
+                detail = detail,
+                progress = 1f,
+                downloadedBytes = if (finished.totalBytes > 0L) finished.totalBytes else finished.downloadedBytes,
+                totalBytes = finished.totalBytes,
+                speedBytesPerSec = 0L,
+                activeCount = 0,
+                completed = true,
+                error = null,
+            )
+        } else {
+            _state.value = DownloadNotificationState()
+        }
     }
 
     override fun failTask(taskId: String, message: String) {
         cancelHandlers.remove(taskId)
         val now = System.currentTimeMillis()
+        var failedTitle = taskId
         _tasks.update { list ->
             list.map { task ->
                 if (task.id != taskId) return@map task
                 if (task.status == DownloadTaskStatus.CANCELLED) return@map task
+                failedTitle = task.title
                 task.copy(
                     stage = "Download failed",
                     detail = message,
@@ -170,6 +186,7 @@ class DownloadStateTrackerImpl : DownloadStateTracker {
                 )
             }
         }
+        com.moddy.moddylauncher.core.logging.LauncherActivityLogger.error("DOWNLOAD", "Failed '$failedTitle': $message")
         if (activeLegacyTaskId == taskId) {
             activeLegacyTaskId = _tasks.value.firstOrNull { it.isActive }?.id
         }
@@ -179,9 +196,11 @@ class DownloadStateTrackerImpl : DownloadStateTracker {
     override fun cancelTask(taskId: String) {
         val handler = cancelHandlers.remove(taskId)
         val now = System.currentTimeMillis()
+        var cancelledTitle = taskId
         _tasks.update { list ->
             list.map { task ->
                 if (task.id != taskId) return@map task
+                cancelledTitle = task.title
                 task.copy(
                     stage = "Cancelled",
                     detail = "Cancelled by user",
@@ -194,6 +213,7 @@ class DownloadStateTrackerImpl : DownloadStateTracker {
                 )
             }
         }
+        com.moddy.moddylauncher.core.logging.LauncherActivityLogger.warn("DOWNLOAD", "Cancelled '$cancelledTitle'")
         runCatching { handler?.invoke() }
         if (activeLegacyTaskId == taskId) {
             activeLegacyTaskId = _tasks.value.firstOrNull { it.isActive }?.id

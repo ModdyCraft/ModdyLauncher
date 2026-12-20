@@ -273,7 +273,7 @@ class MinecraftRepositoryImpl(
         }
 
         val settings = settingsRepository.getSettings()
-        val effectiveSandbox = sandboxOverride ?: settings.sandboxDefaultEnabled
+        val effectiveSandbox = sandboxOverride ?: (settings.sandboxDefaultEnabled || instance.sandboxEnabled)
         val sandboxConfig = com.moddy.moddylauncher.core.process.SandboxLaunchConfig(
             enabled = effectiveSandbox,
             readOnlySharedDirs = settings.sandboxReadOnlySharedDirs,

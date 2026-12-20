@@ -25,6 +25,10 @@ private fun loadWindowIcon(): Painter? = runCatching {
 
 fun main() = application {
     LauncherPaths.initBaseStructure()
+    com.moddy.moddylauncher.core.logging.LauncherActivityLogger.info(
+        "STARTUP",
+        "ModdyLauncher v${AppConfig.APP_VERSION} started on ${System.getProperty("os.name")} (Java ${System.getProperty("java.version")})",
+    )
     initKoin()
 
     val windowState = rememberWindowState(

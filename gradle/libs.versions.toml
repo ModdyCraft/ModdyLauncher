@@ -38,9 +38,13 @@ koin-compose-viewmodel = { module = "io.insert-koin:koin-compose-viewmodel", ver
 sqldelight-runtime = { module = "app.cash.sqldelight:runtime", version.ref = "sqlDelight" }
 sqldelight-driver = { module = "app.cash.sqldelight:sqlite-driver", version.ref = "sqlDelight" }
 
+slf4j-simple = { module = "org.slf4j:slf4j-simple", version = "2.0.16" }
+
 sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version = "3.50.3.0" }
 
 navigation-compose = { module = "org.jetbrains.androidx.navigation:navigation-compose", version.ref = "navigation" }
+
+touchlab-kermit = { module = "co.touchlab:kermit", version = "2.0.4"}
 
 [plugins]
 composeMultiplatform = { id = "org.jetbrains.compose", version.ref = "composeMultiplatform" }

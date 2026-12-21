@@ -34,6 +34,8 @@ kotlin {
             implementation(libs.sqlite.jdbc)
 
             implementation(libs.navigation.compose)
+
+            implementation(libs.touchlab.kermit)
         }
 
         commonTest.dependencies {
@@ -44,6 +46,8 @@ kotlin {
             implementation(libs.ktor.client.cio)
 
             implementation(libs.sqldelight.driver)
+
+            implementation(libs.slf4j.simple)
         }
     }
 }

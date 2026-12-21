@@ -10,7 +10,7 @@ An open-source, free **Minecraft Desktop Launcher** built with **Kotlin Multipla
 
 ---
 
-## What's Inside `v1.1.0`
+## What's Inside `v1.1.1`
 
 ### Modern Epic Games-Inspired Shell & Personalization
 - **Full Layout Overhaul:** Persistent collapsible sidebar, integrated custom window frame with unified global search bar, Discover hero hub (always featuring your **last played instance**), Library (Grid/List views sorted by most recently played), Browse storefront, Downloads manager, 3D Skins, Statistics, Settings, and About.

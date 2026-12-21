@@ -34,21 +34,35 @@ class MinecraftLauncherImpl(
         jre: File,
         libraries: List<Pair<String, File>>,
         output: (String) -> Unit,
+        excludeVanillaClientJar: Boolean,
+        profileVersionName: String,
+        sandboxConfig: com.moddy.moddylauncher.core.process.SandboxLaunchConfig,
     ): Process {
         val account = accountRepository?.let { repo ->
-            output("[AUTH] Verificando sesion activa...")
+            output("[AUTH] Verifying active account session...")
+            val allAccounts = repo.observeAccounts().value
+            val currentActive = repo.getActiveAccount()
+            if (!com.moddy.moddylauncher.core.auth.OfflineBypassConfig.canLaunchMinecraft(allAccounts, currentActive)) {
+                val msg = "An official Microsoft/Minecraft account is required to launch the game."
+                output("[ERROR] $msg")
+                com.moddy.moddylauncher.core.logging.LauncherActivityLogger.warn("AUTH", "Blocked launch for '${instance.instanceName}': no official account signed in")
+                error(msg)
+            }
             repo.ensureFreshActiveAccount()
         }
         activeLaunchAccount = account
         if (account != null) {
             if (account.isOfficial) {
-                output("[AUTH] Cuenta oficial Microsoft verificada: ${account.username}")
+                output("[AUTH] Official Microsoft account verified: ${account.username}")
             } else {
-                output("[AUTH] Modo sin conexion: ${account.username}")
+                output("[AUTH] Offline profile active: ${account.username}")
             }
         }
 
-        output("[LAUNCHING] Preparing game arguments...")
+        val profileDir = LauncherPaths.newProfile(instance.id.toString()).root.apply { mkdirs() }
+        val resolvedProfileName = profileVersionName.ifBlank { version.id }
+
+        output("[LAUNCHING] Preparing game arguments (profile=$resolvedProfileName)...")
 
         val width = instance.width.takeIf { it > 0 && !instance.fullWindow }?.toString().orEmpty()
         val height = instance.height.takeIf { it > 0 && !instance.fullWindow }?.toString().orEmpty()
@@ -57,7 +71,7 @@ class MinecraftLauncherImpl(
             version.arguments != null -> buildGameArgs(
                 args = version.arguments.game,
                 assetIndex = version.assetIndex.id,
-                versionId = version.id,
+                versionId = resolvedProfileName,
                 versionType = version.type,
                 directory = instance.id.toString(),
                 width = width,
@@ -67,7 +81,7 @@ class MinecraftLauncherImpl(
             !version.minecraftArguments.isNullOrBlank() -> buildLegacyGameArgs(
                 minecraftArguments = version.minecraftArguments,
                 assetIndex = version.assetIndex.id,
-                versionId = version.id,
+                versionId = resolvedProfileName,
                 versionType = version.type,
                 directory = instance.id.toString(),
                 width = width,
@@ -77,14 +91,22 @@ class MinecraftLauncherImpl(
             else -> emptyList()
         }
 
-        output("[LAUNCHING] Preparing JVM arguments...")
+        output("[LAUNCHING] Building classpath (${libraries.size} libraries, modular=$excludeVanillaClientJar)...")
+        val classPath = buildClasspathInternal(
+            libraries = libraries,
+            versionId = version.id,
+            excludeVanillaClientJar = excludeVanillaClientJar,
+        )
 
+        output("[LAUNCHING] Preparing JVM arguments...")
         val jvmArgs = if (version.arguments != null) {
-            buildJvmArgs(
+            buildJvmArgsInternal(
                 args = version.arguments.jvm,
                 launcherName = AppConfig.APP_NAME,
                 launcherVersion = AppConfig.APP_VERSION,
-                versionId = version.id,
+                versionId = resolvedProfileName,
+                gameDirectory = profileDir.absolutePath,
+                classpath = classPath,
             )
         } else {
             // Legacy Minecraft (pre-1.13 / old_beta / old_alpha) requires explicit natives path
@@ -95,16 +117,15 @@ class MinecraftLauncherImpl(
             )
         }
 
-        output("[LAUNCHING] Building classpath (${libraries.size} libraries)...")
-        val classPath = buildClasspath(libraries = libraries, versionId = version.id)
+        val userJvmTokens = parseJvmArgs(instance.jvmArgs)
+        val hasLibraryPath = jvmArgs.any { it.startsWith("-Djava.library.path=") }
 
-        val command = buildList {
+        val javaCommand = buildList {
             add(jre.absolutePath)
-
-            if (instance.jvmArgs.isNotBlank()) {
-                addAll(instance.jvmArgs.trim().split(Regex("\\s+")))
+            addAll(userJvmTokens)
+            if (!hasLibraryPath) {
+                add("-Djava.library.path=${LauncherPaths.nativeDirectory.absolutePath}")
             }
-
             addAll(jvmArgs)
             add("-cp")
             add(classPath)
@@ -116,19 +137,34 @@ class MinecraftLauncherImpl(
             }
         }
 
-        output("[LAUNCHING] Starting Minecraft ${version.id}...")
+        val jreRoot = jre.parentFile?.parentFile ?: jre.parentFile ?: LauncherPaths.javaJRE
+        val sandboxSpec = com.moddy.moddylauncher.core.process.SandboxLaunchWrapper.wrapCommand(
+            javaCommand = javaCommand,
+            profileDir = profileDir,
+            jreRoot = jreRoot,
+            metaDir = LauncherPaths.meta,
+            config = sandboxConfig,
+        )
+        sandboxSpec.logs.forEach(output)
 
-        val profileDir = LauncherPaths.newProfile(instance.id.toString()).root
+        output("[LAUNCHING] Java: ${jre.absolutePath}")
+        output("[LAUNCHING] MainClass: ${version.mainClass}")
+        output("[LAUNCHING] GameDir: ${profileDir.absolutePath}")
+        output("[LAUNCHING] Starting Minecraft ${version.id}${if (sandboxConfig.enabled) " [SANDBOX]" else ""}...")
+
         val process = withContext(Dispatchers.IO) {
-            ProcessBuilder(command)
+            val pb = ProcessBuilder(sandboxSpec.command)
                 .directory(profileDir)
                 .redirectErrorStream(false)
-                .start()
+            if (sandboxSpec.environmentOverrides.isNotEmpty()) {
+                pb.environment().putAll(sandboxSpec.environmentOverrides)
+            }
+            pb.start()
         }
 
         output("[PROCESS] Minecraft started (PID: ${process.pid()})")
 
-        thread(isDaemon = true, name = "mc-stdout-${process.pid()}") {
+        val stdoutThread = thread(isDaemon = true, name = "mc-stdout-${process.pid()}") {
             runCatching {
                 process.inputStream.bufferedReader().useLines { lines ->
                     lines.forEach(output)
@@ -136,7 +172,7 @@ class MinecraftLauncherImpl(
             }
         }
 
-        thread(isDaemon = true, name = "mc-stderr-${process.pid()}") {
+        val stderrThread = thread(isDaemon = true, name = "mc-stderr-${process.pid()}") {
             runCatching {
                 process.errorStream.bufferedReader().useLines { lines ->
                     lines.forEach { line -> output("[STDERR] $line") }
@@ -146,12 +182,14 @@ class MinecraftLauncherImpl(
 
         thread(isDaemon = true, name = "mc-exit-${process.pid()}") {
             val exitCode = process.waitFor()
-            output(
-                when (exitCode) {
-                    0 -> "[PROCESS] Minecraft closed normally."
-                    else -> "[PROCESS] Minecraft exited with code $exitCode."
-                }
-            )
+            // Drain stdout & stderr completely before reporting exit so crash stack traces are never truncated
+            runCatching { stdoutThread.join(3_000L) }
+            runCatching { stderrThread.join(3_000L) }
+            if (exitCode == 0) {
+                output("[PROCESS] Minecraft closed normally (exit code 0).")
+            } else {
+                output("[ERROR] Minecraft exited abnormally with code $exitCode. Review error lines above for crash details.")
+            }
         }
 
         return process
@@ -186,6 +224,16 @@ class MinecraftLauncherImpl(
         height: String,
     ): List<String> {
         val auth = resolveAuthTriple()
+        val hasCustomResolution = width.isNotBlank() && height.isNotBlank()
+        val features = mapOf(
+            "has_custom_resolution" to hasCustomResolution,
+            "is_demo_user" to false,
+            "has_quick_plays_support" to false,
+            "is_quick_play_singleplayer" to false,
+            "is_quick_play_multiplayer" to false,
+            "is_quick_play_realms" to false,
+        )
+
         val ignoredArgs = setOf(
             "--demo",
             "--quickPlayPath",
@@ -200,9 +248,10 @@ class MinecraftLauncherImpl(
 
         val profilePath = LauncherPaths.newProfile(directory).root.absolutePath
 
-        return args
+        val rawTokens = args
             .filter { element ->
-                element is JsonPrimitive || (element is JsonObject && LaunchArgResolver.isArgAllowed(element))
+                element is JsonPrimitive ||
+                    (element is JsonObject && LaunchArgResolver.isArgAllowed(element, features = features))
             }
             .flatMap { element -> extractArgValues(element) }
             .filterNot { it in ignoredArgs }
@@ -221,6 +270,9 @@ class MinecraftLauncherImpl(
                     xuid = auth.xuid,
                 )
             }
+
+        // Guard against any empty --width / --height flag pairs that crash joptsimple on 1.20+ / 26.1+
+        return stripEmptyOptionPairs(rawTokens, setOf("--width", "--height"))
     }
 
     override fun buildLegacyGameArgs(
@@ -294,29 +346,77 @@ class MinecraftLauncherImpl(
         launcherName: String,
         launcherVersion: String,
         versionId: String,
-    ): List<String> {
-        val ignoredArgs = setOf("-cp", "\${classpath}")
+    ): List<String> = buildJvmArgsInternal(
+        args = args,
+        launcherName = launcherName,
+        launcherVersion = launcherVersion,
+        versionId = versionId,
+        gameDirectory = "",
+        classpath = "",
+    )
 
-        return args
+    private fun buildJvmArgsInternal(
+        args: List<JsonElement>,
+        launcherName: String,
+        launcherVersion: String,
+        versionId: String,
+        gameDirectory: String,
+        classpath: String,
+    ): List<String> {
+        val raw = args
             .filter { element ->
                 element is JsonPrimitive || (element is JsonObject && LaunchArgResolver.isArgAllowed(element))
             }
             .flatMap { element -> extractArgValues(element) }
-            .filterNot { it in ignoredArgs }
-            .map { arg ->
-                LaunchArgResolver.resolveJvmArgument(
-                    argument = arg,
-                    launcherName = launcherName,
-                    launcherVersion = launcherVersion,
-                    versionId = versionId,
-                )
+
+        val cleaned = mutableListOf<String>()
+        var i = 0
+        while (i < raw.size) {
+            val token = raw[i]
+            // Strip manifest `-cp ${classpath}` pairs because launch() appends `-cp <classpath>` cleanly before mainClass
+            if ((token == "-cp" || token == "-classpath") && i + 1 < raw.size && raw[i + 1] == "\${classpath}") {
+                i += 2
+                continue
             }
+            if (token == "\${classpath}") {
+                i++
+                continue
+            }
+            val resolved = LaunchArgResolver.resolveJvmArgument(
+                argument = token,
+                launcherName = launcherName,
+                launcherVersion = launcherVersion,
+                versionId = versionId,
+                gameDirectory = gameDirectory,
+                classpath = classpath,
+            )
+            if (resolved.isNotBlank()) {
+                cleaned += resolved
+            }
+            i++
+        }
+        return cleaned
     }
 
-    override fun buildClasspath(libraries: List<Pair<String, File>>, versionId: String): String {
-        val libFiles = libraries.map { it.second.absolutePath }
-        val clientJar = File(LauncherPaths.versions, "$versionId.jar").absolutePath
-        return (libFiles + clientJar).joinToString(File.pathSeparator)
+    override fun buildClasspath(libraries: List<Pair<String, File>>, versionId: String): String =
+        buildClasspathInternal(libraries, versionId, excludeVanillaClientJar = false)
+
+    private fun buildClasspathInternal(
+        libraries: List<Pair<String, File>>,
+        versionId: String,
+        excludeVanillaClientJar: Boolean,
+    ): String {
+        val entries = linkedSetOf<String>()
+        libraries.forEach { (_, file) ->
+            if (file.exists() && file.length() > 0L) {
+                entries += file.absolutePath
+            }
+        }
+        if (!excludeVanillaClientJar) {
+            val clientJar = File(LauncherPaths.versions, "$versionId.jar")
+            entries += clientJar.absolutePath
+        }
+        return entries.joinToString(File.pathSeparator)
     }
 
     private fun extractArgValues(element: JsonElement): List<String> = when (element) {
@@ -327,5 +427,62 @@ class MinecraftLauncherImpl(
             else -> emptyList()
         }
         else -> emptyList()
+    }
+
+    companion object {
+        internal fun stripEmptyOptionPairs(tokens: List<String>, optionNames: Set<String>): List<String> {
+            val result = mutableListOf<String>()
+            var i = 0
+            while (i < tokens.size) {
+                val tok = tokens[i]
+                if (tok in optionNames) {
+                    val next = tokens.getOrNull(i + 1)
+                    if (next.isNullOrBlank()) {
+                        i += if (next != null) 2 else 1
+                        continue
+                    }
+                }
+                if (tok.isNotBlank()) {
+                    result += tok
+                }
+                i++
+            }
+            return result
+        }
+
+        internal fun parseJvmArgs(raw: String): List<String> {
+            if (raw.isBlank()) return emptyList()
+            val tokens = mutableListOf<String>()
+            val current = StringBuilder()
+            var inQuotes = false
+            var quoteChar = '"'
+            for (ch in raw.trim()) {
+                when {
+                    inQuotes -> {
+                        if (ch == quoteChar) {
+                            inQuotes = false
+                        } else {
+                            current.append(ch)
+                        }
+                    }
+
+                    ch == '"' || ch == '\'' -> {
+                        inQuotes = true
+                        quoteChar = ch
+                    }
+
+                    ch.isWhitespace() -> {
+                        if (current.isNotEmpty()) {
+                            tokens += current.toString()
+                            current.clear()
+                        }
+                    }
+
+                    else -> current.append(ch)
+                }
+            }
+            if (current.isNotEmpty()) tokens += current.toString()
+            return tokens
+        }
     }
 }

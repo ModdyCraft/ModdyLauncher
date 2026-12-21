@@ -72,16 +72,22 @@ import com.moddy.moddylauncher.presentation.components.L4DBadge
 import com.moddy.moddylauncher.presentation.components.L4DButton
 import com.moddy.moddylauncher.presentation.components.L4DButtonVariant
 import com.moddy.moddylauncher.presentation.components.L4DIcons
-import com.moddy.moddylauncher.presentation.components.L4DMenuItem
 import com.moddy.moddylauncher.presentation.components.L4DPanel
 import com.moddy.moddylauncher.presentation.components.L4DTextField
 import com.moddy.moddylauncher.presentation.components.LocalFileBitmap
 import com.moddy.moddylauncher.presentation.components.RemoteResourceLogo
-import com.moddy.moddylauncher.presentation.components.drawableForInstanceIcon
+import com.moddy.moddylauncher.presentation.components.InstanceIconImage
 import com.moddy.moddylauncher.presentation.components.loaderAccentColor
 import com.moddy.moddylauncher.presentation.components.openUrlInSystemBrowser
-import com.moddy.moddylauncher.presentation.console.ConsoleDialog
+import com.moddy.moddylauncher.presentation.components.epic.EpicDiscoverHub
+import com.moddy.moddylauncher.presentation.components.epic.EpicLibraryScreen
+import com.moddy.moddylauncher.presentation.components.epic.EpicNavSection
+import com.moddy.moddylauncher.presentation.components.epic.EpicSidebar
+import com.moddy.moddylauncher.presentation.components.epic.EpicTopBar
+import com.moddy.moddylauncher.presentation.components.epic.LocalWindowFrameController
+import com.moddy.moddylauncher.presentation.downloads.DownloadsPanel
 import com.moddy.moddylauncher.presentation.instance.InstanceDetailPanel
+import com.moddy.moddylauncher.presentation.instance.InstanceDetailTab
 import com.moddy.moddylauncher.presentation.instance.InstanceEditorPanel
 import com.moddy.moddylauncher.presentation.mods.ModsPanel
 import com.moddy.moddylauncher.presentation.settings.SettingsPanel
@@ -99,6 +105,7 @@ import java.util.Locale
 @Composable
 fun HomeScreen(
     onExitApp: () -> Unit,
+    onLauncherReset: () -> Unit = {},
     viewModel: HomeViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -107,15 +114,38 @@ fun HomeScreen(
         uiState = uiState,
         onOpenPlay = { viewModel.openPanel(MenuPanel.Play) },
         onOpenResources = { viewModel.openPanel(MenuPanel.Resources(null)) },
+        onOpenSkins = { viewModel.openPanel(MenuPanel.Skins) },
+        onOpenStatistics = { viewModel.openPanel(MenuPanel.Statistics) },
+        onOpenAbout = { viewModel.openPanel(MenuPanel.About) },
+        onOpenBrowseModpacks = { query ->
+            viewModel.openResourcesWithPreset(
+                CatalogFilterPreset(
+                    resourceType = com.moddy.moddylauncher.domain.model.ResourceType.MODPACK,
+                    initialQuery = query,
+                ),
+            )
+        },
+        onOpenDownloads = { viewModel.openPanel(MenuPanel.Downloads) },
         onOpenCreateInstance = { viewModel.openCreateInstance(null) },
         onImportMrpack = viewModel::importLocalMrpack,
         onOpenInstanceDetail = viewModel::openInstanceDetail,
         onDuplicateInstance = viewModel::duplicateInstance,
         onChangeViewMode = viewModel::setInstanceViewMode,
+        onGlobalSearchChange = viewModel::onGlobalSearchChange,
+        onSubmitGlobalSearch = viewModel::submitGlobalSearch,
+        onSearchQueryChange = viewModel::onInstanceSearchChange,
+        onLoaderFilterChange = viewModel::onInstanceLoaderFilterChange,
+        onVersionFilterChange = viewModel::onInstanceVersionFilterChange,
+        onStatusFilterChange = viewModel::onInstanceStatusFilterChange,
+        onSortModeChange = viewModel::onInstanceSortModeChange,
+        onClearInstanceFilters = viewModel::clearInstanceFilters,
+        onCancelDownloadTask = viewModel::cancelDownloadTask,
+        onRetryDownloadTask = viewModel::retryDownloadTask,
+        onClearCompletedDownloads = viewModel::clearCompletedDownloads,
         onOpenSettings = { viewModel.openPanel(MenuPanel.Settings) },
         onOpenProfile = { viewModel.openPanel(MenuPanel.Profile) },
         onClosePanel = viewModel::closePanel,
-        onLaunchInstance = viewModel::launchInstance,
+        onLaunchInstance = { id -> viewModel.launchInstance(id) },
         onPrepareInstance = viewModel::prepareInstanceOnly,
         onDismissNotification = viewModel::dismissDownloadNotification,
         onRequestDelete = viewModel::requestDeleteInstance,
@@ -138,15 +168,17 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
         },
-        instanceDetailContent = { instanceId ->
+        instanceDetailContent = { instanceId, openConsole ->
             InstanceDetailPanel(
                 instanceId = instanceId,
                 isReady = instanceId in uiState.readyInstanceIds,
                 isDownloading = uiState.isDownloading,
                 isRunning = uiState.consoleInstanceId == instanceId,
-                onPlay = viewModel::launchInstance,
+                sandboxDefaultEnabled = uiState.sandboxDefaultEnabled,
+                initialTab = if (openConsole) InstanceDetailTab.CONSOLE else InstanceDetailTab.CONFIG,
+                onPlay = { id -> viewModel.launchInstance(id, sandboxOverride = null) },
+                onPlaySandboxed = { id -> viewModel.launchInstance(id, sandboxOverride = true) },
                 onBack = viewModel::backToPlayHub,
-                onOpenCatalogWithPreset = { preset -> viewModel.openResourcesWithPreset(preset) },
                 onInstanceUpdated = viewModel::onInstanceDetailUpdated,
                 onInstanceDuplicated = viewModel::onInstanceDuplicated,
                 onInstanceDeleted = viewModel::onInstanceDetailDeleted,
@@ -166,15 +198,35 @@ fun HomeScreen(
         settingsContent = {
             SettingsPanel(
                 onClose = viewModel::closePanel,
+                onLauncherReset = onLauncherReset,
                 modifier = Modifier.fillMaxSize(),
             )
         },
     )
 
-    uiState.consoleInstanceId?.let { runningId ->
-        ConsoleDialog(
-            instanceId = runningId,
-            onCloseRequest = viewModel::closeConsole,
+    uiState.pendingMrpackImport?.let { preview ->
+        LocalMrpackImportDialog(
+            preview = preview,
+            instanceName = uiState.mrpackImportName,
+            minecraftVersion = uiState.mrpackImportMcVersion,
+            onNameChange = viewModel::onMrpackImportNameChange,
+            onMcVersionChange = viewModel::onMrpackImportMcVersionChange,
+            onDismiss = viewModel::dismissMrpackImportDialog,
+            onConfirm = viewModel::confirmMrpackImport,
+        )
+    }
+
+    if (uiState.showOfficialAccountRequiredDialog) {
+        OfficialAccountRequiredDialog(
+            onDismiss = viewModel::dismissOfficialAccountDialog,
+            onOpenAccounts = viewModel::openAccountsFromOfficialDialog,
+        )
+    }
+
+    uiState.importedSandboxNoticeInstanceName?.let { importedName ->
+        ImportedSandboxNoticeDialog(
+            instanceName = importedName,
+            onDismiss = viewModel::dismissImportedSandboxNotice,
         )
     }
 }
@@ -184,11 +236,27 @@ fun HomeScreenContent(
     uiState: HomeUiState,
     onOpenPlay: () -> Unit,
     onOpenResources: () -> Unit,
+    onOpenSkins: () -> Unit = {},
+    onOpenStatistics: () -> Unit = {},
+    onOpenAbout: () -> Unit = {},
+    onOpenBrowseModpacks: (String) -> Unit = {},
+    onOpenDownloads: () -> Unit = {},
     onOpenCreateInstance: () -> Unit,
     onImportMrpack: () -> Unit = {},
     onOpenInstanceDetail: (Int) -> Unit,
     onDuplicateInstance: (Int) -> Unit = {},
     onChangeViewMode: (InstanceViewMode) -> Unit,
+    onGlobalSearchChange: (String) -> Unit = {},
+    onSubmitGlobalSearch: (String) -> Unit = {},
+    onSearchQueryChange: (String) -> Unit = {},
+    onLoaderFilterChange: (ClientType?) -> Unit = {},
+    onVersionFilterChange: (String?) -> Unit = {},
+    onStatusFilterChange: (InstanceStatusFilter) -> Unit = {},
+    onSortModeChange: (InstanceSortMode) -> Unit = {},
+    onClearInstanceFilters: () -> Unit = {},
+    onCancelDownloadTask: (String) -> Unit = {},
+    onRetryDownloadTask: (String) -> Unit = {},
+    onClearCompletedDownloads: () -> Unit = {},
     onOpenSettings: () -> Unit,
     onOpenProfile: () -> Unit,
     onClosePanel: () -> Unit,
@@ -207,1284 +275,239 @@ fun HomeScreenContent(
     onCancelMicrosoftLogin: () -> Unit = {},
     onExitApp: () -> Unit,
     createInstanceContent: @Composable (preset: InstanceCreatePreset?) -> Unit = {},
-    instanceDetailContent: @Composable (instanceId: Int) -> Unit = {},
+    instanceDetailContent: @Composable (instanceId: Int, openConsole: Boolean) -> Unit = { _, _ -> },
     resourcesContent: @Composable (preset: CatalogFilterPreset?) -> Unit = {},
     settingsContent: @Composable () -> Unit = {},
 ) {
     val selected = uiState.selectedInstance
-    val showDim = uiState.activePanel != MenuPanel.Overview
     val isDownloading = uiState.isDownloading
-    val selectedReady = selected != null && selected.id in uiState.readyInstanceIds
     val activeAccount = uiState.activeAccount
 
-    L4DBackground(
-        showMascotSilhouette = true,
-        dimForOverlay = showDim,
-    ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            // Main Left 4 Dead split: Iconic Left Menu + Right Contextual Stage
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(horizontal = 46.dp, vertical = 30.dp),
-            ) {
-                // LEFT COLUMN — Classic Ultra-Simple Left 4 Dead Menu + Active Account Pill
-                Column(
-                    modifier = Modifier
-                        .width(305.dp)
-                        .fillMaxHeight(),
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .padding(start = 15.dp)
-                            .clickable(onClick = onClosePanel)
-                            .pointerHoverIcon(PointerIcon.Hand),
-                    ) {
-                        Image(
-                            painter = painterResource(Res.drawable.INSTANCE_DEFAULT),
-                            contentDescription = "ModdyLauncher",
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(3.dp))
-                                .border(1.dp, L4DColors.BorderStrong, RoundedCornerShape(3.dp)),
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                text = tr("app.brand"),
-                                color = L4DColors.TextPrimary,
-                                fontSize = 30.sp,
-                                fontWeight = FontWeight.Black,
-                                letterSpacing = 4.5.sp,
-                            )
-                            Text(
-                                text = tr("app.brand_sub"),
-                                color = L4DColors.Accent,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = 5.5.sp,
-                            )
-                        }
-                    }
+    // =========================================================================
+    // MODERN MODE: Exact Epic Games Launcher Frame (Sidebar + Slim Top Bar + Stage)
+    // =========================================================================
+    run {
+        val activeSection = when (uiState.activePanel) {
+            MenuPanel.Overview -> EpicNavSection.DISCOVER
+            MenuPanel.Play,
+            is MenuPanel.InstanceDetail,
+            is MenuPanel.CreateInstance,
+            -> EpicNavSection.LIBRARY
+            is MenuPanel.Resources -> EpicNavSection.BROWSE
+            MenuPanel.Skins -> EpicNavSection.SKINS
+            MenuPanel.Statistics -> EpicNavSection.STATISTICS
+            MenuPanel.Downloads -> EpicNavSection.DOWNLOADS
+            MenuPanel.Settings -> EpicNavSection.SETTINGS
+            MenuPanel.About -> EpicNavSection.ABOUT
+            MenuPanel.Profile -> EpicNavSection.ACCOUNTS
+        }
 
-                    Spacer(Modifier.height(42.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(L4DColors.Background),
+        ) {
+            Row(modifier = Modifier.fillMaxSize()) {
+                // Fixed-width Persistent Epic Sidebar
+                EpicSidebar(
+                    activeSection = activeSection,
+                    instanceCount = uiState.instances.size,
+                    downloadState = uiState.downloadState,
+                    activeDownloadCount = uiState.activeDownloadCount,
+                    activeAccount = activeAccount,
+                    fallbackUsername = uiState.username,
+                    onSelectDiscover = onClosePanel,
+                    onSelectLibrary = onOpenPlay,
+                    onSelectBrowse = onOpenResources,
+                    onSelectSkins = onOpenSkins,
+                    onSelectStatistics = onOpenStatistics,
+                    onSelectDownloads = onOpenDownloads,
+                    onSelectSettings = onOpenSettings,
+                    onSelectAbout = onOpenAbout,
+                    onSelectAccounts = onOpenProfile,
+                )
 
-                    // 1. PLAY
-                    L4DMenuItem(
-                        label = tr("menu.play"),
-                        subtitle = when {
-                            isDownloading -> "${tr("common.downloading")} ${(uiState.downloadState.progress * 100).toInt()}%"
-                            uiState.instances.isEmpty() -> tr("menu.play_empty")
-                            else -> tr("menu.play_count", uiState.instances.size)
-                        },
-                        isPrimary = true,
-                        selected = uiState.activePanel == MenuPanel.Play ||
-                            uiState.activePanel is MenuPanel.InstanceDetail ||
-                            uiState.activePanel is MenuPanel.CreateInstance,
-                        onClick = onOpenPlay,
-                    )
-
-                    Spacer(Modifier.height(10.dp))
-
-                    // 2. ADDITIONAL CONTENT
-                    L4DMenuItem(
-                        label = tr("menu.additional_content"),
-                        subtitle = tr("menu.additional_content_sub"),
-                        selected = uiState.activePanel is MenuPanel.Resources,
-                        onClick = onOpenResources,
-                    )
-
-                    Spacer(Modifier.height(6.dp))
-
-                    // 3. SETTINGS
-                    L4DMenuItem(
-                        label = tr("menu.settings"),
-                        selected = uiState.activePanel == MenuPanel.Settings,
-                        onClick = onOpenSettings,
-                    )
-
-                    Spacer(Modifier.height(6.dp))
-
-                    // 4. ACCOUNTS / PROFILE
-                    L4DMenuItem(
-                        label = tr("menu.accounts"),
-                        subtitle = if (activeAccount?.isOfficial == true) {
-                            "${uiState.username} • ${tr("common.official")}"
-                        } else {
-                            "${uiState.username} • ${tr("common.offline")}"
-                        },
-                        selected = uiState.activePanel == MenuPanel.Profile,
-                        onClick = onOpenProfile,
-                    )
-
-                    Spacer(Modifier.weight(1f))
-
-                    // Compact Active Account Card (Modrinth App meets L4D aesthetic)
-                    SidebarAccountCard(
-                        account = activeAccount,
-                        fallbackUsername = uiState.username,
-                        onClick = onOpenProfile,
-                        modifier = Modifier.padding(start = 15.dp, end = 10.dp),
-                    )
-
-                    Spacer(Modifier.height(12.dp))
-
-                    HorizontalDivider(
-                        thickness = 1.dp,
-                        color = L4DColors.Border.copy(alpha = 0.6f),
-                        modifier = Modifier
-                            .padding(start = 15.dp)
-                            .width(200.dp),
-                    )
-
-                    Spacer(Modifier.height(8.dp))
-
-                    L4DMenuItem(
-                        label = tr("menu.exit"),
-                        isDanger = true,
-                        onClick = onExitApp,
-                    )
-                }
-
-                Spacer(Modifier.width(34.dp))
-
-                // RIGHT COLUMN — Clean Contextual Stage
                 Box(
+                    modifier = Modifier
+                        .width(1.dp)
+                        .fillMaxHeight()
+                        .background(L4DColors.Border),
+                )
+
+                // Right Column: Custom Slim Top Bar + Full-Bleed Screen Stage
+                Column(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight(),
                 ) {
-                    AnimatedContent(
-                        targetState = uiState.activePanel,
-                        transitionSpec = { fadeIn() togetherWith fadeOut() },
-                        label = "l4d_panel_transition",
-                        modifier = Modifier.fillMaxSize(),
-                    ) { panel ->
-                        when (panel) {
-                            MenuPanel.Overview -> OverviewLobbyStage(
-                                selectedInstance = selected,
-                                playStats = selected?.let { uiState.playStats[it.id] },
-                                isReady = selectedReady,
-                                isDownloading = isDownloading,
-                                onOpenPlayHub = onOpenPlay,
-                                onOpenSelectedDetail = { selected?.let { onOpenInstanceDetail(it.id) } },
-                                onLaunchSelected = { selected?.let { onLaunchInstance(it.id) } },
-                                onCreateFirst = onOpenCreateInstance,
-                            )
+                    EpicTopBar(
+                        globalQuery = uiState.globalSearchQuery,
+                        onGlobalQueryChange = onGlobalSearchChange,
+                        onSubmitGlobalSearch = onSubmitGlobalSearch,
+                        matchingInstances = uiState.globalSearchMatchingInstances,
+                        onSelectInstance = onOpenInstanceDetail,
+                        activeDownloadCount = uiState.activeDownloadCount,
+                        onOpenDownloads = onOpenDownloads,
+                        accounts = uiState.accounts,
+                        activeAccount = activeAccount,
+                        fallbackUsername = uiState.username,
+                        onSwitchAccount = onSwitchAccount,
+                        onOpenAccounts = onOpenProfile,
+                        onOpenSettings = onOpenSettings,
+                        onExitApp = onExitApp,
+                    )
 
-                            MenuPanel.Play -> PlayHubPanel(
-                                recentWorlds = uiState.recentWorlds,
-                                instances = uiState.instances,
-                                readyIds = uiState.readyInstanceIds,
-                                diskSummaries = uiState.diskSummaries,
-                                playStats = uiState.playStats,
-                                viewMode = uiState.instanceViewMode,
-                                selectedId = selected?.id,
-                                runningInstanceId = uiState.consoleInstanceId,
-                                pendingDeleteId = uiState.pendingDeleteId,
-                                isDownloading = isDownloading,
-                                downloadingInstanceId = uiState.downloadState.instanceId,
-                                statusMessage = uiState.hubStatusMessage,
-                                onChangeViewMode = onChangeViewMode,
-                                onOpenInstanceDetail = onOpenInstanceDetail,
-                                onDuplicateInstance = onDuplicateInstance,
-                                onPlayInstance = onLaunchInstance,
-                                onPrepareInstance = onPrepareInstance,
-                                onRequestDelete = onRequestDelete,
-                                onCancelDelete = onCancelDelete,
-                                onConfirmDelete = onConfirmDelete,
-                                onCreateNew = onOpenCreateInstance,
-                                onImportMrpack = onImportMrpack,
-                                onClose = onClosePanel,
-                            )
+                    HorizontalDivider(thickness = 1.dp, color = L4DColors.Border)
 
-                            is MenuPanel.InstanceDetail -> instanceDetailContent(panel.instanceId)
-
-                            is MenuPanel.CreateInstance -> Box(
-                                contentAlignment = Alignment.TopCenter,
-                                modifier = Modifier.fillMaxSize(),
-                            ) {
-                                createInstanceContent(panel.preset)
-                            }
-
-                            is MenuPanel.Resources -> resourcesContent(panel.filterPreset)
-
-                            MenuPanel.Settings -> settingsContent()
-
-                            MenuPanel.Profile -> AccountsManagerPanel(
-                                accounts = uiState.accounts,
-                                activeAccount = uiState.activeAccount,
-                                msAuthStep = uiState.msAuthStep,
-                                msCodeCopied = uiState.msCodeCopied,
-                                offlineInput = uiState.profileInput,
-                                error = uiState.profileError,
-                                savedMessage = uiState.profileSavedMessage,
-                                onOfflineInputChange = onProfileInputChange,
-                                onAddOffline = onAddOfflineAccount,
-                                onSwitchAccount = onSwitchAccount,
-                                onRemoveAccount = onRemoveAccount,
-                                onStartMicrosoft = onStartMicrosoftLogin,
-                                onCopyMsCode = onCopyMsCode,
-                                onCancelMicrosoft = onCancelMicrosoftLogin,
-                                onClose = onClosePanel,
-                            )
-                        }
-                    }
-                }
-            }
-
-            HorizontalDivider(
-                thickness = 1.dp,
-                color = L4DColors.Border.copy(alpha = 0.55f),
-            )
-
-            // BOTTOM STATUS STRIP
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(36.dp)
-                    .background(L4DColors.PanelBg.copy(alpha = 0.88f))
-                    .padding(horizontal = 46.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
                     Box(
                         modifier = Modifier
-                            .size(7.dp)
-                            .clip(CircleShape)
-                            .background(if (isDownloading) L4DColors.Accent else L4DColors.StatusReady),
-                    )
-                    Text(
-                        text = tr("footer.player", uiState.username.uppercase()).uppercase(),
-                        color = L4DColors.TextSecondary,
-                        fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace,
-                        letterSpacing = 1.2.sp,
-                    )
-                    L4DBadge(
-                        text = if (activeAccount?.isOfficial == true) tr("common.official") else tr("common.offline"),
-                        accentColor = if (activeAccount?.isOfficial == true) L4DColors.StatusReady else L4DColors.TextSecondary,
-                    )
-                    val luaBanner = L4DTheme.style.bannerText
-                    if (luaBanner.isNotBlank()) {
-                        L4DBadge(text = luaBanner, accentColor = L4DColors.AccentBright)
-                    }
-                }
-
-                Text(
-                    text = "${tr("app.name").uppercase()}  v${AppConfig.APP_VERSION}",
-                    color = L4DColors.TextDim,
-                    fontSize = 11.sp,
-                    fontFamily = FontFamily.Monospace,
-                    letterSpacing = 1.2.sp,
-                )
-            }
-        }
-
-        // Floating In-App Download Notification HUD
-        DownloadNotificationHud(
-            state = uiState.downloadState,
-            onDismiss = onDismissNotification,
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(bottom = 48.dp, end = 24.dp),
-        )
-    }
-}
-
-@Composable
-private fun SidebarAccountCard(
-    account: MinecraftAccount?,
-    fallbackUsername: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val hovered by interactionSource.collectIsHoveredAsState()
-    val name = account?.username ?: fallbackUsername
-    val isOfficial = account?.isOfficial == true
-    val cardShape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
-
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(cardShape)
-            .background(if (hovered) L4DColors.SurfaceHover.copy(alpha = 0.88f) else L4DColors.PanelBg.copy(alpha = 0.78f))
-            .border(
-                width = 1.dp,
-                color = if (hovered) L4DColors.Accent.copy(alpha = 0.8f) else L4DColors.Border,
-                shape = cardShape,
-            )
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick,
-            )
-            .pointerHoverIcon(PointerIcon.Hand)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-    ) {
-        RemoteResourceLogo(
-            url = if (account != null && account.isOfficial) account.avatarUrl else null,
-            fallbackLetter = name,
-            modifier = Modifier.size(32.dp),
-        )
-        Spacer(Modifier.width(10.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = name,
-                color = L4DColors.TextPrimary,
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(2.dp))
-            L4DBadge(
-                text = if (isOfficial) tr("account.microsoft_official") else tr("account.offline_mode"),
-                accentColor = if (isOfficial) L4DColors.StatusReady else L4DColors.TextSecondary,
-            )
-        }
-    }
-}
-
-@Composable
-private fun OverviewLobbyStage(
-    selectedInstance: InstanceData?,
-    playStats: InstancePlayStats?,
-    isReady: Boolean,
-    isDownloading: Boolean,
-    onOpenPlayHub: () -> Unit,
-    onOpenSelectedDetail: () -> Unit,
-    onLaunchSelected: () -> Unit,
-    onCreateFirst: () -> Unit,
-) {
-    val heroShape = RoundedCornerShape(L4DTheme.style.panelCornerRadiusDp.dp)
-    Box(modifier = Modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .width(410.dp)
-                .clip(heroShape)
-                .background(L4DColors.PanelBg.copy(alpha = 0.88f))
-                .border(1.dp, L4DColors.BorderStrong.copy(alpha = 0.7f), heroShape)
-                .padding(20.dp),
-        ) {
-            if (selectedInstance != null) {
-                val clientType = ClientType.fromName(selectedInstance.clientFilter)
-                val loaderTag = if (selectedInstance.loaderVersion.isNotBlank()) {
-                    "${clientType.displayName} ${selectedInstance.loaderVersion}"
-                } else {
-                    clientType.displayName
-                }
-
-                Column {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = tr("hero.active_instance").uppercase(),
-                            color = L4DColors.Accent,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 2.sp,
-                        )
-                        L4DBadge(
-                            text = when {
-                                isDownloading -> tr("common.downloading")
-                                isReady -> tr("common.ready")
-                                else -> tr("common.pending")
-                            },
-                            accentColor = when {
-                                isDownloading -> L4DColors.AccentBright
-                                isReady -> L4DColors.StatusReady
-                                else -> L4DColors.TextDim
-                            },
-                        )
-                    }
-
-                    Spacer(Modifier.height(10.dp))
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
+                            .weight(1f)
                             .fillMaxWidth()
-                            .clickable(onClick = onOpenSelectedDetail)
-                            .pointerHoverIcon(PointerIcon.Hand),
+                            .background(L4DColors.Background),
                     ) {
-                        Image(
-                            painter = painterResource(drawableForInstanceIcon(selectedInstance.iconKey)),
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(56.dp)
-                                .clip(RoundedCornerShape(3.dp))
-                                .border(1.dp, L4DColors.BorderStrong, RoundedCornerShape(3.dp)),
-                        )
-                        Spacer(Modifier.width(14.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = selectedInstance.instanceName,
-                                color = L4DColors.TextPrimary,
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                L4DBadge(text = "MC ${selectedInstance.version}", accentColor = L4DColors.Info)
-                                L4DBadge(text = loaderTag, accentColor = loaderAccentColor(clientType))
-                            }
-                            if ((playStats?.playTimeSeconds ?: 0L) > 0L) {
-                                Spacer(Modifier.height(3.dp))
-                                Text(
-                                    text = tr("hero.playtime", PlaytimeFormatter.format(playStats!!.playTimeSeconds)),
-                                    color = L4DColors.TextDim,
-                                    fontSize = 10.sp,
-                                    fontFamily = FontFamily.Monospace,
+                        AnimatedContent(
+                            targetState = uiState.activePanel,
+                            transitionSpec = { fadeIn() togetherWith fadeOut() },
+                            label = "epic_stage_transition",
+                            modifier = Modifier.fillMaxSize(),
+                        ) { panel ->
+                            when (panel) {
+                                MenuPanel.Overview -> EpicDiscoverHub(
+                                    instances = uiState.instances,
+                                    recentWorlds = uiState.recentWorlds,
+                                    featuredModpacks = uiState.featuredModpacks,
+                                    readyIds = uiState.readyInstanceIds,
+                                    playStats = uiState.playStats,
+                                    runningInstanceId = uiState.consoleInstanceId,
+                                    isDownloading = isDownloading,
+                                    onLaunchInstance = onLaunchInstance,
+                                    onOpenInstanceDetail = onOpenInstanceDetail,
+                                    onCreateInstance = onOpenCreateInstance,
+                                    onImportMrpack = onImportMrpack,
+                                    onOpenLibrary = onOpenPlay,
+                                    onOpenBrowseModpacks = onOpenBrowseModpacks,
                                 )
-                            }
-                        }
-                    }
 
-                    Spacer(Modifier.height(16.dp))
+                                MenuPanel.Play -> EpicLibraryScreen(
+                                    allInstancesCount = uiState.instances.size,
+                                    instances = uiState.filteredInstances,
+                                    availableVersions = uiState.availableInstanceVersions,
+                                    searchQuery = uiState.instanceSearchQuery,
+                                    loaderFilter = uiState.instanceLoaderFilter,
+                                    versionFilter = uiState.instanceVersionFilter,
+                                    statusFilter = uiState.instanceStatusFilter,
+                                    sortMode = uiState.instanceSortMode,
+                                    viewMode = uiState.instanceViewMode,
+                                    readyIds = uiState.readyInstanceIds,
+                                    diskSummaries = uiState.diskSummaries,
+                                    playStats = uiState.playStats,
+                                    runningInstanceId = uiState.consoleInstanceId,
+                                    pendingDeleteId = uiState.pendingDeleteId,
+                                    isDownloading = isDownloading,
+                                    downloadingInstanceId = uiState.downloadState.instanceId,
+                                    downloadProgress = uiState.downloadState.progress,
+                                    statusMessage = uiState.hubStatusMessage,
+                                    onSearchQueryChange = onSearchQueryChange,
+                                    onLoaderFilterChange = onLoaderFilterChange,
+                                    onVersionFilterChange = onVersionFilterChange,
+                                    onStatusFilterChange = onStatusFilterChange,
+                                    onSortModeChange = onSortModeChange,
+                                    onClearFilters = onClearInstanceFilters,
+                                    onChangeViewMode = onChangeViewMode,
+                                    onOpenInstanceDetail = onOpenInstanceDetail,
+                                    onLaunchInstance = onLaunchInstance,
+                                    onPrepareInstance = onPrepareInstance,
+                                    onDuplicateInstance = onDuplicateInstance,
+                                    onRequestDelete = onRequestDelete,
+                                    onCancelDelete = onCancelDelete,
+                                    onConfirmDelete = onConfirmDelete,
+                                    onCreateNew = onOpenCreateInstance,
+                                    onImportMrpack = onImportMrpack,
+                                )
 
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        L4DButton(
-                            text = tr("hero.view_worlds_instances"),
-                            icon = L4DIcons.Play,
-                            variant = L4DButtonVariant.Primary,
-                            onClick = onOpenPlayHub,
-                            modifier = Modifier.weight(1f),
-                        )
-                        L4DButton(
-                            text = if (isDownloading) "..." else tr("hero.launch"),
-                            variant = L4DButtonVariant.Secondary,
-                            enabled = !isDownloading,
-                            onClick = onLaunchSelected,
-                        )
-                    }
-                }
-            } else {
-                Column {
-                    Text(
-                        text = tr("hero.ready_to_start").uppercase(),
-                        color = L4DColors.Accent,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 2.sp,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = tr("hero.no_instances_title"),
-                        color = L4DColors.TextPrimary,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = tr("hero.no_instances_desc"),
-                        color = L4DColors.TextSecondary,
-                        fontSize = 12.sp,
-                        lineHeight = 17.sp,
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    L4DButton(
-                        text = tr("hero.create_first"),
-                        icon = L4DIcons.Add,
-                        variant = L4DButtonVariant.Primary,
-                        onClick = onCreateFirst,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
-        }
-    }
-}
+                                MenuPanel.Skins -> com.moddy.moddylauncher.presentation.skins.SkinEditorPanel(
+                                    activeAccount = activeAccount,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
 
-@Composable
-private fun PlayHubPanel(
-    recentWorlds: List<RecentWorldInfo>,
-    instances: List<InstanceData>,
-    readyIds: Set<Int>,
-    diskSummaries: Map<Int, InstanceDiskSummary>,
-    playStats: Map<Int, InstancePlayStats>,
-    viewMode: InstanceViewMode,
-    selectedId: Int?,
-    runningInstanceId: Int?,
-    pendingDeleteId: Int?,
-    isDownloading: Boolean,
-    downloadingInstanceId: Int?,
-    statusMessage: String?,
-    onChangeViewMode: (InstanceViewMode) -> Unit,
-    onOpenInstanceDetail: (Int) -> Unit,
-    onDuplicateInstance: (Int) -> Unit,
-    onPlayInstance: (Int) -> Unit,
-    onPrepareInstance: (Int) -> Unit,
-    onRequestDelete: (Int) -> Unit,
-    onCancelDelete: () -> Unit,
-    onConfirmDelete: (Int) -> Unit,
-    onCreateNew: () -> Unit,
-    onImportMrpack: () -> Unit,
-    onClose: () -> Unit,
-) {
-    val pillShape = RoundedCornerShape(L4DTheme.style.buttonCornerRadiusDp.coerceAtMost(12f).dp)
-    L4DPanel(
-        title = tr("playhub.title"),
-        subtitle = tr("playhub.subtitle"),
-        modifier = Modifier.fillMaxSize(),
-        headerAction = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                L4DButton(
-                    text = tr("playhub.new_instance"),
-                    icon = L4DIcons.Add,
-                    variant = L4DButtonVariant.Primary,
-                    onClick = onCreateNew,
-                )
-                Icon(
-                    imageVector = L4DIcons.Close,
-                    contentDescription = tr("common.close"),
-                    tint = L4DColors.TextSecondary,
-                    modifier = Modifier
-                        .size(20.dp)
-                        .clickable(onClick = onClose)
-                        .pointerHoverIcon(PointerIcon.Hand),
-                )
-            }
-        },
-    ) {
-        if (!statusMessage.isNullOrBlank()) {
-            Text(
-                text = statusMessage,
-                color = L4DColors.StatusReady,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(Modifier.height(6.dp))
-        }
+                                MenuPanel.Statistics -> com.moddy.moddylauncher.presentation.stats.StatisticsPanel(
+                                    instances = uiState.instances,
+                                    playStats = uiState.playStats,
+                                    onOpenInstance = onOpenInstanceDetail,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
 
-        // Section 1: Last 2 Played Worlds
-        Text(
-            text = tr("playhub.recent_worlds").uppercase(),
-            color = L4DColors.TextSecondary,
-            fontSize = 10.5.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.4.sp,
-        )
-        Spacer(Modifier.height(7.dp))
+                                MenuPanel.Downloads -> DownloadsPanel(
+                                    tasks = uiState.downloadTasks,
+                                    onCancelTask = onCancelDownloadTask,
+                                    onRetryTask = onRetryDownloadTask,
+                                    onClearCompleted = onClearCompletedDownloads,
+                                    onClose = onClosePanel,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
 
-        if (recentWorlds.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(pillShape)
-                    .background(L4DColors.InputBg.copy(alpha = 0.65f))
-                    .border(1.dp, L4DColors.Border.copy(alpha = 0.7f), pillShape)
-                    .padding(horizontal = 14.dp, vertical = 9.dp),
-            ) {
-                Text(
-                    text = tr("playhub.no_recent_worlds"),
-                    color = L4DColors.TextDim,
-                    fontSize = 11.5.sp,
-                )
-            }
-        } else {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                recentWorlds.take(2).forEach { world ->
-                    RecentWorldCard(
-                        world = world,
-                        enabled = !isDownloading,
-                        onPlay = { onPlayInstance(world.instanceId) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                if (recentWorlds.size == 1) {
-                    Spacer(Modifier.weight(1f))
-                }
-            }
-        }
+                                is MenuPanel.InstanceDetail -> Box(
+                                    modifier = Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 20.dp),
+                                ) {
+                                    instanceDetailContent(panel.instanceId, panel.openConsole)
+                                }
 
-        Spacer(Modifier.height(14.dp))
+                                is MenuPanel.CreateInstance -> Box(
+                                    contentAlignment = Alignment.TopCenter,
+                                    modifier = Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 20.dp),
+                                ) {
+                                    createInstanceContent(panel.preset)
+                                }
 
-        // Section 2 Header: Created Instances + Import .mrpack + Persisted List/Grid Toggle
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = tr("playhub.created_instances", instances.size).uppercase(),
-                color = L4DColors.TextSecondary,
-                fontSize = 10.5.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.4.sp,
-            )
+                                is MenuPanel.Resources -> resourcesContent(panel.filterPreset)
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    modifier = Modifier
-                        .clip(pillShape)
-                        .background(L4DColors.InputBg)
-                        .border(1.dp, L4DColors.Border, pillShape)
-                        .clickable(enabled = !isDownloading, onClick = onImportMrpack)
-                        .pointerHoverIcon(if (!isDownloading) PointerIcon.Hand else PointerIcon.Default)
-                        .padding(horizontal = 9.dp, vertical = 6.dp),
-                ) {
-                    Icon(
-                        imageVector = L4DIcons.Upload,
-                        contentDescription = tr("playhub.import_mrpack"),
-                        tint = L4DColors.AccentBright,
-                        modifier = Modifier.size(13.dp),
-                    )
-                    Text(
-                        text = tr("playhub.import_mrpack").uppercase(),
-                        color = L4DColors.TextPrimary,
-                        fontSize = 9.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.8.sp,
-                    )
-                }
+                                MenuPanel.Settings -> settingsContent()
 
-                InstanceViewModeToggle(
-                    viewMode = viewMode,
-                    onSelect = onChangeViewMode,
-                )
-            }
-        }
+                                MenuPanel.About -> com.moddy.moddylauncher.presentation.about.AboutPanel(
+                                    modifier = Modifier.fillMaxSize(),
+                                )
 
-        Spacer(Modifier.height(8.dp))
-
-        if (instances.isEmpty()) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = tr("playhub.empty_instances").uppercase(),
-                        color = L4DColors.TextMenuIdle,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.6.sp,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        L4DButton(
-                            text = tr("hero.create_first"),
-                            icon = L4DIcons.Add,
-                            variant = L4DButtonVariant.Primary,
-                            onClick = onCreateNew,
-                        )
-                        L4DButton(
-                            text = tr("playhub.import_mrpack"),
-                            icon = L4DIcons.Upload,
-                            variant = L4DButtonVariant.Secondary,
-                            onClick = onImportMrpack,
-                        )
-                    }
-                }
-            }
-        } else {
-            when (viewMode) {
-                InstanceViewMode.LIST -> LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                ) {
-                    items(
-                        items = instances,
-                        key = { it.id },
-                    ) { instance ->
-                        val isReady = instance.id in readyIds
-                        val thisDownloading = isDownloading && downloadingInstanceId == instance.id
-                        InstanceListRow(
-                            instance = instance,
-                            diskSummary = diskSummaries[instance.id],
-                            playStats = playStats[instance.id],
-                            isSelected = instance.id == selectedId,
-                            isRunning = instance.id == runningInstanceId,
-                            isReady = isReady,
-                            isThisDownloading = thisDownloading,
-                            isAnyDownloading = isDownloading,
-                            isConfirmingDelete = instance.id == pendingDeleteId,
-                            onOpenDetail = { onOpenInstanceDetail(instance.id) },
-                            onDuplicate = { onDuplicateInstance(instance.id) },
-                            onPlay = { onPlayInstance(instance.id) },
-                            onPrepare = { onPrepareInstance(instance.id) },
-                            onRequestDelete = { onRequestDelete(instance.id) },
-                            onCancelDelete = onCancelDelete,
-                            onConfirmDelete = { onConfirmDelete(instance.id) },
-                        )
-                    }
-                }
-
-                InstanceViewMode.GRID -> {
-                    val rows = instances.chunked(2)
-                    LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
-                    ) {
-                        items(
-                            items = rows,
-                            key = { pair -> pair.joinToString("-") { it.id.toString() } },
-                        ) { pair ->
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                pair.forEach { instance ->
-                                    val isReady = instance.id in readyIds
-                                    val thisDownloading = isDownloading && downloadingInstanceId == instance.id
-                                    InstanceGridCard(
-                                        instance = instance,
-                                        playStats = playStats[instance.id],
-                                        isSelected = instance.id == selectedId,
-                                        isRunning = instance.id == runningInstanceId,
-                                        isReady = isReady,
-                                        isThisDownloading = thisDownloading,
-                                        isAnyDownloading = isDownloading,
-                                        isConfirmingDelete = instance.id == pendingDeleteId,
-                                        onOpenDetail = { onOpenInstanceDetail(instance.id) },
-                                        onDuplicate = { onDuplicateInstance(instance.id) },
-                                        onPlay = { onPlayInstance(instance.id) },
-                                        onPrepare = { onPrepareInstance(instance.id) },
-                                        onRequestDelete = { onRequestDelete(instance.id) },
-                                        onCancelDelete = onCancelDelete,
-                                        onConfirmDelete = { onConfirmDelete(instance.id) },
-                                        modifier = Modifier.weight(1f),
+                                MenuPanel.Profile -> Box(
+                                    modifier = Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 20.dp),
+                                ) {
+                                    AccountsManagerPanel(
+                                        accounts = uiState.accounts,
+                                        activeAccount = uiState.activeAccount,
+                                        offlineAccountsUnlocked = uiState.offlineAccountsUnlocked,
+                                        msAuthStep = uiState.msAuthStep,
+                                        msCodeCopied = uiState.msCodeCopied,
+                                        offlineInput = uiState.profileInput,
+                                        error = uiState.profileError,
+                                        savedMessage = uiState.profileSavedMessage,
+                                        onOfflineInputChange = onProfileInputChange,
+                                        onAddOffline = onAddOfflineAccount,
+                                        onSwitchAccount = onSwitchAccount,
+                                        onRemoveAccount = onRemoveAccount,
+                                        onStartMicrosoft = onStartMicrosoftLogin,
+                                        onCopyMsCode = onCopyMsCode,
+                                        onCancelMicrosoft = onCancelMicrosoftLogin,
+                                        onClose = onClosePanel,
                                     )
                                 }
-                                if (pair.size == 1) {
-                                    Spacer(Modifier.weight(1f))
-                                }
                             }
                         }
                     }
                 }
             }
-        }
-    }
-}
 
-@Composable
-private fun InstanceViewModeToggle(
-    viewMode: InstanceViewMode,
-    onSelect: (InstanceViewMode) -> Unit,
-) {
-    val toggleShape = RoundedCornerShape(L4DTheme.style.buttonCornerRadiusDp.coerceAtMost(12f).dp)
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = Modifier
-            .clip(toggleShape)
-            .background(L4DColors.InputBg)
-            .border(1.dp, L4DColors.Border, toggleShape)
-            .padding(2.dp),
-    ) {
-        val options = listOf(
-            Triple(InstanceViewMode.LIST, L4DIcons.ViewList, tr("playhub.view_list")),
-            Triple(InstanceViewMode.GRID, L4DIcons.ViewGrid, tr("playhub.view_grid")),
-        )
-        options.forEach { (mode, icon, label) ->
-            val active = mode == viewMode
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                modifier = Modifier
-                    .clip(toggleShape)
-                    .background(if (active) L4DColors.Accent.copy(alpha = 0.24f) else Color.Transparent)
-                    .clickable { onSelect(mode) }
-                    .pointerHoverIcon(PointerIcon.Hand)
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = label,
-                    tint = if (active) L4DColors.AccentBright else L4DColors.TextDim,
-                    modifier = Modifier.size(14.dp),
-                )
-                Text(
-                    text = label.uppercase(),
-                    color = if (active) L4DColors.AccentBright else L4DColors.TextDim,
-                    fontSize = 9.5.sp,
-                    fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
-                    letterSpacing = 0.9.sp,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun RecentWorldCard(
-    world: RecentWorldInfo,
-    enabled: Boolean,
-    onPlay: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val hovered by interactionSource.collectIsHoveredAsState()
-
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier
-            .clip(RoundedCornerShape(3.dp))
-            .background(if (hovered && enabled) L4DColors.SurfaceHover else L4DColors.InputBg.copy(alpha = 0.88f))
-            .border(
-                width = 1.dp,
-                color = if (hovered && enabled) L4DColors.Accent else L4DColors.Border,
-                shape = RoundedCornerShape(3.dp),
-            )
-            .clickable(
-                enabled = enabled,
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onPlay,
-            )
-            .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default)
-            .padding(10.dp),
-    ) {
-        LocalFileBitmap(
-            filePath = world.worldIconPath,
-            modifier = Modifier
-                .size(44.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .border(1.dp, L4DColors.BorderStrong, RoundedCornerShape(2.dp)),
-            fallback = {
-                Image(
-                    painter = painterResource(drawableForInstanceIcon(world.instanceIconKey)),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
+            // Floating In-App Download Toast (only when not already viewing Downloads)
+            if (uiState.activePanel != MenuPanel.Downloads) {
+                DownloadNotificationHud(
+                    state = uiState.downloadState,
+                    onDismiss = onDismissNotification,
+                    onOpenDownloads = onOpenDownloads,
                     modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .border(1.dp, L4DColors.BorderStrong, RoundedCornerShape(2.dp)),
+                        .align(Alignment.BottomEnd)
+                        .padding(bottom = 20.dp, end = 24.dp),
                 )
-            },
-        )
-
-        Spacer(Modifier.width(12.dp))
-
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = world.worldDisplayName,
-                color = L4DColors.TextPrimary,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = "${world.instanceName} • ${world.minecraftVersion}",
-                color = L4DColors.TextSecondary,
-                fontSize = 10.5.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-
-        Spacer(Modifier.width(8.dp))
-
-        Icon(
-            imageVector = L4DIcons.Play,
-            contentDescription = "Jugar mundo",
-            tint = if (hovered && enabled) L4DColors.AccentBright else L4DColors.Accent,
-            modifier = Modifier.size(18.dp),
-        )
-    }
-}
-
-@Composable
-private fun InstanceListRow(
-    instance: InstanceData,
-    diskSummary: InstanceDiskSummary?,
-    playStats: InstancePlayStats?,
-    isSelected: Boolean,
-    isRunning: Boolean,
-    isReady: Boolean,
-    isThisDownloading: Boolean,
-    isAnyDownloading: Boolean,
-    isConfirmingDelete: Boolean,
-    onOpenDetail: () -> Unit,
-    onDuplicate: () -> Unit,
-    onPlay: () -> Unit,
-    onPrepare: () -> Unit,
-    onRequestDelete: () -> Unit,
-    onCancelDelete: () -> Unit,
-    onConfirmDelete: () -> Unit,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val hovered by interactionSource.collectIsHoveredAsState()
-    val clientType = ClientType.fromName(instance.clientFilter)
-    val metaLine = buildString {
-        if ((playStats?.playTimeSeconds ?: 0L) > 0L) {
-            append(PlaytimeFormatter.format(playStats!!.playTimeSeconds))
-        }
-        if (diskSummary != null && diskSummary.totalSizeBytes > 0L) {
-            if (isNotEmpty()) append("  •  ")
-            append(ByteFormatter.format(diskSummary.totalSizeBytes))
-        }
-        if (diskSummary != null && diskSummary.modCount > 0) {
-            if (isNotEmpty()) append("  •  ")
-            append("${diskSummary.modCount} mods")
-        }
-        val lastTouch = playStats?.lastPlayedEpochMillis?.takeIf { it > 0L } ?: diskSummary?.lastUsedMillis
-        if (lastTouch != null && lastTouch > 0L) {
-            if (isNotEmpty()) append("  •  ")
-            append(formatLastUsed(lastTouch))
-        }
-    }
-
-    val rowShape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
-    val ctxManage = tr("playhub.ctx_manage")
-    val ctxPlay = if (isReady) tr("common.play") else tr("playhub.ctx_download_play")
-    val ctxDownloadOnly = tr("playhub.ctx_download_only")
-    val ctxDuplicate = tr("playhub.ctx_duplicate")
-    val ctxDelete = tr("playhub.ctx_delete")
-
-    ContextMenuArea(
-        items = {
-            buildList {
-                add(ContextMenuItem(ctxManage) { onOpenDetail() })
-                if (!isAnyDownloading) {
-                    add(ContextMenuItem(ctxPlay) { onPlay() })
-                    if (!isReady) {
-                        add(ContextMenuItem(ctxDownloadOnly) { onPrepare() })
-                    }
-                }
-                add(ContextMenuItem(ctxDuplicate) { onDuplicate() })
-                add(ContextMenuItem(ctxDelete) { onRequestDelete() })
-            }
-        },
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(rowShape)
-                .background(
-                    when {
-                        isSelected -> L4DColors.SurfaceHover
-                        hovered -> L4DColors.SurfaceElevated
-                        else -> L4DColors.InputBg.copy(alpha = 0.82f)
-                    },
-                )
-                .border(
-                    width = 1.dp,
-                    color = if (hovered || isSelected) L4DColors.Accent else L4DColors.Border,
-                    shape = rowShape,
-                )
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = null,
-                    onClick = onOpenDetail,
-                )
-                .pointerHoverIcon(PointerIcon.Hand)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .width(3.dp)
-                    .height(38.dp)
-                    .background(if (isSelected || isRunning) L4DColors.Accent else Color.Transparent),
-            )
-            Spacer(Modifier.width(10.dp))
-
-            Image(
-                painter = painterResource(drawableForInstanceIcon(instance.iconKey)),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(42.dp)
-                    .clip(RoundedCornerShape(3.dp)),
-            )
-            Spacer(Modifier.width(12.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        text = instance.instanceName,
-                        color = L4DColors.TextPrimary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    L4DBadge(text = instance.version, accentColor = L4DColors.Info)
-                    L4DBadge(text = clientType.displayName, accentColor = loaderAccentColor(clientType))
-                    if (isRunning) {
-                        L4DBadge(text = tr("common.running"), accentColor = L4DColors.StatusReady)
-                    }
-                }
-                if (metaLine.isNotBlank()) {
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        text = metaLine,
-                        color = L4DColors.TextSecondary,
-                        fontSize = 10.sp,
-                        fontFamily = FontFamily.Monospace,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-
-            Spacer(Modifier.width(10.dp))
-
-            if (isConfirmingDelete) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    L4DButton(
-                        text = tr("common.delete"),
-                        variant = L4DButtonVariant.Danger,
-                        onClick = onConfirmDelete,
-                    )
-                    L4DButton(
-                        text = tr("common.no"),
-                        variant = L4DButtonVariant.Secondary,
-                        onClick = onCancelDelete,
-                    )
-                }
-            } else {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    if (!isReady && !isThisDownloading) {
-                        IconAction(
-                            icon = L4DIcons.Download,
-                            contentDescription = tr("playhub.ctx_download_only"),
-                            tint = L4DColors.Info,
-                            enabled = !isAnyDownloading,
-                            onClick = onPrepare,
-                        )
-                    }
-                    L4DButton(
-                        text = when {
-                            isRunning -> tr("common.console")
-                            isThisDownloading -> tr("common.downloading")
-                            isReady -> tr("common.play")
-                            else -> tr("common.install")
-                        },
-                        icon = if (isRunning) L4DIcons.Terminal else if (isReady) L4DIcons.Play else L4DIcons.Download,
-                        variant = if (isSelected) L4DButtonVariant.Primary else L4DButtonVariant.Secondary,
-                        enabled = !isAnyDownloading,
-                        onClick = onPlay,
-                    )
-                    IconAction(
-                        icon = L4DIcons.Delete,
-                        contentDescription = tr("common.delete"),
-                        tint = L4DColors.DangerBright,
-                        onClick = onRequestDelete,
-                    )
-                }
             }
         }
     }
-}
-
-@Composable
-private fun InstanceGridCard(
-    instance: InstanceData,
-    playStats: InstancePlayStats?,
-    isSelected: Boolean,
-    isRunning: Boolean,
-    isReady: Boolean,
-    isThisDownloading: Boolean,
-    isAnyDownloading: Boolean,
-    isConfirmingDelete: Boolean,
-    onOpenDetail: () -> Unit,
-    onDuplicate: () -> Unit,
-    onPlay: () -> Unit,
-    onPrepare: () -> Unit,
-    onRequestDelete: () -> Unit,
-    onCancelDelete: () -> Unit,
-    onConfirmDelete: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val hovered by interactionSource.collectIsHoveredAsState()
-    val clientType = ClientType.fromName(instance.clientFilter)
-    val cardShape = RoundedCornerShape(L4DTheme.style.panelCornerRadiusDp.coerceAtMost(14f).dp)
-    val ctxManage = tr("playhub.ctx_manage")
-    val ctxPlay = if (isReady) tr("common.play") else tr("playhub.ctx_download_play")
-    val ctxDownloadOnly = tr("playhub.ctx_download_only")
-    val ctxDuplicate = tr("playhub.ctx_duplicate")
-    val ctxDelete = tr("playhub.ctx_delete")
-
-    Box(modifier = modifier) {
-        ContextMenuArea(
-            items = {
-                buildList {
-                    add(ContextMenuItem(ctxManage) { onOpenDetail() })
-                    if (!isAnyDownloading) {
-                        add(ContextMenuItem(ctxPlay) { onPlay() })
-                        if (!isReady) {
-                            add(ContextMenuItem(ctxDownloadOnly) { onPrepare() })
-                        }
-                    }
-                    add(ContextMenuItem(ctxDuplicate) { onDuplicate() })
-                    add(ContextMenuItem(ctxDelete) { onRequestDelete() })
-                }
-            },
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(cardShape)
-                    .background(
-                        when {
-                            isSelected -> L4DColors.SurfaceHover
-                            hovered -> L4DColors.SurfaceElevated
-                            else -> L4DColors.InputBg.copy(alpha = 0.86f)
-                        },
-                    )
-                    .border(
-                        width = 1.dp,
-                        color = if (hovered || isSelected) L4DColors.Accent else L4DColors.Border,
-                        shape = cardShape,
-                    )
-                    .clickable(
-                        interactionSource = interactionSource,
-                        indication = null,
-                        onClick = onOpenDetail,
-                    )
-                    .pointerHoverIcon(PointerIcon.Hand)
-                    .padding(12.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Image(
-                        painter = painterResource(drawableForInstanceIcon(instance.iconKey)),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(RoundedCornerShape(3.dp))
-                            .border(1.dp, L4DColors.BorderStrong, RoundedCornerShape(3.dp)),
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = instance.instanceName,
-                            color = L4DColors.TextPrimary,
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            L4DBadge(text = instance.version, accentColor = L4DColors.Info)
-                            L4DBadge(text = clientType.displayName, accentColor = loaderAccentColor(clientType))
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = when {
-                                isRunning -> tr("common.running").uppercase()
-                                isThisDownloading -> tr("common.downloading").uppercase()
-                                (playStats?.playTimeSeconds ?: 0L) > 0L -> tr("playhub.played_time", PlaytimeFormatter.format(playStats!!.playTimeSeconds)).uppercase()
-                                isReady -> tr("common.ready").uppercase()
-                                else -> tr("common.not_downloaded").uppercase()
-                            },
-                            color = when {
-                                isRunning || isReady -> L4DColors.StatusReady
-                                isThisDownloading -> L4DColors.AccentBright
-                                else -> L4DColors.TextDim
-                            },
-                            fontSize = 9.sp,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(10.dp))
-
-                if (isConfirmingDelete) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        L4DButton(
-                            text = tr("common.delete"),
-                            variant = L4DButtonVariant.Danger,
-                            onClick = onConfirmDelete,
-                            modifier = Modifier.weight(1f),
-                        )
-                        L4DButton(
-                            text = tr("common.no"),
-                            variant = L4DButtonVariant.Secondary,
-                            onClick = onCancelDelete,
-                        )
-                    }
-                } else {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        L4DButton(
-                            text = when {
-                                isRunning -> tr("common.console")
-                                isThisDownloading -> tr("common.downloading")
-                                isReady -> tr("common.play")
-                                else -> tr("common.install")
-                            },
-                            icon = if (isRunning) L4DIcons.Terminal else if (isReady) L4DIcons.Play else L4DIcons.Download,
-                            variant = if (isSelected) L4DButtonVariant.Primary else L4DButtonVariant.Secondary,
-                            enabled = !isAnyDownloading,
-                            onClick = onPlay,
-                            modifier = Modifier.weight(1f),
-                        )
-                        IconAction(
-                            icon = L4DIcons.Delete,
-                            contentDescription = tr("common.delete"),
-                            tint = L4DColors.DangerBright,
-                            onClick = onRequestDelete,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-private fun formatLastUsed(millis: Long): String {
-    if (millis <= 0L) return ""
-    return SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()).format(Date(millis))
 }
 
 @Composable
@@ -1532,6 +555,7 @@ private fun IconAction(
 private fun AccountsManagerPanel(
     accounts: List<MinecraftAccount>,
     activeAccount: MinecraftAccount?,
+    offlineAccountsUnlocked: Boolean,
     msAuthStep: MicrosoftAuthStep,
     msCodeCopied: Boolean,
     offlineInput: String,
@@ -1600,6 +624,7 @@ private fun AccountsManagerPanel(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 accounts.forEach { acc ->
                     val isActive = acc.id == activeAccount?.id
+                    val canUse = acc.isOfficial || offlineAccountsUnlocked
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1612,8 +637,8 @@ private fun AccountsManagerPanel(
                                 color = if (isActive) L4DColors.Accent else L4DColors.Border,
                                 shape = cardShape,
                             )
-                            .clickable { if (!isActive) onSwitchAccount(acc.id) }
-                            .pointerHoverIcon(PointerIcon.Hand)
+                            .clickable(enabled = !isActive && canUse) { onSwitchAccount(acc.id) }
+                            .pointerHoverIcon(if (canUse) PointerIcon.Hand else PointerIcon.Default)
                             .padding(horizontal = 12.dp, vertical = 9.dp),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
@@ -1641,6 +666,9 @@ private fun AccountsManagerPanel(
                                     if (isActive) {
                                         L4DBadge(text = tr("common.active"), accentColor = L4DColors.AccentBright)
                                     }
+                                    if (!canUse) {
+                                        L4DBadge(text = tr("auth.locked_badge"), accentColor = L4DColors.DangerBright)
+                                    }
                                 }
                                 Text(
                                     text = acc.id,
@@ -1661,6 +689,7 @@ private fun AccountsManagerPanel(
                                 L4DButton(
                                     text = tr("accounts.use"),
                                     variant = L4DButtonVariant.Secondary,
+                                    enabled = canUse,
                                     onClick = { onSwitchAccount(acc.id) },
                                 )
                             }
@@ -1699,7 +728,7 @@ private fun AccountsManagerPanel(
 
             HorizontalDivider(thickness = 1.dp, color = L4DColors.Border)
 
-            // 3. Add Offline Account
+            // 3. Add Offline Account (Unlocked only when an official Microsoft account is signed in)
             Text(
                 text = tr("accounts.add_offline").uppercase(),
                 color = L4DColors.TextSecondary,
@@ -1708,25 +737,318 @@ private fun AccountsManagerPanel(
                 letterSpacing = 1.4.sp,
             )
 
+            if (!offlineAccountsUnlocked) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(cardShape)
+                        .background(L4DColors.SurfaceElevated)
+                        .border(1.dp, L4DColors.BorderStrong, cardShape)
+                        .padding(14.dp),
+                ) {
+                    Icon(
+                        imageVector = L4DIcons.Shield,
+                        contentDescription = null,
+                        tint = L4DColors.AccentBright,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(
+                            text = tr("auth.offline_locked_title"),
+                            color = L4DColors.TextPrimary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = tr("auth.offline_locked_desc"),
+                            color = L4DColors.TextSecondary,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                        )
+                    }
+                }
+            } else {
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    L4DTextField(
+                        value = offlineInput,
+                        onValueChange = onOfflineInputChange,
+                        label = tr("auth.offline_label"),
+                        placeholder = tr("auth.offline_placeholder"),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { onAddOffline() }),
+                        modifier = Modifier.weight(1f),
+                    )
+                    L4DButton(
+                        text = tr("common.add"),
+                        icon = L4DIcons.Add,
+                        variant = L4DButtonVariant.Secondary,
+                        onClick = onAddOffline,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LocalMrpackImportDialog(
+    preview: com.moddy.moddylauncher.domain.usecase.MrpackPreviewInfo,
+    instanceName: String,
+    minecraftVersion: String,
+    onNameChange: (String) -> Unit,
+    onMcVersionChange: (String) -> Unit,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    val style = L4DTheme.style
+    val modalShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
+    val boxShape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
+    val loaderSummary = if (preview.loaderVersion.isNotBlank()) {
+        "${preview.loader.displayName} ${preview.loaderVersion}"
+    } else {
+        preview.loader.displayName
+    }
+
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier
+                .width(500.dp)
+                .clip(modalShape)
+                .background(L4DColors.PanelBg)
+                .border(1.dp, L4DColors.Accent.copy(alpha = 0.75f), modalShape)
+                .padding(20.dp),
+        ) {
             Row(
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                L4DTextField(
-                    value = offlineInput,
-                    onValueChange = onOfflineInputChange,
-                    label = tr("auth.offline_label"),
-                    placeholder = tr("auth.offline_placeholder"),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { onAddOffline() }),
-                    modifier = Modifier.weight(1f),
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = tr("modpack.mrpack_import_title"),
+                        color = L4DColors.TextPrimary,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = preview.file.name,
+                        color = L4DColors.TextDim,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Icon(
+                    imageVector = L4DIcons.Close,
+                    contentDescription = tr("common.close"),
+                    tint = L4DColors.TextSecondary,
+                    modifier = Modifier
+                        .size(18.dp)
+                        .clickable(onClick = onDismiss)
+                        .pointerHoverIcon(PointerIcon.Hand),
+                )
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(boxShape)
+                    .background(L4DColors.InputBg)
+                    .border(1.dp, L4DColors.Border, boxShape)
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
+            ) {
+                Text(
+                    text = "${tr("modpack.detected_loader")}: $loaderSummary",
+                    color = L4DColors.AccentBright,
+                    fontSize = 12.sp,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                L4DBadge(
+                    text = "${preview.fileCount} files",
+                    accentColor = L4DColors.Info,
+                )
+            }
+
+            L4DTextField(
+                value = instanceName,
+                onValueChange = onNameChange,
+                label = tr("modpack.instance_name_label"),
+                placeholder = preview.name,
+            )
+
+            L4DTextField(
+                value = minecraftVersion,
+                onValueChange = onMcVersionChange,
+                label = tr("modpack.mc_version_label"),
+                placeholder = preview.minecraftVersion,
+                monospace = true,
+            )
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(boxShape)
+                    .background(L4DColors.StatusReady.copy(alpha = 0.12f))
+                    .border(1.dp, L4DColors.StatusReady.copy(alpha = 0.45f), boxShape)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            ) {
+                Icon(
+                    imageVector = L4DIcons.Shield,
+                    contentDescription = null,
+                    tint = L4DColors.StatusReady,
+                    modifier = Modifier.size(15.dp),
+                )
+                Text(
+                    text = tr("instance_io.import_sandbox_default_hint"),
+                    color = L4DColors.TextSecondary,
+                    fontSize = 11.5.sp,
+                )
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                L4DButton(
+                    text = tr("common.cancel"),
+                    variant = L4DButtonVariant.Secondary,
+                    onClick = onDismiss,
                 )
                 L4DButton(
-                    text = tr("common.add"),
-                    icon = L4DIcons.Add,
+                    text = tr("modpack.create_install"),
+                    icon = L4DIcons.Download,
+                    variant = L4DButtonVariant.Primary,
+                    onClick = onConfirm,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun OfficialAccountRequiredDialog(
+    onDismiss: () -> Unit,
+    onOpenAccounts: () -> Unit,
+) {
+    val style = L4DTheme.style
+    val modalShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
+
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            modifier = Modifier
+                .width(460.dp)
+                .clip(modalShape)
+                .background(L4DColors.PanelBg)
+                .border(1.dp, L4DColors.Accent.copy(alpha = 0.7f), modalShape)
+                .padding(22.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(
+                    imageVector = L4DIcons.Shield,
+                    contentDescription = null,
+                    tint = L4DColors.AccentBright,
+                    modifier = Modifier.size(22.dp),
+                )
+                Text(
+                    text = tr("auth.launch_official_required_title"),
+                    color = L4DColors.TextPrimary,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            Text(
+                text = tr("auth.launch_official_required_body"),
+                color = L4DColors.TextSecondary,
+                fontSize = 12.5.sp,
+                lineHeight = 18.sp,
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                L4DButton(
+                    text = tr("common.cancel"),
                     variant = L4DButtonVariant.Secondary,
-                    onClick = onAddOffline,
+                    onClick = onDismiss,
+                )
+                L4DButton(
+                    text = tr("auth.go_to_official"),
+                    icon = L4DIcons.Account,
+                    variant = L4DButtonVariant.Primary,
+                    onClick = onOpenAccounts,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ImportedSandboxNoticeDialog(
+    instanceName: String,
+    onDismiss: () -> Unit,
+) {
+    val style = L4DTheme.style
+    val modalShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
+
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            modifier = Modifier
+                .width(460.dp)
+                .clip(modalShape)
+                .background(L4DColors.PanelBg)
+                .border(1.dp, L4DColors.StatusReady.copy(alpha = 0.7f), modalShape)
+                .padding(22.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(
+                    imageVector = L4DIcons.Shield,
+                    contentDescription = null,
+                    tint = L4DColors.StatusReady,
+                    modifier = Modifier.size(22.dp),
+                )
+                Text(
+                    text = tr("instance_io.import_sandbox_notice_title"),
+                    color = L4DColors.TextPrimary,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            Text(
+                text = tr("instance_io.import_sandbox_notice_body", instanceName),
+                color = L4DColors.TextSecondary,
+                fontSize = 12.5.sp,
+                lineHeight = 18.sp,
+            )
+            Row(
+                horizontalArrangement = Arrangement.End,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                L4DButton(
+                    text = tr("common.confirm"),
+                    icon = L4DIcons.Check,
+                    variant = L4DButtonVariant.Primary,
+                    onClick = onDismiss,
                 )
             }
         }

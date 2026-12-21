@@ -14,4 +14,5 @@ data class InstanceData(
     val height: Long = 0L,
     val fullWindow: Boolean = false,
     val iconKey: String = InstanceIcon.DEFAULT.key,
+    val sandboxEnabled: Boolean = false,
 )

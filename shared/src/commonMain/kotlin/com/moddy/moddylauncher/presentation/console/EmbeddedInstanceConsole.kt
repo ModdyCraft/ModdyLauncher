@@ -1,0 +1,363 @@
+package com.moddy.moddylauncher.presentation.console
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.moddy.moddylauncher.core.process.ConsoleLogLevel
+import com.moddy.moddylauncher.core.process.EmbeddedConsoleLine
+import com.moddy.moddylauncher.core.process.InstanceConsoleSession
+import com.moddy.moddylauncher.presentation.components.L4DBadge
+import com.moddy.moddylauncher.presentation.components.L4DButton
+import com.moddy.moddylauncher.presentation.components.L4DButtonVariant
+import com.moddy.moddylauncher.presentation.components.L4DIcons
+import com.moddy.moddylauncher.presentation.theme.L4DColors
+import com.moddy.moddylauncher.presentation.theme.L4DTheme
+import com.moddy.moddylauncher.presentation.theme.tr
+import kotlinx.coroutines.delay
+import java.awt.Toolkit
+import java.awt.datatransfer.StringSelection
+
+private enum class ConsoleLevelFilter {
+    ALL,
+    INFO,
+    WARN,
+    ERROR,
+}
+
+/**
+ * Fully embedded, multi-line selectable console panel rendered directly inside
+ * each instance's Detail View. Replaces the old pop-out ConsoleDialog window.
+ *
+ * Supports mouse text selection & Ctrl+C copy across lines (`SelectionContainer`),
+ * color-coded log levels (INFO, WARN, ERROR, SYSTEM, DOWNLOAD, SUCCESS),
+ * auto-scroll toggle, level filter, Clear Console, Stop Game, and Copy All.
+ */
+@Composable
+fun EmbeddedInstanceConsole(
+    session: InstanceConsoleSession?,
+    onStopGame: () -> Unit,
+    onClearConsole: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val style = L4DTheme.style
+    val cardShape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
+    val pillShape = RoundedCornerShape(style.badgeCornerRadiusDp.dp)
+
+    var autoScroll by remember { mutableStateOf(true) }
+    var levelFilter by remember { mutableStateOf(ConsoleLevelFilter.ALL) }
+    var copiedFeedback by remember { mutableStateOf(false) }
+
+    val lines = session?.lines.orEmpty()
+    val filteredLines = remember(lines, levelFilter) {
+        when (levelFilter) {
+            ConsoleLevelFilter.ALL -> lines
+            ConsoleLevelFilter.INFO -> lines.filter {
+                it.level == ConsoleLogLevel.INFO ||
+                    it.level == ConsoleLogLevel.SYSTEM ||
+                    it.level == ConsoleLogLevel.DOWNLOAD ||
+                    it.level == ConsoleLogLevel.SUCCESS
+            }
+
+            ConsoleLevelFilter.WARN -> lines.filter { it.level == ConsoleLogLevel.WARN }
+            ConsoleLevelFilter.ERROR -> lines.filter { it.level == ConsoleLogLevel.ERROR }
+        }
+    }
+
+    val scrollState = rememberScrollState()
+    LaunchedEffect(filteredLines.size, autoScroll) {
+        if (autoScroll && filteredLines.isNotEmpty()) {
+            scrollState.scrollTo(scrollState.maxValue)
+        }
+    }
+
+    LaunchedEffect(copiedFeedback) {
+        if (copiedFeedback) {
+            delay(2_000L)
+            copiedFeedback = false
+        }
+    }
+
+    val errorColor = L4DColors.DangerBright
+    val warnColor = L4DColors.AccentBright
+    val downloadColor = L4DColors.Info
+    val successColor = L4DColors.StatusReady
+    val systemColor = L4DColors.Accent
+    val infoColor = L4DColors.TextPrimary.copy(alpha = 0.9f)
+
+    val annotatedText = remember(filteredLines, errorColor, warnColor, downloadColor, successColor, systemColor, infoColor) {
+        buildAnnotatedString {
+            filteredLines.forEachIndexed { idx, line ->
+                val color = when (line.level) {
+                    ConsoleLogLevel.ERROR -> errorColor
+                    ConsoleLogLevel.WARN -> warnColor
+                    ConsoleLogLevel.DOWNLOAD -> downloadColor
+                    ConsoleLogLevel.SUCCESS -> successColor
+                    ConsoleLogLevel.SYSTEM -> systemColor
+                    ConsoleLogLevel.INFO -> infoColor
+                }
+                withStyle(SpanStyle(color = color)) {
+                    append(line.text)
+                }
+                if (idx < filteredLines.lastIndex) {
+                    append('\n')
+                }
+            }
+        }
+    }
+
+    val errorCount = remember(lines) { lines.count { it.level == ConsoleLogLevel.ERROR } }
+    val warnCount = remember(lines) { lines.count { it.level == ConsoleLogLevel.WARN } }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = modifier.fillMaxSize(),
+    ) {
+        // Toolbar row: Live status + level filters + Auto-scroll + Copy All + Clear + Stop
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(cardShape)
+                .background(L4DColors.SurfaceElevated)
+                .border(1.dp, L4DColors.Border, cardShape)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(
+                            when {
+                                session?.isRunning == true -> L4DColors.StatusReady
+                                session?.lastExitCode != null && session.lastExitCode != 0 -> L4DColors.DangerBright
+                                else -> L4DColors.TextDim
+                            },
+                        ),
+                )
+                Text(
+                    text = when {
+                        session?.isRunning == true -> {
+                            val pidSuffix = session.pid?.let { " (PID $it)" }.orEmpty()
+                            "${tr("console.status_running")}$pidSuffix"
+                        }
+
+                        session?.lastExitCode != null && session.lastExitCode != 0 ->
+                            tr("console.status_crashed", session.lastExitCode)
+
+                        else -> tr("console.status_stopped")
+                    },
+                    color = L4DColors.TextPrimary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+
+                Spacer(Modifier.width(4.dp))
+
+                // Level filter pills
+                listOf(
+                    ConsoleLevelFilter.ALL to tr("downloads.filter.all"),
+                    ConsoleLevelFilter.INFO to "INFO",
+                    ConsoleLevelFilter.WARN to if (warnCount > 0) "WARN ($warnCount)" else "WARN",
+                    ConsoleLevelFilter.ERROR to if (errorCount > 0) "ERROR ($errorCount)" else "ERROR",
+                ).forEach { (filter, label) ->
+                    val active = levelFilter == filter
+                    val pillColor = when (filter) {
+                        ConsoleLevelFilter.ERROR -> L4DColors.DangerBright
+                        ConsoleLevelFilter.WARN -> L4DColors.AccentBright
+                        else -> L4DColors.Accent
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(pillShape)
+                            .background(if (active) pillColor.copy(alpha = 0.2f) else L4DColors.PanelBg)
+                            .border(1.dp, if (active) pillColor else L4DColors.Border, pillShape)
+                            .clickable { levelFilter = filter }
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    ) {
+                        Text(
+                            text = label,
+                            color = if (active) L4DColors.TextPrimary else L4DColors.TextSecondary,
+                            fontSize = 10.5.sp,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                        )
+                    }
+                }
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                // Auto-scroll toggle pill
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    modifier = Modifier
+                        .clip(pillShape)
+                        .background(if (autoScroll) L4DColors.Accent.copy(alpha = 0.18f) else L4DColors.PanelBg)
+                        .border(1.dp, if (autoScroll) L4DColors.Accent else L4DColors.Border, pillShape)
+                        .clickable { autoScroll = !autoScroll }
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .padding(horizontal = 9.dp, vertical = 5.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(if (autoScroll) L4DColors.StatusReady else L4DColors.TextDim),
+                    )
+                    Text(
+                        text = tr("console.auto_scroll"),
+                        color = if (autoScroll) L4DColors.TextPrimary else L4DColors.TextSecondary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+
+                L4DButton(
+                    text = if (copiedFeedback) tr("console.copied") else tr("console.copy_all"),
+                    icon = if (copiedFeedback) L4DIcons.Check else L4DIcons.Copy,
+                    variant = L4DButtonVariant.Secondary,
+                    enabled = filteredLines.isNotEmpty(),
+                    onClick = {
+                        runCatching {
+                            val fullText = filteredLines.joinToString("\n") { it.text }
+                            Toolkit.getDefaultToolkit().systemClipboard
+                                .setContents(StringSelection(fullText), null)
+                            copiedFeedback = true
+                        }
+                    },
+                )
+
+                L4DButton(
+                    text = tr("console.clear"),
+                    icon = L4DIcons.Delete,
+                    variant = L4DButtonVariant.Ghost,
+                    enabled = lines.isNotEmpty(),
+                    onClick = onClearConsole,
+                )
+
+                if (session?.isRunning == true) {
+                    L4DButton(
+                        text = tr("console.stop_game"),
+                        icon = L4DIcons.Stop,
+                        variant = L4DButtonVariant.Danger,
+                        onClick = onStopGame,
+                    )
+                }
+            }
+        }
+
+        // Selectable, copyable console viewport (Ctrl+C supported natively via SelectionContainer)
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .clip(cardShape)
+                .background(L4DColors.InputBg)
+                .border(1.dp, L4DColors.Border, cardShape)
+                .padding(14.dp),
+        ) {
+            if (filteredLines.isEmpty()) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    Icon(
+                        imageVector = L4DIcons.Terminal,
+                        contentDescription = null,
+                        tint = L4DColors.TextDim,
+                        modifier = Modifier.size(30.dp),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = if (lines.isEmpty()) tr("console.empty_title") else tr("console.filter_empty"),
+                        color = L4DColors.TextSecondary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = tr("console.select_hint"),
+                        color = L4DColors.TextDim,
+                        fontSize = 11.5.sp,
+                    )
+                }
+            } else {
+                SelectionContainer(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(scrollState),
+                ) {
+                    Text(
+                        text = annotatedText,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        }
+
+        // Subtle footer hint for keyboard copy
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                text = tr("console.select_hint"),
+                color = L4DColors.TextDim,
+                fontSize = 11.sp,
+            )
+            L4DBadge(
+                text = "${filteredLines.size} / ${lines.size}",
+                accentColor = L4DColors.TextSecondary,
+            )
+        }
+    }
+}

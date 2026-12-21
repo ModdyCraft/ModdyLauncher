@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,6 +42,7 @@ import com.moddy.moddylauncher.presentation.components.L4DButtonVariant
 import com.moddy.moddylauncher.presentation.components.L4DIcons
 import com.moddy.moddylauncher.presentation.components.L4DPanel
 import com.moddy.moddylauncher.presentation.components.L4DTextField
+import com.moddy.moddylauncher.presentation.components.epic.LocalWindowFrameController
 import com.moddy.moddylauncher.presentation.components.openUrlInSystemBrowser
 import com.moddy.moddylauncher.presentation.theme.L4DColors
 import com.moddy.moddylauncher.presentation.theme.L4DTheme
@@ -81,23 +83,77 @@ fun AuthScreenContent(
     onCancelMicrosoft: () -> Unit,
 ) {
     val tabShape = RoundedCornerShape(L4DTheme.style.buttonCornerRadiusDp.coerceAtMost(14f).dp)
+    val chrome = LocalWindowFrameController.current
 
     L4DBackground(showMascotSilhouette = true) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 56.dp, vertical = 40.dp),
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(
-                    painter = painterResource(Res.drawable.INSTANCE_DEFAULT),
-                    contentDescription = null,
+        Box(modifier = Modifier.fillMaxSize()) {
+            if (chrome.isCustomChrome) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(3.dp))
-                        .border(1.dp, L4DColors.BorderStrong, RoundedCornerShape(3.dp)),
-                )
+                        .fillMaxWidth()
+                        .height(36.dp)
+                        .align(Alignment.TopCenter)
+                        .background(L4DColors.PanelBg.copy(alpha = 0.78f))
+                        .padding(horizontal = 12.dp),
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        chrome.draggableArea {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth().height(36.dp),
+                            ) {
+                                Text(
+                                    text = tr("app.brand"),
+                                    color = L4DColors.TextSecondary,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.6.sp,
+                                )
+                            }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        listOf(
+                            L4DIcons.Minimize to chrome.onMinimize,
+                            L4DIcons.Maximize to chrome.onToggleMaximize,
+                            L4DIcons.Close to chrome.onClose,
+                        ).forEachIndexed { idx, (icon, action) ->
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .clickable(onClick = action)
+                                    .pointerHoverIcon(PointerIcon.Hand),
+                            ) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    tint = if (idx == 2) L4DColors.Danger else L4DColors.TextSecondary,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 56.dp, vertical = 40.dp),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Image(
+                        painter = painterResource(Res.drawable.INSTANCE_DEFAULT),
+                        contentDescription = null,
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .border(1.dp, L4DColors.BorderStrong, RoundedCornerShape(3.dp)),
+                    )
                 Spacer(Modifier.width(14.dp))
                 Column {
                     Text(
@@ -170,36 +226,81 @@ fun AuthScreenContent(
                     )
 
                     AuthMode.OFFLINE -> {
-                        L4DTextField(
-                            value = uiState.username,
-                            onValueChange = onUsernameChange,
-                            label = tr("auth.offline_label"),
-                            placeholder = tr("auth.offline_placeholder"),
-                            errorText = uiState.error,
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                            keyboardActions = KeyboardActions(onDone = { onSubmitOffline() }),
-                        )
+                        if (!uiState.offlineUnlocked) {
+                            val lockShape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(lockShape)
+                                    .background(L4DColors.SurfaceElevated)
+                                    .border(1.dp, L4DColors.BorderStrong, lockShape)
+                                    .padding(16.dp),
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = L4DIcons.Shield,
+                                        contentDescription = null,
+                                        tint = L4DColors.AccentBright,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Text(
+                                        text = tr("auth.offline_locked_title"),
+                                        color = L4DColors.TextPrimary,
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                                Text(
+                                    text = tr("auth.offline_locked_desc"),
+                                    color = L4DColors.TextSecondary,
+                                    fontSize = 12.sp,
+                                    lineHeight = 18.sp,
+                                )
+                                L4DButton(
+                                    text = tr("auth.go_to_official"),
+                                    icon = L4DIcons.Account,
+                                    variant = L4DButtonVariant.Primary,
+                                    onClick = { onSelectMode(AuthMode.MICROSOFT) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        } else {
+                            L4DTextField(
+                                value = uiState.username,
+                                onValueChange = onUsernameChange,
+                                label = tr("auth.offline_label"),
+                                placeholder = tr("auth.offline_placeholder"),
+                                errorText = uiState.error,
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                keyboardActions = KeyboardActions(onDone = { onSubmitOffline() }),
+                            )
 
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = tr("auth.offline_hint"),
-                            color = L4DColors.TextDim,
-                            fontSize = 11.sp,
-                            lineHeight = 16.sp,
-                        )
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = tr("auth.offline_hint"),
+                                color = L4DColors.TextDim,
+                                fontSize = 11.sp,
+                                lineHeight = 16.sp,
+                            )
 
-                        Spacer(Modifier.height(18.dp))
+                            Spacer(Modifier.height(18.dp))
 
-                        L4DButton(
-                            text = tr("auth.offline_enter"),
-                            icon = L4DIcons.Play,
-                            enabled = !uiState.loading,
-                            onClick = onSubmitOffline,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                            L4DButton(
+                                text = tr("auth.offline_enter"),
+                                icon = L4DIcons.Play,
+                                enabled = !uiState.loading,
+                                onClick = onSubmitOffline,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
                 }
             }
+        }
         }
     }
 }

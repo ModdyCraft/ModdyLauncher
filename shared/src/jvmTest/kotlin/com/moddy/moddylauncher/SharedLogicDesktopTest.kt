@@ -2,14 +2,16 @@ package com.moddy.moddylauncher
 
 import com.moddy.moddylauncher.core.config.AppConfig
 import com.moddy.moddylauncher.core.i18n.TranslationXmlCodec
-import com.moddy.moddylauncher.core.lua.VisualLuaEngine
+import com.moddy.moddylauncher.core.process.SandboxEnvironmentInfo
+import com.moddy.moddylauncher.core.process.SandboxLaunchConfig
+import com.moddy.moddylauncher.core.process.SandboxLaunchWrapper
+import com.moddy.moddylauncher.core.process.SandboxMechanism
 import com.moddy.moddylauncher.core.util.ByteFormatter
 import com.moddy.moddylauncher.core.util.ColorHexUtil
 import com.moddy.moddylauncher.core.util.LaunchArgResolver
 import com.moddy.moddylauncher.core.util.MarkdownToHtmlConverter
 import com.moddy.moddylauncher.data.download.DownloadStateTrackerImpl
 import com.moddy.moddylauncher.data.local.AccountRepositoryImpl
-import com.moddy.moddylauncher.data.local.AddonRepositoryImpl
 import com.moddy.moddylauncher.data.local.InstanceStatsRepositoryImpl
 import com.moddy.moddylauncher.data.local.MinecraftLauncherImpl
 import com.moddy.moddylauncher.data.local.ModLoaderRepositoryImpl
@@ -19,9 +21,9 @@ import com.moddy.moddylauncher.data.remote.GitHubUpdaterRepositoryImpl
 import com.moddy.moddylauncher.data.remote.MicrosoftAuthRepositoryImpl
 import com.moddy.moddylauncher.data.remote.ModCatalogRepositoryImpl
 import com.moddy.moddylauncher.domain.model.AccountType
-import com.moddy.moddylauncher.domain.model.AppTheme
-import com.moddy.moddylauncher.domain.model.ButtonStyleVariant
+import com.moddy.moddylauncher.domain.model.BorderIntensity
 import com.moddy.moddylauncher.domain.model.ClientType
+import com.moddy.moddylauncher.domain.model.CornerRadiusPreset
 import com.moddy.moddylauncher.domain.model.CurseForgeFile
 import com.moddy.moddylauncher.domain.model.GitHubReleaseAsset
 import com.moddy.moddylauncher.domain.model.InstanceData
@@ -29,6 +31,8 @@ import com.moddy.moddylauncher.domain.model.InstanceIcon
 import com.moddy.moddylauncher.domain.model.InstanceViewMode
 import com.moddy.moddylauncher.domain.model.LauncherSettings
 import com.moddy.moddylauncher.domain.model.LauncherVisualStyle
+import com.moddy.moddylauncher.domain.model.SidebarStyle
+import com.moddy.moddylauncher.domain.model.UiScalePreset
 import com.moddy.moddylauncher.domain.model.MicrosoftAuthStep
 import com.moddy.moddylauncher.domain.model.MicrosoftDeviceCodeInfo
 import com.moddy.moddylauncher.domain.model.MinecraftAccount
@@ -119,7 +123,7 @@ class SharedLogicDesktopTest {
     }
 
     @Test
-    fun settingsRepositoryPersistsThemeRamAndCompatibilityFlags() {
+    fun settingsRepositoryPersistsPersonalizationSandboxRamAndCompatibilityFlags() {
         val tempDir = Files.createTempDirectory("moddy-settings-test").toFile()
         val settingsFile = File(tempDir, "settings.json")
         val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
@@ -127,7 +131,15 @@ class SharedLogicDesktopTest {
         val repo = SettingsRepositoryImpl(json = json, file = settingsFile)
         repo.updateSettings {
             it.copy(
-                theme = AppTheme.BLOOD_HARVEST,
+                accentColorHex = "#10B981",
+                pureBlackOled = true,
+                compactMode = true,
+                cornerRadiusPreset = CornerRadiusPreset.ROUNDED,
+                borderIntensity = BorderIntensity.HIGH_CONTRAST,
+                uiScale = UiScalePreset.LARGE,
+                reduceMotion = true,
+                sidebarStyle = SidebarStyle.SLIM_ICONS,
+                sandboxDefaultEnabled = true,
                 defaultRamGb = 8,
                 defaultJvmArgs = AppConfig.buildDefaultJvmArgs(8),
                 enableSnapshots = false,
@@ -136,7 +148,15 @@ class SharedLogicDesktopTest {
         }
 
         val reloaded = SettingsRepositoryImpl(json = json, file = settingsFile).getSettings()
-        assertEquals(AppTheme.BLOOD_HARVEST, reloaded.theme)
+        assertEquals("#10B981", reloaded.accentColorHex)
+        assertTrue(reloaded.pureBlackOled)
+        assertTrue(reloaded.compactMode)
+        assertEquals(CornerRadiusPreset.ROUNDED, reloaded.cornerRadiusPreset)
+        assertEquals(BorderIntensity.HIGH_CONTRAST, reloaded.borderIntensity)
+        assertEquals(UiScalePreset.LARGE, reloaded.uiScale)
+        assertTrue(reloaded.reduceMotion)
+        assertEquals(SidebarStyle.SLIM_ICONS, reloaded.sidebarStyle)
+        assertTrue(reloaded.sandboxDefaultEnabled)
         assertEquals(8, reloaded.defaultRamGb)
         assertFalse(reloaded.enableSnapshots)
         assertTrue(reloaded.enableOldVersions)
@@ -658,89 +678,129 @@ class SharedLogicDesktopTest {
     }
 
     @Test
-    fun addonsExportBuiltInThemesRunVisualOnlyLuaSandboxAndSupportRoundness() {
-        val tempDir = Files.createTempDirectory("moddy-addons-test").toFile()
+    fun personalizationPalettePureBlackBordersResetAndFactoryResetWork() {
+        val tempDir = Files.createTempDirectory("moddy-personalization-reset-test").toFile()
         try {
             val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; isLenient = true }
-            val addonsDir = File(tempDir, "addons")
-            val repo = AddonRepositoryImpl(json, addonsDir)
-
-            val addons = repo.observeAddons().value
-            // 5 built-in themes exported as addons + 1 bundled Lua sample addon
-            assertTrue(addons.size >= 6)
-            assertTrue(File(addonsDir, "l4d_classic/addon.json").exists())
-            assertTrue(File(addonsDir, "modrinth_nocturne/addon.json").exists())
-            assertTrue(File(addonsDir, "blood_harvest/addon.json").exists())
-            assertTrue(File(addonsDir, "dark_carnival/addon.json").exists())
-            assertTrue(File(addonsDir, "dead_center/addon.json").exists())
-            assertTrue(File(addonsDir, "neon_pill_lua/visual.lua").exists())
-
-            // Resolve base theme + bundled Lua visual addon
-            val withLua = repo.resolveAppearance(
-                LauncherSettings(
-                    activeThemeAddonId = "l4d_classic",
-                    enabledVisualAddonIds = listOf(AddonRepositoryImpl.SAMPLE_LUA_ADDON_ID),
-                ),
+            val defaults = LauncherSettings()
+            val defaultPalette = com.moddy.moddylauncher.presentation.theme.resolvePersonalizedPalette(defaults)
+            assertEquals("#0074E4", ColorHexUtil.toHex(defaultPalette.accent))
+            assertEquals("#121212", ColorHexUtil.toHex(defaultPalette.background))
+            assertEquals(
+                androidx.compose.ui.graphics.Color.White,
+                com.moddy.moddylauncher.presentation.theme.contrastOn(defaultPalette.accent),
             )
-            assertTrue(withLua.luaErrors.isEmpty())
-            assertEquals(ButtonStyleVariant.GRADIENT, withLua.style.buttonStyle)
-            assertEquals(18f, withLua.style.buttonCornerRadiusDp)
-            assertEquals(12f, withLua.style.panelCornerRadiusDp)
-            assertFalse(withLua.style.showScanlines)
-            assertEquals("LUA VISUAL MODE", withLua.style.bannerText)
-            assertEquals("#A855F7", ColorHexUtil.toHex(withLua.palette.accent))
 
-            // Export current style as custom addon and import standalone .lua file
-            val exported = repo.exportStyleAsAddon(
-                name = "Ocean Pill",
-                description = "Custom rounded style",
-                palette = withLua.palette,
-                style = LauncherVisualStyle(buttonStyle = ButtonStyleVariant.SOFT, buttonCornerRadiusDp = 22f),
+            // Custom accent + Pure Black OLED + Borderless + Compact + Reduce Motion
+            val custom = defaults.copy(
+                accentColorHex = "#10B981",
+                pureBlackOled = true,
+                borderIntensity = BorderIntensity.BORDERLESS,
+                cornerRadiusPreset = CornerRadiusPreset.ROUNDED,
+                compactMode = true,
+                uiScale = UiScalePreset.SMALL,
+                reduceMotion = true,
+                sidebarStyle = SidebarStyle.SLIM_ICONS,
             )
-            assertFalse(exported.manifest.builtIn)
-            assertTrue(File(exported.folderPath, "addon.json").exists())
+            val oledPalette = com.moddy.moddylauncher.presentation.theme.resolvePersonalizedPalette(custom)
+            assertEquals("#10B981", ColorHexUtil.toHex(oledPalette.accent))
+            assertEquals("#000000", ColorHexUtil.toHex(oledPalette.background))
+            assertEquals(androidx.compose.ui.graphics.Color.Transparent, oledPalette.border)
+            val customStyle = custom.toVisualStyle()
+            assertEquals(12f, customStyle.buttonCornerRadiusDp)
+            assertEquals(16f, customStyle.panelCornerRadiusDp)
+            assertFalse(customStyle.showBorders)
+            assertEquals(0, customStyle.animMs(180))
+            assertTrue(customStyle.sidebarIconsOnly)
 
-            val luaFile = File(tempDir, "sharp_gold.lua").apply {
-                writeText(
-                    """
-                    ui.setColor("accent", "#FFD700")
-                    ui.setButtonStyle("OUTLINE")
-                    ui.setButtonRadius(0)
-                    print("gold ready")
-                    """.trimIndent(),
-                )
+            // Reset personalization restores visual defaults while preserving non-visual settings
+            val restored = custom.copy(defaultRamGb = 8, sandboxDefaultEnabled = true).resetPersonalization()
+            assertEquals("#0074E4", restored.accentColorHex)
+            assertFalse(restored.pureBlackOled)
+            assertFalse(restored.compactMode)
+            assertEquals(8, restored.defaultRamGb)
+            assertTrue(restored.sandboxDefaultEnabled)
+
+            // Factory Reset: keep instances vs wipe instances
+            val settingsRepo = SettingsRepositoryImpl(json, File(tempDir, "settings.json"))
+            settingsRepo.updateSettings { custom.copy(language = "es") }
+            val userRepo = object : UserRepository {
+                private var user: UserData? = UserData("u1", "Steve")
+                override fun getUser(): UserData? = user
+                override fun saveUser(user: UserData) { this.user = user }
+                override fun deleteUser() { this.user = null }
             }
-            val importedLua = repo.importAddon(luaFile)
-            assertTrue(importedLua.hasLua)
-
-            val resolvedImported = repo.resolveAppearance(
-                LauncherSettings(
-                    activeThemeAddonId = "l4d_classic",
-                    enabledVisualAddonIds = listOf(importedLua.id),
+            val fakeMsAuth = object : MicrosoftAuthRepository {
+                override suspend fun requestDeviceCode() = error("unused")
+                override suspend fun completeDeviceCodeLogin(codeInfo: MicrosoftDeviceCodeInfo, onStep: (MicrosoftAuthStep) -> Unit) = error("unused")
+                override suspend fun refreshAccount(account: MinecraftAccount) = account
+            }
+            val accountRepo = AccountRepositoryImpl(userRepo, fakeMsAuth, json, File(tempDir, "accounts.json"))
+            accountRepo.addOfflineAccount("ModdyPlayer")
+            val instances = mutableListOf(
+                InstanceData(
+                    id = 1,
+                    instanceName = "KeepMe",
+                    versionFilter = "release",
+                    clientFilter = "vanilla",
+                    version = "1.21.4",
                 ),
             )
-            assertEquals("#FFD700", ColorHexUtil.toHex(resolvedImported.palette.accent))
-            assertEquals(ButtonStyleVariant.OUTLINE, resolvedImported.style.buttonStyle)
-            assertEquals(0f, resolvedImported.style.buttonCornerRadiusDp)
-            assertEquals(listOf("gold ready"), resolvedImported.luaLogs[importedLua.id])
-
-            // Built-in addons cannot be deleted; custom addons can be deleted
-            assertFalse(repo.deleteAddon("l4d_classic"))
-            assertTrue(repo.deleteAddon(exported.id))
-
-            // Lua Sandbox security checks: no os/io/package/debug and infinite loops blocked
-            val sandboxTest = VisualLuaEngine.evaluate(
-                """
-                if os == nil and io == nil and package == nil and debug == nil then
-                    ui.setBannerText("SANDBOX_OK")
-                end
-                """.trimIndent(),
+            val instRepo = object : InstanceRepository {
+                override fun getAll(): List<InstanceData> = instances.toList()
+                override fun getById(id: Int): InstanceData? = instances.find { it.id == id }
+                override fun insert(instance: InstanceData) { instances += instance }
+                override fun update(instance: InstanceData) {}
+                override fun delete(id: Int) { instances.removeAll { it.id == id } }
+            }
+            val statsRepo = InstanceStatsRepositoryImpl(json, File(tempDir, "instance_stats.json"))
+            statsRepo.recordPlaySession(1, 120L)
+            val transRepo = TranslationRepositoryImpl(settingsRepo, File(tempDir, "languages"))
+            val dlTracker = DownloadStateTrackerImpl()
+            val dummyMcRepo = object : com.moddy.moddylauncher.domain.repository.MinecraftRepository {
+                override fun isInstanceReady(instance: InstanceData) = false
+                override suspend fun prepareInstance(instance: InstanceData, output: (String) -> Unit) {}
+                override suspend fun repairInstance(instance: InstanceData, output: (String) -> Unit) = error("unused")
+                override suspend fun playVersion(instance: InstanceData, output: (String) -> Unit, sandboxOverride: Boolean?) = error("unused")
+            }
+            val procMgr = com.moddy.moddylauncher.core.process.InstanceProcessManager(
+                launchMinecraft = com.moddy.moddylauncher.domain.usecase.LaunchMinecraftUseCase(dummyMcRepo),
+                getInstanceById = com.moddy.moddylauncher.domain.usecase.GetInstanceByIdUseCase(instRepo),
+                instanceStatsRepository = statsRepo,
             )
-            assertEquals("SANDBOX_OK", sandboxTest.bannerText)
-            assertEquals(null, sandboxTest.error)
 
-            val infiniteLoop = VisualLuaEngine.evaluate("while true do end")
-            assertTrue(infiniteLoop.error?.contains("limit", ignoreCase = true) == true)
+            File(tempDir, "logs").apply { mkdirs(); File(this, "launcher.log").writeText("old") }
+            val profileDir = File(tempDir, "profiles/1").apply { mkdirs(); File(this, "options.txt").writeText("fov:90") }
+
+            val resetUseCase = com.moddy.moddylauncher.domain.usecase.FactoryResetLauncherUseCase(
+                settingsRepository = settingsRepo,
+                accountRepository = accountRepo,
+                userRepository = userRepo,
+                instanceRepository = instRepo,
+                instanceStatsRepository = statsRepo,
+                translationRepository = transRepo,
+                downloadTracker = dlTracker,
+                processManager = procMgr,
+                launcherRoot = tempDir,
+            )
+
+            // First reset keeping instances/worlds
+            val keepRes = resetUseCase(deleteInstancesAndWorlds = false)
+            assertFalse(keepRes.deletedInstances)
+            assertEquals(0, keepRes.deletedInstanceCount)
+            assertEquals(null, accountRepo.getActiveAccount())
+            assertEquals(LauncherSettings(), settingsRepo.getSettings())
+            assertEquals("en", transRepo.getCurrentCatalog().languageCode)
+            assertFalse(File(tempDir, "logs/launcher.log").exists())
+            assertTrue(profileDir.exists())
+            assertEquals(1, instRepo.getAll().size)
+
+            // Second reset deleting instances & worlds
+            val wipeRes = resetUseCase(deleteInstancesAndWorlds = true)
+            assertTrue(wipeRes.deletedInstances)
+            assertEquals(1, wipeRes.deletedInstanceCount)
+            assertTrue(instRepo.getAll().isEmpty())
+            assertFalse(profileDir.exists())
         } finally {
             tempDir.deleteRecursively()
         }
@@ -819,6 +879,766 @@ class SharedLogicDesktopTest {
             null,
             GitHubUpdaterRepositoryImpl.selectPlatformAsset(mixedAssets, isWindows = false, isMac = true),
         )
+    }
+
+    @Test
+    fun sandboxWrapperModpackVersionSelectionAndUpdatedI18nWork() {
+        val tempDir = Files.createTempDirectory("moddy-sandbox-modpack-test").toFile()
+        try {
+            val profileDir = File(tempDir, "profiles/42").apply { mkdirs() }
+            val jreRoot = File(tempDir, "jre/21-jre").apply { mkdirs() }
+            val metaDir = File(tempDir, "meta").apply { mkdirs() }
+            val javaCmd = listOf("/jre/bin/java", "-Xmx4G", "net.minecraft.client.main.Main")
+
+            // 1. Disabled sandbox passes command untouched
+            val disabled = SandboxLaunchWrapper.wrapCommand(
+                javaCommand = javaCmd,
+                profileDir = profileDir,
+                jreRoot = jreRoot,
+                metaDir = metaDir,
+                config = SandboxLaunchConfig.DISABLED,
+            )
+            assertEquals(javaCmd, disabled.command)
+            assertTrue(disabled.environmentOverrides.isEmpty())
+
+            // 2. Linux Bubblewrap isolates PID + mounts JRE/meta read-only + instance writable + optional --unshare-net
+            val bwrapEnv = SandboxEnvironmentInfo(
+                mechanism = SandboxMechanism.LINUX_BUBBLEWRAP,
+                toolAvailable = true,
+                toolPath = "/usr/bin/bwrap",
+                platformName = "Linux",
+                supportsNetworkIsolation = true,
+                supportsFilesystemIsolation = true,
+            )
+            val bwrapSpec = SandboxLaunchWrapper.wrapCommand(
+                javaCommand = javaCmd,
+                profileDir = profileDir,
+                jreRoot = jreRoot,
+                metaDir = metaDir,
+                config = SandboxLaunchConfig(enabled = true, readOnlySharedDirs = true, blockNetwork = true),
+                envInfo = bwrapEnv,
+            )
+            assertEquals("/usr/bin/bwrap", bwrapSpec.command.first())
+            assertTrue("--unshare-pid" in bwrapSpec.command)
+            assertTrue("--die-with-parent" in bwrapSpec.command)
+            assertTrue("--unshare-net" in bwrapSpec.command)
+            assertTrue("--bind" in bwrapSpec.command)
+            assertTrue("--ro-bind" in bwrapSpec.command)
+            assertEquals("net.minecraft.client.main.Main", bwrapSpec.command.last())
+
+            // 3. Windows Job Object generates PowerShell launcher script & redirects USERPROFILE/APPDATA
+            val winEnv = SandboxEnvironmentInfo(
+                mechanism = SandboxMechanism.WINDOWS_JOB_OBJECT,
+                toolAvailable = true,
+                toolPath = "powershell.exe",
+                platformName = "Windows",
+                supportsNetworkIsolation = false,
+                supportsFilesystemIsolation = false,
+            )
+            val winSpec = SandboxLaunchWrapper.wrapCommand(
+                javaCommand = javaCmd,
+                profileDir = profileDir,
+                jreRoot = jreRoot,
+                metaDir = metaDir,
+                config = SandboxLaunchConfig(enabled = true),
+                envInfo = winEnv,
+            )
+            assertEquals("powershell.exe", winSpec.command.first())
+            assertTrue(File(profileDir, ".sandbox_home/moddy_sandbox_launch.ps1").exists())
+            assertTrue(winSpec.environmentOverrides["USERPROFILE"]?.contains(".sandbox_home") == true)
+
+            // 4. Fallback warns clearly and isolates HOME/TEMP
+            val fallbackEnv = SandboxEnvironmentInfo(
+                mechanism = SandboxMechanism.ENV_ISOLATION_FALLBACK,
+                toolAvailable = false,
+                toolPath = null,
+                platformName = "Linux",
+                supportsNetworkIsolation = false,
+                supportsFilesystemIsolation = false,
+            )
+            val fallbackSpec = SandboxLaunchWrapper.wrapCommand(
+                javaCommand = javaCmd,
+                profileDir = profileDir,
+                jreRoot = jreRoot,
+                metaDir = metaDir,
+                config = SandboxLaunchConfig(enabled = true),
+                envInfo = fallbackEnv,
+            )
+            assertEquals(javaCmd, fallbackSpec.command)
+            assertTrue(fallbackSpec.environmentOverrides["HOME"]?.contains(".sandbox_home") == true)
+            assertTrue(fallbackSpec.logs.any { it.contains("[WARN]") })
+
+            // 5. ModpackReleaseOption groups distinct Minecraft versions cleanly
+            val releases = listOf(
+                com.moddy.moddylauncher.domain.model.ModpackReleaseOption("v2::1.21.4", "2.0.0", "1.21.4", ClientType.fabric),
+                com.moddy.moddylauncher.domain.model.ModpackReleaseOption("v1::1.20.1", "1.5.0", "1.20.1", ClientType.forge),
+            )
+            assertEquals(listOf("1.21.4", "1.20.1"), releases.map { it.minecraftVersion }.distinct())
+
+            // 6. Updated EN & ES XML localization (legacy addon/Old theme keys removed; new keys present)
+            val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+            val settingsRepo = SettingsRepositoryImpl(json, File(tempDir, "settings.json"))
+            val transRepo = TranslationRepositoryImpl(settingsRepo, File(tempDir, "languages"))
+            val en = transRepo.getCurrentCatalog()
+            assertEquals("theme.old_title", en.get("theme.old_title")) // removed
+            assertEquals("addons.import", en.get("addons.import")) // removed
+            assertEquals("Pure Black (OLED) Mode", en.get("personalization.pure_black_title"))
+            assertEquals("Reset Launcher", en.get("reset.button"))
+            assertEquals("Play in Sandbox", en.get("sandbox.play_button"))
+            assertEquals("Instance Locked", en.get("scoped.locked_badge"))
+            assertEquals("Minecraft Version", en.get("modpack.mc_version_label"))
+
+            transRepo.setLanguage("es")
+            val es = transRepo.getCurrentCatalog()
+            assertEquals("Modo Negro Puro (OLED)", es.get("personalization.pure_black_title"))
+            assertEquals("Restablecer Launcher", es.get("reset.button"))
+            assertEquals("Jugar en Sandbox", es.get("sandbox.play_button"))
+            assertEquals("Bloqueado a instancia", es.get("scoped.locked_badge"))
+            assertEquals("Versión de Minecraft", es.get("modpack.mc_version_label"))
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun downloadQueueTracksBytesSpeedCancelRetryDedupeAndDiskGuard() {
+        val tracker = DownloadStateTrackerImpl()
+        var cancelled = false
+        var retried = false
+
+        val taskId = tracker.enqueueTask(
+            title = "Fabric 1.21.4",
+            kind = com.moddy.moddylauncher.domain.model.DownloadTaskKind.INSTANCE_PREP,
+            stage = "Preparing...",
+            instanceId = 42,
+            onCancel = { cancelled = true },
+            onRetry = { retried = true },
+        )
+        assertEquals(1, tracker.tasks.value.size)
+        assertEquals(1, tracker.state.value.activeCount)
+
+        // Legacy start() for same instanceId reuses the active task instead of duplicating
+        tracker.start(instanceId = 42, title = "Fabric 1.21.4", stage = "Libraries")
+        assertEquals(1, tracker.tasks.value.size)
+
+        tracker.updateTaskProgress(
+            taskId = taskId,
+            stage = "Assets",
+            detail = "50 / 100",
+            progress = 0.5f,
+            downloadedBytes = 2L * 1024 * 1024,
+            totalBytes = 4L * 1024 * 1024,
+            speedBytesPerSec = 1024L * 1024L,
+        )
+        val updated = tracker.tasks.value.first()
+        assertEquals(0.5f, updated.progress)
+        assertEquals(1024L * 1024L, updated.speedBytesPerSec)
+        assertEquals("1.00 MB/s", ByteFormatter.formatSpeed(updated.speedBytesPerSec))
+
+        tracker.cancelTask(taskId)
+        assertTrue(cancelled)
+        assertEquals(com.moddy.moddylauncher.domain.model.DownloadTaskStatus.CANCELLED, tracker.tasks.value.first().status)
+
+        tracker.retryTask(taskId)
+        assertTrue(retried)
+        assertEquals(0, tracker.tasks.value.size)
+
+        val doneId = tracker.enqueueTask(
+            title = "Sodium",
+            kind = com.moddy.moddylauncher.domain.model.DownloadTaskKind.MOD,
+        )
+        tracker.completeTask(doneId, "Installed")
+        // Completed tasks are automatically cleared from the Downloads queue
+        assertEquals(0, tracker.tasks.value.size)
+        assertTrue(tracker.state.value.completed)
+
+        val failId = tracker.enqueueTask(
+            title = "BrokenMod",
+            kind = com.moddy.moddylauncher.domain.model.DownloadTaskKind.MOD,
+            onRetry = {},
+        )
+        tracker.failTask(failId, "Network timeout")
+        assertEquals(1, tracker.tasks.value.size)
+        assertEquals(com.moddy.moddylauncher.domain.model.DownloadTaskStatus.FAILED, tracker.tasks.value.first().status)
+        tracker.clearCompleted()
+        assertEquals(1, tracker.tasks.value.size) // Failed item stays for retry
+
+        // Disk space guard rejects impossibly large downloads cleanly
+        val tmpDir = Files.createTempDirectory("moddy-disk-test").toFile()
+        try {
+            assertFailsWith<com.moddy.moddylauncher.data.download.DownloadRepositoryImpl.InsufficientDiskSpaceException> {
+                com.moddy.moddylauncher.data.download.DownloadRepositoryImpl.verifyDiskSpace(tmpDir, Long.MAX_VALUE / 2)
+            }
+        } finally {
+            tmpDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun epicOverhaulFiltersEtaAndLocalizationKeysWorkCleanly() {
+        // 1. Download ETA formatting
+        assertEquals(
+            "30s",
+            com.moddy.moddylauncher.presentation.downloads.formatEta(
+                downloadedBytes = 70L * 1024 * 1024,
+                totalBytes = 100L * 1024 * 1024,
+                speedBytesPerSec = 1L * 1024 * 1024,
+            ),
+        )
+        assertEquals(
+            "2m 5s",
+            com.moddy.moddylauncher.presentation.downloads.formatEta(
+                downloadedBytes = 0L,
+                totalBytes = 125L * 1024 * 1024,
+                speedBytesPerSec = 1L * 1024 * 1024,
+            ),
+        )
+        assertEquals(
+            "1h 5m",
+            com.moddy.moddylauncher.presentation.downloads.formatEta(
+                downloadedBytes = 0L,
+                totalBytes = 3900L * 1024 * 1024,
+                speedBytesPerSec = 1L * 1024 * 1024,
+            ),
+        )
+        assertEquals(
+            "",
+            com.moddy.moddylauncher.presentation.downloads.formatEta(
+                downloadedBytes = 10L,
+                totalBytes = 100L,
+                speedBytesPerSec = 0L,
+            ),
+        )
+
+        // 2. HomeUiState Library filtering, sorting, and global search
+        val inst1 = InstanceData(
+            id = 1,
+            instanceName = "Alpha Fabric",
+            versionFilter = "release",
+            clientFilter = ClientType.fabric.name,
+            version = "1.21.4",
+        )
+        val inst2 = InstanceData(
+            id = 2,
+            instanceName = "Retro Forge",
+            versionFilter = "release",
+            clientFilter = ClientType.forge.name,
+            version = "1.20.1",
+        )
+        val state = com.moddy.moddylauncher.presentation.home.HomeUiState(
+            instances = listOf(inst1, inst2),
+            readyInstanceIds = setOf(1),
+            consoleInstanceId = 2,
+            instanceVersionFilter = "1.21.4",
+            instanceStatusFilter = com.moddy.moddylauncher.presentation.home.InstanceStatusFilter.INSTALLED,
+            globalSearchQuery = "forge",
+        )
+        assertEquals(listOf(1), state.filteredInstances.map { it.id })
+        assertEquals(listOf(2), state.globalSearchMatchingInstances.map { it.id })
+
+        val runningOnly = state.copy(
+            instanceVersionFilter = null,
+            instanceStatusFilter = com.moddy.moddylauncher.presentation.home.InstanceStatusFilter.RUNNING,
+        )
+        assertEquals(listOf(2), runningOnly.filteredInstances.map { it.id })
+
+        val sortedByCreated = state.copy(
+            instanceVersionFilter = null,
+            instanceStatusFilter = com.moddy.moddylauncher.presentation.home.InstanceStatusFilter.ALL,
+            instanceSortMode = com.moddy.moddylauncher.presentation.home.InstanceSortMode.CREATED,
+        )
+        assertEquals(listOf(2, 1), sortedByCreated.filteredInstances.map { it.id })
+
+        // 3. New Epic EN & ES XML localization keys
+        val tempDir = Files.createTempDirectory("moddy-epic-i18n-test").toFile()
+        try {
+            val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+            val settingsRepo = SettingsRepositoryImpl(json, File(tempDir, "settings.json"))
+            val translationRepo = TranslationRepositoryImpl(settingsRepo, File(tempDir, "languages"))
+            val requiredKeys = listOf(
+                "epic.nav_discover",
+                "epic.nav_library",
+                "epic.nav_browse",
+                "epic.global_search_placeholder",
+                "epic.search_store_action",
+                "epic.manage_accounts",
+                "epic.welcome_kicker",
+                "epic.featured_modpack_kicker",
+                "epic.view_in_browse",
+                "epic.shelf_recently_played",
+                "epic.shelf_quick_launch",
+                "epic.shelf_featured_modpacks",
+                "epic.view_library",
+                "epic.browse_all",
+                "epic.sort_created",
+                "epic.filter_installed",
+                "epic.filters_title",
+                "epic.filter_source",
+                "epic.downloads_active_now",
+                "epic.downloads_up_next",
+                "epic.downloads_history",
+                "epic.downloads_eta",
+                "epic.settings_ram_slider",
+                "epic.settings_game_dir",
+                "epic.settings_open_dir",
+            )
+            translationRepo.setLanguage("en")
+            val enCatalog = translationRepo.getCurrentCatalog()
+            requiredKeys.forEach { key ->
+                assertTrue(enCatalog.get(key) != key, "Missing EN key: $key")
+            }
+            translationRepo.setLanguage("es")
+            val esCatalog = translationRepo.getCurrentCatalog()
+            requiredKeys.forEach { key ->
+                assertTrue(esCatalog.get(key) != key, "Missing ES key: $key")
+            }
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun instanceIconManagerFiltersResizesSurvivesSourceDeleteAndExtractsMrpackIcon() {
+        val mgr = com.moddy.moddylauncher.core.icon.InstanceIconManager
+
+        // 1. Dynamic "instance"-filtered discovery excludes non-instance assets
+        val filtered = mgr.filterInstanceDrawableNames(
+            listOf(
+                "logo",
+                "compose_multiplatform",
+                "instance_survival",
+                "INSTANCE_DEFAULT",
+                "banner_hero",
+                "custom_Instance_skyblock",
+                "instance_end",
+            ),
+        )
+        assertEquals(
+            listOf("INSTANCE_DEFAULT", "custom_Instance_skyblock", "instance_end", "instance_survival"),
+            filtered,
+        )
+        assertEquals("default", mgr.normalizeBuiltInIconKey("INSTANCE_DEFAULT"))
+        assertEquals("survival", mgr.normalizeBuiltInIconKey("instance_survival"))
+        assertEquals("Hardcore", mgr.displayLabelForResourceName("instance_hardcore"))
+
+        val tempDir = Files.createTempDirectory("moddy-icon-manager-test").toFile()
+        try {
+            val iconsDir = File(tempDir, "icons")
+            val userSource = File(tempDir, "user_banner.png")
+
+            // Create a large 800x400 image to verify square center-crop + downscale <= 256x256
+            val bigImg = java.awt.image.BufferedImage(800, 400, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+            val g = bigImg.createGraphics()
+            g.color = java.awt.Color(0x00, 0x74, 0xE4)
+            g.fillRect(0, 0, 800, 400)
+            g.dispose()
+            javax.imageio.ImageIO.write(bigImg, "png", userSource)
+
+            val importRes = mgr.importCustomIconFromFile(userSource, iconsDir)
+            assertTrue(importRes.isSuccess, "Expected PNG import to succeed: ${importRes.exceptionOrNull()}")
+            val managedKey = importRes.getOrThrow()
+            assertTrue(mgr.isCustomIconKey(managedKey))
+
+            // Delete the user's original source image — launcher copy MUST remain intact!
+            assertTrue(userSource.delete())
+            assertFalse(userSource.exists())
+
+            val cachedFile = mgr.resolveCustomIconFile(managedKey, iconsDir)
+            assertTrue(cachedFile != null && cachedFile.exists(), "Cached icon should survive original deletion")
+            val cachedImg = javax.imageio.ImageIO.read(cachedFile)
+            assertEquals(256, cachedImg.width)
+            assertEquals(256, cachedImg.height)
+
+            // Path traversal blocked
+            assertEquals(null, mgr.resolveCustomIconFile("custom:../escape.png", iconsDir))
+            assertEquals(null, mgr.resolveCustomIconFile("custom:sub/icon.png", iconsDir))
+
+            // Error handling: unsupported format, corrupt image, missing file
+            val txtFile = File(tempDir, "notes.txt").apply { writeText("not an image") }
+            val unsupportedErr = mgr.importCustomIconFromFile(txtFile, iconsDir).exceptionOrNull()
+                as? com.moddy.moddylauncher.core.icon.IconImportException
+            assertEquals(com.moddy.moddylauncher.core.icon.IconImportErrorCode.UNSUPPORTED_FORMAT, unsupportedErr?.code)
+
+            val corruptPng = File(tempDir, "broken.png").apply { writeBytes(byteArrayOf(1, 2, 3, 4, 5)) }
+            val corruptErr = mgr.importCustomIconFromFile(corruptPng, iconsDir).exceptionOrNull()
+                as? com.moddy.moddylauncher.core.icon.IconImportException
+            assertEquals(com.moddy.moddylauncher.core.icon.IconImportErrorCode.CORRUPT_OR_INVALID_IMAGE, corruptErr?.code)
+
+            val missingErr = mgr.importCustomIconFromFile(File(tempDir, "nope.png"), iconsDir).exceptionOrNull()
+                as? com.moddy.moddylauncher.core.icon.IconImportException
+            assertEquals(com.moddy.moddylauncher.core.icon.IconImportErrorCode.FILE_NOT_FOUND, missingErr?.code)
+
+            // 2. Auto-icon extraction from .mrpack archive
+            val mrpackWithIcon = File(tempDir, "with_icon.mrpack")
+            java.util.zip.ZipOutputStream(mrpackWithIcon.outputStream()).use { zip ->
+                zip.putNextEntry(java.util.zip.ZipEntry("modrinth.index.json"))
+                zip.write("""{"formatVersion":1,"game":"minecraft","versionId":"1.0","name":"Pack","dependencies":{"minecraft":"1.21.4"}}""".toByteArray())
+                zip.closeEntry()
+
+                val iconOut = java.io.ByteArrayOutputStream()
+                javax.imageio.ImageIO.write(bigImg, "png", iconOut)
+                zip.putNextEntry(java.util.zip.ZipEntry("icon.png"))
+                zip.write(iconOut.toByteArray())
+                zip.closeEntry()
+            }
+            val extractedKey = mgr.extractIconFromMrpack(mrpackWithIcon, iconsDir)
+            assertTrue(extractedKey != null && mgr.isCustomIconKey(extractedKey))
+            assertTrue(mgr.resolveCustomIconFile(extractedKey, iconsDir)?.exists() == true)
+
+            // .mrpack with corrupt/missing icon gracefully returns null instead of crashing
+            val mrpackCorruptIcon = File(tempDir, "corrupt_icon.mrpack")
+            java.util.zip.ZipOutputStream(mrpackCorruptIcon.outputStream()).use { zip ->
+                zip.putNextEntry(java.util.zip.ZipEntry("icon.png"))
+                zip.write("not-a-valid-png".toByteArray())
+                zip.closeEntry()
+            }
+            assertEquals(null, mgr.extractIconFromMrpack(mrpackCorruptIcon, iconsDir))
+
+            // 3. New Editor & Icon Picker XML localization keys exist in EN & ES
+            val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+            val settingsRepo = SettingsRepositoryImpl(json, File(tempDir, "settings.json"))
+            val translationRepo = TranslationRepositoryImpl(settingsRepo, File(tempDir, "languages"))
+            val requiredKeys = listOf(
+                "detail.utilities_title",
+                "editor.sections_header",
+                "editor.section_identity",
+                "editor.section_identity_desc",
+                "editor.section_version",
+                "editor.section_version_desc",
+                "editor.section_java",
+                "editor.section_java_desc",
+                "editor.section_window",
+                "editor.section_window_desc",
+                "editor.mc_version",
+                "editor.loader_version",
+                "editor.no_builds",
+                "editor.live_preview",
+                "editor.validation_incomplete",
+                "icon.section_label",
+                "icon.change_button",
+                "icon.builtin_badge",
+                "icon.custom_badge",
+                "icon.custom_label",
+                "icon.picker_hint",
+                "icon.modal_title",
+                "icon.modal_subtitle",
+                "icon.builtin_section_title",
+                "icon.custom_section_title",
+                "icon.custom_formats_hint",
+                "icon.add_custom_button",
+                "icon.file_chooser_title",
+                "icon.error_not_found",
+                "icon.error_unsupported",
+                "icon.error_too_large",
+                "icon.error_corrupt",
+                "icon.error_io",
+            )
+            translationRepo.setLanguage("en")
+            val enCatalog = translationRepo.getCurrentCatalog()
+            requiredKeys.forEach { key ->
+                assertTrue(enCatalog.get(key) != key, "Missing EN key: $key")
+            }
+            translationRepo.setLanguage("es")
+            val esCatalog = translationRepo.getCurrentCatalog()
+            requiredKeys.forEach { key ->
+                assertTrue(esCatalog.get(key) != key, "Missing ES key: $key")
+            }
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun forgeNeoForge261LaunchRulesJava25RepairSha1ConsoleLevelsAndI18nWork() {
+        // 1. NeoForge 26.1+ year-based versioning + legacy 1.x versioning + Beta/Alpha stability inference
+        assertEquals(listOf("26.1."), ModLoaderRepositoryImpl.neoForgePrefixesFor("26.1"))
+        assertEquals(listOf("26.1.1.", "26.1."), ModLoaderRepositoryImpl.neoForgePrefixesFor("26.1.1"))
+        assertEquals(listOf("21.4."), ModLoaderRepositoryImpl.neoForgePrefixesFor("1.21.4"))
+        assertEquals(listOf("21.0."), ModLoaderRepositoryImpl.neoForgePrefixesFor("1.21"))
+        assertEquals(
+            com.moddy.moddylauncher.domain.model.LoaderVersionStability.BETA,
+            com.moddy.moddylauncher.domain.model.LoaderVersionStability.infer("26.1.0.5-beta"),
+        )
+        assertEquals(
+            com.moddy.moddylauncher.domain.model.LoaderVersionStability.ALPHA,
+            com.moddy.moddylauncher.domain.model.LoaderVersionStability.infer("0.28.0-alpha.1"),
+        )
+        assertEquals(
+            com.moddy.moddylauncher.domain.model.LoaderVersionStability.RELEASE,
+            com.moddy.moddylauncher.domain.model.LoaderVersionStability.infer("0.16.10", stableFlag = true),
+        )
+
+        // 2. Java runtime inference (26.1+ -> Java 25, 1.20.5+ -> Java 21, 1.17-1.20.4 -> Java 17, <=1.16.5 -> Java 8)
+        assertEquals(25, com.moddy.moddylauncher.data.local.MinecraftRepositoryImpl.resolveRequiredJavaMajor("26.1"))
+        assertEquals(25, com.moddy.moddylauncher.data.local.MinecraftRepositoryImpl.resolveRequiredJavaMajor("26.1.1"))
+        assertEquals(25, com.moddy.moddylauncher.data.local.MinecraftRepositoryImpl.resolveRequiredJavaMajor("26w02a"))
+        assertEquals(21, com.moddy.moddylauncher.data.local.MinecraftRepositoryImpl.resolveRequiredJavaMajor("1.21.4"))
+        assertEquals(21, com.moddy.moddylauncher.data.local.MinecraftRepositoryImpl.resolveRequiredJavaMajor("1.20.5"))
+        assertEquals(17, com.moddy.moddylauncher.data.local.MinecraftRepositoryImpl.resolveRequiredJavaMajor("1.20.4"))
+        assertEquals(8, com.moddy.moddylauncher.data.local.MinecraftRepositoryImpl.resolveRequiredJavaMajor("1.16.5"))
+
+        // 3. Modular Forge/NeoForge detection + classifier-preserving library dedupe
+        val neoProfile = com.moddy.moddylauncher.domain.model.ModLoaderProfile(
+            id = "neoforge-26.1.0.5-beta",
+            mainClass = "cpw.mods.bootstraplauncher.BootstrapLauncher",
+        )
+        assertTrue(ModLoaderRepositoryImpl.isModularBootstrapLoader(neoProfile))
+        val fabricProfile = com.moddy.moddylauncher.domain.model.ModLoaderProfile(
+            id = "fabric-loader-0.16.10-1.21.4",
+            mainClass = "net.fabricmc.loader.impl.launch.knot.KnotClient",
+        )
+        assertFalse(ModLoaderRepositoryImpl.isModularBootstrapLoader(fabricProfile))
+        assertTrue(
+            ModLoaderRepositoryImpl.libraryDedupeKey("org.lwjgl:lwjgl-glfw:3.3.3") !=
+                ModLoaderRepositoryImpl.libraryDedupeKey("org.lwjgl:lwjgl-glfw:3.3.3:natives-linux"),
+        )
+
+        // 4. LaunchArgResolver evaluates features & os.arch rules cleanly (no empty --width/--height!)
+        val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+        val customResRule = json.parseToJsonElement(
+            """{"rules":[{"action":"allow","features":{"has_custom_resolution":true}}],"value":["--width","${'$'}{resolution_width}","--height","${'$'}{resolution_height}"]}""",
+        ) as kotlinx.serialization.json.JsonObject
+        assertFalse(LaunchArgResolver.isArgAllowed(customResRule, features = mapOf("has_custom_resolution" to false)))
+        assertTrue(LaunchArgResolver.isArgAllowed(customResRule, features = mapOf("has_custom_resolution" to true)))
+
+        val x86Rule = json.parseToJsonElement(
+            """{"rules":[{"action":"allow","os":{"arch":"x86"}}],"value":"-Xss1M"}""",
+        ) as kotlinx.serialization.json.JsonObject
+        assertFalse(LaunchArgResolver.isArgAllowed(x86Rule, currentArch = "x64"))
+        assertTrue(LaunchArgResolver.isArgAllowed(x86Rule, currentArch = "x86"))
+
+        assertEquals(
+            listOf("--username", "Alex", "--version", "26.1"),
+            com.moddy.moddylauncher.data.local.MinecraftLauncherImpl.stripEmptyOptionPairs(
+                listOf("--username", "Alex", "--width", "", "--height", "", "--version", "26.1"),
+                setOf("--width", "--height"),
+            ),
+        )
+        assertEquals(
+            listOf("-Xmx4G", "-Dmy.path=/tmp/my folder/lib"),
+            com.moddy.moddylauncher.data.local.MinecraftLauncherImpl.parseJvmArgs(
+                """-Xmx4G "-Dmy.path=/tmp/my folder/lib"""",
+            ),
+        )
+
+        // 5. Embedded console log level classification
+        assertEquals(
+            com.moddy.moddylauncher.core.process.ConsoleLogLevel.ERROR,
+            com.moddy.moddylauncher.core.process.InstanceProcessManager.classifyLogLevel("[12:00:00] [main/ERROR]: Launch failed"),
+        )
+        assertEquals(
+            com.moddy.moddylauncher.core.process.ConsoleLogLevel.ERROR,
+            com.moddy.moddylauncher.core.process.InstanceProcessManager.classifyLogLevel("Caused by: java.lang.module.ResolutionException"),
+        )
+        assertEquals(
+            com.moddy.moddylauncher.core.process.ConsoleLogLevel.WARN,
+            com.moddy.moddylauncher.core.process.InstanceProcessManager.classifyLogLevel("[12:00:01] [Render thread/WARN]: Missing texture"),
+        )
+        assertEquals(
+            com.moddy.moddylauncher.core.process.ConsoleLogLevel.SUCCESS,
+            com.moddy.moddylauncher.core.process.InstanceProcessManager.classifyLogLevel("[REPAIR] Checked 10 files, repaired 1"),
+        )
+
+        // 6. SHA-1 integrity verification for Repair + all new EN/ES XML localization keys
+        val tempDir = Files.createTempDirectory("moddy-repair-i18n-test").toFile()
+        try {
+            val sample = File(tempDir, "client.jar").apply { writeText("hello-minecraft") }
+            val expectedSha1 = java.security.MessageDigest.getInstance("SHA-1")
+                .digest("hello-minecraft".toByteArray())
+                .joinToString("") { "%02x".format(it) }
+            assertTrue(com.moddy.moddylauncher.data.local.MinecraftRepositoryImpl.verifyFileSha1(sample, expectedSha1))
+            assertFalse(com.moddy.moddylauncher.data.local.MinecraftRepositoryImpl.verifyFileSha1(sample, "0000000000000000000000000000000000000000"))
+
+            val settingsRepo = SettingsRepositoryImpl(json, File(tempDir, "settings.json"))
+            val translationRepo = TranslationRepositoryImpl(settingsRepo, File(tempDir, "languages"))
+            val requiredKeys = listOf(
+                "detail.tab_console",
+                "console.status_running",
+                "console.status_stopped",
+                "console.status_crashed",
+                "console.auto_scroll",
+                "console.copy_all",
+                "console.copied",
+                "console.clear",
+                "console.stop_game",
+                "console.empty_title",
+                "console.filter_empty",
+                "console.select_hint",
+                "repair.button",
+                "repair.in_progress",
+                "repair.checked_badge",
+                "repair.repaired_badge",
+                "repair.loader_ok",
+                "loader.stability_release",
+                "loader.stability_beta",
+                "loader.stability_alpha",
+                "loader.show_beta_toggle",
+                "loader.locked_running",
+                "loader.locked_repairing",
+                "loader.locked_updating",
+                "loader.locked_downloading",
+                "loader.locked_existing_mc",
+                "loader.unlocked_mc_warning",
+                "loader.unlock_button",
+                "loader.lock_button",
+                "loader.update_section_title",
+                "loader.update_section_desc",
+                "loader.update_available_label",
+                "loader.up_to_date_label",
+                "loader.update_badge",
+                "loader.update_button",
+                "loader.updating_button",
+                "loader.update_mod_check_hint",
+                "loader.post_update_title",
+                "loader.post_update_checking",
+                "loader.post_update_all_current",
+                "loader.post_update_found",
+                "loader.post_update_all_button",
+                "loader.post_update_done_badge",
+                "loader.post_update_skip",
+            )
+            translationRepo.setLanguage("en")
+            val enCatalog = translationRepo.getCurrentCatalog()
+            requiredKeys.forEach { key ->
+                assertTrue(enCatalog.get(key) != key, "Missing EN key: $key")
+            }
+            translationRepo.setLanguage("es")
+            val esCatalog = translationRepo.getCurrentCatalog()
+            requiredKeys.forEach { key ->
+                assertTrue(esCatalog.get(key) != key, "Missing ES key: $key")
+            }
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun v1015FeaturesOfflineBypassStatsActivityLogsInstanceArchiveAndSkinsWork() {
+        val tempDir = Files.createTempDirectory("moddy-v1015-test").toFile()
+        try {
+            // 1. Official account requirement + hidden .offline_bypass dotfile
+            val bypassFile = File(tempDir, ".offline_bypass")
+            val offlineAcc = MinecraftAccount(id = "off-1", username = "OfflineGuy", type = AccountType.OFFLINE)
+            val officialAcc = MinecraftAccount(id = "ms-1", username = "OfficialGuy", type = AccountType.MICROSOFT)
+
+            assertFalse(com.moddy.moddylauncher.core.auth.OfflineBypassConfig.isBypassEnabled(bypassFile))
+            assertFalse(com.moddy.moddylauncher.core.auth.OfflineBypassConfig.isOfflineAccountUnlocked(listOf(offlineAcc), bypassFile))
+            assertFalse(com.moddy.moddylauncher.core.auth.OfflineBypassConfig.canLaunchMinecraft(listOf(offlineAcc), offlineAcc, bypassFile))
+
+            // Official account unlocks offline profiles and launching
+            assertTrue(com.moddy.moddylauncher.core.auth.OfflineBypassConfig.isOfflineAccountUnlocked(listOf(officialAcc, offlineAcc), bypassFile))
+            assertTrue(com.moddy.moddylauncher.core.auth.OfflineBypassConfig.canLaunchMinecraft(listOf(officialAcc, offlineAcc), offlineAcc, bypassFile))
+
+            // Hidden bypass file unlocks offline accounts without an official sign-in
+            com.moddy.moddylauncher.core.auth.OfflineBypassConfig.writeHiddenBypassFile(enabled = true, file = bypassFile)
+            assertTrue(com.moddy.moddylauncher.core.auth.OfflineBypassConfig.isBypassEnabled(bypassFile))
+            assertTrue(com.moddy.moddylauncher.core.auth.OfflineBypassConfig.canLaunchMinecraft(listOf(offlineAcc), offlineAcc, bypassFile))
+
+            com.moddy.moddylauncher.core.auth.OfflineBypassConfig.writeHiddenBypassFile(enabled = false, file = bypassFile)
+            assertFalse(com.moddy.moddylauncher.core.auth.OfflineBypassConfig.isBypassEnabled(bypassFile))
+
+            // 2. Statistics Calculator (hours, days, streaks, sessions, per-instance share)
+            val instA = InstanceData(id = 1, instanceName = "Alpha", versionFilter = "release", clientFilter = "fabric", version = "1.21.4")
+            val instB = InstanceData(id = 2, instanceName = "Beta", versionFilter = "release", clientFilter = "vanilla", version = "1.20.4")
+            val today = java.time.LocalDate.of(2026, 12, 20)
+            val statsSummary = com.moddy.moddylauncher.domain.model.LauncherStatsCalculator.compute(
+                instances = listOf(instA, instB),
+                statsMap = mapOf(
+                    1 to com.moddy.moddylauncher.domain.model.InstancePlayStats(
+                        playTimeSeconds = 7200L,
+                        lastPlayedEpochMillis = 2000L,
+                        sessionCount = 4,
+                        activeDays = setOf("2026-12-18", "2026-12-19", "2026-12-20"),
+                    ),
+                    2 to com.moddy.moddylauncher.domain.model.InstancePlayStats(
+                        playTimeSeconds = 3600L,
+                        lastPlayedEpochMillis = 1000L,
+                        sessionCount = 2,
+                        activeDays = setOf("2026-12-15", "2026-12-20"),
+                    ),
+                ),
+                today = today,
+            )
+            assertEquals(10800L, statsSummary.totalPlayTimeSeconds)
+            assertEquals(3.0, statsSummary.totalHoursDecimal, 0.001)
+            assertEquals(4, statsSummary.totalActiveDays)
+            assertEquals(3, statsSummary.currentDayStreak)
+            assertEquals(3, statsSummary.bestDayStreak)
+            assertEquals(6, statsSummary.totalSessions)
+            assertEquals("Alpha", statsSummary.mostPlayedInstance?.instance?.instanceName)
+
+            // 3. Activity Logging + ZIP & LOG Export
+            val logsDir = File(tempDir, "logs")
+            val prevLogsDir = com.moddy.moddylauncher.core.logging.LauncherActivityLogger.logsDirectory
+            try {
+                com.moddy.moddylauncher.core.logging.LauncherActivityLogger.logsDirectory = logsDir
+                com.moddy.moddylauncher.core.logging.LauncherActivityLogger.info("TEST", "Launcher boot test")
+                com.moddy.moddylauncher.core.logging.LauncherActivityLogger.warn("TEST", "Warning test")
+                assertTrue(com.moddy.moddylauncher.core.logging.LauncherActivityLogger.listLogFiles(logsDir).isNotEmpty())
+
+                val zipExport = com.moddy.moddylauncher.core.logging.LauncherActivityLogger.exportLogs(
+                    File(tempDir, "exported-logs.zip"),
+                    logsDir,
+                )
+                assertTrue(zipExport.exists() && zipExport.length() > 0L)
+                java.util.zip.ZipFile(zipExport).use { z ->
+                    assertTrue(z.getEntry("system_summary.txt") != null)
+                }
+            } finally {
+                com.moddy.moddylauncher.core.logging.LauncherActivityLogger.logsDirectory = prevLogsDir
+            }
+
+            // 4. Instance Export & Import (Sandbox enabled by default on import!)
+            val testJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+            val profilesDir = File(tempDir, "profiles")
+            val iconsDir = File(tempDir, "icons")
+            val instRepo = InMemoryInstanceRepository()
+            val saveUseCase = SaveInstanceUseCase(instRepo)
+            val settingsRepo = SettingsRepositoryImpl(testJson, File(tempDir, "settings.json"))
+            val sourceInst = saveUseCase(
+                InstanceData(
+                    instanceName = "PackSource",
+                    versionFilter = "release",
+                    clientFilter = "fabric",
+                    version = "1.21.4",
+                    loaderVersion = "0.16.10",
+                    sandboxEnabled = false,
+                ),
+            )
+            File(profilesDir, "${sourceInst.id}/mods").apply { mkdirs() }.resolve("demo.jar").writeText("jar-bytes")
+            val exporter = com.moddy.moddylauncher.domain.usecase.ExportInstanceArchiveUseCase(testJson)
+            val archiveFile = exporter(sourceInst, File(tempDir, "pack_backup.moddyinst"), profilesDir = profilesDir)
+            assertTrue(archiveFile.exists())
+
+            val importer = com.moddy.moddylauncher.domain.usecase.ImportInstanceArchiveUseCase(saveUseCase, settingsRepo, testJson)
+            val importedInst = importer(archiveFile, profilesDir = profilesDir, iconsDir = iconsDir)
+            assertTrue(importedInst.sandboxEnabled, "Imported instances MUST enable Sandbox Mode by default")
+            assertEquals("1.21.4", importedInst.version)
+            assertTrue(File(profilesDir, "${importedInst.id}/mods/demo.jar").exists())
+
+            // 5. 3D Skin Library Manager + Region Paint + Export/Import roundtrip
+            val presets = com.moddy.moddylauncher.core.skin.SkinLibraryManager.builtInPresets()
+            assertTrue(presets.size >= 4)
+            val painted = com.moddy.moddylauncher.core.skin.SkinLibraryManager.applyRegionTint(
+                presets.first().pixels64x64,
+                com.moddy.moddylauncher.core.skin.SkinPaintRegion.SHIRT,
+                0xFF0078F2.toInt(),
+            )
+            val skinPng = com.moddy.moddylauncher.core.skin.SkinLibraryManager.exportSkinPng(painted, File(tempDir, "custom.png"))
+            assertTrue(skinPng.exists())
+            val importedSkin = com.moddy.moddylauncher.core.skin.SkinLibraryManager.importSkinFile(skinPng, File(tempDir, "skins")).getOrThrow()
+            assertEquals(64 * 64, importedSkin.pixels64x64.size)
+
+            // 6. Native/Custom FilePickerController filter & extension helpers
+            val normalized = com.moddy.moddylauncher.core.files.FilePickerController.normalizeSaveExtension(
+                File(tempDir, "backup"),
+                com.moddy.moddylauncher.core.files.FilePickerMode.SAVE_FILE,
+                listOf(com.moddy.moddylauncher.core.files.FilePickerFilter("Archive", listOf("moddyinst"))),
+            )
+            assertEquals("backup.moddyinst", normalized.name)
+        } finally {
+            tempDir.deleteRecursively()
+        }
     }
 
     private class FakeMicrosoftAuthRepository : MicrosoftAuthRepository {

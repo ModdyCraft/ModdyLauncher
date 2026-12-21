@@ -9,6 +9,7 @@ import com.moddy.moddylauncher.domain.model.ModLoaderProfile
 import com.moddy.moddylauncher.domain.model.ModLoaderVersion
 import com.moddy.moddylauncher.domain.model.ModPlatform
 import com.moddy.moddylauncher.domain.model.ModSearchItem
+import com.moddy.moddylauncher.domain.model.PendingResourceUpdate
 import com.moddy.moddylauncher.domain.model.ResourceCompatibilityInfo
 import com.moddy.moddylauncher.domain.model.ResourceSearchPage
 import com.moddy.moddylauncher.domain.model.ResourceSortOption
@@ -25,6 +26,7 @@ interface ModLoaderRepository {
         loaderVersion: String,
         jre: File,
         output: (String) -> Unit = {},
+        forceReinstall: Boolean = false,
     ): ModLoaderProfile?
 }
 
@@ -55,6 +57,7 @@ interface ModCatalogRepository {
     suspend fun installResource(
         instance: InstanceData,
         resource: ModSearchItem,
+        selectedRelease: com.moddy.moddylauncher.domain.model.ModpackReleaseOption? = null,
     ): File
 
     suspend fun updateInstalledResource(
@@ -62,6 +65,11 @@ interface ModCatalogRepository {
         resourceType: ResourceType,
         fileName: String,
     ): ResourceUpdateResult
+
+    suspend fun checkInstalledResourceUpdates(
+        instance: InstanceData,
+        resourceTypes: List<ResourceType> = listOf(ResourceType.MOD, ResourceType.RESOURCE_PACK),
+    ): List<PendingResourceUpdate>
 
     fun getInstalledResources(instance: InstanceData, resourceType: ResourceType): List<InstalledModFile>
     fun toggleResourceEnabled(instance: InstanceData, resourceType: ResourceType, fileName: String)

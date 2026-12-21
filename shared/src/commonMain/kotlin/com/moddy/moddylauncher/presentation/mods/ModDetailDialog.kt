@@ -39,7 +39,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogWindow
 import androidx.compose.ui.window.rememberDialogState
 import com.moddy.moddylauncher.domain.model.ModSearchItem
-import com.moddy.moddylauncher.domain.usecase.ObserveSettingsUseCase
 import com.moddy.moddylauncher.presentation.components.L4DButton
 import com.moddy.moddylauncher.presentation.components.L4DButtonVariant
 import com.moddy.moddylauncher.presentation.components.L4DHtmlWebView
@@ -47,8 +46,7 @@ import com.moddy.moddylauncher.presentation.components.L4DIcons
 import com.moddy.moddylauncher.presentation.components.RemoteResourceLogo
 import com.moddy.moddylauncher.presentation.components.openUrlInSystemBrowser
 import com.moddy.moddylauncher.presentation.theme.L4DColors
-import com.moddy.moddylauncher.presentation.theme.ModdyL4DTheme
-import org.koin.compose.koinInject
+import com.moddy.moddylauncher.presentation.theme.ModdyActiveTheme
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -61,8 +59,6 @@ fun ModDetailDialog(
     onCloseRequest: () -> Unit,
     viewModel: ModDetailViewModel = koinViewModel(),
 ) {
-    val observeSettings: ObserveSettingsUseCase = koinInject()
-    val settings by observeSettings().collectAsState()
     val uiState by viewModel.uiState.collectAsState()
 
     LaunchedEffect(mod.platform, mod.id) {
@@ -76,7 +72,7 @@ fun ModDetailDialog(
             size = DpSize(width = 880.dp, height = 640.dp),
         ),
     ) {
-        ModdyL4DTheme(appTheme = settings.theme) {
+        ModdyActiveTheme {
             ModDetailWindowContent(
                 mod = mod,
                 uiState = uiState,

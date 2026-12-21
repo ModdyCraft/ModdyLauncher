@@ -11,4 +11,9 @@ object ByteFormatter {
             else -> "$bytes B"
         }
     }
+
+    fun formatSpeed(bytesPerSec: Long): String {
+        if (bytesPerSec <= 0L) return ""
+        return "${format(bytesPerSec)}/s"
+    }
 }

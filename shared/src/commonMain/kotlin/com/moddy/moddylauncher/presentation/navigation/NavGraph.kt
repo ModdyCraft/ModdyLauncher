@@ -39,7 +39,14 @@ fun NavGraph(
         }
 
         composable<Route.Home> {
-            HomeScreen(onExitApp = onExitApp)
+            HomeScreen(
+                onExitApp = onExitApp,
+                onLauncherReset = {
+                    navController.navigate(Route.Splash) {
+                        popUpTo<Route.Home> { inclusive = true }
+                    }
+                },
+            )
         }
     }
 }

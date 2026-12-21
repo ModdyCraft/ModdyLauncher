@@ -33,6 +33,7 @@ class InstanceRepositoryImpl(
             clienteFIlter = entity.clienteFIlter,
             iconKey = entity.iconKey,
             loaderVersion = entity.loaderVersion,
+            sandboxEnabled = entity.sandboxEnabled,
         )
     }
 
@@ -51,6 +52,7 @@ class InstanceRepositoryImpl(
             clienteFIlter = entity.clienteFIlter,
             iconKey = entity.iconKey,
             loaderVersion = entity.loaderVersion,
+            sandboxEnabled = entity.sandboxEnabled,
             id = entity.id,
         )
     }

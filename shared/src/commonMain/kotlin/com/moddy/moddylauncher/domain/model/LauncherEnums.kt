@@ -62,12 +62,36 @@ enum class MemoryRam(val gb: Int, val flagValue: String) {
 }
 
 @Serializable
-enum class AppTheme(val displayName: String, val subtitle: String) {
-    L4D_CLASSIC("L4D Clasico", "Ambar y niebla nocturna"),
-    MODRINTH_NOCTURNE("Modrinth Nocturne", "Esmeralda y grafito oscuro"),
-    BLOOD_HARVEST("Blood Harvest", "Carmesi y acero oscuro"),
-    DARK_CARNIVAL("Dark Carnival", "Verde toxico y neon tenue"),
-    DEAD_CENTER("Dead Center", "Acero frio y niebla azul"),
+enum class CornerRadiusPreset(
+    val buttonDp: Float,
+    val panelDp: Float,
+    val inputDp: Float,
+    val badgeDp: Float,
+) {
+    SHARP(buttonDp = 3f, panelDp = 4f, inputDp = 3f, badgeDp = 2f),
+    BALANCED(buttonDp = 6f, panelDp = 10f, inputDp = 6f, badgeDp = 5f),
+    ROUNDED(buttonDp = 12f, panelDp = 16f, inputDp = 10f, badgeDp = 9f),
+}
+
+@Serializable
+enum class BorderIntensity(val widthDp: Float) {
+    SUBTLE(1f),
+    HIGH_CONTRAST(1.5f),
+    BORDERLESS(0f),
+}
+
+@Serializable
+enum class UiScalePreset(val scale: Float) {
+    SMALL(0.92f),
+    NORMAL(1.0f),
+    LARGE(1.10f),
+}
+
+@Serializable
+enum class SidebarStyle(val widthDp: Float, val iconsOnly: Boolean) {
+    STANDARD(232f, false),
+    COMPACT(192f, false),
+    SLIM_ICONS(72f, true),
 }
 
 enum class InstanceIcon(val key: String, val label: String) {

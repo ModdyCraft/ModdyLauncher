@@ -112,6 +112,7 @@ class ModCatalogRepositoryImpl(
     override suspend fun installResource(
         instance: InstanceData,
         resource: ModSearchItem,
+        selectedRelease: com.moddy.moddylauncher.domain.model.ModpackReleaseOption?,
     ): File {
         val loader = ClientType.fromName(instance.clientFilter)
         if (resource.resourceType == ResourceType.MOD && loader == ClientType.vanilla) {
@@ -126,12 +127,25 @@ class ModCatalogRepositoryImpl(
 
         try {
             var resolvedModrinthVersion: ModrinthVersion? = null
-            val fileInfo = if (resource.platform == ModPlatform.MODRINTH) {
-                val (ver, dl) = resolveModrinthVersion(resource.id, resource.resourceType, instance.version, loader)
-                resolvedModrinthVersion = ver
-                dl
-            } else {
-                resolveCurseForgeFile(resource.id, resource.resourceType, instance.version, loader)
+            val fileInfo = when {
+                selectedRelease != null && selectedRelease.downloadUrl.isNotBlank() && selectedRelease.fileName.isNotBlank() -> {
+                    ModFileDownload(
+                        fileName = selectedRelease.fileName,
+                        downloadUrl = selectedRelease.downloadUrl,
+                        versionNumber = selectedRelease.versionName,
+                        sizeBytes = selectedRelease.sizeBytes,
+                    )
+                }
+
+                resource.platform == ModPlatform.MODRINTH -> {
+                    val (ver, dl) = resolveModrinthVersion(resource.id, resource.resourceType, instance.version, loader)
+                    resolvedModrinthVersion = ver
+                    dl
+                }
+
+                else -> {
+                    resolveCurseForgeFile(resource.id, resource.resourceType, instance.version, loader)
+                }
             }
 
             val targetDir = directoryFor(instance, resource.resourceType)
@@ -325,6 +339,67 @@ class ModCatalogRepositoryImpl(
         }
     }
 
+    override suspend fun checkInstalledResourceUpdates(
+        instance: InstanceData,
+        resourceTypes: List<ResourceType>,
+    ): List<com.moddy.moddylauncher.domain.model.PendingResourceUpdate> {
+        val loader = ClientType.fromName(instance.clientFilter)
+        val pending = mutableListOf<com.moddy.moddylauncher.domain.model.PendingResourceUpdate>()
+
+        for (resourceType in resourceTypes) {
+            val installed = getInstalledResources(instance, resourceType)
+            if (installed.isEmpty()) continue
+            val dir = directoryFor(instance, resourceType)
+            val loaders = when (resourceType) {
+                ResourceType.MOD, ResourceType.MODPACK -> listOfNotNull(modrinthLoaderSlug(loader))
+                ResourceType.SHADER -> listOf("iris", "optifine", "canvas", "minecraft")
+                ResourceType.RESOURCE_PACK -> listOf("minecraft")
+                ResourceType.DATAPACK -> listOf("datapack", "minecraft")
+            }
+
+            for (item in installed) {
+                val file = File(dir, item.fileName)
+                if (!file.exists() || !file.isFile) continue
+                runCatching {
+                    val sha1 = computeSha1(file)
+                    val response = httpClient.post("https://api.modrinth.com/v2/version_file/$sha1/update") {
+                        header(HttpHeaders.UserAgent, "${AppConfig.APP_NAME}/${AppConfig.APP_VERSION}")
+                        parameter("algorithm", "sha1")
+                        contentType(ContentType.Application.Json)
+                        setBody(
+                            ModrinthUpdateRequest(
+                                loaders = loaders,
+                                gameVersions = listOfNotNull(instance.version.takeIf { it.isNotBlank() }),
+                            ),
+                        )
+                    }
+                    if (!response.status.isSuccess()) return@runCatching
+
+                    val latestVersion = response.body<ModrinthVersion>()
+                    val latestFile = latestVersion.files.firstOrNull { it.primary }
+                        ?: latestVersion.files.firstOrNull()
+                        ?: return@runCatching
+
+                    val cleanCurrentName = item.fileName.removeSuffix(".disabled")
+                    val alreadyLatest = latestFile.filename.equals(cleanCurrentName, ignoreCase = true) &&
+                        (latestFile.size <= 0L || latestFile.size == file.length())
+                    if (!alreadyLatest) {
+                        pending += com.moddy.moddylauncher.domain.model.PendingResourceUpdate(
+                            fileName = item.fileName,
+                            displayName = item.displayName,
+                            resourceType = resourceType,
+                            latestVersionNumber = latestVersion.versionNumber,
+                            latestFileName = latestFile.filename,
+                            downloadUrl = latestFile.url,
+                            sizeBytes = latestFile.size,
+                        )
+                    }
+                }
+            }
+        }
+        return pending
+    }
+
     private suspend fun installMrpackIntoInstance(
         instance: InstanceData,
         mrpackFile: File,
@@ -515,15 +590,21 @@ class ModCatalogRepositoryImpl(
         }
         val detail = projectResp.body<ModrinthProjectDetail>()
 
-        val latestVersion = runCatching {
+        val allVersions = runCatching {
             val verResp = httpClient.get("https://api.modrinth.com/v2/project/${resource.id}/version") {
                 header(HttpHeaders.UserAgent, "${AppConfig.APP_NAME}/${AppConfig.APP_VERSION}")
             }
-            if (verResp.status.isSuccess()) verResp.body<List<ModrinthVersion>>().firstOrNull() else null
-        }.getOrNull()
+            if (verResp.status.isSuccess()) verResp.body<List<ModrinthVersion>>() else emptyList()
+        }.getOrDefault(emptyList())
 
-        val allGameVersions = detail.gameVersions.ifEmpty { latestVersion?.gameVersions.orEmpty() }
-        val rawLoaders = detail.loaders.ifEmpty { latestVersion?.loaders.orEmpty() }
+        val latestVersion = allVersions.firstOrNull()
+
+        val allGameVersions = detail.gameVersions.ifEmpty {
+            allVersions.flatMap { it.gameVersions }.distinct()
+        }
+        val rawLoaders = detail.loaders.ifEmpty {
+            allVersions.flatMap { it.loaders }.distinct()
+        }
         val supportedLoaders = rawLoaders.mapNotNull(::parseClientTypeFromLoaderName).toSet()
 
         val recommendedMc = latestVersion?.gameVersions?.lastOrNull()
@@ -537,6 +618,24 @@ class ModCatalogRepositoryImpl(
             else -> ClientType.vanilla
         }
 
+        val availableReleases = allVersions.flatMap { ver ->
+            val primaryFile = ver.files.firstOrNull { it.primary } ?: ver.files.firstOrNull()
+            val verLoader = ver.loaders.firstNotNullOfOrNull(::parseClientTypeFromLoaderName)
+                ?: recommendedLoader
+            val mcList = ver.gameVersions.ifEmpty { listOf(recommendedMc) }.filter { it.isNotBlank() }
+            mcList.map { mcVer ->
+                com.moddy.moddylauncher.domain.model.ModpackReleaseOption(
+                    versionId = "${ver.id}::$mcVer",
+                    versionName = ver.versionNumber.ifBlank { primaryFile?.filename ?: ver.id },
+                    minecraftVersion = mcVer,
+                    loader = verLoader,
+                    fileName = primaryFile?.filename.orEmpty(),
+                    downloadUrl = primaryFile?.url.orEmpty(),
+                    sizeBytes = primaryFile?.size ?: 0L,
+                )
+            }
+        }
+
         return ResourceCompatibilityInfo(
             resource = resource.copy(iconUrl = detail.iconUrl ?: resource.iconUrl),
             supportedGameVersions = allGameVersions.toSet(),
@@ -544,6 +643,7 @@ class ModCatalogRepositoryImpl(
             rawLoaders = rawLoaders,
             recommendedMinecraftVersion = recommendedMc,
             recommendedLoader = recommendedLoader,
+            availableReleases = availableReleases,
         )
     }
 
@@ -667,7 +767,7 @@ class ModCatalogRepositoryImpl(
         val filesResp = httpClient.get("https://api.curseforge.com/v1/mods/${resource.id}/files") {
             header("x-api-key", apiKey)
             header(HttpHeaders.Accept, "application/json")
-            parameter("pageSize", 25)
+            parameter("pageSize", 50)
         }
         if (!filesResp.status.isSuccess()) {
             error("CurseForge devolvio HTTP ${filesResp.status.value} al verificar compatibilidad.")
@@ -688,6 +788,24 @@ class ModCatalogRepositoryImpl(
                 ?: ClientType.vanilla
         }
 
+        val availableReleases = files.flatMap { cfFile ->
+            val mcList = cfFile.gameVersions.filter(::looksLikeMinecraftVersion)
+                .ifEmpty { listOfNotNull(recommendedMc.takeIf { it.isNotBlank() }) }
+            val fileLoader = cfFile.gameVersions.firstNotNullOfOrNull(::parseClientTypeFromLoaderName)
+                ?: recommendedLoader
+            mcList.map { mcVer ->
+                com.moddy.moddylauncher.domain.model.ModpackReleaseOption(
+                    versionId = "${cfFile.id}::$mcVer",
+                    versionName = cfFile.displayName.ifBlank { cfFile.fileName },
+                    minecraftVersion = mcVer,
+                    loader = fileLoader,
+                    fileName = cfFile.fileName,
+                    downloadUrl = cfFile.downloadUrl.orEmpty(),
+                    sizeBytes = cfFile.fileLength,
+                )
+            }
+        }
+
         return ResourceCompatibilityInfo(
             resource = resource,
             supportedGameVersions = supportedVersions,
@@ -695,6 +813,7 @@ class ModCatalogRepositoryImpl(
             rawLoaders = supportedLoaders.map { it.displayName },
             recommendedMinecraftVersion = recommendedMc,
             recommendedLoader = recommendedLoader,
+            availableReleases = availableReleases,
         )
     }
 

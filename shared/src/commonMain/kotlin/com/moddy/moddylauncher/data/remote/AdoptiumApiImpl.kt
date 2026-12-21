@@ -24,14 +24,30 @@ class AdoptiumApiImpl(
     }
 
     override suspend fun getAssetsById(id: String, arch: String, os: String): AssetItem? {
-        return httpClient
-            .get("https://api.adoptium.net/v3/assets/latest/$id/hotspot") {
-                parameter("architecture", arch)
-                parameter("image_type", "jre")
-                parameter("os", os)
-                parameter("vendor", "eclipse")
-            }
-            .body<List<AssetItem>>()
-            .firstOrNull()
+        val jre = runCatching {
+            httpClient
+                .get("https://api.adoptium.net/v3/assets/latest/$id/hotspot") {
+                    parameter("architecture", arch)
+                    parameter("image_type", "jre")
+                    parameter("os", os)
+                    parameter("vendor", "eclipse")
+                }
+                .body<List<AssetItem>>()
+                .firstOrNull()
+        }.getOrNull()
+        if (jre != null) return jre
+
+        // Newer LTS releases (e.g. Java 25 on certain OS/arch targets) may ship JDK before JRE
+        return runCatching {
+            httpClient
+                .get("https://api.adoptium.net/v3/assets/latest/$id/hotspot") {
+                    parameter("architecture", arch)
+                    parameter("image_type", "jdk")
+                    parameter("os", os)
+                    parameter("vendor", "eclipse")
+                }
+                .body<List<AssetItem>>()
+                .firstOrNull()
+        }.getOrNull()
     }
 }

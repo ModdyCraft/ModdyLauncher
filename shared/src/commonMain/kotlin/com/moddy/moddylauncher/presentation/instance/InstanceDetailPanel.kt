@@ -1,15 +1,18 @@
 package com.moddy.moddylauncher.presentation.instance
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,8 +26,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -35,9 +36,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
@@ -52,35 +57,30 @@ import com.moddy.moddylauncher.domain.model.CatalogFilterPreset
 import com.moddy.moddylauncher.domain.model.ClientType
 import com.moddy.moddylauncher.domain.model.InstalledModFile
 import com.moddy.moddylauncher.domain.model.InstanceWorldInfo
+import com.moddy.moddylauncher.presentation.components.InstanceIconImage
 import com.moddy.moddylauncher.presentation.components.InstanceIconPicker
 import com.moddy.moddylauncher.presentation.components.L4DBadge
 import com.moddy.moddylauncher.presentation.components.L4DButton
 import com.moddy.moddylauncher.presentation.components.L4DButtonVariant
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.window.Dialog
+import com.moddy.moddylauncher.domain.model.PendingResourceUpdate
+import com.moddy.moddylauncher.domain.model.ResourceType
 import com.moddy.moddylauncher.presentation.components.L4DDropdown
 import com.moddy.moddylauncher.presentation.components.L4DIcons
-import com.moddy.moddylauncher.presentation.components.L4DPanel
 import com.moddy.moddylauncher.presentation.components.L4DSegmentedChoice
 import com.moddy.moddylauncher.presentation.components.L4DTextField
 import com.moddy.moddylauncher.presentation.components.LocalFileBitmap
-import com.moddy.moddylauncher.presentation.components.drawableForInstanceIcon
+import com.moddy.moddylauncher.presentation.components.loaderAccentColor
+import com.moddy.moddylauncher.presentation.console.EmbeddedInstanceConsole
 import com.moddy.moddylauncher.presentation.theme.L4DColors
 import com.moddy.moddylauncher.presentation.theme.L4DTheme
 import com.moddy.moddylauncher.presentation.theme.tr
-import org.jetbrains.compose.resources.painterResource
 import org.koin.compose.viewmodel.koinViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-
-private val DetailModLoaders = listOf(
-    ClientType.vanilla,
-    ClientType.fabric,
-    ClientType.forge,
-    ClientType.neo_forge,
-    ClientType.quilt,
-)
-
-private val RamPresetsGb = listOf(2, 4, 6, 8, 12, 16)
 
 @Composable
 fun InstanceDetailPanel(
@@ -88,17 +88,19 @@ fun InstanceDetailPanel(
     isReady: Boolean,
     isDownloading: Boolean,
     isRunning: Boolean = false,
+    sandboxDefaultEnabled: Boolean = false,
+    initialTab: InstanceDetailTab = InstanceDetailTab.CONFIG,
     onPlay: (Int) -> Unit,
+    onPlaySandboxed: (Int) -> Unit = {},
     onBack: () -> Unit,
-    onOpenCatalogWithPreset: (CatalogFilterPreset) -> Unit,
     onInstanceUpdated: () -> Unit,
     onInstanceDuplicated: (Int) -> Unit,
     onInstanceDeleted: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: InstanceDetailViewModel = koinViewModel(),
 ) {
-    LaunchedEffect(instanceId) {
-        viewModel.load(instanceId)
+    LaunchedEffect(instanceId, initialTab) {
+        viewModel.load(instanceId, initialTab = initialTab)
     }
 
     val uiState by viewModel.uiState.collectAsState()
@@ -107,25 +109,19 @@ fun InstanceDetailPanel(
         uiState = uiState,
         isReady = isReady,
         isDownloading = isDownloading,
-        isRunning = isRunning,
+        isRunning = isRunning || uiState.consoleSession?.isRunning == true,
+        sandboxDefaultEnabled = sandboxDefaultEnabled,
         onPlay = { uiState.instance?.let { onPlay(it.id) } },
+        onPlaySandboxed = { uiState.instance?.let { onPlaySandboxed(it.id) } },
         onBack = onBack,
-        onOpenCatalog = {
-            val inst = uiState.instance
-            onOpenCatalogWithPreset(
-                CatalogFilterPreset(
-                    minecraftVersion = inst?.version.orEmpty(),
-                    loader = inst?.let { ClientType.fromName(it.clientFilter) },
-                    resourceType = uiState.resourceCategory.resourceType,
-                ),
-            )
-        },
         onSelectTab = viewModel::selectTab,
         onSelectResourceCategory = viewModel::selectResourceCategory,
         onNameChange = viewModel::setInstanceName,
         onIconSelect = viewModel::setIconKey,
         onClientFilterChange = viewModel::setClientFilter,
         onLoaderVersionChange = viewModel::setLoaderVersion,
+        onToggleUnstableLoaders = viewModel::toggleShowUnstableLoaders,
+        onToggleBaseVersionUnlock = viewModel::toggleBaseVersionUnlock,
         onVersionFilterChange = viewModel::setVersionFilter,
         onVersionChange = viewModel::setVersion,
         onSelectRamGb = viewModel::setRamGb,
@@ -134,9 +130,20 @@ fun InstanceDetailPanel(
         onWidthChange = viewModel::setWidth,
         onHeightChange = viewModel::setHeight,
         onToggleFullWindow = viewModel::toggleFullWindow,
+        onToggleInstanceSandbox = viewModel::toggleInstanceSandbox,
         onOpenInstanceFolder = viewModel::openInstanceFolder,
         onDuplicateInstance = { viewModel.duplicateCurrentInstance(onInstanceDuplicated) },
-        onExportMrpack = viewModel::exportCurrentInstanceToMrpack,
+        onExportMrpack = { viewModel.requestExportInstance(InstanceExportFormat.MODDY_ARCHIVE) },
+        onSelectExportFormat = viewModel::selectExportFormat,
+        onDismissExportWarning = viewModel::dismissExportWarning,
+        onConfirmExportInstance = viewModel::confirmExportInstance,
+        onRepairInstance = { viewModel.repairCurrentInstance(onInstanceUpdated) },
+        onUpdateLoader = { viewModel.updateLoaderToLatest(onInstanceUpdated) },
+        onApplyPendingResourceUpdate = viewModel::applyPendingResourceUpdate,
+        onApplyAllPendingResourceUpdates = viewModel::applyAllPendingResourceUpdates,
+        onDismissPostLoaderUpdate = viewModel::dismissPostLoaderUpdate,
+        onStopGame = viewModel::stopRunningGame,
+        onClearConsole = viewModel::clearEmbeddedConsole,
         onSaveChanges = { viewModel.saveChanges(onInstanceUpdated) },
         onRequestDeleteInstance = viewModel::requestDeleteInstance,
         onCancelDeleteInstance = viewModel::cancelDeleteInstance,
@@ -169,15 +176,18 @@ fun InstanceDetailPanelContent(
     isReady: Boolean,
     isDownloading: Boolean,
     isRunning: Boolean = false,
+    sandboxDefaultEnabled: Boolean = false,
     onPlay: () -> Unit,
+    onPlaySandboxed: () -> Unit = {},
     onBack: () -> Unit,
-    onOpenCatalog: () -> Unit,
     onSelectTab: (InstanceDetailTab) -> Unit,
     onSelectResourceCategory: (InstanceResourceCategory) -> Unit,
     onNameChange: (String) -> Unit,
     onIconSelect: (String) -> Unit,
     onClientFilterChange: (String) -> Unit,
     onLoaderVersionChange: (String) -> Unit,
+    onToggleUnstableLoaders: (Boolean) -> Unit = {},
+    onToggleBaseVersionUnlock: () -> Unit = {},
     onVersionFilterChange: (String) -> Unit,
     onVersionChange: (String) -> Unit,
     onSelectRamGb: (Int) -> Unit,
@@ -186,9 +196,20 @@ fun InstanceDetailPanelContent(
     onWidthChange: (String) -> Unit,
     onHeightChange: (String) -> Unit,
     onToggleFullWindow: (Boolean) -> Unit,
+    onToggleInstanceSandbox: (Boolean) -> Unit = {},
     onOpenInstanceFolder: () -> Unit,
     onDuplicateInstance: () -> Unit,
     onExportMrpack: () -> Unit,
+    onSelectExportFormat: (InstanceExportFormat) -> Unit = {},
+    onDismissExportWarning: () -> Unit = {},
+    onConfirmExportInstance: () -> Unit = {},
+    onRepairInstance: () -> Unit = {},
+    onUpdateLoader: () -> Unit = {},
+    onApplyPendingResourceUpdate: (PendingResourceUpdate) -> Unit = {},
+    onApplyAllPendingResourceUpdates: () -> Unit = {},
+    onDismissPostLoaderUpdate: () -> Unit = {},
+    onStopGame: () -> Unit = {},
+    onClearConsole: () -> Unit = {},
     onSaveChanges: () -> Unit,
     onRequestDeleteInstance: () -> Unit,
     onCancelDeleteInstance: () -> Unit,
@@ -213,36 +234,121 @@ fun InstanceDetailPanelContent(
     onOpenScreenshotsFolder: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val style = L4DTheme.style
+    val containerShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
+    val iconShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
     val instance = uiState.instance
+    val loaderAccent = loaderAccentColor(uiState.clientFilter)
     val loaderLabel = if (uiState.loaderVersion.isNotBlank()) {
         "${uiState.clientFilter.displayName} ${uiState.loaderVersion}"
     } else {
         uiState.clientFilter.displayName
     }
+    var scopedBrowserType by remember(instance?.id) { mutableStateOf<ResourceType?>(null) }
 
-    val tabShape = RoundedCornerShape(L4DTheme.style.buttonCornerRadiusDp.coerceAtMost(12f).dp)
-    L4DPanel(
-        title = instance?.instanceName ?: tr("detail.title_fallback"),
-        subtitle = if (instance != null) {
-            "MC ${uiState.version}  •  $loaderLabel  •  ${tr("hero.playtime", uiState.playtimeLabel)}"
-        } else {
-            tr("detail.loading")
-        },
-        modifier = modifier.fillMaxSize(),
-        headerAction = {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .clip(containerShape)
+            .background(L4DColors.PanelBg)
+            .border(1.dp, L4DColors.Border, containerShape),
+    ) {
+        // 1. Sleek Hero Identity Banner
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(L4DColors.SurfaceElevated)
+                .padding(horizontal = 22.dp, vertical = if (style.compactMode) 12.dp else 16.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                InstanceIconImage(
+                    iconKey = uiState.iconKey,
+                    contentDescription = instance?.instanceName,
+                    modifier = Modifier
+                        .size(if (style.compactMode) 52.dp else 62.dp)
+                        .clip(iconShape)
+                        .border(1.dp, L4DColors.BorderStrong, iconShape),
+                )
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(
+                        text = uiState.instanceName.ifBlank { instance?.instanceName ?: tr("detail.title_fallback") },
+                        color = L4DColors.TextPrimary,
+                        fontSize = (20f * style.fontScale).sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (instance != null) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            L4DBadge(text = "MC ${uiState.version}", accentColor = L4DColors.Accent)
+                            L4DBadge(text = loaderLabel, accentColor = loaderAccent)
+                            L4DBadge(text = "${uiState.ramGb} GB", accentColor = L4DColors.Info)
+                            val effectiveSandbox = sandboxDefaultEnabled || uiState.sandboxEnabled
+                            if (effectiveSandbox) {
+                                L4DBadge(text = tr("sandbox.badge"), accentColor = L4DColors.StatusReady)
+                            }
+                            if (isRunning) {
+                                L4DBadge(text = tr("common.running"), accentColor = L4DColors.StatusReady)
+                            }
+                            Text(
+                                text = tr("hero.playtime", uiState.playtimeLabel),
+                                color = L4DColors.TextSecondary,
+                                fontSize = 11.5.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = tr("detail.loading"),
+                            color = L4DColors.TextSecondary,
+                            fontSize = 12.sp,
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.width(12.dp))
+
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (isRunning) {
-                    L4DBadge(text = tr("common.running"), accentColor = L4DColors.StatusReady)
-                }
+                L4DButton(
+                    text = if (uiState.repairing) tr("repair.in_progress") else tr("repair.button"),
+                    icon = L4DIcons.Refresh,
+                    variant = L4DButtonVariant.Secondary,
+                    enabled = instance != null && !isRunning && !isDownloading && !uiState.repairing && !uiState.updatingLoader,
+                    onClick = onRepairInstance,
+                )
                 L4DButton(
                     text = tr("common.back"),
                     icon = L4DIcons.ArrowBack,
                     variant = L4DButtonVariant.Secondary,
                     onClick = onBack,
                 )
+                // Instance Detail ONLY: secondary one-off "Play in Sandbox" button when Sandbox is not already enabled
+                if (!sandboxDefaultEnabled && !uiState.sandboxEnabled && !isRunning && isReady) {
+                    L4DButton(
+                        text = tr("sandbox.play_button"),
+                        icon = L4DIcons.Shield,
+                        variant = L4DButtonVariant.Secondary,
+                        enabled = instance != null && !isDownloading && !uiState.repairing && !uiState.updatingLoader,
+                        onClick = onPlaySandboxed,
+                    )
+                }
                 L4DButton(
                     text = when {
                         isRunning -> tr("common.console")
@@ -252,19 +358,27 @@ fun InstanceDetailPanelContent(
                     },
                     icon = if (isRunning) L4DIcons.Terminal else if (isReady) L4DIcons.Play else L4DIcons.Download,
                     variant = L4DButtonVariant.Primary,
-                    enabled = instance != null && !isDownloading,
-                    onClick = onPlay,
+                    enabled = instance != null && !isDownloading && !uiState.repairing && !uiState.updatingLoader,
+                    onClick = {
+                        if (isRunning) {
+                            onSelectTab(InstanceDetailTab.CONSOLE)
+                        } else {
+                            onPlay()
+                        }
+                    },
                 )
             }
-        },
-    ) {
-        if (uiState.loading || uiState.loadingLoaderVersions || uiState.saving || uiState.busyAction || uiState.updatingAll) {
+        }
+
+        // 2. Primary Tab Strip
+        if (uiState.loading || uiState.loadingLoaderVersions || uiState.saving || uiState.busyAction || uiState.updatingAll || uiState.repairing || uiState.updatingLoader) {
             LinearProgressIndicator(
                 color = L4DColors.Accent,
                 trackColor = L4DColors.SurfaceElevated,
                 modifier = Modifier.fillMaxWidth().height(2.dp),
             )
-            Spacer(Modifier.height(8.dp))
+        } else {
+            HorizontalDivider(thickness = 1.dp, color = L4DColors.Border)
         }
 
         if (instance == null) {
@@ -272,139 +386,266 @@ fun InstanceDetailPanelContent(
                 Text(
                     text = uiState.error ?: tr("common.loading"),
                     color = L4DColors.TextSecondary,
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                 )
             }
-            return@L4DPanel
+            return
         }
 
-        // Main 4-Tab Bar (Modrinth App Style): Settings | Resources | Logs | Screenshots
         Row(
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(L4DColors.Background.copy(alpha = 0.55f))
+                .padding(horizontal = 22.dp, vertical = 10.dp),
         ) {
+            val tabShape = RoundedCornerShape(style.buttonCornerRadiusDp.dp)
             InstanceDetailTab.entries.forEach { tab ->
                 val active = tab == uiState.activeTab
                 val tabLabel = when (tab) {
                     InstanceDetailTab.CONFIG -> tr("detail.tab_config")
                     InstanceDetailTab.RESOURCES -> tr("detail.tab_resources")
+                    InstanceDetailTab.CONSOLE -> tr("detail.tab_console")
                     InstanceDetailTab.LOGS -> tr("detail.tab_logs")
                     InstanceDetailTab.SCREENSHOTS -> tr("detail.tab_screenshots")
                 }
-                Box(
-                    contentAlignment = Alignment.Center,
+                val tabIcon = when (tab) {
+                    InstanceDetailTab.CONFIG -> L4DIcons.Settings
+                    InstanceDetailTab.RESOURCES -> L4DIcons.Explore
+                    InstanceDetailTab.CONSOLE -> L4DIcons.Terminal
+                    InstanceDetailTab.LOGS -> L4DIcons.ViewList
+                    InstanceDetailTab.SCREENSHOTS -> L4DIcons.Screenshot
+                }
+                val interaction = remember { MutableInteractionSource() }
+                val hovered by interaction.collectIsHoveredAsState()
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
                     modifier = Modifier
-                        .weight(1f)
                         .clip(tabShape)
-                        .background(if (active) L4DColors.Accent.copy(alpha = 0.22f) else L4DColors.InputBg)
+                        .background(
+                            when {
+                                active -> L4DColors.Accent.copy(alpha = 0.18f)
+                                hovered -> L4DColors.SurfaceHover
+                                else -> Color.Transparent
+                            },
+                        )
                         .border(
                             width = 1.dp,
-                            color = if (active) L4DColors.Accent else L4DColors.Border,
+                            color = if (active) L4DColors.Accent else if (hovered) L4DColors.Border else Color.Transparent,
                             shape = tabShape,
                         )
-                        .clickable { onSelectTab(tab) }
+                        .hoverable(interaction)
+                        .clickable {
+                            scopedBrowserType = null
+                            onSelectTab(tab)
+                        }
                         .pointerHoverIcon(PointerIcon.Hand)
-                        .padding(vertical = 8.dp),
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
                 ) {
+                    Icon(
+                        imageVector = tabIcon,
+                        contentDescription = null,
+                        tint = if (active) L4DColors.AccentBright else L4DColors.TextSecondary,
+                        modifier = Modifier.size(14.dp),
+                    )
                     Text(
-                        text = tabLabel.uppercase(),
-                        color = if (active) L4DColors.AccentBright else L4DColors.TextMenuIdle,
-                        fontSize = 10.5.sp,
-                        fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
-                        letterSpacing = 1.1.sp,
+                        text = tabLabel,
+                        color = if (active) L4DColors.TextPrimary else L4DColors.TextMenuIdle,
+                        fontSize = (12.5f * style.fontScale).sp,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 1,
                     )
+                    if (tab == InstanceDetailTab.CONSOLE && isRunning) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(androidx.compose.foundation.shape.CircleShape)
+                                .background(L4DColors.StatusReady),
+                        )
+                    }
                 }
             }
         }
 
+        HorizontalDivider(thickness = 1.dp, color = L4DColors.Border)
+
+        // 3. Inline Feedback Banners (Success / Error)
         if (!uiState.statusMessage.isNullOrBlank()) {
-            Spacer(Modifier.height(7.dp))
-            Text(
-                text = uiState.statusMessage,
-                color = L4DColors.StatusReady,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
+            val bannerShape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 22.dp, vertical = 10.dp)
+                    .clip(bannerShape)
+                    .background(L4DColors.StatusReady.copy(alpha = 0.14f))
+                    .border(1.dp, L4DColors.StatusReady.copy(alpha = 0.45f), bannerShape)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            ) {
+                Icon(
+                    imageVector = L4DIcons.Check,
+                    contentDescription = null,
+                    tint = L4DColors.StatusReady,
+                    modifier = Modifier.size(15.dp),
+                )
+                Text(
+                    text = uiState.statusMessage,
+                    color = L4DColors.StatusReady,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
         }
 
         if (!uiState.error.isNullOrBlank()) {
-            Spacer(Modifier.height(7.dp))
-            Text(
-                text = uiState.error,
-                color = L4DColors.DangerBright,
-                fontSize = 11.sp,
-            )
+            Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 10.dp)) {
+                EditorInlineErrorBanner(uiState.error)
+            }
         }
 
-        Spacer(Modifier.height(10.dp))
+        // 4. Active Tab Content
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            when (uiState.activeTab) {
+                InstanceDetailTab.CONFIG -> InstanceConfigSection(
+                    uiState = uiState,
+                    isRunning = isRunning,
+                    isDownloading = isDownloading,
+                    onNameChange = onNameChange,
+                    onIconSelect = onIconSelect,
+                    onClientFilterChange = onClientFilterChange,
+                    onLoaderVersionChange = onLoaderVersionChange,
+                    onToggleUnstableLoaders = onToggleUnstableLoaders,
+                    onToggleBaseVersionUnlock = onToggleBaseVersionUnlock,
+                    onVersionFilterChange = onVersionFilterChange,
+                    onVersionChange = onVersionChange,
+                    onSelectRamGb = onSelectRamGb,
+                    onJavaChange = onJavaChange,
+                    onJvmArgsChange = onJvmArgsChange,
+                    onWidthChange = onWidthChange,
+                    onHeightChange = onHeightChange,
+                    onToggleFullWindow = onToggleFullWindow,
+                    onToggleInstanceSandbox = onToggleInstanceSandbox,
+                    onOpenInstanceFolder = onOpenInstanceFolder,
+                    onDuplicateInstance = onDuplicateInstance,
+                    onExportMrpack = onExportMrpack,
+                    onRepairInstance = onRepairInstance,
+                    onUpdateLoader = onUpdateLoader,
+                    onSaveChanges = onSaveChanges,
+                    onCancel = onBack,
+                    onRequestDeleteInstance = onRequestDeleteInstance,
+                    onCancelDeleteInstance = onCancelDeleteInstance,
+                    onConfirmDeleteInstance = onConfirmDeleteInstance,
+                )
 
-        when (uiState.activeTab) {
-            InstanceDetailTab.CONFIG -> InstanceConfigSection(
-                uiState = uiState,
-                onNameChange = onNameChange,
-                onIconSelect = onIconSelect,
-                onClientFilterChange = onClientFilterChange,
-                onLoaderVersionChange = onLoaderVersionChange,
-                onVersionFilterChange = onVersionFilterChange,
-                onVersionChange = onVersionChange,
-                onSelectRamGb = onSelectRamGb,
-                onJavaChange = onJavaChange,
-                onJvmArgsChange = onJvmArgsChange,
-                onWidthChange = onWidthChange,
-                onHeightChange = onHeightChange,
-                onToggleFullWindow = onToggleFullWindow,
-                onOpenInstanceFolder = onOpenInstanceFolder,
-                onDuplicateInstance = onDuplicateInstance,
-                onExportMrpack = onExportMrpack,
-                onSaveChanges = onSaveChanges,
-                onRequestDeleteInstance = onRequestDeleteInstance,
-                onCancelDeleteInstance = onCancelDeleteInstance,
-                onConfirmDeleteInstance = onConfirmDeleteInstance,
-            )
+                InstanceDetailTab.RESOURCES -> Box(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 16.dp),
+                ) {
+                    val activeScopedType = scopedBrowserType
+                    if (activeScopedType != null) {
+                        InstanceScopedContentBrowser(
+                            instance = instance,
+                            initialResourceType = activeScopedType,
+                            onResourceInstalled = onRefreshResources,
+                            onClose = {
+                                scopedBrowserType = null
+                                onRefreshResources()
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        InstanceResourcesSection(
+                            uiState = uiState,
+                            onSelectCategory = onSelectResourceCategory,
+                            onToggleResource = onToggleResource,
+                            onUpdateResource = onUpdateResource,
+                            onUpdateAllResources = onUpdateAllResources,
+                            onDeleteResource = onDeleteResource,
+                            onOpenFolder = onOpenResourceFolder,
+                            onRefresh = onRefreshResources,
+                            onOpenCatalog = {
+                                scopedBrowserType = uiState.resourceCategory.resourceType ?: ResourceType.MOD
+                            },
+                            onRequestDeleteWorld = onRequestDeleteWorld,
+                            onCancelDeleteWorld = onCancelDeleteWorld,
+                            onConfirmDeleteWorld = onConfirmDeleteWorld,
+                        )
+                    }
+                }
 
-            InstanceDetailTab.RESOURCES -> InstanceResourcesSection(
-                uiState = uiState,
-                onSelectCategory = onSelectResourceCategory,
-                onToggleResource = onToggleResource,
-                onUpdateResource = onUpdateResource,
-                onUpdateAllResources = onUpdateAllResources,
-                onDeleteResource = onDeleteResource,
-                onOpenFolder = onOpenResourceFolder,
-                onRefresh = onRefreshResources,
-                onOpenCatalog = onOpenCatalog,
-                onRequestDeleteWorld = onRequestDeleteWorld,
-                onCancelDeleteWorld = onCancelDeleteWorld,
-                onConfirmDeleteWorld = onConfirmDeleteWorld,
-            )
+                InstanceDetailTab.CONSOLE -> Box(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 16.dp),
+                ) {
+                    EmbeddedInstanceConsole(
+                        session = uiState.consoleSession,
+                        onStopGame = onStopGame,
+                        onClearConsole = onClearConsole,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
 
-            InstanceDetailTab.LOGS -> InstanceLogsSection(
-                uiState = uiState,
-                onSelectLogFile = onSelectLogFile,
-                onFilterChange = onLogFilterChange,
-                onCopyLog = onCopyLog,
-                onRefresh = onRefreshLogs,
-                onOpenFolder = onOpenLogsFolder,
-            )
+                InstanceDetailTab.LOGS -> Box(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 16.dp),
+                ) {
+                    InstanceLogsSection(
+                        uiState = uiState,
+                        onSelectLogFile = onSelectLogFile,
+                        onFilterChange = onLogFilterChange,
+                        onCopyLog = onCopyLog,
+                        onRefresh = onRefreshLogs,
+                        onOpenFolder = onOpenLogsFolder,
+                    )
+                }
 
-            InstanceDetailTab.SCREENSHOTS -> InstanceScreenshotsSection(
-                uiState = uiState,
-                onOpenScreenshot = onOpenScreenshot,
-                onDeleteScreenshot = onDeleteScreenshot,
-                onRefresh = onRefreshScreenshots,
-                onOpenFolder = onOpenScreenshotsFolder,
-            )
+                InstanceDetailTab.SCREENSHOTS -> Box(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 16.dp),
+                ) {
+                    InstanceScreenshotsSection(
+                        uiState = uiState,
+                        onOpenScreenshot = onOpenScreenshot,
+                        onDeleteScreenshot = onDeleteScreenshot,
+                        onRefresh = onRefreshScreenshots,
+                        onOpenFolder = onOpenScreenshotsFolder,
+                    )
+                }
+            }
         }
+    }
+
+    uiState.postLoaderUpdate?.let { summary ->
+        PostLoaderUpdateModal(
+            summary = summary,
+            onUpdateItem = onApplyPendingResourceUpdate,
+            onUpdateAll = onApplyAllPendingResourceUpdates,
+            onDismiss = onDismissPostLoaderUpdate,
+        )
+    }
+
+    if (uiState.showExportWarningDialog) {
+        ExportInstanceWarningDialog(
+            instanceName = uiState.instanceName.ifBlank { instance?.instanceName.orEmpty() },
+            selectedFormat = uiState.exportFormat,
+            onSelectFormat = onSelectExportFormat,
+            onDismiss = onDismissExportWarning,
+            onConfirm = onConfirmExportInstance,
+        )
     }
 }
 
 @Composable
 private fun InstanceConfigSection(
     uiState: InstanceDetailUiState,
+    isRunning: Boolean,
+    isDownloading: Boolean,
     onNameChange: (String) -> Unit,
     onIconSelect: (String) -> Unit,
     onClientFilterChange: (String) -> Unit,
     onLoaderVersionChange: (String) -> Unit,
+    onToggleUnstableLoaders: (Boolean) -> Unit,
+    onToggleBaseVersionUnlock: () -> Unit,
     onVersionFilterChange: (String) -> Unit,
     onVersionChange: (String) -> Unit,
     onSelectRamGb: (Int) -> Unit,
@@ -413,240 +654,122 @@ private fun InstanceConfigSection(
     onWidthChange: (String) -> Unit,
     onHeightChange: (String) -> Unit,
     onToggleFullWindow: (Boolean) -> Unit,
+    onToggleInstanceSandbox: (Boolean) -> Unit,
     onOpenInstanceFolder: () -> Unit,
     onDuplicateInstance: () -> Unit,
     onExportMrpack: () -> Unit,
+    onRepairInstance: () -> Unit,
+    onUpdateLoader: () -> Unit,
     onSaveChanges: () -> Unit,
+    onCancel: () -> Unit,
     onRequestDeleteInstance: () -> Unit,
     onCancelDeleteInstance: () -> Unit,
     onConfirmDeleteInstance: () -> Unit,
 ) {
+    var activeSection by remember { mutableStateOf(InstanceEditorSection.IDENTITY) }
     val scrollState = rememberScrollState()
     val canSave = !uiState.loading &&
         !uiState.loadingLoaderVersions &&
         !uiState.saving &&
+        !uiState.repairing &&
+        !uiState.updatingLoader &&
+        !isRunning &&
         uiState.version.isNotBlank() &&
         (!uiState.needsLoaderVersion || uiState.loaderVersion.isNotBlank())
 
     Column(modifier = Modifier.fillMaxSize()) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(scrollState),
-        ) {
-            // Modrinth App Quick Utilities Bar: Folder, Duplicate, Export .mrpack
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth(),
+        Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            // Left Settings Category Rail
+            Column(
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier
+                    .width(220.dp)
+                    .fillMaxHeight()
+                    .background(L4DColors.Background.copy(alpha = 0.4f))
+                    .padding(14.dp),
             ) {
-                L4DButton(
-                    text = "Carpeta",
-                    icon = L4DIcons.Folder,
-                    variant = L4DButtonVariant.Secondary,
-                    onClick = onOpenInstanceFolder,
-                    modifier = Modifier.weight(1f),
+                Text(
+                    text = tr("editor.sections_header").uppercase(),
+                    color = L4DColors.TextDim,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.2.sp,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                 )
-                L4DButton(
-                    text = "Duplicar",
-                    icon = L4DIcons.Copy,
-                    variant = L4DButtonVariant.Secondary,
-                    enabled = !uiState.busyAction,
-                    onClick = onDuplicateInstance,
-                    modifier = Modifier.weight(1f),
-                )
-                L4DButton(
-                    text = "Exportar .mrpack",
-                    icon = L4DIcons.Upload,
-                    variant = L4DButtonVariant.Secondary,
-                    enabled = !uiState.busyAction,
-                    onClick = onExportMrpack,
-                    modifier = Modifier.weight(1.3f),
-                )
-            }
-
-            InstanceIconPicker(
-                selectedKey = uiState.iconKey,
-                onSelect = onIconSelect,
-            )
-
-            L4DTextField(
-                value = uiState.instanceName,
-                onValueChange = onNameChange,
-                label = "Nombre de la instancia",
-                placeholder = "Mi instancia",
-            )
-
-            L4DSegmentedChoice(
-                label = "Modloader",
-                options = DetailModLoaders.map { it.name to it.displayName },
-                selectedKey = uiState.clientFilter.name,
-                onSelect = onClientFilterChange,
-            )
-
-            L4DSegmentedChoice(
-                label = "Tipo de version",
-                options = uiState.availableVersionTypes.map { it.name to it.displayName },
-                selectedKey = uiState.versionFilter.name,
-                onSelect = onVersionFilterChange,
-            )
-
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                L4DDropdown(
-                    label = "Version de Minecraft",
-                    options = uiState.versions,
-                    selectedOption = uiState.version,
-                    onSelect = onVersionChange,
-                    enabled = !uiState.loading && uiState.versions.isNotEmpty(),
-                    modifier = Modifier.weight(1f),
-                )
-                if (uiState.needsLoaderVersion) {
-                    L4DDropdown(
-                        label = "Version ${uiState.clientFilter.displayName}",
-                        options = uiState.loaderVersions.ifEmpty {
-                            listOf(if (uiState.loadingLoaderVersions) "Cargando..." else "Sin builds")
+                InstanceEditorSection.entries.forEach { section ->
+                    EditorNavRailItem(
+                        title = tr(section.titleKey),
+                        subtitle = tr(section.subtitleKey),
+                        icon = when (section) {
+                            InstanceEditorSection.IDENTITY -> L4DIcons.Edit
+                            InstanceEditorSection.VERSION -> L4DIcons.Library
+                            InstanceEditorSection.JAVA -> L4DIcons.Settings
                         },
-                        selectedOption = uiState.loaderVersion.ifBlank {
-                            if (uiState.loadingLoaderVersions) "Cargando..." else "Sin builds"
-                        },
-                        onSelect = onLoaderVersionChange,
-                        enabled = !uiState.loadingLoaderVersions && uiState.loaderVersions.isNotEmpty(),
-                        modifier = Modifier.weight(1f),
+                        active = section == activeSection,
+                        onClick = { activeSection = section },
                     )
                 }
             }
 
-            // RAM Allocation Presets
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = "MEMORIA RAM ASIGNADA (${uiState.ramGb} GB)",
-                    color = L4DColors.TextSecondary,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.2.sp,
-                )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    RamPresetsGb.forEach { gb ->
-                        val active = uiState.ramGb == gb
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(3.dp))
-                                .background(if (active) L4DColors.Accent.copy(alpha = 0.24f) else L4DColors.InputBg)
-                                .border(
-                                    width = 1.dp,
-                                    color = if (active) L4DColors.Accent else L4DColors.Border,
-                                    shape = RoundedCornerShape(3.dp),
-                                )
-                                .clickable { onSelectRamGb(gb) }
-                                .pointerHoverIcon(PointerIcon.Hand)
-                                .padding(vertical = 7.dp),
-                        ) {
-                            Text(
-                                text = "${gb}G",
-                                color = if (active) L4DColors.AccentBright else L4DColors.TextMenuIdle,
-                                fontSize = 11.sp,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
-                            )
-                        }
-                    }
-                }
-            }
-
-            L4DDropdown(
-                label = "Java Runtime (JRE)",
-                options = uiState.jreList,
-                selectedOption = uiState.javaExecutable,
-                onSelect = onJavaChange,
-            )
-
-            L4DTextField(
-                value = uiState.jvmArgs,
-                onValueChange = onJvmArgsChange,
-                label = "Argumentos JVM",
-                monospace = true,
-            )
-
-            Row(
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                L4DTextField(
-                    value = uiState.width,
-                    onValueChange = onWidthChange,
-                    label = "Ancho",
-                    placeholder = "Auto",
-                    enabled = !uiState.fullWindow,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.weight(1f),
-                )
-                L4DTextField(
-                    value = uiState.height,
-                    onValueChange = onHeightChange,
-                    label = "Alto",
-                    placeholder = "Auto",
-                    enabled = !uiState.fullWindow,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.weight(1f),
-                )
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            Box(
                 modifier = Modifier
-                    .clickable { onToggleFullWindow(!uiState.fullWindow) }
-                    .pointerHoverIcon(PointerIcon.Hand),
+                    .width(1.dp)
+                    .fillMaxHeight()
+                    .background(L4DColors.Border),
+            )
+
+            Column(
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .verticalScroll(scrollState)
+                    .padding(22.dp),
             ) {
-                Checkbox(
-                    checked = uiState.fullWindow,
-                    onCheckedChange = onToggleFullWindow,
-                    colors = CheckboxDefaults.colors(
-                        checkedColor = L4DColors.Accent,
-                        uncheckedColor = L4DColors.BorderStrong,
-                        checkmarkColor = L4DColors.Background,
-                    ),
-                )
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    text = "Iniciar en pantalla completa",
-                    color = L4DColors.TextPrimary,
-                    fontSize = 12.sp,
+                DetailConfigSectionBody(
+                    section = activeSection,
+                    uiState = uiState,
+                    isRunning = isRunning,
+                    isDownloading = isDownloading,
+                    onNameChange = onNameChange,
+                    onIconSelect = onIconSelect,
+                    onClientFilterChange = onClientFilterChange,
+                    onLoaderVersionChange = onLoaderVersionChange,
+                    onToggleUnstableLoaders = onToggleUnstableLoaders,
+                    onToggleBaseVersionUnlock = onToggleBaseVersionUnlock,
+                    onVersionFilterChange = onVersionFilterChange,
+                    onVersionChange = onVersionChange,
+                    onSelectRamGb = onSelectRamGb,
+                    onJavaChange = onJavaChange,
+                    onJvmArgsChange = onJvmArgsChange,
+                    onWidthChange = onWidthChange,
+                    onHeightChange = onHeightChange,
+                    onToggleFullWindow = onToggleFullWindow,
+                    onToggleInstanceSandbox = onToggleInstanceSandbox,
+                    onOpenInstanceFolder = onOpenInstanceFolder,
+                    onDuplicateInstance = onDuplicateInstance,
+                    onExportMrpack = onExportMrpack,
+                    onRepairInstance = onRepairInstance,
+                    onUpdateLoader = onUpdateLoader,
                 )
             }
-
-            Text(
-                text = "Ruta: ${uiState.instanceFolderPath}",
-                color = L4DColors.TextDim,
-                fontSize = 10.sp,
-                fontFamily = FontFamily.Monospace,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
         }
 
-        Spacer(Modifier.height(10.dp))
+        // Sticky Action Bar (Delete Confirmation + Cancel + Save Changes)
         HorizontalDivider(thickness = 1.dp, color = L4DColors.Border)
-        Spacer(Modifier.height(10.dp))
-
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(L4DColors.SurfaceElevated)
+                .padding(horizontal = 22.dp, vertical = 14.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (uiState.confirmingDeleteInstance) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     L4DButton(
                         text = tr("detail.confirm_delete"),
+                        icon = L4DIcons.Delete,
                         variant = L4DButtonVariant.Danger,
                         onClick = onConfirmDeleteInstance,
                     )
@@ -661,17 +784,636 @@ private fun InstanceConfigSection(
                     text = tr("common.delete"),
                     icon = L4DIcons.Delete,
                     variant = L4DButtonVariant.Ghost,
+                    enabled = !isRunning && !uiState.repairing && !uiState.updatingLoader,
                     onClick = onRequestDeleteInstance,
                 )
             }
 
-            L4DButton(
-                text = if (uiState.saving) tr("common.saving") else tr("common.save_changes"),
-                icon = L4DIcons.Check,
-                variant = L4DButtonVariant.Primary,
-                enabled = canSave,
-                onClick = onSaveChanges,
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                L4DButton(
+                    text = tr("common.cancel"),
+                    variant = L4DButtonVariant.Secondary,
+                    onClick = onCancel,
+                )
+                L4DButton(
+                    text = if (uiState.saving) tr("common.saving") else tr("common.save_changes"),
+                    icon = L4DIcons.Check,
+                    variant = L4DButtonVariant.Primary,
+                    enabled = canSave,
+                    onClick = onSaveChanges,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailConfigSectionBody(
+    section: InstanceEditorSection,
+    uiState: InstanceDetailUiState,
+    isRunning: Boolean,
+    isDownloading: Boolean,
+    onNameChange: (String) -> Unit,
+    onIconSelect: (String) -> Unit,
+    onClientFilterChange: (String) -> Unit,
+    onLoaderVersionChange: (String) -> Unit,
+    onToggleUnstableLoaders: (Boolean) -> Unit,
+    onToggleBaseVersionUnlock: () -> Unit,
+    onVersionFilterChange: (String) -> Unit,
+    onVersionChange: (String) -> Unit,
+    onSelectRamGb: (Int) -> Unit,
+    onJavaChange: (String) -> Unit,
+    onJvmArgsChange: (String) -> Unit,
+    onWidthChange: (String) -> Unit,
+    onHeightChange: (String) -> Unit,
+    onToggleFullWindow: (Boolean) -> Unit,
+    onToggleInstanceSandbox: (Boolean) -> Unit,
+    onOpenInstanceFolder: () -> Unit,
+    onDuplicateInstance: () -> Unit,
+    onExportMrpack: () -> Unit,
+    onRepairInstance: () -> Unit,
+    onUpdateLoader: () -> Unit,
+) {
+    when (section) {
+        InstanceEditorSection.IDENTITY -> {
+            InstanceSectionCard(
+                title = tr("editor.section_identity"),
+                description = tr("editor.section_identity_desc"),
+            ) {
+                InstanceIconPicker(
+                    selectedKey = uiState.iconKey,
+                    onSelect = onIconSelect,
+                    previewSize = 68.dp,
+                )
+                L4DTextField(
+                    value = uiState.instanceName,
+                    onValueChange = onNameChange,
+                    label = tr("detail.instance_name"),
+                    placeholder = tr("editor.new_title"),
+                )
+            }
+
+            InstanceSectionCard(
+                title = tr("detail.utilities_title"),
+                description = uiState.instanceFolderPath,
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    L4DButton(
+                        text = tr("detail.open_folder"),
+                        icon = L4DIcons.Folder,
+                        variant = L4DButtonVariant.Secondary,
+                        onClick = onOpenInstanceFolder,
+                        modifier = Modifier.weight(1f),
+                    )
+                    L4DButton(
+                        text = if (uiState.repairing) tr("repair.in_progress") else tr("repair.button"),
+                        icon = L4DIcons.Refresh,
+                        variant = L4DButtonVariant.Secondary,
+                        enabled = !isRunning && !isDownloading && !uiState.repairing && !uiState.updatingLoader,
+                        onClick = onRepairInstance,
+                        modifier = Modifier.weight(1f),
+                    )
+                    L4DButton(
+                        text = tr("detail.duplicate"),
+                        icon = L4DIcons.Copy,
+                        variant = L4DButtonVariant.Secondary,
+                        enabled = !uiState.busyAction && !isRunning,
+                        onClick = onDuplicateInstance,
+                        modifier = Modifier.weight(1f),
+                    )
+                    L4DButton(
+                        text = tr("detail.export_instance"),
+                        icon = L4DIcons.Upload,
+                        variant = L4DButtonVariant.Secondary,
+                        enabled = !uiState.busyAction,
+                        onClick = onExportMrpack,
+                        modifier = Modifier.weight(1.2f),
+                    )
+                }
+
+                // Per-Instance Sandbox Mode toggle (automatically enabled for imported instances)
+                val sandboxCardShape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(sandboxCardShape)
+                        .background(L4DColors.InputBg)
+                        .border(
+                            width = 1.dp,
+                            color = if (uiState.sandboxEnabled) L4DColors.StatusReady.copy(alpha = 0.55f) else L4DColors.Border,
+                            shape = sandboxCardShape,
+                        )
+                        .clickable(enabled = !isRunning) { onToggleInstanceSandbox(!uiState.sandboxEnabled) }
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(
+                            imageVector = L4DIcons.Shield,
+                            contentDescription = null,
+                            tint = if (uiState.sandboxEnabled) L4DColors.StatusReady else L4DColors.TextSecondary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Column {
+                            Text(
+                                text = tr("instance_io.sandbox_toggle_title"),
+                                color = L4DColors.TextPrimary,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                text = tr("instance_io.sandbox_toggle_desc"),
+                                color = L4DColors.TextSecondary,
+                                fontSize = 11.sp,
+                            )
+                        }
+                    }
+                    L4DBadge(
+                        text = if (uiState.sandboxEnabled) tr("common.enabled") else tr("common.disabled"),
+                        accentColor = if (uiState.sandboxEnabled) L4DColors.StatusReady else L4DColors.TextSecondary,
+                    )
+                }
+
+                uiState.repairReport?.let { report ->
+                    val shape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(shape)
+                            .background(L4DColors.InputBg)
+                            .border(1.dp, L4DColors.Border, shape)
+                            .padding(10.dp),
+                    ) {
+                        L4DBadge(
+                            text = tr("repair.checked_badge", report.checkedFiles),
+                            accentColor = L4DColors.Info,
+                        )
+                        L4DBadge(
+                            text = tr("repair.repaired_badge", report.repairedFiles),
+                            accentColor = if (report.repairedFiles > 0) L4DColors.Accent else L4DColors.StatusReady,
+                        )
+                        if (report.loaderRepaired) {
+                            L4DBadge(
+                                text = tr("repair.loader_ok"),
+                                accentColor = L4DColors.StatusReady,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        InstanceEditorSection.VERSION -> {
+            val hardLockedReason = when {
+                isRunning -> tr("loader.locked_running")
+                uiState.repairing -> tr("loader.locked_repairing")
+                uiState.updatingLoader -> tr("loader.locked_updating")
+                isDownloading -> tr("loader.locked_downloading")
+                else -> null
+            }
+            val hardLocked = hardLockedReason != null
+            val baseMcLocked = hardLocked || !uiState.baseVersionUnlocked
+
+            InstanceSectionCard(
+                title = tr("editor.section_version"),
+                description = tr("editor.section_version_desc"),
+            ) {
+                if (hardLockedReason != null) {
+                    VersionLockedBanner(reason = hardLockedReason)
+                } else if (!uiState.baseVersionUnlocked) {
+                    VersionLockedBanner(
+                        reason = tr("loader.locked_existing_mc"),
+                        actionLabel = tr("loader.unlock_button"),
+                        onAction = onToggleBaseVersionUnlock,
+                    )
+                } else {
+                    VersionLockedBanner(
+                        reason = tr("loader.unlocked_mc_warning"),
+                        actionLabel = tr("loader.lock_button"),
+                        onAction = onToggleBaseVersionUnlock,
+                    )
+                }
+
+                ModLoaderCardSelector(
+                    selectedLoader = uiState.clientFilter,
+                    enabled = !baseMcLocked,
+                    onSelect = onClientFilterChange,
+                )
+
+                L4DSegmentedChoice(
+                    label = tr("detail.version_filter"),
+                    options = uiState.availableVersionTypes.map { it.name to it.displayName },
+                    selectedKey = uiState.versionFilter.name,
+                    onSelect = { if (!baseMcLocked) onVersionFilterChange(it) },
+                )
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    L4DDropdown(
+                        label = tr("editor.mc_version"),
+                        options = uiState.versions,
+                        selectedOption = uiState.version,
+                        onSelect = onVersionChange,
+                        enabled = !baseMcLocked && !uiState.loading && uiState.versions.isNotEmpty(),
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (uiState.needsLoaderVersion) {
+                        LoaderVersionSelectorBlock(
+                            loader = uiState.clientFilter,
+                            entries = uiState.visibleLoaderEntries,
+                            selectedVersion = uiState.loaderVersion,
+                            showUnstable = uiState.showUnstableLoaders,
+                            hasUnstableBuilds = uiState.hasUnstableLoaderBuilds,
+                            loading = uiState.loadingLoaderVersions,
+                            enabled = !hardLocked,
+                            onSelectVersion = onLoaderVersionChange,
+                            onToggleUnstable = onToggleUnstableLoaders,
+                            modifier = Modifier.weight(1.15f),
+                        )
+                    }
+                }
+            }
+
+            // Update Loader Card (Forge / NeoForge / Fabric / Quilt)
+            if (uiState.needsLoaderVersion) {
+                val latest = uiState.latestAvailableLoader
+                val hasUpdate = uiState.hasNewerLoaderAvailable
+                val cardShape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
+                InstanceSectionCard(
+                    title = tr("loader.update_section_title", uiState.clientFilter.displayName),
+                    description = tr("loader.update_section_desc"),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(cardShape)
+                            .background(L4DColors.InputBg)
+                            .border(
+                                width = 1.dp,
+                                color = if (hasUpdate) L4DColors.Accent else L4DColors.Border,
+                                shape = cardShape,
+                            )
+                            .padding(14.dp),
+                    ) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = if (hasUpdate && latest != null) {
+                                        tr("loader.update_available_label", uiState.instance?.loaderVersion.orEmpty(), latest.version)
+                                    } else {
+                                        tr("loader.up_to_date_label", uiState.instance?.loaderVersion.orEmpty())
+                                    },
+                                    color = L4DColors.TextPrimary,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                if (hasUpdate) {
+                                    L4DBadge(text = tr("loader.update_badge"), accentColor = L4DColors.Accent)
+                                }
+                            }
+                            Text(
+                                text = tr("loader.update_mod_check_hint"),
+                                color = L4DColors.TextSecondary,
+                                fontSize = 11.5.sp,
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        L4DButton(
+                            text = if (uiState.updatingLoader) {
+                                tr("loader.updating_button")
+                            } else {
+                                tr("loader.update_button")
+                            },
+                            icon = L4DIcons.Download,
+                            variant = if (hasUpdate) L4DButtonVariant.Primary else L4DButtonVariant.Secondary,
+                            enabled = !hardLocked && latest != null && hasUpdate,
+                            onClick = onUpdateLoader,
+                        )
+                    }
+                }
+            }
+        }
+
+        InstanceEditorSection.JAVA -> {
+            InstanceSectionCard(
+                title = tr("editor.section_java"),
+                description = tr("editor.section_java_desc"),
+            ) {
+                InstanceRamControl(
+                    ramGb = uiState.ramGb,
+                    onSelectRamGb = onSelectRamGb,
+                )
+
+                L4DDropdown(
+                    label = tr("detail.java_exec"),
+                    options = uiState.jreList,
+                    selectedOption = uiState.javaExecutable,
+                    onSelect = onJavaChange,
+                )
+
+                L4DTextField(
+                    value = uiState.jvmArgs,
+                    onValueChange = onJvmArgsChange,
+                    label = tr("detail.jvm_args"),
+                    monospace = true,
+                )
+            }
+
+            InstanceSectionCard(
+                title = tr("editor.section_window"),
+                description = tr("editor.section_window_desc"),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    L4DTextField(
+                        value = uiState.width,
+                        onValueChange = onWidthChange,
+                        label = "${tr("detail.resolution")} (W)",
+                        placeholder = "Auto",
+                        enabled = !uiState.fullWindow,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f),
+                    )
+                    L4DTextField(
+                        value = uiState.height,
+                        onValueChange = onHeightChange,
+                        label = "${tr("detail.resolution")} (H)",
+                        placeholder = "Auto",
+                        enabled = !uiState.fullWindow,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp))
+                        .background(L4DColors.InputBg)
+                        .border(1.dp, L4DColors.Border, RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp))
+                        .clickable { onToggleFullWindow(!uiState.fullWindow) }
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        text = tr("detail.fullscreen"),
+                        color = L4DColors.TextPrimary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Switch(
+                        checked = uiState.fullWindow,
+                        onCheckedChange = onToggleFullWindow,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = L4DColors.TextPrimary,
+                            checkedTrackColor = L4DColors.Accent,
+                            uncheckedThumbColor = L4DColors.TextSecondary,
+                            uncheckedTrackColor = L4DColors.SurfaceElevated,
+                            uncheckedBorderColor = L4DColors.BorderStrong,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PostLoaderUpdateModal(
+    summary: PostLoaderUpdateSummary,
+    onUpdateItem: (PendingResourceUpdate) -> Unit,
+    onUpdateAll: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val modalShape = RoundedCornerShape(L4DTheme.style.panelCornerRadiusDp.dp)
+    val rowShape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
+    val remainingCount = summary.pendingUpdates.count { it.fileName !in summary.updatedFileNames }
+
+    Dialog(onDismissRequest = { if (!summary.updatingAll) onDismiss() }) {
+        Column(
+            modifier = Modifier
+                .widthIn(min = 480.dp, max = 600.dp)
+                .heightIn(max = 580.dp)
+                .clip(modalShape)
+                .background(L4DColors.PanelBg)
+                .border(1.dp, L4DColors.BorderStrong, modalShape)
+                .padding(20.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = tr("loader.post_update_title"),
+                        color = L4DColors.TextPrimary,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = "${summary.loaderName}: ${summary.previousVersion} → ${summary.newVersion}",
+                        color = L4DColors.StatusReady,
+                        fontSize = 12.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(L4DColors.SurfaceElevated)
+                        .clickable(enabled = !summary.updatingAll, onClick = onDismiss)
+                        .pointerHoverIcon(if (summary.updatingAll) PointerIcon.Default else PointerIcon.Hand),
+                ) {
+                    Icon(
+                        imageVector = L4DIcons.Close,
+                        contentDescription = tr("common.close"),
+                        tint = L4DColors.TextSecondary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+            HorizontalDivider(thickness = 1.dp, color = L4DColors.Border)
+            Spacer(Modifier.height(14.dp))
+
+            if (summary.checkingResources || summary.updatingAll) {
+                LinearProgressIndicator(
+                    color = L4DColors.Accent,
+                    trackColor = L4DColors.SurfaceElevated,
+                    modifier = Modifier.fillMaxWidth().height(2.dp),
+                )
+                Spacer(Modifier.height(10.dp))
+            }
+
+            if (!summary.error.isNullOrBlank()) {
+                EditorInlineErrorBanner(summary.error)
+                Spacer(Modifier.height(10.dp))
+            }
+
+            when {
+                summary.checkingResources -> {
+                    Text(
+                        text = tr("loader.post_update_checking"),
+                        color = L4DColors.TextSecondary,
+                        fontSize = 12.5.sp,
+                    )
+                }
+
+                summary.pendingUpdates.isEmpty() -> {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(rowShape)
+                            .background(L4DColors.StatusReady.copy(alpha = 0.14f))
+                            .border(1.dp, L4DColors.StatusReady.copy(alpha = 0.45f), rowShape)
+                            .padding(14.dp),
+                    ) {
+                        Icon(
+                            imageVector = L4DIcons.Check,
+                            contentDescription = null,
+                            tint = L4DColors.StatusReady,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = tr("loader.post_update_all_current"),
+                            color = L4DColors.TextPrimary,
+                            fontSize = 12.5.sp,
+                        )
+                    }
+                }
+
+                else -> {
+                    Text(
+                        text = tr("loader.post_update_found", summary.pendingUpdates.size),
+                        color = L4DColors.TextSecondary,
+                        fontSize = 12.sp,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .fillMaxWidth(),
+                    ) {
+                        items(summary.pendingUpdates, key = { "${it.resourceType.name}:${it.fileName}" }) { item ->
+                            val isUpdated = item.fileName in summary.updatedFileNames
+                            val isUpdating = item.fileName in summary.updatingFileNames
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(rowShape)
+                                    .background(L4DColors.SurfaceElevated)
+                                    .border(1.dp, L4DColors.Border, rowShape)
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                            ) {
+                                Column(
+                                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Text(
+                                            text = item.displayName,
+                                            color = L4DColors.TextPrimary,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        L4DBadge(
+                                            text = if (item.resourceType == ResourceType.MOD) tr("detail.cat_mods") else tr("detail.cat_resourcepacks"),
+                                            accentColor = L4DColors.Info,
+                                        )
+                                    }
+                                    Text(
+                                        text = "→ ${item.latestVersionNumber} (${item.latestFileName})",
+                                        color = L4DColors.AccentBright,
+                                        fontSize = 11.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                if (isUpdated) {
+                                    L4DBadge(text = tr("loader.post_update_done_badge"), accentColor = L4DColors.StatusReady)
+                                } else {
+                                    L4DButton(
+                                        text = if (isUpdating) tr("common.loading") else tr("common.update"),
+                                        variant = L4DButtonVariant.Secondary,
+                                        enabled = !isUpdating && !summary.updatingAll,
+                                        onClick = { onUpdateItem(item) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                L4DButton(
+                    text = if (remainingCount > 0) tr("loader.post_update_skip") else tr("common.close"),
+                    variant = L4DButtonVariant.Secondary,
+                    enabled = !summary.updatingAll,
+                    onClick = onDismiss,
+                )
+                if (remainingCount > 0 && !summary.checkingResources) {
+                    L4DButton(
+                        text = if (summary.updatingAll) {
+                            tr("common.loading")
+                        } else {
+                            tr("loader.post_update_all_button", remainingCount)
+                        },
+                        icon = L4DIcons.Download,
+                        variant = L4DButtonVariant.Primary,
+                        enabled = !summary.updatingAll,
+                        onClick = onUpdateAll,
+                    )
+                }
+            }
         }
     }
 }
@@ -1207,13 +1949,13 @@ private fun InstanceWorldsList(
                             .clip(RoundedCornerShape(2.dp))
                             .border(1.dp, L4DColors.BorderStrong, RoundedCornerShape(2.dp)),
                         fallback = {
-                            Image(
-                                painter = painterResource(drawableForInstanceIcon(iconKey)),
+                            InstanceIconImage(
+                                iconKey = iconKey,
                                 contentDescription = null,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
                                     .size(40.dp)
-                                    .clip(RoundedCornerShape(2.dp)),
+                                    .clip(RoundedCornerShape(L4DTheme.style.buttonCornerRadiusDp.dp)),
                             )
                         },
                     )
@@ -1268,4 +2010,144 @@ private fun InstanceWorldsList(
 private fun formatShortDate(millis: Long): String {
     if (millis <= 0L) return "Sin fecha"
     return SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date(millis))
+}
+
+@Composable
+private fun ExportInstanceWarningDialog(
+    instanceName: String,
+    selectedFormat: InstanceExportFormat,
+    onSelectFormat: (InstanceExportFormat) -> Unit,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    val style = L4DTheme.style
+    val modalShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
+    val boxShape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
+
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            modifier = Modifier
+                .width(500.dp)
+                .clip(modalShape)
+                .background(L4DColors.PanelBg)
+                .border(1.dp, L4DColors.BorderStrong, modalShape)
+                .padding(22.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(
+                    imageVector = L4DIcons.Shield,
+                    contentDescription = null,
+                    tint = L4DColors.AccentBright,
+                    modifier = Modifier.size(22.dp),
+                )
+                Text(
+                    text = tr("instance_io.export_warning_title", instanceName),
+                    color = L4DColors.TextPrimary,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+
+            // Security Warning Card
+            Column(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(boxShape)
+                    .background(L4DColors.Danger.copy(alpha = 0.12f))
+                    .border(1.dp, L4DColors.Danger.copy(alpha = 0.5f), boxShape)
+                    .padding(14.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = L4DIcons.Warning,
+                        contentDescription = null,
+                        tint = L4DColors.DangerBright,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = tr("instance_io.export_security_heading"),
+                        color = L4DColors.DangerBright,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                Text(
+                    text = tr("instance_io.export_security_body"),
+                    color = L4DColors.TextSecondary,
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp,
+                )
+            }
+
+            // Format Selector (Full Instance Archive vs Modrinth .mrpack)
+            Text(
+                text = tr("instance_io.export_format_label").uppercase(),
+                color = L4DColors.TextSecondary,
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp,
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                listOf(
+                    InstanceExportFormat.MODDY_ARCHIVE to ("instance_io.format_full_title" to "instance_io.format_full_desc"),
+                    InstanceExportFormat.MRPACK to ("instance_io.format_mrpack_title" to "instance_io.format_mrpack_desc"),
+                ).forEach { (fmt, keys) ->
+                    val active = fmt == selectedFormat
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(boxShape)
+                            .background(if (active) L4DColors.Accent.copy(alpha = 0.18f) else L4DColors.SurfaceElevated)
+                            .border(1.dp, if (active) L4DColors.Accent else L4DColors.Border, boxShape)
+                            .clickable { onSelectFormat(fmt) }
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .padding(12.dp),
+                    ) {
+                        Text(
+                            text = tr(keys.first),
+                            color = if (active) L4DColors.AccentBright else L4DColors.TextPrimary,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = tr(keys.second),
+                            color = L4DColors.TextSecondary,
+                            fontSize = 11.sp,
+                            lineHeight = 15.sp,
+                        )
+                    }
+                }
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.End,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                L4DButton(
+                    text = tr("common.cancel"),
+                    variant = L4DButtonVariant.Secondary,
+                    onClick = onDismiss,
+                )
+                Spacer(Modifier.width(8.dp))
+                L4DButton(
+                    text = tr("instance_io.export_continue"),
+                    icon = L4DIcons.Upload,
+                    variant = L4DButtonVariant.Primary,
+                    onClick = onConfirm,
+                )
+            }
+        }
+    }
 }

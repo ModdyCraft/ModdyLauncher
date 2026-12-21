@@ -13,7 +13,6 @@
     <string name="loader.quilt" translatable="false">Quilt</string>
     <string name="loader.optifine" translatable="false">OptiFine</string>
     <string name="format.mrpack" translatable="false">.mrpack</string>
-    <string name="format.lua" translatable="false">Lua</string>
     <string name="format.xml" translatable="false">XML</string>
     <string name="tech.jvm" translatable="false">JVM</string>
     <string name="tech.ram" translatable="false">RAM</string>
@@ -83,6 +82,8 @@
     <string name="menu.play_empty">No instances yet</string>
     <string name="menu.additional_content">Additional Content</string>
     <string name="menu.additional_content_sub">Mods, modpacks, shaders &amp; packs</string>
+    <string name="menu.downloads">Downloads</string>
+    <string name="menu.downloads_active">%1$d active</string>
     <string name="menu.settings">Settings</string>
     <string name="menu.accounts">Accounts</string>
     <string name="menu.console">Game Console</string>
@@ -91,6 +92,34 @@
     <string name="footer.player">Player: %1$s</string>
     <string name="account.microsoft_official">Microsoft Official</string>
     <string name="account.offline_mode">Offline Mode</string>
+
+    <!-- Epic Games Layout Shell & Storefront -->
+    <string name="epic.nav_discover">Discover</string>
+    <string name="epic.nav_library">Library</string>
+    <string name="epic.nav_browse">Browse</string>
+    <string name="epic.global_search_placeholder">Search instances, Modrinth &amp; CurseForge...</string>
+    <string name="epic.search_store_action">Search Browse for "%1$s"</string>
+    <string name="epic.manage_accounts">Manage accounts</string>
+    <string name="epic.welcome_kicker">Minecraft Launcher</string>
+    <string name="epic.featured_modpack_kicker">Featured Modpack</string>
+    <string name="epic.view_in_browse">View in Browse</string>
+    <string name="epic.shelf_recently_played">Recently Played</string>
+    <string name="epic.shelf_quick_launch">Quick Launch</string>
+    <string name="epic.shelf_featured_modpacks">Featured Modpacks</string>
+    <string name="epic.view_library">View Library</string>
+    <string name="epic.browse_all">Browse All</string>
+    <string name="epic.sort_created">Created</string>
+    <string name="epic.filter_installed">Installed</string>
+    <string name="epic.filters_title">Filters</string>
+    <string name="epic.filter_source">Source</string>
+    <string name="epic.downloads_active_now">Active Download</string>
+    <string name="epic.downloads_up_next">Up Next</string>
+    <string name="epic.downloads_history">History</string>
+    <string name="epic.downloads_eta">ETA</string>
+    <string name="epic.game_directory">Game Directory</string>
+    <string name="epic.settings_ram_slider">Memory Allocation</string>
+    <string name="epic.settings_game_dir">Game Directory</string>
+    <string name="epic.settings_open_dir">Open Folder</string>
 
     <!-- Home hero & Play Hub -->
     <string name="hero.active_instance">Active Instance</string>
@@ -112,12 +141,42 @@
     <string name="playhub.view_list">List</string>
     <string name="playhub.view_grid">Grid</string>
     <string name="playhub.empty_instances">No created instances</string>
+    <string name="playhub.search_placeholder">Search instances by name, version, or loader...</string>
+    <string name="playhub.sort_recent">Recent</string>
+    <string name="playhub.sort_name">Name</string>
+    <string name="playhub.sort_playtime">Playtime</string>
+    <string name="playhub.no_matches">No instances match your current filter.</string>
+    <string name="playhub.clear_search">Reset filters</string>
+    <string name="playhub.repair_download">Download / Repair</string>
+    <string name="playhub.missing_files_hint">Runtime or game files missing — click to download</string>
     <string name="playhub.played_time">Played %1$s</string>
     <string name="playhub.ctx_manage">Manage instance</string>
     <string name="playhub.ctx_download_play">Download and play</string>
     <string name="playhub.ctx_download_only">Download files only</string>
     <string name="playhub.ctx_duplicate">Duplicate instance</string>
     <string name="playhub.ctx_delete">Delete instance &amp; folder</string>
+
+    <!-- Downloads & Task Queue -->
+    <string name="downloads.title">Downloads</string>
+    <string name="downloads.subtitle">Active, failed and completed transfers for runtimes, instances, mods and updates.</string>
+    <string name="downloads.clear_completed">Clear finished</string>
+    <string name="downloads.filter.all">All</string>
+    <string name="downloads.filter.active">Active</string>
+    <string name="downloads.filter.failed">Failed</string>
+    <string name="downloads.filter.completed">Completed</string>
+    <string name="downloads.empty_title">No downloads in this view</string>
+    <string name="downloads.empty_desc">Instance setups, Java runtimes, mods, modpacks and updates will appear here.</string>
+    <string name="downloads.retry">Retry</string>
+    <string name="downloads.status.running">Running</string>
+    <string name="downloads.status.queued">Queued</string>
+    <string name="downloads.status.completed">Completed</string>
+    <string name="downloads.status.failed">Failed</string>
+    <string name="downloads.status.cancelled">Cancelled</string>
+    <string name="downloads.kind.instance">Instance</string>
+    <string name="downloads.kind.java">Java Runtime</string>
+    <string name="downloads.kind.mod">Resource</string>
+    <string name="downloads.kind.modpack">Modpack</string>
+    <string name="downloads.kind.update">App Update</string>
 
     <!-- Accounts manager -->
     <string name="accounts.title">Accounts</string>
@@ -131,6 +190,7 @@
     <string name="detail.loading">Loading instance...</string>
     <string name="detail.tab_config">Settings</string>
     <string name="detail.tab_resources">Resources</string>
+    <string name="detail.tab_console">Console</string>
     <string name="detail.tab_logs">Logs</string>
     <string name="detail.tab_screenshots">Screenshots</string>
     <string name="detail.cat_mods">Mods</string>
@@ -157,12 +217,96 @@
     <string name="detail.logs_filter">Filter log lines...</string>
     <string name="detail.logs_empty">No log or crash report files found yet.</string>
     <string name="detail.screenshots_empty">No screenshots found in this instance yet.</string>
+    <string name="detail.utilities_title">Instance Storage &amp; Actions</string>
 
     <!-- Instance Editor -->
-    <string name="editor.new_title">New instance</string>
-    <string name="editor.edit_title">Edit instance</string>
+    <string name="editor.new_title">New Instance</string>
+    <string name="editor.edit_title">Edit Instance</string>
     <string name="editor.subtitle">Choose Minecraft version, modloader, icon and memory.</string>
-    <string name="editor.create_button">Create instance</string>
+    <string name="editor.create_button">Create Instance</string>
+    <string name="editor.sections_header">Configuration</string>
+    <string name="editor.section_identity">General &amp; Identity</string>
+    <string name="editor.section_identity_desc">Name and custom artwork</string>
+    <string name="editor.section_version">Version &amp; Loader</string>
+    <string name="editor.section_version_desc">Minecraft build and modloader</string>
+    <string name="editor.section_java">Java &amp; Memory</string>
+    <string name="editor.section_java_desc">RAM allocation, JRE and JVM flags</string>
+    <string name="editor.section_window">Game Window</string>
+    <string name="editor.section_window_desc">Default resolution and fullscreen behavior</string>
+    <string name="editor.mc_version">Minecraft Version</string>
+    <string name="editor.loader_version">%1$s Version</string>
+    <string name="editor.no_builds">No compatible builds</string>
+    <string name="editor.live_preview">Preview</string>
+    <string name="editor.validation_incomplete">Select a valid Minecraft and loader version to continue.</string>
+
+    <!-- Instance Icon Picker & Custom Upload -->
+    <string name="icon.section_label">Instance Icon</string>
+    <string name="icon.change_button">Change Icon</string>
+    <string name="icon.builtin_badge">Built-in</string>
+    <string name="icon.custom_badge">Custom</string>
+    <string name="icon.custom_label">Custom Image</string>
+    <string name="icon.picker_hint">Click preview or Change Icon to pick a preset or upload an image.</string>
+    <string name="icon.modal_title">Select Instance Icon</string>
+    <string name="icon.modal_subtitle">Pick a built-in instance icon or import your own image.</string>
+    <string name="icon.builtin_section_title">Built-in Instance Icons</string>
+    <string name="icon.custom_section_title">Custom Image</string>
+    <string name="icon.custom_formats_hint">PNG, JPG, JPEG or WebP • auto-resized and cached safely inside launcher.</string>
+    <string name="icon.add_custom_button">Add Custom Image...</string>
+    <string name="icon.file_chooser_title">Choose Custom Instance Icon</string>
+    <string name="icon.error_not_found">The selected image file could not be found.</string>
+    <string name="icon.error_unsupported">Unsupported format. Choose a PNG, JPG, JPEG, or WebP image.</string>
+    <string name="icon.error_too_large">Image file is too large (maximum 20 MB).</string>
+    <string name="icon.error_corrupt">Could not read image. The file may be corrupted or unsupported.</string>
+    <string name="icon.error_io">Could not save the icon into launcher storage. Check disk permissions.</string>
+
+    <!-- Embedded Console -->
+    <string name="console.status_running">Running</string>
+    <string name="console.status_stopped">Stopped</string>
+    <string name="console.status_crashed">Exited with error code %1$d</string>
+    <string name="console.auto_scroll">Auto-scroll</string>
+    <string name="console.copy_all">Copy All</string>
+    <string name="console.copied">Copied!</string>
+    <string name="console.clear">Clear</string>
+    <string name="console.stop_game">Stop Game</string>
+    <string name="console.empty_title">No console output yet</string>
+    <string name="console.filter_empty">No log lines match the active filter</string>
+    <string name="console.select_hint">Select any text or stack trace and press Ctrl+C to copy.</string>
+
+    <!-- Repair Instance -->
+    <string name="repair.button">Repair</string>
+    <string name="repair.in_progress">Repairing...</string>
+    <string name="repair.checked_badge">%1$d files checked</string>
+    <string name="repair.repaired_badge">%1$d repaired</string>
+    <string name="repair.loader_ok">Loader verified</string>
+
+    <!-- Loader Stability, Locking & Update Loader -->
+    <string name="loader.stability_release">Release</string>
+    <string name="loader.stability_beta">Beta</string>
+    <string name="loader.stability_alpha">Alpha</string>
+    <string name="loader.show_beta_toggle">Show beta / unstable builds</string>
+    <string name="loader.locked_running">Version &amp; loader locked while the game is running.</string>
+    <string name="loader.locked_repairing">Version &amp; loader locked while repairing instance files.</string>
+    <string name="loader.locked_updating">Version &amp; loader locked while updating the modloader.</string>
+    <string name="loader.locked_downloading">Version &amp; loader locked while downloads are active.</string>
+    <string name="loader.locked_existing_mc">Base Minecraft version is locked to prevent breaking existing mods or worlds.</string>
+    <string name="loader.unlocked_mc_warning">Base Minecraft version unlocked. Changing it may require updating your mods.</string>
+    <string name="loader.unlock_button">Unlock</string>
+    <string name="loader.lock_button">Lock</string>
+    <string name="loader.update_section_title">%1$s Loader Updates</string>
+    <string name="loader.update_section_desc">Upgrade your modloader and automatically check installed mods &amp; resource packs for updates.</string>
+    <string name="loader.update_available_label">%1$s → %2$s available</string>
+    <string name="loader.up_to_date_label">Up to date (%1$s)</string>
+    <string name="loader.update_badge">Update</string>
+    <string name="loader.update_button">Update Loader</string>
+    <string name="loader.updating_button">Updating...</string>
+    <string name="loader.update_mod_check_hint">Installs safely first, then scans installed mods and resource packs.</string>
+    <string name="loader.post_update_title">Loader Updated — Mod &amp; Resource Check</string>
+    <string name="loader.post_update_checking">Checking installed mods and resource packs for compatible updates...</string>
+    <string name="loader.post_update_all_current">All installed mods and resource packs are already up to date!</string>
+    <string name="loader.post_update_found">%1$d mod/resource update(s) available for your updated loader:</string>
+    <string name="loader.post_update_all_button">Update All (%1$d)</string>
+    <string name="loader.post_update_done_badge">Updated</string>
+    <string name="loader.post_update_skip">Skip</string>
 
     <!-- Additional Content / Mods Catalog -->
     <string name="catalog.title">Additional Content</string>
@@ -188,12 +332,12 @@
 
     <!-- Settings -->
     <string name="settings.title">Settings</string>
-    <string name="settings.subtitle">Global launcher options, language, visual addons, Java and updates.</string>
+    <string name="settings.subtitle">Global launcher options, official themes, language, addons, Java and updates.</string>
     <string name="settings.tab_general">General</string>
-    <string name="settings.tab_addons">Addons &amp; Style</string>
     <string name="settings.tab_instances">Instances</string>
     <string name="settings.tab_java">Java</string>
     <string name="settings.tab_updates">Updates</string>
+
 
     <string name="settings.language_section">Launcher Language (XML)</string>
     <string name="settings.language_label">Active language</string>
@@ -214,32 +358,6 @@
     <string name="settings.ms_client_id">Microsoft Azure Client ID (optional)</string>
 
     <!-- Addons & Visual Style tab -->
-    <string name="addons.themes_section">Installed Theme Addons</string>
-    <string name="addons.visual_section">Visual &amp; Lua Addons (Visual-Only Sandbox)</string>
-    <string name="addons.import">Import addon</string>
-    <string name="addons.open_folder">Addons folder</string>
-    <string name="addons.reload">Reload</string>
-    <string name="addons.export_current">Save style as addon</string>
-    <string name="addons.button_style_section">Button Style &amp; Corner Radius</string>
-    <string name="addons.override_toggle">Override addon button &amp; panel geometry</string>
-    <string name="addons.override_desc">Customize button style and roundness directly on top of any theme addon.</string>
-    <string name="addons.button_variant">Button style</string>
-    <string name="addons.button_radius">Button corner radius: %1$ddp</string>
-    <string name="addons.panel_radius">Panel corner radius: %1$ddp</string>
-    <string name="addons.style_solid">Solid</string>
-    <string name="addons.style_outline">Outline</string>
-    <string name="addons.style_glass">Glass</string>
-    <string name="addons.style_gradient">Gradient</string>
-    <string name="addons.style_soft">Soft</string>
-    <string name="addons.badge_builtin">Built-in</string>
-    <string name="addons.badge_custom">Custom</string>
-    <string name="addons.badge_lua">Lua Visual</string>
-    <string name="addons.edit_lua">Edit Lua</string>
-    <string name="addons.lua_editor_title">Visual-Only Lua Editor</string>
-    <string name="addons.lua_editor_hint">Available API: ui.setColor, ui.setPalette, ui.setButtonStyle, ui.setButtonRadius, ui.setPanelRadius, ui.setShowScanlines, ui.setBannerText, ui.lighten, ui.darken, ui.mixColor.</string>
-    <string name="addons.lua_apply">Save &amp; Apply Lua</string>
-    <string name="addons.export_name_label">New addon name</string>
-    <string name="addons.export_placeholder">My Custom Theme</string>
 
     <!-- Java & Updates -->
     <string name="java.section_title">Required Java Runtimes</string>
@@ -250,4 +368,249 @@
     <string name="updates.check_now">Check for updates</string>
     <string name="updates.install_now">Download &amp; install update</string>
     <string name="updates.banner_available">Update available: v%1$s</string>
+
+    <!-- Personalization, Factory Reset, Modpack Picker, Scoped Search & Sandbox Mode -->
+    <string name="common.edit">Edit</string>
+    <string name="common.installed">Installed</string>
+    <string name="settings.tab_personalization">Personalization</string>
+    <string name="settings.tab_sandbox">Sandbox</string>
+    <string name="settings.tab_advanced">Advanced</string>
+    <string name="settings.ram_label">Default RAM Allocation</string>
+    <string name="settings.java_default">Default Java Runtime</string>
+    <string name="settings.jvm_args">Default JVM Arguments</string>
+    <string name="settings.width">Default Width</string>
+    <string name="settings.height">Default Height</string>
+    <string name="settings.fullscreen">Launch in Fullscreen</string>
+    <string name="settings.fullscreen_desc">New instances will launch directly in fullscreen mode.</string>
+    <string name="settings.game_dir_title">Launcher Data Directory</string>
+    <string name="settings.open_game_dir">Open Folder</string>
+    <string name="settings.java_hint">ModdyLauncher automatically downloads managed Adoptium runtimes when needed.</string>
+    <string name="settings.java_installed">Installed</string>
+    <string name="settings.java_missing">Not Installed</string>
+    <string name="settings.java_reinstall">Reinstall</string>
+    <string name="updates.checking">Checking...</string>
+    <string name="personalization.title">Personalization</string>
+    <string name="personalization.subtitle">Tailor the modern launcher palette, surfaces, density, and motion.</string>
+    <string name="personalization.reset_button">Reset Personalization</string>
+    <string name="personalization.reset_done">Personalization restored to visual defaults.</string>
+    <string name="personalization.preview_title">Live Theme Preview</string>
+    <string name="personalization.obsidian_badge">Obsidian</string>
+    <string name="personalization.oled_badge">Pure Black OLED</string>
+    <string name="personalization.compact_badge">Compact</string>
+    <string name="personalization.accent_title">Accent Color</string>
+    <string name="personalization.accent_desc">Updates primary action buttons, active indicators, progress bars, and focus rings.</string>
+    <string name="personalization.accent_custom_label">Custom Hex Color (#RRGGBB)</string>
+    <string name="personalization.accent_invalid_hex">Enter a valid 6-digit hex color (e.g. #0074E4).</string>
+    <string name="personalization.surfaces_title">Borders &amp; Corners</string>
+    <string name="personalization.corner_radius_label">Corner Radius</string>
+    <string name="personalization.radius_sharp">Sharp</string>
+    <string name="personalization.radius_balanced">Balanced</string>
+    <string name="personalization.radius_rounded">Rounded</string>
+    <string name="personalization.border_intensity_label">Border Style</string>
+    <string name="personalization.border_subtle">Subtle</string>
+    <string name="personalization.border_high_contrast">High Contrast</string>
+    <string name="personalization.border_borderless">Borderless</string>
+    <string name="personalization.pure_black_title">Pure Black (OLED) Mode</string>
+    <string name="personalization.pure_black_desc">Shifts dark surfaces (#121212 / #181818) to true black (#000000) with crisp borders.</string>
+    <string name="personalization.compact_mode_title">Compact Mode</string>
+    <string name="personalization.compact_mode_desc">Tightens padding, card heights, sidebar spacing, and row density to fit more on screen.</string>
+    <string name="personalization.layout_extras_title">Scale &amp; Navigation Density</string>
+    <string name="personalization.ui_scale_label">UI Scale / Font Density</string>
+    <string name="personalization.scale_small">Compact (92%)</string>
+    <string name="personalization.scale_normal">Standard (100%)</string>
+    <string name="personalization.scale_large">Large (110%)</string>
+    <string name="personalization.sidebar_style_label">Sidebar Width</string>
+    <string name="personalization.sidebar_standard">Standard</string>
+    <string name="personalization.sidebar_compact">Compact</string>
+    <string name="personalization.sidebar_slim_icons">Slim Icons</string>
+    <string name="personalization.reduce_motion_title">Reduce Motion</string>
+    <string name="personalization.reduce_motion_desc">Disables hover, tab, and progress transition animations across the launcher.</string>
+    <string name="reset.section_title">Advanced &amp; Danger Zone</string>
+    <string name="reset.section_subtitle">Maintenance utilities and full launcher factory reset.</string>
+    <string name="reset.card_title">Reset Launcher</string>
+    <string name="reset.card_desc">Wipes settings, caches, logs, and account sessions to restore ModdyLauncher to a clean state.</string>
+    <string name="reset.button">Reset Launcher</string>
+    <string name="reset.dialog_title">Factory Reset ModdyLauncher?</string>
+    <string name="reset.dialog_warning">This will stop any running Minecraft instance and permanently wipe the selected launcher data:</string>
+    <string name="reset.wipe_settings">All launcher settings, personalization, and language preferences</string>
+    <string name="reset.wipe_sessions">Saved Microsoft OAuth tokens and offline account sessions</string>
+    <string name="reset.wipe_caches">Launcher logs, update downloads, and version manifest cache</string>
+    <string name="reset.delete_instances_checkbox">Also delete saved Minecraft instances and worlds</string>
+    <string name="reset.delete_instances_hint">Leave unchecked to keep your installed instances, mods, configs, and worlds safe.</string>
+    <string name="reset.confirm_button">Reset Now</string>
+    <string name="reset.in_progress">Resetting...</string>
+    <string name="modpack.modal_badge">New Instance from Modpack</string>
+    <string name="modpack.mc_version_label">Minecraft Version</string>
+    <string name="modpack.release_label">Modpack Release</string>
+    <string name="modpack.detected_loader">Modloader</string>
+    <string name="modpack.instance_name_label">New Instance Name</string>
+    <string name="modpack.creating_progress">Creating instance and downloading modpack files...</string>
+    <string name="modpack.installing">Installing...</string>
+    <string name="modpack.create_install">Create &amp; Install</string>
+    <string name="modpack.mrpack_import_title">Import Local Modpack (.mrpack)</string>
+    <string name="scoped.title">Add Content to %1$s</string>
+    <string name="scoped.subtitle">Results are strictly locked to this instance and install directly into its folder.</string>
+    <string name="scoped.locked_badge">Instance Locked</string>
+    <string name="scoped.search_placeholder">Search compatible mods, shaders, or packs...</string>
+    <string name="scoped.vanilla_mods_blocked">This instance uses Vanilla. Switch it to Fabric, Forge, NeoForge, or Quilt to install mods.</string>
+    <string name="scoped.curseforge_key_missing">Configure your CurseForge API Key in Settings &gt; General to search CurseForge.</string>
+    <string name="scoped.no_results">No compatible resources found for Minecraft %1$s.</string>
+    <string name="scoped.search_error">Failed to search compatible content.</string>
+    <string name="scoped.installed_toast">%1$s installed directly into %2$s.</string>
+    <string name="scoped.install_error">Failed to install %1$s.</string>
+    <string name="sandbox.title">Sandbox Mode (Optional)</string>
+    <string name="sandbox.subtitle">Isolate modded Minecraft launches to limit filesystem and process exposure from untrusted mods.</string>
+    <string name="sandbox.badge">Sandbox</string>
+    <string name="sandbox.play_button">Play in Sandbox</string>
+    <string name="sandbox.status_ready">Available</string>
+    <string name="sandbox.status_missing_tool">Fallback Only</string>
+    <string name="sandbox.perf_warning_title">Performance &amp; Platform Notice</string>
+    <string name="sandbox.perf_warning_body">Sandbox Mode adds OS isolation overhead and may reduce FPS or increase startup time. On Linux it uses Bubblewrap (bwrap) or Firejail to restrict writes solely to the active instance folder. On Windows it applies Win32 Job Object UI restrictions and redirects profile/temp folders (full AppContainer blocks standard LWJGL/OpenGL JVMs).</string>
+    <string name="sandbox.enable_default_title">Enable Sandbox Mode by default for launches</string>
+    <string name="sandbox.enable_default_desc">When disabled, you can still launch an individual session sandboxed from its Instance Detail view.</string>
+    <string name="sandbox.readonly_shared_title">Mount shared JRE &amp; libraries read-only</string>
+    <string name="sandbox.readonly_shared_desc">Prevents mods from modifying shared Java runtimes, Minecraft assets, or libraries.</string>
+    <string name="sandbox.block_network_title">Block network access inside Sandbox</string>
+    <string name="sandbox.block_network_desc">Unshares the network namespace on Linux/macOS (offline singleplayer only; disables multiplayer and skins).</string>
+    <string name="sandbox.mech_bwrap">Bubblewrap (bwrap)</string>
+    <string name="sandbox.mech_bwrap_desc">Full mount &amp; PID namespace isolation: hides your home directory and allows writes only to the active instance folder.</string>
+    <string name="sandbox.mech_firejail">Firejail</string>
+    <string name="sandbox.mech_firejail_desc">Seccomp + dropped capabilities + whitelisted instance directory isolation.</string>
+    <string name="sandbox.mech_windows_job">Win32 Job Object + Profile Containment</string>
+    <string name="sandbox.mech_windows_job_desc">Restricts child process UI/clipboard/desktop access, terminates child trees on exit, and isolates USERPROFILE/APPDATA/TEMP inside the instance.</string>
+    <string name="sandbox.mech_macos">macOS sandbox-exec</string>
+    <string name="sandbox.mech_macos_desc">Restricts file writes to the active instance folder and temporary runtime paths.</string>
+    <string name="sandbox.mech_fallback">Environment Containment Fallback</string>
+    <string name="sandbox.mech_fallback_desc">Bubblewrap (bwrap) or Firejail was not detected on this system. Install bubblewrap for full filesystem isolation; until then only HOME/TEMP redirection is applied.</string>
+
+    <!-- Navigation Additions -->
+    <string name="menu.skins">Skins 3D</string>
+    <string name="menu.statistics">Statistics</string>
+    <string name="menu.about">About</string>
+    <string name="detail.export_instance">Export Instance</string>
+
+    <!-- Official Account Requirement & Offline Gating -->
+    <string name="auth.offline_locked_title">Official Minecraft Account Required</string>
+    <string name="auth.offline_locked_desc">To respect Minecraft licensing, please sign in with an official Microsoft/Minecraft account first. Once verified, offline accounts are unlocked for local testing.</string>
+    <string name="auth.go_to_official">Sign in with Microsoft</string>
+    <string name="auth.locked_badge">LOCKED</string>
+    <string name="auth.launch_official_required_title">Official Sign-In Required to Play</string>
+    <string name="auth.launch_official_required_body">ModdyLauncher requires an official Microsoft/Minecraft account before launching Minecraft. Open Accounts to sign in with Microsoft.</string>
+
+    <!-- Worlds Sorting & View All -->
+    <string name="worlds.view_all_count">View All (%1$d)</string>
+    <string name="worlds.show_less">Show Less</string>
+
+    <!-- About / App Info -->
+    <string name="about.subtitle">Open-source Minecraft launcher crafted with Kotlin &amp; Compose Multiplatform</string>
+    <string name="about.ai_disclosure_title">Built with the Help of an AI Agent</string>
+    <string name="about.ai_badge">AI-ASSISTED</string>
+    <string name="about.ai_disclosure_body">ModdyLauncher was designed, engineered, and iterated with the help of an AI coding agent alongside its human creator.</string>
+    <string name="about.release_title">Latest Release Summary</string>
+    <string name="about.release_no_notes">No release notes were provided for this version.</string>
+    <string name="about.view_release_github">View on GitHub</string>
+    <string name="about.release_offline_title">Running v%1$s (Offline Mode)</string>
+    <string name="about.release_offline_body">Could not reach GitHub Releases right now. Check your internet connection or open GitHub in your browser to view the latest changelog.</string>
+    <string name="about.author_title">About the Author</string>
+    <string name="about.author_offline">Author details are loaded directly from GitHub when online.</string>
+    <string name="about.author_github_profile">GitHub Profile</string>
+    <string name="about.author_github_repo">Repository</string>
+    <string name="about.github_stars">%1$d Stars</string>
+    <string name="about.github_forks">%1$d Forks</string>
+    <string name="about.github_repos">%1$d Public Repos</string>
+    <string name="about.discord_title">Discord Community</string>
+    <string name="about.discord_desc">Join the ModdyLauncher Discord to share feedback, report bugs, and hang out with other players.</string>
+    <string name="about.discord_button">Join Discord</string>
+    <string name="about.website_title">Official Website</string>
+    <string name="about.website_desc">Visit the official ModdyLauncher web page for guides, screenshots, and release downloads.</string>
+    <string name="about.website_button">Open Website</string>
+    <string name="about.disclaimer_title">Unofficial Project — Support Official Minecraft</string>
+    <string name="about.disclaimer_body">ModdyLauncher is an unofficial community project and is not affiliated with Mojang or Microsoft. It does not aim to replace the official Minecraft Launcher. Please support the developers by purchasing an official copy of Minecraft.</string>
+    <string name="about.buy_minecraft">Buy Official Minecraft</string>
+
+    <!-- Statistics -->
+    <string name="stats.title">Statistics</string>
+    <string name="stats.subtitle">Track your total playtime, active days, session history, and per-instance activity.</string>
+    <string name="stats.total_hours">Total Hours Played</string>
+    <string name="stats.days_played">Days Played</string>
+    <string name="stats.streak_active">Streak: %1$dd (best %2$dd)</string>
+    <string name="stats.streak_best">Best streak: %1$d day(s)</string>
+    <string name="stats.total_sessions">Total Sessions</string>
+    <string name="stats.avg_session">Avg session: %1$s</string>
+    <string name="stats.no_sessions_yet">No sessions recorded yet</string>
+    <string name="stats.most_played">Most Played</string>
+    <string name="stats.per_instance_title">Per-Instance Breakdown</string>
+    <string name="stats.instance_count">%1$d instances</string>
+    <string name="stats.empty_instances">Create and launch an instance to start tracking your statistics.</string>
+    <string name="stats.last_played_at">Last played: %1$s</string>
+    <string name="stats.never_played">Not played yet</string>
+    <string name="stats.sessions_and_days">%1$d sessions • %2$d days</string>
+
+    <!-- Activity Logs & Export -->
+    <string name="logs.section_title">Launcher Activity Logs</string>
+    <string name="logs.section_desc">Structured daily logs record startup, account actions, downloads, launches, and errors inside the logs/ folder. Export them when reporting bugs.</string>
+    <string name="logs.open_folder">Open Logs Folder</string>
+    <string name="logs.export_button">Export Logs</string>
+    <string name="logs.export_success">Logs exported to: %1$s</string>
+
+    <!-- Instance Export / Import & Sandbox Safety -->
+    <string name="instance_io.sandbox_toggle_title">Launch this Instance in Sandbox Mode</string>
+    <string name="instance_io.sandbox_toggle_desc">Isolates this instance when launched. Enabled automatically by default for imported instances.</string>
+    <string name="instance_io.export_warning_title">Export "%1$s"</string>
+    <string name="instance_io.export_security_heading">Security Advisory for Shared Instances</string>
+    <string name="instance_io.export_security_body">Exported instances bundle mods, configs, and scripts that run code when launched. Anyone importing shared instances could be exposed to malicious mods or unsafe configs. We strongly recommend playing all imported instances in Sandbox Mode for safety.</string>
+    <string name="instance_io.export_format_label">Export Format</string>
+    <string name="instance_io.format_full_title">Full Instance (.moddyinst)</string>
+    <string name="instance_io.format_full_desc">Bundles mods, configs, shaders, resource packs, worlds, settings, and icon.</string>
+    <string name="instance_io.format_mrpack_title">Modrinth Pack (.mrpack)</string>
+    <string name="instance_io.format_mrpack_desc">Standard Modrinth modpack archive compatible with other launchers.</string>
+    <string name="instance_io.export_continue">Choose Destination &amp; Export</string>
+    <string name="instance_io.import_sandbox_default_hint">For your safety, Sandbox Mode will be enabled by default for this imported instance.</string>
+    <string name="instance_io.import_sandbox_notice_title">Sandbox Mode Enabled by Default</string>
+    <string name="instance_io.import_sandbox_notice_body">"%1$s" was imported with Sandbox Mode enabled automatically to protect your PC from untrusted mods or configs. You can adjust this anytime in the instance's Config tab.</string>
+
+    <!-- 3D Skin Editor / Viewer -->
+    <string name="skins.title">3D Skin Viewer &amp; Editor</string>
+    <string name="skins.subtitle">Interactive 3D player model that tracks your cursor. Import, customize, and export 64x64 skins.</string>
+    <string name="skins.import_png">Import Skin (.png)</string>
+    <string name="skins.export_png">Export Skin (.png)</string>
+    <string name="skins.viewport_hint">Move cursor to guide gaze • Drag to orbit 360°</string>
+    <string name="skins.model_classic">Classic (4px)</string>
+    <string name="skins.model_slim">Slim (3px)</string>
+    <string name="skins.layer_on">Outer Layer: On</string>
+    <string name="skins.layer_off">Outer Layer: Off</string>
+    <string name="skins.anim_walk">Walk: On</string>
+    <string name="skins.anim_idle">Walk: Off</string>
+    <string name="skins.reset_camera">Reset</string>
+    <string name="skins.library_title">Skin Library</string>
+    <string name="skins.badge_classic">CLASSIC</string>
+    <string name="skins.badge_slim">SLIM</string>
+    <string name="skins.editor_title">Quick Region Customizer</string>
+    <string name="skins.editor_desc">Pick a body region and click a swatch to live-recolor the 3D model, then save or export as PNG.</string>
+    <string name="skins.region_hair">Hair / Hat</string>
+    <string name="skins.region_shirt">Shirt</string>
+    <string name="skins.region_pants">Pants</string>
+    <string name="skins.region_shoes">Shoes</string>
+    <string name="skins.region_eyes">Eyes</string>
+    <string name="skins.region_tone">Skin Tone</string>
+    <string name="skins.save_name_label">Skin Name</string>
+    <string name="skins.save_to_library">Save Skin</string>
+
+    <!-- In-App Fallback File Picker -->
+    <string name="filepicker.up">Up</string>
+    <string name="filepicker.go">Go</string>
+    <string name="filepicker.places">Quick Places</string>
+    <string name="filepicker.place_home">Home</string>
+    <string name="filepicker.place_desktop">Desktop</string>
+    <string name="filepicker.place_downloads">Downloads</string>
+    <string name="filepicker.place_documents">Documents</string>
+    <string name="filepicker.place_launcher">ModdyLauncher</string>
+    <string name="filepicker.show_hidden">Show hidden files</string>
+    <string name="filepicker.empty_folder">No matching files in this folder.</string>
+    <string name="filepicker.open_dir">Open</string>
+    <string name="filepicker.file_name">File Name</string>
+    <string name="filepicker.invalid_path">Folder not found: %1$s</string>
+    <string name="filepicker.open">Open</string>
+    <string name="filepicker.save">Save</string>
+    <string name="filepicker.select_folder">Select Folder</string>
 </resources>

@@ -11,12 +11,13 @@ CREATE TABLE Instance (
     height INTEGER NOT NULL,
     fullWindow INTEGER NOT NULL DEFAULT 0,
     iconKey TEXT NOT NULL DEFAULT 'default',
-    loaderVersion TEXT NOT NULL DEFAULT ''
+    loaderVersion TEXT NOT NULL DEFAULT '',
+    sandboxEnabled INTEGER NOT NULL DEFAULT 0
 );
 
 insertInstance:
-INSERT INTO Instance(instanceName, versionFilter, version, directory, JVMARGS, width, height, fullWindow, javaExecutable, clienteFIlter, iconKey, loaderVersion)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT INTO Instance(instanceName, versionFilter, version, directory, JVMARGS, width, height, fullWindow, javaExecutable, clienteFIlter, iconKey, loaderVersion, sandboxEnabled)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 updateInstance:
 UPDATE Instance
@@ -32,7 +33,8 @@ fullWindow = ?,
 javaExecutable = ?,
 clienteFIlter = ?,
 iconKey = ?,
-loaderVersion = ?
+loaderVersion = ?,
+sandboxEnabled = ?
 WHERE id = ?;
 
 getInstances:

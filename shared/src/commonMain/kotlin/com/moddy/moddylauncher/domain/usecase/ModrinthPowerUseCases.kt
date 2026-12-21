@@ -121,6 +121,14 @@ class ExportMrpackUseCase(
                 optionsFile.inputStream().buffered().use { it.copyTo(zip) }
                 zip.closeEntry()
             }
+
+            val customIconFile = com.moddy.moddylauncher.core.icon.InstanceIconManager
+                .resolveCustomIconFile(instance.iconKey)
+            if (customIconFile != null && customIconFile.exists()) {
+                zip.putNextEntry(ZipEntry("icon.png"))
+                customIconFile.inputStream().buffered().use { it.copyTo(zip) }
+                zip.closeEntry()
+            }
         }
         return outFile
     }
@@ -128,8 +136,19 @@ class ExportMrpackUseCase(
 
 /**
  * Imports a local Modrinth .mrpack file into a brand-new instance, automatically reading MC version,
- * modloader + version from modrinth.index.json, unpacking overrides, and downloading all mod files.
+ * modloader + version from modrinth.index.json, extracting any bundled modpack icon, unpacking
+ * overrides, and downloading all mod files.
  */
+data class MrpackPreviewInfo(
+    val file: File,
+    val name: String,
+    val versionId: String,
+    val minecraftVersion: String,
+    val loader: ClientType,
+    val loaderVersion: String,
+    val fileCount: Int,
+)
+
 class ImportMrpackUseCase(
     private val saveInstance: SaveInstanceUseCase,
     private val settingsRepository: SettingsRepository,
@@ -137,10 +156,34 @@ class ImportMrpackUseCase(
     private val downloadTracker: DownloadStateTracker,
     private val json: Json,
 ) {
+    fun inspect(mrpackFile: File): MrpackPreviewInfo {
+        require(mrpackFile.exists() && mrpackFile.isFile) { "Archivo .mrpack no encontrado." }
+        val parsedIndex = ZipFile(mrpackFile).use { zip ->
+            val entry = zip.getEntry("modrinth.index.json")
+                ?: error("El archivo .mrpack no contiene modrinth.index.json valido.")
+            json.decodeFromString<ModrinthModpackIndex>(zip.getInputStream(entry).bufferedReader().readText())
+        }
+        val deps = parsedIndex.dependencies
+        val mcVersion = deps["minecraft"]?.takeIf { it.isNotBlank() } ?: "1.21.4"
+        val (loader, loaderVersion) = resolveLoaderFromDependencies(deps)
+        val packName = parsedIndex.name.takeIf { it.isNotBlank() } ?: mrpackFile.nameWithoutExtension
+        return MrpackPreviewInfo(
+            file = mrpackFile,
+            name = packName,
+            versionId = parsedIndex.versionId,
+            minecraftVersion = mcVersion,
+            loader = loader,
+            loaderVersion = loaderVersion,
+            fileCount = parsedIndex.files.size,
+        )
+    }
+
     suspend operator fun invoke(
         mrpackFile: File,
         customName: String? = null,
+        minecraftVersionOverride: String? = null,
         profilesDir: File = LauncherPaths.profiles,
+        iconsDir: File = LauncherPaths.iconsDir,
     ): InstanceData {
         require(mrpackFile.exists() && mrpackFile.isFile) { "Archivo .mrpack no encontrado." }
 
@@ -151,11 +194,17 @@ class ImportMrpackUseCase(
         }
 
         val deps = parsedIndex.dependencies
-        val mcVersion = deps["minecraft"]?.takeIf { it.isNotBlank() } ?: "1.21.4"
+        val mcVersion = minecraftVersionOverride?.trim()?.takeIf { it.isNotBlank() }
+            ?: deps["minecraft"]?.takeIf { it.isNotBlank() }
+            ?: "1.21.4"
         val (loader, loaderVersion) = resolveLoaderFromDependencies(deps)
         val instanceName = customName?.trim()?.takeIf { it.isNotBlank() }
             ?: parsedIndex.name.takeIf { it.isNotBlank() }
             ?: mrpackFile.nameWithoutExtension
+
+        val autoIconKey = com.moddy.moddylauncher.core.icon.InstanceIconManager
+            .extractIconFromMrpack(mrpackFile, iconsDir)
+            ?: InstanceIcon.MODDED.key
 
         val settings = settingsRepository.getSettings()
         val created = saveInstance(
@@ -170,7 +219,8 @@ class ImportMrpackUseCase(
                 width = settings.defaultWidth,
                 height = settings.defaultHeight,
                 fullWindow = settings.defaultFullWindow,
-                iconKey = InstanceIcon.MODDED.key,
+                iconKey = autoIconKey,
+                sandboxEnabled = true,
             ),
         )
 

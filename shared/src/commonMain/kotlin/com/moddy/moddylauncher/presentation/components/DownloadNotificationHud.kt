@@ -36,29 +36,41 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.moddy.moddylauncher.core.util.ByteFormatter
 import com.moddy.moddylauncher.domain.model.DownloadNotificationState
 import com.moddy.moddylauncher.presentation.theme.L4DColors
+import com.moddy.moddylauncher.presentation.theme.L4DTheme
+import com.moddy.moddylauncher.presentation.theme.tr
 
 /**
- * In-app Left 4 Dead HUD notification showing real-time instance file downloads.
+ * Non-blocking in-app download toast styled with Personalization tokens.
+ * Clicking opens the full Downloads queue drawer.
  */
 @Composable
 fun DownloadNotificationHud(
     state: DownloadNotificationState,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenDownloads: () -> Unit = {},
 ) {
     val visible = state.isActive || state.completed || !state.error.isNullOrBlank()
+    val style = L4DTheme.style
+    androidx.compose.runtime.LaunchedEffect(state.completed, state.isActive, state.taskId) {
+        if (state.completed && !state.isActive && state.error.isNullOrBlank()) {
+            kotlinx.coroutines.delay(1400L)
+            onDismiss()
+        }
+    }
     val animatedProgress by animateFloatAsState(
         targetValue = state.progress.coerceIn(0f, 1f),
-        animationSpec = tween(durationMillis = 180),
+        animationSpec = tween(durationMillis = style.animMs(180)),
         label = "hud_download_progress",
     )
 
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn() + slideInVertically { -it / 2 },
-        exit = fadeOut() + slideOutVertically { -it / 2 },
+        enter = fadeIn(tween(style.animMs(180))) + slideInVertically(tween(style.animMs(180))) { -it / 2 },
+        exit = fadeOut(tween(style.animMs(150))) + slideOutVertically(tween(style.animMs(150))) { -it / 2 },
         modifier = modifier,
     ) {
         val statusColor = when {
@@ -66,27 +78,36 @@ fun DownloadNotificationHud(
             state.completed -> L4DColors.StatusReady
             else -> L4DColors.Accent
         }
-
+        val cardShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
         val percent = (animatedProgress * 100).toInt().coerceIn(0, 100)
+        val speedText = ByteFormatter.formatSpeed(state.speedBytesPerSec)
 
         Row(
             modifier = Modifier
-                .width(340.dp)
-                .clip(RoundedCornerShape(3.dp))
-                .background(L4DColors.PanelBg.copy(alpha = 0.95f))
-                .border(1.dp, statusColor.copy(alpha = 0.65f), RoundedCornerShape(3.dp)),
+                .width(360.dp)
+                .clip(cardShape)
+                .background(L4DColors.SurfaceElevated)
+                .then(
+                    if (style.showBorders) {
+                        Modifier.border(style.borderWidthDp.dp, L4DColors.BorderStrong, cardShape)
+                    } else {
+                        Modifier
+                    },
+                )
+                .clickable(onClick = onOpenDownloads)
+                .pointerHoverIcon(PointerIcon.Hand),
         ) {
             Box(
                 modifier = Modifier
-                    .width(4.dp)
-                    .height(if (state.isActive) 86.dp else 68.dp)
+                    .width(3.dp)
+                    .height(if (state.isActive) 92.dp else 72.dp)
                     .background(statusColor),
             )
 
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -99,6 +120,7 @@ fun DownloadNotificationHud(
                     ) {
                         Icon(
                             imageVector = when {
+                                !state.error.isNullOrBlank() -> L4DIcons.Warning
                                 state.completed -> L4DIcons.Check
                                 else -> L4DIcons.Download
                             },
@@ -106,30 +128,47 @@ fun DownloadNotificationHud(
                             tint = statusColor,
                             modifier = Modifier.size(14.dp),
                         )
-                        Spacer(Modifier.width(6.dp))
+                        Spacer(Modifier.width(7.dp))
                         Text(
-                            text = state.title.ifBlank { "DESCARGA" }.uppercase(),
+                            text = state.title.ifBlank { tr("downloads.title") },
                             color = L4DColors.TextPrimary,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 1.3.sp,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
                         )
+                        if (state.activeCount > 1) {
+                            Spacer(Modifier.width(6.dp))
+                            L4DBadge(text = "+${state.activeCount - 1}", accentColor = L4DColors.AccentBright)
+                        }
                     }
 
                     if (state.isActive) {
-                        Text(
-                            text = "$percent%",
-                            color = statusColor,
-                            fontSize = 11.sp,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            if (speedText.isNotBlank()) {
+                                Text(
+                                    text = speedText,
+                                    color = L4DColors.TextSecondary,
+                                    fontSize = 10.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                )
+                            }
+                            Text(
+                                text = "$percent%",
+                                color = statusColor,
+                                fontSize = 11.sp,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
                     } else {
                         Icon(
                             imageVector = L4DIcons.Close,
-                            contentDescription = "Cerrar notificacion",
+                            contentDescription = tr("common.close"),
                             tint = L4DColors.TextSecondary,
                             modifier = Modifier
                                 .size(15.dp)
@@ -144,7 +183,7 @@ fun DownloadNotificationHud(
                 Text(
                     text = state.stage,
                     color = L4DColors.TextMenuIdle,
-                    fontSize = 11.sp,
+                    fontSize = 11.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -153,7 +192,7 @@ fun DownloadNotificationHud(
                     Text(
                         text = state.detail,
                         color = if (!state.error.isNullOrBlank()) L4DColors.DangerBright else L4DColors.TextDim,
-                        fontSize = 10.sp,
+                        fontSize = 10.5.sp,
                         fontFamily = FontFamily.Monospace,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -161,17 +200,20 @@ fun DownloadNotificationHud(
                 }
 
                 if (state.isActive) {
-                    Spacer(Modifier.height(7.dp))
+                    Spacer(Modifier.height(8.dp))
+                    val barShape = RoundedCornerShape(3.dp)
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(3.dp)
-                            .background(L4DColors.SurfaceElevated),
+                            .height(4.dp)
+                            .clip(barShape)
+                            .background(L4DColors.Border),
                     ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxHeight()
                                 .fillMaxWidth(animatedProgress)
+                                .clip(barShape)
                                 .background(statusColor),
                         )
                     }

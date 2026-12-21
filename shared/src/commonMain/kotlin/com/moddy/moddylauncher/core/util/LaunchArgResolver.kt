@@ -5,11 +5,22 @@ import com.moddy.moddylauncher.core.config.LauncherPaths
 import com.moddy.moddylauncher.domain.model.UserData
 import com.moddy.moddylauncher.domain.version.DefaultUserJvm
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.io.File
 
 object LaunchArgResolver {
+
+    fun currentJvmArchToken(): String {
+        val raw = System.getProperty("os.arch").orEmpty().lowercase()
+        return when {
+            raw in setOf("x86", "i386", "i686") -> "x86"
+            raw in setOf("aarch64", "arm64") -> "arm64"
+            else -> "x64"
+        }
+    }
 
     fun isArgAllowed(arg: DefaultUserJvm): Boolean {
         val rules = arg.rules ?: return true
@@ -38,28 +49,68 @@ object LaunchArgResolver {
         return allowed
     }
 
-    fun isArgAllowed(element: JsonObject): Boolean {
+    /**
+     * Evaluates Mojang/Forge/NeoForge argument rules including `os.name`, `os.arch`,
+     * `os.version` regex, and `features` flags (such as `has_custom_resolution`,
+     * `is_demo_user`, `has_quick_plays_support`).
+     */
+    fun isArgAllowed(
+        element: JsonObject,
+        features: Map<String, Boolean> = emptyMap(),
+        currentOs: String = LauncherPaths.currentMojangOs(),
+        currentArch: String = currentJvmArchToken(),
+        currentOsVersion: String = LauncherPaths.osVersion,
+    ): Boolean {
         val rules = element["rules"]?.jsonArray ?: return true
-        val currentOs = LauncherPaths.currentMojangOs()
+        if (rules.isEmpty()) return true
         var allowed = false
 
         for (rule in rules) {
             val ruleObject = rule.jsonObject
             val action = ruleObject["action"]?.jsonPrimitive?.content ?: continue
-            val os = ruleObject["os"]?.jsonObject
 
-            if (os == null) {
-                allowed = action == "allow"
-                continue
+            val osObj = ruleObject["os"]?.jsonObject
+            val osMatches = if (osObj == null) {
+                true
+            } else {
+                val ruleOsName = osObj["name"]?.jsonPrimitive?.content
+                val ruleArch = osObj["arch"]?.jsonPrimitive?.content
+                val ruleVersionRegex = osObj["version"]?.jsonPrimitive?.content
+
+                val nameOk = ruleOsName == null || ruleOsName.equals(currentOs, ignoreCase = true)
+                val archOk = ruleArch == null || matchesArch(ruleArch, currentArch)
+                val versionOk = ruleVersionRegex == null || runCatching {
+                    Regex(ruleVersionRegex).containsMatchIn(currentOsVersion)
+                }.getOrDefault(true)
+
+                nameOk && archOk && versionOk
             }
 
-            val ruleOs = os["name"]?.jsonPrimitive?.content
-            if (ruleOs == currentOs) {
+            val featuresObj = ruleObject["features"]?.jsonObject
+            val featuresMatch = if (featuresObj == null) {
+                true
+            } else {
+                featuresObj.entries.all { (key, expectedEl) ->
+                    val expected = expectedEl.jsonPrimitive.booleanOrNull ?: false
+                    (features[key] ?: false) == expected
+                }
+            }
+
+            if (osMatches && featuresMatch) {
                 allowed = action == "allow"
             }
         }
 
         return allowed
+    }
+
+    private fun matchesArch(ruleArch: String, currentArch: String): Boolean {
+        val normRule = ruleArch.lowercase()
+        val normCur = currentArch.lowercase()
+        if (normRule == normCur) return true
+        if (normRule in setOf("amd64", "x86_64", "x64") && normCur in setOf("amd64", "x86_64", "x64")) return true
+        if (normRule in setOf("arm64", "aarch64") && normCur in setOf("arm64", "aarch64")) return true
+        return false
     }
 
     fun compareVersions(current: String, target: String): Int {
@@ -122,14 +173,18 @@ object LaunchArgResolver {
         launcherName: String = AppConfig.APP_NAME,
         launcherVersion: String = AppConfig.APP_VERSION,
         versionId: String = "",
+        gameDirectory: String = "",
+        classpath: String = "",
     ): String {
         val variables = mapOf(
             "\${natives_directory}" to LauncherPaths.nativeDirectory.absolutePath,
             "\${library_directory}" to LauncherPaths.libraries.absolutePath,
-            "\${classpath_separator}" to java.io.File.pathSeparator,
+            "\${classpath_separator}" to File.pathSeparator,
             "\${launcher_name}" to launcherName,
             "\${launcher_version}" to launcherVersion,
             "\${version_name}" to versionId,
+            "\${game_directory}" to gameDirectory,
+            "\${classpath}" to classpath,
         )
 
         var result = argument

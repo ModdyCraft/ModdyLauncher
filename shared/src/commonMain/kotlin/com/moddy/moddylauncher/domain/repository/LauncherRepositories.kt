@@ -6,7 +6,10 @@ import com.moddy.moddylauncher.domain.manifest.Latest
 import com.moddy.moddylauncher.domain.manifest.ManifestV2
 import com.moddy.moddylauncher.domain.manifest.Version
 import com.moddy.moddylauncher.domain.model.DownloadNotificationState
+import com.moddy.moddylauncher.domain.model.DownloadTask
+import com.moddy.moddylauncher.domain.model.DownloadTaskKind
 import com.moddy.moddylauncher.domain.model.InstanceData
+import com.moddy.moddylauncher.domain.model.InstanceRepairReport
 import com.moddy.moddylauncher.domain.model.LauncherSettings
 import com.moddy.moddylauncher.domain.model.MemoryRam
 import com.moddy.moddylauncher.domain.model.UpdateCheckResult
@@ -40,6 +43,7 @@ interface DownloadRepository {
         destination: File,
         output: (String) -> Unit = {},
         onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> },
+        forceRedownload: Boolean = false,
     )
 
     suspend fun downloadFilesInParallel(
@@ -53,7 +57,12 @@ interface DownloadRepository {
 interface MinecraftRepository {
     fun isInstanceReady(instance: InstanceData): Boolean
     suspend fun prepareInstance(instance: InstanceData, output: (String) -> Unit = {})
-    suspend fun playVersion(instance: InstanceData, output: (String) -> Unit): Process
+    suspend fun repairInstance(instance: InstanceData, output: (String) -> Unit = {}): InstanceRepairReport
+    suspend fun playVersion(
+        instance: InstanceData,
+        output: (String) -> Unit,
+        sandboxOverride: Boolean? = null,
+    ): Process
 }
 
 interface MinecraftLauncher {
@@ -63,6 +72,9 @@ interface MinecraftLauncher {
         jre: File,
         libraries: List<Pair<String, File>>,
         output: (String) -> Unit,
+        excludeVanillaClientJar: Boolean = false,
+        profileVersionName: String = version.id,
+        sandboxConfig: com.moddy.moddylauncher.core.process.SandboxLaunchConfig = com.moddy.moddylauncher.core.process.SandboxLaunchConfig.DISABLED,
     ): Process
 
     fun buildDefaultJvmArgs(
@@ -109,11 +121,44 @@ interface SettingsRepository {
 
 interface DownloadStateTracker {
     val state: StateFlow<DownloadNotificationState>
+    val tasks: StateFlow<List<DownloadTask>>
+
     fun start(instanceId: Int?, title: String, stage: String)
     fun updateProgress(stage: String, detail: String, progress: Float)
     fun complete(detail: String)
     fun fail(message: String)
     fun dismiss()
+
+    fun enqueueTask(
+        title: String,
+        kind: DownloadTaskKind = DownloadTaskKind.INSTANCE_PREP,
+        stage: String = "",
+        instanceId: Int? = null,
+        onCancel: (() -> Unit)? = null,
+        onRetry: (() -> Unit)? = null,
+    ): String
+
+    fun registerTaskControls(
+        taskId: String,
+        onCancel: (() -> Unit)? = null,
+        onRetry: (() -> Unit)? = null,
+    )
+
+    fun updateTaskProgress(
+        taskId: String,
+        stage: String,
+        detail: String,
+        progress: Float,
+        downloadedBytes: Long = -1L,
+        totalBytes: Long = -1L,
+        speedBytesPerSec: Long = -1L,
+    )
+
+    fun completeTask(taskId: String, detail: String)
+    fun failTask(taskId: String, message: String)
+    fun cancelTask(taskId: String)
+    fun retryTask(taskId: String)
+    fun clearCompleted()
 }
 
 interface AppUpdaterRepository {

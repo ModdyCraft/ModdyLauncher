@@ -32,11 +32,17 @@ object LauncherPaths {
     /** Carpeta para descargas de actualizaciones del launcher */
     val updatesDir = File(launcher, "updates")
 
-    /** Carpeta de addons visuales del launcher (temas JSON y scripts Lua visuales) */
-    val addonsDir = File(launcher, "addons")
-
     /** Carpeta de archivos XML de traducciones del launcher */
     val languagesDir = File(launcher, "languages")
+
+    /** Carpeta gestionada de iconos personalizados y de modpacks (redimensionados a PNG) */
+    val iconsDir = File(launcher, "icons")
+
+    /** Carpeta de skins guardadas para el editor/visor 3D */
+    val skinsDir = File(launcher, "skins")
+
+    /** Archivo oculto opcional que permite usar cuentas offline sin iniciar sesion oficial */
+    val offlineBypassFile = File(launcher, ".offline_bypass")
 
     /** Carpeta de runtimes JRE gestionados */
     val javaJRE = File(launcher, "jre")
@@ -137,8 +143,9 @@ object LauncherPaths {
         val baseFolders = listOf(
             launcher,
             updatesDir,
-            addonsDir,
             languagesDir,
+            iconsDir,
+            skinsDir,
             javaJRE,
             launcherLogs,
             meta,

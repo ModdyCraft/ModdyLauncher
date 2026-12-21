@@ -1,5 +1,6 @@
 package com.moddy.moddylauncher.domain.model
 
+import androidx.compose.runtime.Immutable
 import com.moddy.moddylauncher.core.config.AppConfig
 import kotlinx.serialization.Serializable
 
@@ -9,16 +10,69 @@ enum class InstanceViewMode {
     GRID,
 }
 
+data class AccentColorPreset(
+    val id: String,
+    val label: String,
+    val hex: String,
+) {
+    companion object {
+        const val DEFAULT_HEX = "#0074E4"
+
+        val Presets: List<AccentColorPreset> = listOf(
+            AccentColorPreset("epic_blue", "Epic Blue", "#0074E4"),
+            AccentColorPreset("emerald", "Emerald", "#10B981"),
+            AccentColorPreset("violet", "Violet", "#8B5CF6"),
+            AccentColorPreset("amber", "Amber", "#F59E0B"),
+            AccentColorPreset("crimson", "Crimson", "#EF4444"),
+            AccentColorPreset("cyan", "Cyan", "#06B6D4"),
+            AccentColorPreset("rose", "Rose", "#EC4899"),
+            AccentColorPreset("slate", "Steel", "#64748B"),
+        )
+    }
+}
+
+@Immutable
+data class LauncherVisualStyle(
+    val cornerRadius: CornerRadiusPreset = CornerRadiusPreset.BALANCED,
+    val borderIntensity: BorderIntensity = BorderIntensity.SUBTLE,
+    val pureBlackOled: Boolean = false,
+    val compactMode: Boolean = false,
+    val uiScale: UiScalePreset = UiScalePreset.NORMAL,
+    val reduceMotion: Boolean = false,
+    val sidebarStyle: SidebarStyle = SidebarStyle.STANDARD,
+) {
+    val buttonCornerRadiusDp: Float get() = cornerRadius.buttonDp
+    val panelCornerRadiusDp: Float get() = cornerRadius.panelDp
+    val inputCornerRadiusDp: Float get() = cornerRadius.inputDp
+    val badgeCornerRadiusDp: Float get() = cornerRadius.badgeDp
+    val borderWidthDp: Float get() = borderIntensity.widthDp
+    val showBorders: Boolean get() = borderIntensity != BorderIntensity.BORDERLESS
+    val spacingScale: Float get() = if (compactMode) 0.78f else 1f
+    val fontScale: Float get() = uiScale.scale
+    val sidebarWidthDp: Float get() = if (compactMode && sidebarStyle == SidebarStyle.STANDARD) 204f else sidebarStyle.widthDp
+    val sidebarIconsOnly: Boolean get() = sidebarStyle.iconsOnly
+
+    fun animMs(defaultMs: Int): Int = if (reduceMotion) 0 else defaultMs
+
+    companion object {
+        val Default = LauncherVisualStyle()
+    }
+}
+
 @Serializable
 data class LauncherSettings(
-    val theme: AppTheme = AppTheme.L4D_CLASSIC,
-    val activeThemeAddonId: String = "",
-    val enabledVisualAddonIds: List<String> = emptyList(),
-    val overrideVisualStyle: Boolean = false,
-    val buttonStyleVariant: ButtonStyleVariant = ButtonStyleVariant.SOLID,
-    val buttonCornerRadiusDp: Float = 3f,
-    val panelCornerRadiusDp: Float = 4f,
+    // Personalization (Modern Epic Games-inspired design system)
+    val accentColorHex: String = AccentColorPreset.DEFAULT_HEX,
+    val cornerRadiusPreset: CornerRadiusPreset = CornerRadiusPreset.BALANCED,
+    val borderIntensity: BorderIntensity = BorderIntensity.SUBTLE,
+    val pureBlackOled: Boolean = false,
+    val compactMode: Boolean = false,
+    val uiScale: UiScalePreset = UiScalePreset.NORMAL,
+    val reduceMotion: Boolean = false,
+    val sidebarStyle: SidebarStyle = SidebarStyle.STANDARD,
+    // Localization
     val language: String = "en",
+    // Default instance settings
     val defaultRamGb: Int = 4,
     val defaultJvmArgs: String = AppConfig.DEFAULT_JVM_ARGS,
     val defaultJavaExec: String = "Default",
@@ -28,10 +82,37 @@ data class LauncherSettings(
     val enableSnapshots: Boolean = true,
     val enableOldVersions: Boolean = true,
     val autoCheckUpdates: Boolean = true,
+    // Integrations
     val curseForgeApiKey: String = "",
     val microsoftClientId: String = "",
+    // Library view mode
     val instanceViewMode: InstanceViewMode = InstanceViewMode.LIST,
-)
+    // Optional Sandboxed Launch Mode (global settings)
+    val sandboxDefaultEnabled: Boolean = false,
+    val sandboxReadOnlySharedDirs: Boolean = true,
+    val sandboxBlockNetwork: Boolean = false,
+) {
+    fun toVisualStyle(): LauncherVisualStyle = LauncherVisualStyle(
+        cornerRadius = cornerRadiusPreset,
+        borderIntensity = borderIntensity,
+        pureBlackOled = pureBlackOled,
+        compactMode = compactMode,
+        uiScale = uiScale,
+        reduceMotion = reduceMotion,
+        sidebarStyle = sidebarStyle,
+    )
+
+    fun resetPersonalization(): LauncherSettings = copy(
+        accentColorHex = AccentColorPreset.DEFAULT_HEX,
+        cornerRadiusPreset = CornerRadiusPreset.BALANCED,
+        borderIntensity = BorderIntensity.SUBTLE,
+        pureBlackOled = false,
+        compactMode = false,
+        uiScale = UiScalePreset.NORMAL,
+        reduceMotion = false,
+        sidebarStyle = SidebarStyle.STANDARD,
+    )
+}
 
 data class JavaRequirementInfo(
     val majorVersion: Int,

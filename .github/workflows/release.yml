@@ -27,19 +27,52 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Install Debian packaging tools
-        run: sudo apt-get update && sudo apt-get install -y fakeroot binutils
+      - name: Install Linux packaging tools
+        run: sudo apt-get update && sudo apt-get install -y fakeroot binutils libfuse2
 
       - name: Run unit tests
         run: bash ./gradlew :shared:jvmTest --no-daemon
 
-      - name: Build Linux .deb and portable .tar.gz
+      - name: Build Linux .deb, portable .tar.gz and .AppImage
         run: |
           bash ./gradlew :desktopApp:packageDeb :desktopApp:createDistributable --no-daemon
           mkdir -p release-assets
+
+          # 1. Copiar .deb
           cp desktopApp/build/compose/binaries/main/deb/*.deb release-assets/
+
+          # 2. Crear .tar.gz
           tar -czf "release-assets/ModdyLauncher-linux-x64.tar.gz" \
             -C desktopApp/build/compose/binaries/main/app ModdyLauncher
+
+          # 3. Generar .AppImage
+          wget -q https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x appimagetool-x86_64.AppImage
+
+          mkdir -p AppDir/usr
+          cp -r desktopApp/build/compose/binaries/main/app/ModdyLauncher/* AppDir/usr/
+
+          # Buscar automáticamente el ícono .png generado por jpackage
+          ICON_PATH=$(find AppDir/usr/lib -name "*.png" | head -n 1)
+          if [ -n "$ICON_PATH" ]; then
+            cp "$ICON_PATH" AppDir/ModdyLauncher.png
+          fi
+
+          # Crear archivo .desktop
+          cat <<EOF > AppDir/ModdyLauncher.desktop
+          [Desktop Entry]
+          Name=ModdyLauncher
+          Exec=AppRun
+          Icon=ModdyLauncher
+          Type=Application
+          Categories=Game;Utility;
+          EOF
+
+          # Crear AppRun (apuntando al ejecutable dentro de bin/)
+          ln -s usr/bin/ModdyLauncher AppDir/AppRun
+
+          # Empaquetar AppImage (usando --appimage-extract-and-run para evitar problemas con FUSE en CI)
+          ARCH=x86_64 ./appimagetool-x86_64.AppImage --appimage-extract-and-run AppDir release-assets/ModdyLauncher-x86_64.AppImage
 
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@v4

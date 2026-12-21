@@ -18,3 +18,5 @@ captures
 **/xcshareddata/WorkspaceSettings.xcsettings
 node_modules/
 /desktopApp/*.db
+/desktopApp/hs_err_pid13548.log
+/desktopApp/replay_pid13548.log

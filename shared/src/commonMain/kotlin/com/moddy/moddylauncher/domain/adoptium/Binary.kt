@@ -15,7 +15,7 @@ data class Binary(
     @SerialName("image_type")
     val imageType: String,
     @SerialName("installer")
-    val installer: Installer,
+    val installer: Installer? = null,
     @SerialName("jvm_impl")
     val jvmImpl: String,
     @SerialName("os")

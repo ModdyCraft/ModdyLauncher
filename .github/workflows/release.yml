@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag to attach binaries to (e.g. v1.0.9-beta)'
+        description: 'Release tag to attach binaries to (e.g. v1.1.0)'
         required: true
         type: string
 
@@ -93,9 +93,17 @@ jobs:
           if gh release view "$TAG_NAME" -R "$GH_REPO" >/dev/null 2>&1; then
             gh release upload "$TAG_NAME" all-assets/* -R "$GH_REPO" --clobber
           else
-            gh release create "$TAG_NAME" all-assets/* \
-              -R "$GH_REPO" \
-              --title "ModdyLauncher $TAG_NAME" \
-              --prerelease \
-              --generate-notes
+            if [[ "$TAG_NAME" == *-* ]]; then
+              gh release create "$TAG_NAME" all-assets/* \
+                -R "$GH_REPO" \
+                --title "ModdyLauncher $TAG_NAME" \
+                --prerelease \
+                --generate-notes
+            else
+              gh release create "$TAG_NAME" all-assets/* \
+                -R "$GH_REPO" \
+                --title "ModdyLauncher $TAG_NAME" \
+                --latest \
+                --generate-notes
+            fi
           fi

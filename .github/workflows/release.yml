@@ -74,8 +74,45 @@ jobs:
           name: windows-release-assets
           path: release-assets/*
 
+  build-macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-latest
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Build macOS .dmg and portable .tar.gz (${{ matrix.arch }})
+        run: |
+          bash ./gradlew :desktopApp:packageDmg :desktopApp:createDistributable --no-daemon
+          mkdir -p release-assets
+          for dmg in desktopApp/build/compose/binaries/main/dmg/*.dmg; do
+            base=$(basename "$dmg" .dmg)
+            cp "$dmg" "release-assets/${base}-macos-${{ matrix.arch }}.dmg"
+          done
+          tar -czf "release-assets/ModdyLauncher-macos-${{ matrix.arch }}.tar.gz" \
+            -C desktopApp/build/compose/binaries/main/app ModdyLauncher.app
+
+      - name: Upload macOS artifacts (${{ matrix.arch }})
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-${{ matrix.arch }}-release-assets
+          path: release-assets/*
+
   publish-release:
-    needs: [build-linux, build-windows]
+    needs: [build-linux, build-windows, build-macos]
     runs-on: ubuntu-latest
     steps:
       - name: Download all artifacts

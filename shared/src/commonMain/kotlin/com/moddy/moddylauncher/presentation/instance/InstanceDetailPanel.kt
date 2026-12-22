@@ -103,6 +103,12 @@ fun InstanceDetailPanel(
         viewModel.load(instanceId, initialTab = initialTab)
     }
 
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose {
+            viewModel.clearTransientState()
+        }
+    }
+
     val uiState by viewModel.uiState.collectAsState()
 
     InstanceDetailPanelContent(

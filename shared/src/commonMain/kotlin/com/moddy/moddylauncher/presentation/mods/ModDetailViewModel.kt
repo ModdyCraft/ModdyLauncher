@@ -74,4 +74,9 @@ class ModDetailViewModel(
             }
         }
     }
+
+    /** Drops heavy README/changelog HTML and detail metadata when the dialog closes. */
+    fun clear() {
+        _uiState.value = ModDetailUiState()
+    }
 }

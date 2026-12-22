@@ -439,6 +439,20 @@ class ModsViewModel(
         _uiState.update { it.copy(installModal = InstallModalState.Hidden) }
     }
 
+    /** Releases large search result lists and modal compatibility metadata when leaving the browser. */
+    fun clearTransientState() {
+        val modal = _uiState.value.installModal
+        if (modal is InstallModalState.CreateModpackInstance && modal.creating) return
+        if (_uiState.value.installingId != null) return
+        initialized = false
+        _uiState.update {
+            it.copy(
+                results = emptyList(),
+                installModal = InstallModalState.Hidden,
+            )
+        }
+    }
+
     fun installIntoInstance(resource: ModSearchItem, instance: InstanceData) {
         if (_uiState.value.installingId != null) return
 

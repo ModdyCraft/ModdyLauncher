@@ -194,24 +194,45 @@ class InstanceProcessManager(
     fun appendLine(instanceId: Int, rawText: String) {
         val clean = rawText.trimStart('\r', '\n').trimEnd()
         if (clean.isEmpty()) return
-        val level = classifyLogLevel(clean)
+        val capped = if (clean.length > MAX_LINE_LENGTH) {
+            clean.take(MAX_LINE_LENGTH) + "... [truncated]"
+        } else {
+            clean
+        }
+        val level = classifyLogLevel(capped)
         val entry = EmbeddedConsoleLine(
             id = nextLineId.incrementAndGet(),
-            text = clean,
+            text = capped,
             level = level,
         )
         _sessions.update { map ->
             val cur = map[instanceId] ?: InstanceConsoleSession(instanceId)
-            val updated = cur.lines + entry
-            val trimmed = if (updated.size > MAX_LOG_LINES) updated.takeLast(MAX_LOG_LINES) else updated
-            map + (instanceId to cur.copy(lines = trimmed))
+            val maxLines = if (cur.isRunning) MAX_LOG_LINES else MAX_STOPPED_LOG_LINES
+            val updated = if (cur.lines.size >= maxLines) {
+                val dropCount = cur.lines.size - maxLines + 1
+                ArrayList<EmbeddedConsoleLine>(maxLines).apply {
+                    addAll(cur.lines.subList(dropCount, cur.lines.size))
+                    add(entry)
+                }
+            } else {
+                ArrayList<EmbeddedConsoleLine>(cur.lines.size + 1).apply {
+                    addAll(cur.lines)
+                    add(entry)
+                }
+            }
+            map + (instanceId to cur.copy(lines = updated))
         }
     }
 
     private fun markStopped(instanceId: Int, exitCode: Int?) {
         _sessions.update { map ->
             val cur = map[instanceId] ?: return@update map
-            map + (instanceId to cur.copy(isRunning = false, pid = null, lastExitCode = exitCode))
+            val trimmed = if (cur.lines.size > MAX_STOPPED_LOG_LINES) {
+                cur.lines.takeLast(MAX_STOPPED_LOG_LINES)
+            } else {
+                cur.lines
+            }
+            map + (instanceId to cur.copy(isRunning = false, pid = null, lastExitCode = exitCode, lines = trimmed))
         }
         if (_runningInstanceId.value == instanceId) {
             _runningInstanceId.value = _sessions.value.values.firstOrNull { it.isRunning }?.instanceId
@@ -219,7 +240,9 @@ class InstanceProcessManager(
     }
 
     companion object {
-        private const val MAX_LOG_LINES = 2_500
+        private const val MAX_LOG_LINES = 1_000
+        private const val MAX_STOPPED_LOG_LINES = 250
+        private const val MAX_LINE_LENGTH = 2_000
 
         fun classifyLogLevel(line: String): ConsoleLogLevel {
             val upper = line.uppercase()

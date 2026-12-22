@@ -22,6 +22,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -63,6 +64,12 @@ fun ModDetailDialog(
 
     LaunchedEffect(mod.platform, mod.id) {
         viewModel.load(mod)
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            viewModel.clear()
+        }
     }
 
     DialogWindow(

@@ -85,6 +85,12 @@ fun ModsPanel(
         viewModel.ensureLoaded(filterPreset)
     }
 
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose {
+            viewModel.clearTransientState()
+        }
+    }
+
     val uiState by viewModel.uiState.collectAsState()
     var selectedResourceForDetail by remember { mutableStateOf<ModSearchItem?>(null) }
 

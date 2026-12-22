@@ -191,6 +191,11 @@ class InstanceProcessManager(
         _runningInstanceId.value = null
     }
 
+    /**
+     * Appends a single log line to the instance session buffer.
+     * Truncates lines above [MAX_LINE_LENGTH] and bounds history to [MAX_LOG_LINES]
+     * while running (or [MAX_STOPPED_LOG_LINES] when stopped) using a single-allocation copy.
+     */
     fun appendLine(instanceId: Int, rawText: String) {
         val clean = rawText.trimStart('\r', '\n').trimEnd()
         if (clean.isEmpty()) return
@@ -224,6 +229,7 @@ class InstanceProcessManager(
         }
     }
 
+    /** Marks a session stopped and trims retained log lines to [MAX_STOPPED_LOG_LINES]. */
     private fun markStopped(instanceId: Int, exitCode: Int?) {
         _sessions.update { map ->
             val cur = map[instanceId] ?: return@update map

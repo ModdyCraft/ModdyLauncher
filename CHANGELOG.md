@@ -1,0 +1,27 @@
+# Changelog
+
+All notable changes to ModdyLauncher are documented in this file.
+
+## [1.1.2] - 2026-12-22
+
+### Performance & RAM Optimizations (Linux, Windows, macOS)
+- Replaced entry-only `BitmapLruCache` with a **24 MiB / 96-entry byte-bounded LRU cache** and added `trimToHalf()` / `clear()`.
+- Added Skia **image downscaling** (`128px` remote logos, `256px` local icons) with deterministic `.use {}` cleanup of native Skia handles.
+- Added a **64 MiB SHA-256 disk cache** (`ImageDiskCache`) under `<launcher>/cache/images` with oldest-first pruning.
+- Downscaled bundled `INSTANCE_DEFAULT.png` from 1254×1254 (6.0 MiB decoded RGBA) to **256×256** (0.25 MiB decoded).
+- Removed Ktor's unbounded in-memory `HttpCache` and disabled `prettyPrint` on the global `Json` serializer in `NetworkModule.kt`.
+- Capped embedded console log buffers to **1,000 lines** while running, **250 lines** when stopped, and **2,000 characters** per line, with single-allocation `ArrayList` appends.
+- Added `DisposableEffect` cleanup hooks in `InstanceDetailPanel`, `ModsPanel`, and `ModDetailDialog` to release transient lists, logs, screenshots, and README HTML on exit.
+- Added tuned cross-platform JVM flags in `desktopApp/build.gradle.kts` (`-Xms32m`, `-Xmx256m`, G1GC, string deduplication, periodic concurrent GC, heap free ratios, and `SoftReference` LRU policy).
+
+### Added
+- **macOS packaging configuration** in `desktopApp/build.gradle.kts` (`bundleID`, `dockName`, `packageVersion`, HiDPI `infoPlist`, optional `icon.icns`, `TargetFormat.Dmg`).
+- **macOS CI release matrix** (`build-macos`) in `.github/workflows/release.yml` for Apple Silicon (`macos-latest` / `arm64`) and Intel (`macos-15-intel` / `x64`), publishing `.dmg` and portable `ModdyLauncher.app` `.tar.gz` assets.
+
+## [1.1.0]
+
+### Added
+- Epic Games Launcher-inspired shell with collapsible sidebar, global search, Discover hub, Library (Grid/List views), and Personalization settings (accent color, OLED black, compact mode, UI scale, reduce motion).
+- Multi-loader support (Vanilla, Fabric, Forge, NeoForge, Quilt) including 1.20+, 26.1+, Java 25 detection, Repair Instance, Update Loader + resource update check, and embedded selectable Console tab.
+- Optional Sandbox Mode (Linux `bwrap`/`firejail`, Windows Job Object, macOS `sandbox-exec`), instance export/import (`.moddyinst`/`.zip`/`.mrpack`), and Microsoft OAuth2 sign-in.
+- Interactive 3D skin viewer/editor, playtime statistics, exportable daily rotating activity logs, native OS file pickers, EN/ES XML i18n, and GitHub auto-updater.

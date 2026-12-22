@@ -93,6 +93,11 @@ object BitmapLruCache {
     fun estimatedBytes(): Long = currentBytes
 }
 
+/**
+ * SHA-256 keyed disk cache for remote image bytes. Avoids keeping rarely used
+ * logos resident in RAM while preventing redundant network fetches on eviction.
+ * Prunes oldest files down to 75% of [MAX_CACHE_BYTES] when over budget.
+ */
 private object ImageDiskCache {
     private const val MAX_CACHE_BYTES = 64L * 1024L * 1024L // 64 MiB on disk
     private const val MAX_SINGLE_FILE_BYTES = 4L * 1024L * 1024L // Skip caching huge >4 MiB images

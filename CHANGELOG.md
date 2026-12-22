@@ -2,6 +2,18 @@
 
 All notable changes to ModdyLauncher are documented in this file.
 
+## [1.1.3] - 2026-12-22
+
+### Changed
+- **Overhauled Skins System (Modrinth-inspired):** Simplified the Skins screen to a clean skin library/selector with live 3D preview. Removed the region customization/editor, color swatches, and PNG export functionality.
+- **Bundled Default Skins Folder:** Added `shared/src/commonMain/resources/skins/` with default 64×64 PNG skins (`skins_index.txt` manifest) loaded automatically alongside account and user-imported skins.
+- **Centralized Versioning (Single Source of Truth):** Defined `appVersion=1.1.3` once in `gradle.properties`, feeding `desktopApp/build.gradle.kts` (`packageVersion`, `debPackageVersion`, `macOS.packageVersion`) and a generated `moddy-version.txt` resource read by `AppConfig.APP_VERSION`.
+
+### Fixed & Improved
+- **Duplicate Resource Install Prevention:** Persisted per-instance resource metadata in `<profile>/.moddy_resources.json` (project ID, slug, title, author, description, icon URL, version, SHA-1) and added `InstalledResourceMatcher` to detect already-installed mods, shaders, resource packs, and datapacks across restarts.
+- **Hide Installed Filter Toggle:** Added a **Hide installed** toggle in `InstanceScopedContentBrowser` applied consistently to Mods, Shaders, Resource Packs, and Datapacks.
+- **Browser-Style Installed Resource Cards:** Updated `InstanceInstalledFilesList` in `InstanceDetailPanel` to display installed resources with icons, titles, authors, version/platform badges, and summaries (falling back cleanly for untracked local files).
+
 ## [1.1.2] - 2026-12-22
 
 ### Performance & RAM Optimizations (Linux, Windows, macOS)

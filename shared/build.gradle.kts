@@ -6,10 +6,29 @@ plugins {
     alias(libs.plugins.sqldelight)
 }
 
+val generatedVersionDir = layout.buildDirectory.dir("generated/moddyVersion")
+val appVersionProvider = providers.gradleProperty("appVersion")
+
+val generateVersionResource by tasks.registering {
+    val version = appVersionProvider
+    val outDir = generatedVersionDir
+    inputs.property("appVersion", version)
+    outputs.dir(outDir)
+    doLast {
+        val dir = outDir.get().asFile
+        dir.mkdirs()
+        dir.resolve("moddy-version.txt").writeText(version.get().trim())
+    }
+}
+
 kotlin {
     jvm()
 
     sourceSets {
+        val commonMain by getting {
+            resources.srcDir(generateVersionResource.map { generatedVersionDir.get() })
+        }
+
         commonMain.dependencies {
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)

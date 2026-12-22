@@ -1845,30 +1845,79 @@ private fun InstanceInstalledFilesList(
     ) {
         items(items, key = { it.fileName }) { file ->
             val isUpdating = updatingFileName == file.fileName
+            val cardShape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(L4DColors.InputBg)
-                    .border(1.dp, L4DColors.Border, RoundedCornerShape(3.dp))
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .clip(cardShape)
+                    .background(if (file.enabled) L4DColors.PanelBg else L4DColors.InputBg)
+                    .border(1.dp, L4DColors.Border, cardShape)
+                    .padding(10.dp),
             ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                com.moddy.moddylauncher.presentation.components.RemoteResourceLogo(
+                    url = file.iconUrl,
+                    fallbackLetter = file.displayName,
+                    modifier = Modifier.size(44.dp),
+                )
+
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = file.displayName,
+                            color = if (file.enabled) L4DColors.TextPrimary else L4DColors.TextDim,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (file.author.isNotBlank()) {
+                            Text(
+                                text = "by ${file.author}",
+                                color = L4DColors.TextDim,
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                            )
+                        }
+                        if (file.versionNumber.isNotBlank()) {
+                            L4DBadge(
+                                text = file.versionNumber,
+                                accentColor = L4DColors.AccentBright,
+                            )
+                        }
+                        file.platform?.let { plat ->
+                            L4DBadge(
+                                text = plat.displayName,
+                                accentColor = L4DColors.Info,
+                            )
+                        }
+                    }
+
+                    if (file.description.isNotBlank()) {
+                        Text(
+                            text = file.description,
+                            color = if (file.enabled) L4DColors.TextSecondary else L4DColors.TextDim,
+                            fontSize = 11.5.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+
                     Text(
-                        text = file.displayName,
-                        color = if (file.enabled) L4DColors.TextPrimary else L4DColors.TextDim,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = "${ByteFormatter.format(file.sizeBytes)}  •  ${if (file.enabled) "ACTIVO" else "DESACTIVADO"}",
+                        text = "${file.fileName}  •  ${ByteFormatter.format(file.sizeBytes)}  •  ${if (file.enabled) "ACTIVO" else "DESACTIVADO"}",
                         color = if (file.enabled) L4DColors.StatusReady else L4DColors.TextDim,
                         fontSize = 10.sp,
                         fontFamily = FontFamily.Monospace,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
 

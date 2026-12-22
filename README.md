@@ -1,4 +1,4 @@
-# ModdyLauncher `v1.1.2`
+# ModdyLauncher `v1.1.3`
 
 An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin Multiplatform** and **Compose Multiplatform** for **Windows**, **Linux**, and **macOS** — featuring an **Epic Games Launcher-inspired** interface, deep personalization, modern modloader tooling, optional sandboxed launches, and an interactive 3D skin viewer/editor.
 
@@ -10,9 +10,21 @@ An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin M
 
 ---
 
-## What's New in `v1.1.2`
+## What's New in `v1.1.3`
 
-### Cross-Platform RAM & Performance Optimizations
+### Simplified Skins Library (Modrinth-Inspired)
+- Clean, focused skin selector with live 3D preview (removed skin editor/coloring and PNG export).
+- Ships with bundled default skins in `shared/src/commonMain/resources/skins/` loaded automatically alongside your account skin and imported PNGs.
+
+### Improved Instance Resource Management
+- Fixed duplicate resource installs across **Mods**, **Shaders**, **Resource Packs**, and **Datapacks** with persistent metadata (`.moddy_resources.json`) and project ID / slug / filename matching.
+- Added a **Hide installed** toggle in the in-instance browser for Mods, Shaders, Resource Packs, and Datapacks.
+- Upgraded installed item rows to match source browser cards (icon, title, author, version/platform badge, summary, with clean fallback for local files).
+
+### Single Source of Truth Versioning
+- Project version is now defined once in `gradle.properties` (`appVersion=1.1.3`) and propagated automatically to desktop packaging (`nativeDistributions`) and `AppConfig.APP_VERSION`.
+
+### Cross-Platform RAM & Performance Optimizations (from `v1.1.2`)
 Tuned across **Linux**, **Windows**, and **macOS** to keep launcher memory usage low while Minecraft runs in its own JVM:
 - **Byte-Bounded Image Cache & Downscaling:** Replaced the entry-only bitmap cache with a **24 MiB / 96-entry LRU cache**, added **Skia downscaling** (128px logos, 256px local icons), deterministic `.use {}` cleanup of native Skia handles, and a **64 MiB SHA-256 disk cache** under `<launcher>/cache/images`.
 - **Optimized Default Icon:** Resized bundled `INSTANCE_DEFAULT.png` from 1254×1254 (6 MB decoded RGBA) to **256×256** (0.25 MB decoded — ~24× less RAM).

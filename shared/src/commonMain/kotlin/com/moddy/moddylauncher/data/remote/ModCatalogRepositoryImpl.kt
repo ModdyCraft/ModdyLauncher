@@ -11,6 +11,8 @@ import com.moddy.moddylauncher.domain.model.CurseForgeFilesResponse
 import com.moddy.moddylauncher.domain.model.CurseForgeModDetailResponse
 import com.moddy.moddylauncher.domain.model.CurseForgeSearchResponse
 import com.moddy.moddylauncher.domain.model.InstalledModFile
+import com.moddy.moddylauncher.domain.model.InstalledResourceMatcher
+import com.moddy.moddylauncher.domain.model.InstalledResourceMetadata
 import com.moddy.moddylauncher.domain.model.InstanceData
 import com.moddy.moddylauncher.domain.model.ModDetailInfo
 import com.moddy.moddylauncher.domain.model.ModFileDownload
@@ -119,6 +121,14 @@ class ModCatalogRepositoryImpl(
             error("Esta instancia es Vanilla. Cambiala a Fabric, Forge, NeoForge o Quilt para instalar mods.")
         }
 
+        // Prevent duplicate installation of an already-installed resource in this instance
+        if (resource.resourceType != ResourceType.MODPACK) {
+            val existingInstalled = getInstalledResources(instance, resource.resourceType)
+            if (InstalledResourceMatcher.isInstalled(resource, existingInstalled)) {
+                error("'${resource.title}' is already installed in '${instance.instanceName}'.")
+            }
+        }
+
         downloadTracker.start(
             instanceId = instance.id,
             title = resource.title,
@@ -179,6 +189,24 @@ class ModCatalogRepositoryImpl(
 
             if (resource.resourceType == ResourceType.MODPACK && destination.name.endsWith(".mrpack", ignoreCase = true)) {
                 installMrpackIntoInstance(instance, destination, resource.title)
+            } else if (destination.exists()) {
+                val sha1 = runCatching { computeSha1(destination) }.getOrNull()
+                saveResourceMetadata(
+                    instance = instance,
+                    metadata = InstalledResourceMetadata(
+                        fileName = destination.name,
+                        platform = resource.platform.name,
+                        projectId = resource.id,
+                        slug = resource.slug,
+                        title = resource.title,
+                        author = resource.author,
+                        description = resource.description,
+                        iconUrl = resource.iconUrl,
+                        versionNumber = fileInfo.versionNumber,
+                        resourceType = resource.resourceType.name,
+                        sha1 = sha1,
+                    ),
+                )
             }
 
             // Automatic Modrinth required dependency installation (Modrinth App signature feature)
@@ -476,6 +504,8 @@ class ModCatalogRepositoryImpl(
             ResourceType.SHADER, ResourceType.RESOURCE_PACK, ResourceType.DATAPACK -> listOf(".zip", ".zip.disabled")
         }
 
+        val metadataMap = loadResourceMetadataMap(instance)
+
         return dir.listFiles()
             .orEmpty()
             .filter { file ->
@@ -484,17 +514,29 @@ class ModCatalogRepositoryImpl(
             .sortedBy { it.name.lowercase() }
             .map { file ->
                 val enabled = !file.name.endsWith(".disabled", ignoreCase = true)
-                val cleanName = file.name
-                    .removeSuffix(".disabled")
+                val baseFileName = file.name.removeSuffix(".disabled")
+                val meta = metadataMap[baseFileName]
+                val cleanName = meta?.title?.takeIf { it.isNotBlank() } ?: baseFileName
                     .removeSuffix(".jar")
                     .removeSuffix(".mrpack")
                     .removeSuffix(".zip")
+                val platform = meta?.platform?.takeIf { it.isNotBlank() }?.let { raw ->
+                    runCatching { ModPlatform.valueOf(raw) }.getOrNull()
+                }
                 InstalledModFile(
                     fileName = file.name,
                     displayName = cleanName,
                     sizeBytes = file.length(),
                     enabled = enabled,
                     resourceType = resourceType,
+                    platform = platform,
+                    projectId = meta?.projectId?.takeIf { it.isNotBlank() },
+                    slug = meta?.slug?.takeIf { it.isNotBlank() },
+                    author = meta?.author.orEmpty(),
+                    description = meta?.description.orEmpty(),
+                    iconUrl = meta?.iconUrl,
+                    versionNumber = meta?.versionNumber.orEmpty(),
+                    sha1 = meta?.sha1,
                 )
             }
     }
@@ -517,6 +559,41 @@ class ModCatalogRepositoryImpl(
         val target = File(dir, fileName)
         if (target.exists()) {
             target.delete()
+        }
+        removeResourceMetadata(instance, fileName.removeSuffix(".disabled"))
+    }
+
+    private fun metadataFile(instance: InstanceData): File =
+        File(LauncherPaths.newProfile(instance.id.toString()).root, ".moddy_resources.json")
+
+    private fun loadResourceMetadataMap(instance: InstanceData): Map<String, InstalledResourceMetadata> {
+        val file = metadataFile(instance)
+        if (!file.exists()) return emptyMap()
+        return runCatching {
+            json.decodeFromString<List<InstalledResourceMetadata>>(file.readText())
+                .associateBy { it.fileName.removeSuffix(".disabled") }
+        }.getOrDefault(emptyMap())
+    }
+
+    private fun saveResourceMetadata(instance: InstanceData, metadata: InstalledResourceMetadata) {
+        runCatching {
+            val map = loadResourceMetadataMap(instance).toMutableMap()
+            val key = metadata.fileName.removeSuffix(".disabled")
+            map[key] = metadata.copy(fileName = key)
+            val file = metadataFile(instance)
+            file.parentFile?.mkdirs()
+            file.writeText(json.encodeToString(map.values.toList()))
+        }
+    }
+
+    private fun removeResourceMetadata(instance: InstanceData, baseFileName: String) {
+        runCatching {
+            val file = metadataFile(instance)
+            if (!file.exists()) return
+            val map = loadResourceMetadataMap(instance).toMutableMap()
+            if (map.remove(baseFileName) != null) {
+                file.writeText(json.encodeToString(map.values.toList()))
+            }
         }
     }
 

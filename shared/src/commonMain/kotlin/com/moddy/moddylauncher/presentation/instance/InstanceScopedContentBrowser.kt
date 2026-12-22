@@ -42,12 +42,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moddy.moddylauncher.domain.model.ClientType
+import com.moddy.moddylauncher.domain.model.InstalledModFile
+import com.moddy.moddylauncher.domain.model.InstalledResourceMatcher
 import com.moddy.moddylauncher.domain.model.InstanceData
 import com.moddy.moddylauncher.domain.model.ModPlatform
 import com.moddy.moddylauncher.domain.model.ModSearchItem
 import com.moddy.moddylauncher.domain.model.ResourceCategoryOption
 import com.moddy.moddylauncher.domain.model.ResourceSortOption
 import com.moddy.moddylauncher.domain.model.ResourceType
+import com.moddy.moddylauncher.domain.usecase.GetInstalledResourcesUseCase
 import com.moddy.moddylauncher.domain.usecase.HasCurseForgeKeyUseCase
 import com.moddy.moddylauncher.domain.usecase.InstallResourceUseCase
 import com.moddy.moddylauncher.domain.usecase.SearchResourcesUseCase
@@ -84,6 +87,7 @@ fun InstanceScopedContentBrowser(
 ) {
     val searchResources: SearchResourcesUseCase = koinInject()
     val installResource: InstallResourceUseCase = koinInject()
+    val getInstalledResources: GetInstalledResourcesUseCase = koinInject()
     val hasCurseForgeKeyUseCase: HasCurseForgeKeyUseCase = koinInject()
 
     val style = L4DTheme.style
@@ -108,8 +112,23 @@ fun InstanceScopedContentBrowser(
     var error by remember { mutableStateOf<String?>(null) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var installingId by remember { mutableStateOf<String?>(null) }
-    var installedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var installedResources by remember { mutableStateOf<List<InstalledModFile>>(emptyList()) }
+    var hideInstalled by remember { mutableStateOf(false) }
     var inspectItem by remember { mutableStateOf<ModSearchItem?>(null) }
+
+    val displayedResults = remember(results, installedResources, hideInstalled) {
+        if (hideInstalled) {
+            results.filterNot { InstalledResourceMatcher.isInstalled(it, installedResources) }
+        } else {
+            results
+        }
+    }
+
+    LaunchedEffect(instance.id, resourceType) {
+        installedResources = withContext(Dispatchers.IO) {
+            getInstalledResources(instance, resourceType)
+        }
+    }
 
     val hasCfKey = remember(platform) { hasCurseForgeKeyUseCase() }
     val strings = com.moddy.moddylauncher.presentation.theme.LocalStrings.current
@@ -166,6 +185,10 @@ fun InstanceScopedContentBrowser(
 
     fun installDirect(item: ModSearchItem) {
         if (installingId != null || vanillaModBlocked) return
+        if (InstalledResourceMatcher.isInstalled(item, installedResources)) {
+            error = "'${item.title}' is already installed in ${instance.instanceName}."
+            return
+        }
         installingId = item.id
         error = null
         statusMessage = null
@@ -177,7 +200,9 @@ fun InstanceScopedContentBrowser(
             }
             installingId = null
             if (res.isSuccess) {
-                installedIds = installedIds + item.id
+                installedResources = withContext(Dispatchers.IO) {
+                    getInstalledResources(instance, resourceType)
+                }
                 statusMessage = strings.get("scoped.installed_toast", item.title, instance.instanceName)
                 onResourceInstalled()
             } else {
@@ -338,6 +363,38 @@ fun InstanceScopedContentBrowser(
                 },
                 modifier = Modifier.weight(0.85f),
             )
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .height(40.dp)
+                    .clip(pillShape)
+                    .background(if (hideInstalled) L4DColors.Accent.copy(alpha = 0.20f) else L4DColors.PanelBg)
+                    .border(1.dp, if (hideInstalled) L4DColors.Accent else L4DColors.Border, pillShape)
+                    .clickable { hideInstalled = !hideInstalled }
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .padding(horizontal = 10.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    if (hideInstalled) {
+                        Icon(
+                            imageVector = L4DIcons.Check,
+                            contentDescription = null,
+                            tint = L4DColors.AccentBright,
+                            modifier = Modifier.size(13.dp),
+                        )
+                    }
+                    Text(
+                        text = "Hide installed",
+                        color = if (hideInstalled) L4DColors.AccentBright else L4DColors.TextSecondary,
+                        fontSize = 11.5.sp,
+                        fontWeight = if (hideInstalled) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1,
+                    )
+                }
+            }
             L4DButton(
                 text = tr("common.search"),
                 icon = L4DIcons.Search,
@@ -409,10 +466,14 @@ fun InstanceScopedContentBrowser(
                 }
             }
 
-            !searching && results.isEmpty() -> {
+            !searching && displayedResults.isEmpty() -> {
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f).fillMaxWidth()) {
                     Text(
-                        text = tr("scoped.no_results", instance.version),
+                        text = if (hideInstalled && results.isNotEmpty()) {
+                            "All results on this page are already installed."
+                        } else {
+                            tr("scoped.no_results", instance.version)
+                        },
                         color = L4DColors.TextSecondary,
                         fontSize = 13.sp,
                     )
@@ -424,9 +485,9 @@ fun InstanceScopedContentBrowser(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                 ) {
-                    items(results, key = { "${it.platform.name}_${it.id}" }) { item ->
+                    items(displayedResults, key = { "${it.platform.name}_${it.id}" }) { item ->
                         val isInstalling = installingId == item.id
-                        val isInstalled = item.id in installedIds
+                        val isInstalled = InstalledResourceMatcher.isInstalled(item, installedResources)
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -528,11 +589,12 @@ fun InstanceScopedContentBrowser(
     }
 
     inspectItem?.let { item ->
+        val alreadyInstalled = InstalledResourceMatcher.isInstalled(item, installedResources)
         ModDetailDialog(
             mod = item,
             isInstalling = installingId == item.id,
-            isInstalled = item.id in installedIds,
-            canInstall = installingId == null && !vanillaModBlocked,
+            isInstalled = alreadyInstalled,
+            canInstall = installingId == null && !vanillaModBlocked && !alreadyInstalled,
             onInstall = {
                 inspectItem = null
                 installDirect(item)

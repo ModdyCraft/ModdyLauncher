@@ -36,9 +36,10 @@ compose.desktop {
         )
 
         nativeDistributions {
+            val appVersion = providers.gradleProperty("appVersion").get()
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "ModdyLauncher"
-            packageVersion = "1.1.2"
+            packageVersion = appVersion
             description = "Open-source Minecraft launcher with modern Epic-inspired UI, Personalization, 3D mouse-tracking Skin Viewer/Editor, Statistics, About hub, Activity Logs export, Instance Export/Import with Sandbox safety, Forge/NeoForge 1.20+ & 26.1+ support, and EN/ES XML i18n."
             vendor = "ModdyCraft"
 
@@ -66,14 +67,14 @@ compose.desktop {
             linux {
                 shortcut = true
                 menuGroup = "Game"
-                debPackageVersion = "1.1.2"
+                debPackageVersion = appVersion
                 iconFile.set(project.file("src/main/resources/icon.png"))
             }
 
             macOS {
                 bundleID = "com.moddy.moddylauncher"
                 dockName = "ModdyLauncher"
-                packageVersion = "1.1.2"
+                packageVersion = appVersion
                 val icnsFile = project.file("src/main/resources/icon.icns")
                 if (icnsFile.exists()) {
                     iconFile.set(icnsFile)

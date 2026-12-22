@@ -1616,18 +1616,41 @@ class SharedLogicDesktopTest {
             assertEquals("1.21.4", importedInst.version)
             assertTrue(File(profilesDir, "${importedInst.id}/mods/demo.jar").exists())
 
-            // 5. 3D Skin Library Manager + Region Paint + Export/Import roundtrip
-            val presets = com.moddy.moddylauncher.core.skin.SkinLibraryManager.builtInPresets()
-            assertTrue(presets.size >= 4)
-            val painted = com.moddy.moddylauncher.core.skin.SkinLibraryManager.applyRegionTint(
-                presets.first().pixels64x64,
-                com.moddy.moddylauncher.core.skin.SkinPaintRegion.SHIRT,
-                0xFF0078F2.toInt(),
-            )
-            val skinPng = com.moddy.moddylauncher.core.skin.SkinLibraryManager.exportSkinPng(painted, File(tempDir, "custom.png"))
-            assertTrue(skinPng.exists())
-            val importedSkin = com.moddy.moddylauncher.core.skin.SkinLibraryManager.importSkinFile(skinPng, File(tempDir, "skins")).getOrThrow()
+            // 5. Bundled Skin Library + Import (editor/export removed in 1.1.3)
+            val bundledSkins = com.moddy.moddylauncher.core.skin.SkinLibraryManager.loadBundledSkins()
+            assertTrue(bundledSkins.size >= 4, "Expected at least 4 bundled skins from resources/skins/")
+            val samplePng = File(tempDir, "custom.png")
+            val img = java.awt.image.BufferedImage(64, 64, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+            img.setRGB(0, 0, 64, 64, bundledSkins.first().pixels64x64, 0, 64)
+            javax.imageio.ImageIO.write(img, "png", samplePng)
+            val importedSkin = com.moddy.moddylauncher.core.skin.SkinLibraryManager.importSkinFile(samplePng, File(tempDir, "skins")).getOrThrow()
             assertEquals(64 * 64, importedSkin.pixels64x64.size)
+
+            // 5b. InstalledResourceMatcher duplicate detection (projectId, slug, filename)
+            val installedList = listOf(
+                com.moddy.moddylauncher.domain.model.InstalledModFile(
+                    fileName = "sodium-fabric-0.6.0.jar",
+                    displayName = "Sodium",
+                    sizeBytes = 1024L,
+                    enabled = true,
+                    resourceType = ResourceType.MOD,
+                    platform = ModPlatform.MODRINTH,
+                    projectId = "AANobbMI",
+                    slug = "sodium",
+                ),
+            )
+            assertTrue(
+                com.moddy.moddylauncher.domain.model.InstalledResourceMatcher.isInstalled(
+                    ModSearchItem(id = "AANobbMI", slug = "sodium", title = "Sodium", description = "", author = "jellysquid3", downloads = 1, iconUrl = null, platform = ModPlatform.MODRINTH, resourceType = ResourceType.MOD),
+                    installedList,
+                ),
+            )
+            assertFalse(
+                com.moddy.moddylauncher.domain.model.InstalledResourceMatcher.isInstalled(
+                    ModSearchItem(id = "gvQqBUqZ", slug = "lithium", title = "Lithium", description = "", author = "jellysquid3", downloads = 1, iconUrl = null, platform = ModPlatform.MODRINTH, resourceType = ResourceType.MOD),
+                    installedList,
+                ),
+            )
 
             // 6. Native/Custom FilePickerController filter & extension helpers
             val normalized = com.moddy.moddylauncher.core.files.FilePickerController.normalizeSaveExtension(

@@ -2,7 +2,15 @@ package com.moddy.moddylauncher.core.config
 
 object AppConfig {
     const val APP_NAME = "ModdyLauncher"
-    const val APP_VERSION = "1.1.2"
+
+    /** Single source of truth generated from `gradle.properties` (`appVersion`). */
+    val APP_VERSION: String = AppConfig::class.java.classLoader
+        ?.getResourceAsStream("moddy-version.txt")
+        ?.bufferedReader(Charsets.UTF_8)
+        ?.use { it.readText().trim() }
+        ?.takeIf { it.isNotBlank() }
+        ?: "0.0.0-dev"
+
     const val GITHUB_OWNER = "ModdyCraft"
     const val GITHUB_REPO = "ModdyLauncher"
     const val MAX_USERNAME_LENGTH = 16

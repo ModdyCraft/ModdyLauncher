@@ -1,4 +1,4 @@
-# ModdyLauncher `v1.1.3`
+# ModdyLauncher `v1.1.4`
 
 An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin Multiplatform** and **Compose Multiplatform** for **Windows**, **Linux**, and **macOS** — featuring an **Epic Games Launcher-inspired** interface, deep personalization, modern modloader tooling, optional sandboxed launches, and an interactive 3D skin viewer/editor.
 
@@ -10,7 +10,7 @@ An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin M
 
 ---
 
-## What's New in `v1.1.3`
+## What's New in `v1.1.4`
 
 ### Simplified Skins Library (Modrinth-Inspired)
 - Clean, focused skin selector with live 3D preview (removed skin editor/coloring and PNG export).

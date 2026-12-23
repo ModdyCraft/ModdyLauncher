@@ -734,6 +734,7 @@ class SharedLogicDesktopTest {
                 override suspend fun requestDeviceCode() = error("unused")
                 override suspend fun completeDeviceCodeLogin(codeInfo: MicrosoftDeviceCodeInfo, onStep: (MicrosoftAuthStep) -> Unit) = error("unused")
                 override suspend fun refreshAccount(account: MinecraftAccount) = account
+                override suspend fun applySkinToProfile(account: MinecraftAccount, skinPngBytes: ByteArray, variant: String): MinecraftAccount = account
             }
             val accountRepo = AccountRepositoryImpl(userRepo, fakeMsAuth, json, File(tempDir, "accounts.json"))
             accountRepo.addOfflineAccount("ModdyPlayer")
@@ -1674,6 +1675,12 @@ class SharedLogicDesktopTest {
         ): MinecraftAccount = error("Not used in unit test")
 
         override suspend fun refreshAccount(account: MinecraftAccount): MinecraftAccount = account
+
+        override suspend fun applySkinToProfile(
+            account: MinecraftAccount,
+            skinPngBytes: ByteArray,
+            variant: String,
+        ): MinecraftAccount = account
     }
 
     private class InMemoryUserRepository : UserRepository {

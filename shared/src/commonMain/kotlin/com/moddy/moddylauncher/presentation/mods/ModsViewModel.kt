@@ -257,6 +257,14 @@ class ModsViewModel(
         }
     }
 
+    fun goToPage(targetPage: Int) {
+        val state = _uiState.value
+        val clamped = targetPage.coerceIn(0, (state.totalPages - 1).coerceAtLeast(0))
+        if (clamped != state.page && !state.searching) {
+            searchPage(clamped)
+        }
+    }
+
     private fun searchPage(targetPage: Int) {
         val state = _uiState.value
         val hasKey = hasCurseForgeKeyUseCase()

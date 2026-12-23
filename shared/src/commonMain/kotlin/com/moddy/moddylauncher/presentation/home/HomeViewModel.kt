@@ -111,6 +111,11 @@ data class HomeUiState(
     val profileSavedMessage: String? = null,
     val hubStatusMessage: String? = null,
     val sandboxDefaultEnabled: Boolean = false,
+    val selectedSkinId: String = "",
+    val selectedSkinModel: String = "CLASSIC",
+    val applyingSkin: Boolean = false,
+    val skinApplyMessage: String? = null,
+    val skinApplyError: Boolean = false,
     val pendingMrpackImport: com.moddy.moddylauncher.domain.usecase.MrpackPreviewInfo? = null,
     val mrpackImportName: String = "",
     val mrpackImportMcVersion: String = "",
@@ -277,6 +282,8 @@ class HomeViewModel(
                     it.copy(
                         instanceViewMode = settings.instanceViewMode,
                         sandboxDefaultEnabled = settings.sandboxDefaultEnabled,
+                        selectedSkinId = settings.selectedSkinId,
+                        selectedSkinModel = settings.selectedSkinModel,
                     )
                 }
             }
@@ -923,6 +930,64 @@ class HomeViewModel(
         }
     }
 
+
+    fun persistSkinSelection(skinId: String, modelTypeName: String) {
+        updateSettings {
+            it.copy(selectedSkinId = skinId, selectedSkinModel = modelTypeName)
+        }
+        _uiState.update { it.copy(selectedSkinId = skinId, selectedSkinModel = modelTypeName) }
+    }
+
+    fun applySelectedSkinToAccount(
+        skin: com.moddy.moddylauncher.core.skin.SkinEntry,
+        modelType: com.moddy.moddylauncher.core.skin.SkinModelType,
+    ) {
+        val active = _uiState.value.activeAccount
+        if (active == null || !active.isOfficial) {
+            _uiState.update {
+                it.copy(hubStatusMessage = "Sign in with an official Microsoft account to apply skins in-game. Offline accounts cannot change Mojang skins.")
+            }
+            return
+        }
+        if (_uiState.value.applyingSkin) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(applyingSkin = true, hubStatusMessage = null, skinApplyMessage = null, skinApplyError = false) }
+            try {
+                val bytes = withContext(Dispatchers.IO) {
+                    skin.pixels64x64.let { com.moddy.moddylauncher.core.skin.SkinLibraryManager.encodeSkinPngBytes(it) }
+                        .takeIf { it.isNotEmpty() }
+                        ?: skin.filePath?.let { java.io.File(it) }?.takeIf { it.exists() }?.readBytes()
+                        ?: error("Selected skin has no PNG data to upload.")
+                }
+                val variant = if (modelType == com.moddy.moddylauncher.core.skin.SkinModelType.SLIM) "slim" else "classic"
+                val updated = withContext(Dispatchers.IO) {
+                    val fresh = accountRepository.ensureFreshActiveAccount() ?: active
+                    val applied = microsoftAuthRepository.applySkinToProfile(fresh, bytes, variant)
+                    accountRepository.saveAccount(applied, makeActive = true)
+                }
+                persistSkinSelection(skin.id, modelType.name)
+                _uiState.update {
+                    it.copy(
+                        applyingSkin = false,
+                        skinApplyError = false,
+                        skinApplyMessage = "Skin applied to ${updated.username}. It may take a moment to appear in-game.",
+                        hubStatusMessage = "Skin applied to ${updated.username}.",
+                    )
+                }
+            } catch (e: Exception) {
+                val msg = e.message ?: "Failed to apply skin to Minecraft profile."
+                _uiState.update {
+                    it.copy(
+                        applyingSkin = false,
+                        skinApplyError = true,
+                        skinApplyMessage = msg,
+                        hubStatusMessage = msg,
+                    )
+                }
+            }
+        }
+    }
     fun startMicrosoftLoginInProfile() {
         cancelMicrosoftLogin()
         _uiState.update {

@@ -36,16 +36,25 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -84,7 +93,9 @@ import com.moddy.moddylauncher.presentation.components.epic.EpicLibraryScreen
 import com.moddy.moddylauncher.presentation.components.epic.EpicNavSection
 import com.moddy.moddylauncher.presentation.components.epic.EpicSidebar
 import com.moddy.moddylauncher.presentation.components.epic.EpicTopBar
+import com.moddy.moddylauncher.presentation.components.epic.LocalPointerPositionState
 import com.moddy.moddylauncher.presentation.components.epic.LocalWindowFrameController
+import com.moddy.moddylauncher.presentation.components.epic.PointerPositionState
 import com.moddy.moddylauncher.presentation.downloads.DownloadsPanel
 import com.moddy.moddylauncher.presentation.instance.InstanceDetailPanel
 import com.moddy.moddylauncher.presentation.instance.InstanceDetailTab
@@ -202,6 +213,8 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxSize(),
             )
         },
+        onPersistSkinSelection = { id, model -> viewModel.persistSkinSelection(id, model.name) },
+        onApplySkinToAccount = viewModel::applySelectedSkinToAccount,
     )
 
     uiState.pendingMrpackImport?.let { preview ->
@@ -231,6 +244,7 @@ fun HomeScreen(
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun HomeScreenContent(
     uiState: HomeUiState,
@@ -278,6 +292,8 @@ fun HomeScreenContent(
     instanceDetailContent: @Composable (instanceId: Int, openConsole: Boolean) -> Unit = { _, _ -> },
     resourcesContent: @Composable (preset: CatalogFilterPreset?) -> Unit = {},
     settingsContent: @Composable () -> Unit = {},
+    onPersistSkinSelection: (String, com.moddy.moddylauncher.core.skin.SkinModelType) -> Unit = { _, _ -> },
+    onApplySkinToAccount: (com.moddy.moddylauncher.core.skin.SkinEntry, com.moddy.moddylauncher.core.skin.SkinModelType) -> Unit = { _, _ -> },
 ) {
     val selected = uiState.selectedInstance
     val isDownloading = uiState.isDownloading
@@ -302,12 +318,21 @@ fun HomeScreenContent(
             MenuPanel.Profile -> EpicNavSection.ACCOUNTS
         }
 
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(L4DColors.Background),
-        ) {
-            Row(modifier = Modifier.fillMaxSize()) {
+        val pointerState = remember { PointerPositionState() }
+        var rootTopLeft by remember { mutableStateOf(Offset.Zero) }
+        CompositionLocalProvider(LocalPointerPositionState provides pointerState) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(L4DColors.Background)
+                    .onGloballyPositioned { rootTopLeft = it.positionInRoot() }
+                    .onPointerEvent(PointerEventType.Move) { event ->
+                        val local = event.changes.firstOrNull()?.position
+                        if (local != null) pointerState.positionInRoot = rootTopLeft + local
+                    }
+                    .onPointerEvent(PointerEventType.Exit) { pointerState.positionInRoot = null },
+            ) {
+                Row(modifier = Modifier.fillMaxSize()) {
                 // Fixed-width Persistent Epic Sidebar
                 EpicSidebar(
                     activeSection = activeSection,
@@ -427,6 +452,13 @@ fun HomeScreenContent(
 
                                 MenuPanel.Skins -> com.moddy.moddylauncher.presentation.skins.SkinEditorPanel(
                                     activeAccount = activeAccount,
+                                    persistedSkinId = uiState.selectedSkinId,
+                                    persistedSkinModel = uiState.selectedSkinModel,
+                                    onPersistSelection = onPersistSkinSelection,
+                                    onApplySkin = onApplySkinToAccount,
+                                    applyingSkin = uiState.applyingSkin,
+                                    applyStatusMessage = uiState.skinApplyMessage,
+                                    applyStatusError = uiState.skinApplyError,
                                     modifier = Modifier.fillMaxSize(),
                                 )
 
@@ -506,6 +538,7 @@ fun HomeScreenContent(
                         .padding(bottom = 20.dp, end = 24.dp),
                 )
             }
+        }
         }
     }
 }

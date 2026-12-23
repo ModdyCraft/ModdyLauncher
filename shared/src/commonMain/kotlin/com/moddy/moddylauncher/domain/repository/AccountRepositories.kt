@@ -15,6 +15,16 @@ interface MicrosoftAuthRepository {
     ): MinecraftAccount
 
     suspend fun refreshAccount(account: MinecraftAccount): MinecraftAccount
+
+    /**
+     * Uploads and applies a PNG skin to the official Minecraft profile via Minecraft Services.
+     * Returns the account updated with the new active skin URL.
+     */
+    suspend fun applySkinToProfile(
+        account: MinecraftAccount,
+        skinPngBytes: ByteArray,
+        variant: String, // "classic" or "slim"
+    ): MinecraftAccount
 }
 
 interface AccountRepository {

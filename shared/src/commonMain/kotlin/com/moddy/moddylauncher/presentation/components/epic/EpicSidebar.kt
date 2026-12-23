@@ -2,7 +2,6 @@ package com.moddy.moddylauncher.presentation.components.epic
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -47,9 +46,6 @@ import com.moddy.moddylauncher.presentation.theme.L4DColors
 import com.moddy.moddylauncher.presentation.theme.L4DTheme
 import com.moddy.moddylauncher.presentation.theme.contrastOn
 import com.moddy.moddylauncher.presentation.theme.tr
-import moddylauncher.shared.generated.resources.INSTANCE_DEFAULT
-import moddylauncher.shared.generated.resources.Res
-import org.jetbrains.compose.resources.painterResource
 
 enum class EpicNavSection {
     DISCOVER,
@@ -115,14 +111,20 @@ fun EpicSidebar(
                     .padding(horizontal = if (iconsOnly) 4.dp else 8.dp, vertical = if (style.compactMode) 6.dp else 8.dp),
             ) {
                 val logoShape = RoundedCornerShape(style.buttonCornerRadiusDp.coerceAtMost(10f).dp)
-                Image(
-                    painter = painterResource(Res.drawable.INSTANCE_DEFAULT),
-                    contentDescription = "ModdyLauncher",
+                // Mouse-tracking Minecraft head replaces the static launcher logo.
+                Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(if (style.compactMode) 28.dp else 32.dp)
+                        .size(if (style.compactMode) 32.dp else 36.dp)
                         .clip(logoShape)
-                        .border(1.dp, L4DColors.BorderStrong, logoShape),
-                )
+                        .border(1.dp, L4DColors.BorderStrong, logoShape)
+                        .background(L4DColors.InputBg),
+                ) {
+                    TrackingSkinHead(
+                        sizeDp = if (style.compactMode) 24 else 28,
+                        modifier = Modifier.clip(RoundedCornerShape(4.dp)),
+                    )
+                }
                 if (!iconsOnly) {
                     Spacer(Modifier.width(10.dp))
                     Column {

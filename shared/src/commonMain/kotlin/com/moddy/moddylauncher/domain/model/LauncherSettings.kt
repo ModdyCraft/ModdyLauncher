@@ -87,6 +87,9 @@ data class LauncherSettings(
     val microsoftClientId: String = "",
     // Library view mode
     val instanceViewMode: InstanceViewMode = InstanceViewMode.LIST,
+    // Skins (persisted selection)
+    val selectedSkinId: String = "",
+    val selectedSkinModel: String = "CLASSIC",
     // Optional Sandboxed Launch Mode (global settings)
     val sandboxDefaultEnabled: Boolean = false,
     val sandboxReadOnlySharedDirs: Boolean = true,

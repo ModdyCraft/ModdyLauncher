@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -481,7 +482,12 @@ fun InstanceScopedContentBrowser(
             }
 
             else -> {
+                val listState = rememberLazyListState()
+                LaunchedEffect(page, resourceType, platform, category, sortOption) {
+                    listState.scrollToItem(0)
+                }
                 LazyColumn(
+                    state = listState,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                 ) {
@@ -557,32 +563,64 @@ fun InstanceScopedContentBrowser(
 
                 Spacer(Modifier.height(8.dp))
 
-                // Pagination Footer
+                // Pagination Footer (direct pages + prev/next)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text(
-                        text = "${page + 1} / $totalPages ($totalHits)",
-                        color = L4DColors.TextDim,
-                        fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace,
+                    L4DButton(
+                        text = tr("common.previous"),
+                        variant = L4DButtonVariant.Secondary,
+                        enabled = page > 0 && !searching,
+                        onClick = { runSearch(page - 1) },
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        L4DButton(
-                            text = tr("common.previous"),
-                            variant = L4DButtonVariant.Secondary,
-                            enabled = page > 0 && !searching,
-                            onClick = { runSearch(page - 1) },
-                        )
-                        L4DButton(
-                            text = tr("common.next"),
-                            variant = L4DButtonVariant.Secondary,
-                            enabled = (page + 1) < totalPages && !searching,
-                            onClick = { runSearch(page + 1) },
-                        )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        val pageItems = buildScopedPageItems(page + 1, totalPages)
+                        pageItems.forEach { item ->
+                            if (item == -1) {
+                                Text("?", color = L4DColors.TextDim, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
+                            } else {
+                                val target = item - 1
+                                val active = target == page
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .height(28.dp)
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(if (active) L4DColors.Accent.copy(alpha = 0.22f) else L4DColors.PanelBg)
+                                        .border(1.dp, if (active) L4DColors.Accent else L4DColors.Border, RoundedCornerShape(6.dp))
+                                        .clickable(enabled = !active && !searching) { runSearch(target) }
+                                        .pointerHoverIcon(if (!active && !searching) PointerIcon.Hand else PointerIcon.Default)
+                                        .padding(horizontal = 8.dp),
+                                ) {
+                                    Text(
+                                        text = item.toString(),
+                                        color = if (active) L4DColors.AccentBright else L4DColors.TextSecondary,
+                                        fontSize = 11.sp,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                    )
+                                }
+                            }
+                        }
                     }
+                    Text(
+                        text = "${page + 1}/$totalPages ? $totalHits",
+                        color = L4DColors.TextDim,
+                        fontSize = 10.5.sp,
+                        fontFamily = FontFamily.Monospace,
+                        maxLines = 1,
+                    )
+                    L4DButton(
+                        text = tr("common.next"),
+                        variant = L4DButtonVariant.Secondary,
+                        enabled = (page + 1) < totalPages && !searching,
+                        onClick = { runSearch(page + 1) },
+                    )
                 }
             }
         }
@@ -602,4 +640,24 @@ fun InstanceScopedContentBrowser(
             onCloseRequest = { inspectItem = null },
         )
     }
+}
+
+
+private fun buildScopedPageItems(current: Int, total: Int): List<Int> {
+    if (total <= 1) return listOf(1)
+    val pages = linkedSetOf<Int>()
+    pages += 1
+    pages += total
+    for (p in (current - 1)..(current + 1)) if (p in 1..total) pages += p
+    if (current <= 3) for (p in 1..minOf(4, total)) pages += p
+    if (current >= total - 2) for (p in maxOf(1, total - 3)..total) pages += p
+    val sorted = pages.toList().sorted()
+    val out = mutableListOf<Int>()
+    var last = 0
+    for (p in sorted) {
+        if (last != 0 && p - last > 1) out += -1
+        out += p
+        last = p
+    }
+    return out
 }

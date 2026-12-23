@@ -197,6 +197,18 @@ object SkinLibraryManager {
         ImageIO.write(img, "png", file)
     }
 
+    /** Encodes a 64x64 ARGB skin pixel buffer to PNG bytes (for Mojang upload / export). */
+    fun encodeSkinPngBytes(pixels64x64: IntArray): ByteArray {
+        require(pixels64x64.size == SKIN_SIZE * SKIN_SIZE) {
+            "Expected ${SKIN_SIZE * SKIN_SIZE} pixels, got ${pixels64x64.size}"
+        }
+        val img = BufferedImage(SKIN_SIZE, SKIN_SIZE, BufferedImage.TYPE_INT_ARGB)
+        img.setRGB(0, 0, SKIN_SIZE, SKIN_SIZE, pixels64x64, 0, SKIN_SIZE)
+        val out = java.io.ByteArrayOutputStream()
+        ImageIO.write(img, "png", out)
+        return out.toByteArray()
+    }
+
     private fun copyRect(px: IntArray, srcX: Int, srcY: Int, dstX: Int, dstY: Int, w: Int, h: Int) {
         for (y in 0 until h) {
             for (x in 0 until w) {

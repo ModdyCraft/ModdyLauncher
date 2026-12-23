@@ -249,6 +249,63 @@ class MicrosoftAuthRepositoryImpl(
         )
     }
 
+    override suspend fun applySkinToProfile(
+        account: MinecraftAccount,
+        skinPngBytes: ByteArray,
+        variant: String,
+    ): MinecraftAccount {
+        require(account.isOfficial) { "Only official Microsoft/Minecraft accounts can apply skins online." }
+        require(account.mcAccessToken.isNotBlank()) { "Missing Minecraft access token. Sign in again." }
+        require(skinPngBytes.isNotEmpty()) { "Skin file is empty." }
+        val normalizedVariant = if (variant.equals("slim", ignoreCase = true)) "slim" else "classic"
+
+        val response = httpClient.post("https://api.minecraftservices.com/minecraft/profile/skins") {
+            header(HttpHeaders.Authorization, "Bearer ${account.mcAccessToken}")
+            header(HttpHeaders.Accept, "application/json")
+            setBody(
+                io.ktor.client.request.forms.MultiPartFormDataContent(
+                    io.ktor.client.request.forms.formData {
+                        append("variant", normalizedVariant)
+                        append(
+                            key = "file",
+                            value = skinPngBytes,
+                            headers = io.ktor.http.Headers.build {
+                                append(HttpHeaders.ContentType, "image/png")
+                                append(HttpHeaders.ContentDisposition, "form-data; name=\"file\"; filename=\"skin.png\"")
+                            },
+                        )
+                    },
+                )
+            )
+        }
+
+        if (!response.status.isSuccess()) {
+            val raw = runCatching { response.bodyAsText() }.getOrDefault("")
+            val detail = raw.take(300).ifBlank { "HTTP ${response.status.value}" }
+            error("Minecraft Services rejected the skin upload: $detail")
+        }
+
+        // Fetch refreshed profile so we store the actual active skin URL.
+        val profileResp = httpClient.get("https://api.minecraftservices.com/minecraft/profile") {
+            header(HttpHeaders.Authorization, "Bearer ${account.mcAccessToken}")
+            header(HttpHeaders.Accept, "application/json")
+        }
+        if (!profileResp.status.isSuccess()) {
+            // Upload succeeded but profile refresh failed; keep account but without new URL.
+            return account
+        }
+        val profile = profileResp.body<McProfileResponse>()
+        val activeSkin = profile.skins.firstOrNull { it.state.equals("ACTIVE", ignoreCase = true) }?.url
+            ?: profile.skins.firstOrNull()?.url
+            ?: account.skinUrl
+        val formattedUuid = formatUuid(profile.id.ifBlank { account.id.replace("-", "") })
+        return account.copy(
+            id = formattedUuid,
+            username = profile.name.ifBlank { account.username },
+            skinUrl = activeSkin,
+        )
+    }
+
     private fun resolveClientId(): String {
         val fromSettings = settingsRepository.getSettings().microsoftClientId.trim()
         if (fromSettings.isNotBlank()) return fromSettings

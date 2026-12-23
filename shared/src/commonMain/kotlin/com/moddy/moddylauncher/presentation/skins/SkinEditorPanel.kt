@@ -63,6 +63,13 @@ import kotlinx.coroutines.withContext
 @Composable
 fun SkinEditorPanel(
     activeAccount: MinecraftAccount?,
+    persistedSkinId: String = "",
+    persistedSkinModel: String = "CLASSIC",
+    onPersistSelection: (skinId: String, modelType: SkinModelType) -> Unit = { _, _ -> },
+    onApplySkin: ((skin: SkinEntry, modelType: SkinModelType) -> Unit)? = null,
+    applyingSkin: Boolean = false,
+    applyStatusMessage: String? = null,
+    applyStatusError: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val style = L4DTheme.style
@@ -85,7 +92,12 @@ fun SkinEditorPanel(
     }
 
     var selectedSkin by remember { mutableStateOf(fallbackSkin) }
-    var modelType by remember { mutableStateOf(fallbackSkin.modelType) }
+    var modelType by remember {
+        mutableStateOf(
+            runCatching { SkinModelType.valueOf(persistedSkinModel) }.getOrDefault(fallbackSkin.modelType)
+        )
+    }
+    var restoredPersistedSelection by remember { mutableStateOf(false) }
     var showOuterLayer by remember { mutableStateOf(true) }
     var animateWalk by remember { mutableStateOf(true) }
     var cameraYaw by remember { mutableFloatStateOf(-18f) }
@@ -94,8 +106,22 @@ fun SkinEditorPanel(
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var isError by remember { mutableStateOf(false) }
 
-    // Fetch live account skin when switching official accounts
-    LaunchedEffect(activeAccount?.id, activeAccount?.skinUrl) {
+    // Restore persisted selection once (survives panel navigation/restarts).
+    LaunchedEffect(persistedSkinId, bundledSkins, localSkins) {
+        if (restoredPersistedSelection) return@LaunchedEffect
+        val all = bundledSkins + localSkins
+        val match = all.find { it.id == persistedSkinId }
+        if (match != null) {
+            selectedSkin = match
+            modelType = runCatching { SkinModelType.valueOf(persistedSkinModel) }.getOrDefault(match.modelType)
+        }
+        restoredPersistedSelection = true
+    }
+
+    // Fetch live account skin when switching official accounts.
+    // Do NOT override an explicitly persisted local/bundled selection.
+    LaunchedEffect(activeAccount?.id, activeAccount?.skinUrl, restoredPersistedSelection) {
+        if (!restoredPersistedSelection) return@LaunchedEffect
         if (activeAccount?.isOfficial == true) {
             val fetched = withContext(Dispatchers.IO) {
                 SkinLibraryManager.fetchAccountSkin(
@@ -105,9 +131,13 @@ fun SkinEditorPanel(
                 )
             }
             accountSkin = fetched
-            if (fetched != null) {
-                selectedSkin = fetched
-                modelType = fetched.modelType
+            val persistedMatchesLocalOrBundled = (bundledSkins + localSkins).any { it.id == persistedSkinId }
+            if (fetched != null && (!persistedMatchesLocalOrBundled || selectedSkin.id == fetched.id)) {
+                // Auto-select account skin only when no explicit local/bundled selection is persisted.
+                if (!persistedMatchesLocalOrBundled) {
+                    selectedSkin = fetched
+                    modelType = runCatching { SkinModelType.valueOf(persistedSkinModel) }.getOrDefault(fetched.modelType)
+                }
             }
         } else {
             val wasAccount = selectedSkin.isAccount
@@ -115,6 +145,7 @@ fun SkinEditorPanel(
             if (wasAccount) {
                 selectedSkin = localSkins.firstOrNull() ?: fallbackSkin
                 modelType = selectedSkin.modelType
+                onPersistSelection(selectedSkin.id, modelType)
             }
         }
     }
@@ -160,7 +191,8 @@ fun SkinEditorPanel(
                             localSkins = SkinLibraryManager.loadLocalSkins()
                             selectedSkin = entry
                             modelType = entry.modelType
-                            statusMessage = entry.name
+                            onPersistSelection(entry.id, modelType)
+                            statusMessage = "Imported: ${entry.name}"
                             isError = false
                         }.onFailure { err ->
                             statusMessage = err.message ?: "Invalid skin PNG."
@@ -216,6 +248,7 @@ fun SkinEditorPanel(
                         variant = L4DButtonVariant.Secondary,
                         onClick = {
                             modelType = if (modelType == SkinModelType.CLASSIC) SkinModelType.SLIM else SkinModelType.CLASSIC
+                            onPersistSelection(selectedSkin.id, modelType)
                         },
                         modifier = Modifier.weight(1f),
                     )
@@ -281,9 +314,66 @@ fun SkinEditorPanel(
                         onSelect = {
                             selectedSkin = acc
                             modelType = acc.modelType
+                            onPersistSelection(acc.id, modelType)
                         },
                         onDelete = null,
                     )
+                    if (onApplySkin != null) {
+                        L4DButton(
+                            text = if (activeAccount?.isOfficial == true) "Apply to Minecraft account" else "Apply (official account required)",
+                            icon = L4DIcons.Upload,
+                            variant = L4DButtonVariant.Primary,
+                            enabled = !applyingSkin && activeAccount?.isOfficial == true,
+                            onClick = { onApplySkin(selectedSkin, modelType) },
+                        )
+                        if (applyingSkin) {
+                            Text(
+                                text = "Applying skin to Mojang profile...",
+                                color = L4DColors.TextSecondary,
+                                fontSize = 11.sp,
+                            )
+                        }
+                        if (!applyStatusMessage.isNullOrBlank()) {
+                            Text(
+                                text = applyStatusMessage,
+                                color = if (applyStatusError) L4DColors.Danger else L4DColors.StatusReady,
+                                fontSize = 11.sp,
+                            )
+                        }
+                    }
+                    HorizontalDivider(color = L4DColors.Border)
+                }
+
+                if (accountSkin == null && onApplySkin != null) {
+                    L4DButton(
+                        text = "Apply selected skin to Minecraft account",
+                        icon = L4DIcons.Upload,
+                        variant = L4DButtonVariant.Primary,
+                        enabled = !applyingSkin && activeAccount?.isOfficial == true,
+                        onClick = { onApplySkin(selectedSkin, modelType) },
+                    )
+                    Text(
+                        text = if (activeAccount?.isOfficial == true)
+                            "Uploads the selected PNG to your official Minecraft profile."
+                        else
+                            "Sign in with an official Microsoft account to apply skins in-game. Offline accounts cannot change Mojang skins.",
+                        color = L4DColors.TextSecondary,
+                        fontSize = 11.sp,
+                    )
+                    if (applyingSkin) {
+                        Text(
+                            text = "Applying skin to Mojang profile...",
+                            color = L4DColors.TextSecondary,
+                            fontSize = 11.sp,
+                        )
+                    }
+                    if (!applyStatusMessage.isNullOrBlank()) {
+                        Text(
+                            text = applyStatusMessage,
+                            color = if (applyStatusError) L4DColors.Danger else L4DColors.StatusReady,
+                            fontSize = 11.sp,
+                        )
+                    }
                     HorizontalDivider(color = L4DColors.Border)
                 }
 
@@ -298,6 +388,7 @@ fun SkinEditorPanel(
                                 onSelect = {
                                     selectedSkin = entry
                                     modelType = entry.modelType
+                                    onPersistSelection(entry.id, modelType)
                                 },
                                 onDelete = {
                                     SkinLibraryManager.deleteLocalSkin(entry)
@@ -306,6 +397,7 @@ fun SkinEditorPanel(
                                     if (selectedSkin.id == entry.id) {
                                         selectedSkin = accountSkin ?: refreshed.firstOrNull() ?: fallbackSkin
                                         modelType = selectedSkin.modelType
+                                        onPersistSelection(selectedSkin.id, modelType)
                                     }
                                 },
                             )
@@ -331,6 +423,7 @@ fun SkinEditorPanel(
                                 onSelect = {
                                     selectedSkin = entry
                                     modelType = entry.modelType
+                                    onPersistSelection(entry.id, modelType)
                                 },
                                 onDelete = null,
                             )

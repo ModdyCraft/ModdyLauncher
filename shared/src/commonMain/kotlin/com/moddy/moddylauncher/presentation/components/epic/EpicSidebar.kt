@@ -2,7 +2,6 @@ package com.moddy.moddylauncher.presentation.components.epic
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -47,9 +46,6 @@ import com.moddy.moddylauncher.presentation.theme.L4DColors
 import com.moddy.moddylauncher.presentation.theme.L4DTheme
 import com.moddy.moddylauncher.presentation.theme.contrastOn
 import com.moddy.moddylauncher.presentation.theme.tr
-import moddylauncher.shared.generated.resources.INSTANCE_DEFAULT
-import moddylauncher.shared.generated.resources.Res
-import org.jetbrains.compose.resources.painterResource
 
 enum class EpicNavSection {
     DISCOVER,
@@ -85,6 +81,7 @@ fun EpicSidebar(
     onSelectSettings: () -> Unit,
     onSelectAbout: () -> Unit = {},
     onSelectAccounts: () -> Unit,
+    navigationLocked: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val chrome = LocalWindowFrameController.current
@@ -93,6 +90,9 @@ fun EpicSidebar(
     val username = activeAccount?.username ?: fallbackUsername
     val hPad = if (iconsOnly) 10.dp else (14f * style.spacingScale).dp
     val vPad = (14f * style.spacingScale).dp
+    val guard: (() -> Unit) -> () -> Unit = { action ->
+        { if (!navigationLocked) action() }
+    }
 
     Column(
         horizontalAlignment = if (iconsOnly) Alignment.CenterHorizontally else Alignment.Start,
@@ -110,19 +110,25 @@ fun EpicSidebar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(style.buttonCornerRadiusDp.dp))
-                    .clickable(onClick = onSelectDiscover)
-                    .pointerHoverIcon(PointerIcon.Hand)
+                    .clickable(enabled = !navigationLocked, onClick = guard(onSelectDiscover))
+                    .pointerHoverIcon(if (navigationLocked) PointerIcon.Default else PointerIcon.Hand)
                     .padding(horizontal = if (iconsOnly) 4.dp else 8.dp, vertical = if (style.compactMode) 6.dp else 8.dp),
             ) {
                 val logoShape = RoundedCornerShape(style.buttonCornerRadiusDp.coerceAtMost(10f).dp)
-                Image(
-                    painter = painterResource(Res.drawable.INSTANCE_DEFAULT),
-                    contentDescription = "ModdyLauncher",
+                // Mouse-tracking Minecraft head replaces the static launcher logo.
+                Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(if (style.compactMode) 28.dp else 32.dp)
+                        .size(if (style.compactMode) 32.dp else 36.dp)
                         .clip(logoShape)
-                        .border(1.dp, L4DColors.BorderStrong, logoShape),
-                )
+                        .border(1.dp, L4DColors.BorderStrong, logoShape)
+                        .background(L4DColors.InputBg),
+                ) {
+                    TrackingSkinHead(
+                        sizeDp = if (style.compactMode) 24 else 28,
+                        modifier = Modifier.clip(RoundedCornerShape(4.dp)),
+                    )
+                }
                 if (!iconsOnly) {
                     Spacer(Modifier.width(10.dp))
                     Column {
@@ -134,7 +140,7 @@ fun EpicSidebar(
                             letterSpacing = 1.4.sp,
                         )
                         Text(
-                            text = tr("app.brand_sub"),
+                            text = if (navigationLocked) "CONSOLE ACTIVE" else tr("app.brand_sub"),
                             color = L4DColors.AccentBright,
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
@@ -153,7 +159,7 @@ fun EpicSidebar(
             icon = L4DIcons.Home,
             iconsOnly = iconsOnly,
             selected = activeSection == EpicNavSection.DISCOVER,
-            onClick = onSelectDiscover,
+            onClick = guard(onSelectDiscover),
         )
         Spacer(Modifier.height(if (style.compactMode) 2.dp else 4.dp))
         EpicSidebarItem(
@@ -162,7 +168,7 @@ fun EpicSidebar(
             iconsOnly = iconsOnly,
             trailingCount = instanceCount.takeIf { it > 0 && !iconsOnly },
             selected = activeSection == EpicNavSection.LIBRARY,
-            onClick = onSelectLibrary,
+            onClick = guard(onSelectLibrary),
         )
         Spacer(Modifier.height(if (style.compactMode) 2.dp else 4.dp))
         EpicSidebarItem(
@@ -170,7 +176,7 @@ fun EpicSidebar(
             icon = L4DIcons.Explore,
             iconsOnly = iconsOnly,
             selected = activeSection == EpicNavSection.BROWSE,
-            onClick = onSelectBrowse,
+            onClick = guard(onSelectBrowse),
         )
         Spacer(Modifier.height(if (style.compactMode) 2.dp else 4.dp))
         EpicSidebarItem(
@@ -178,7 +184,7 @@ fun EpicSidebar(
             icon = L4DIcons.Skin,
             iconsOnly = iconsOnly,
             selected = activeSection == EpicNavSection.SKINS,
-            onClick = onSelectSkins,
+            onClick = guard(onSelectSkins),
         )
         Spacer(Modifier.height(if (style.compactMode) 2.dp else 4.dp))
         EpicSidebarItem(
@@ -186,7 +192,7 @@ fun EpicSidebar(
             icon = L4DIcons.BarChart,
             iconsOnly = iconsOnly,
             selected = activeSection == EpicNavSection.STATISTICS,
-            onClick = onSelectStatistics,
+            onClick = guard(onSelectStatistics),
         )
 
         Spacer(Modifier.weight(1f))
@@ -200,7 +206,7 @@ fun EpicSidebar(
             iconsOnly = iconsOnly,
             downloadState = downloadState,
             activeCount = activeDownloadCount,
-            onClick = onSelectDownloads,
+            onClick = guard(onSelectDownloads),
         )
 
         Spacer(Modifier.height(if (style.compactMode) 2.dp else 4.dp))
@@ -210,7 +216,7 @@ fun EpicSidebar(
             icon = L4DIcons.Settings,
             iconsOnly = iconsOnly,
             selected = activeSection == EpicNavSection.SETTINGS,
-            onClick = onSelectSettings,
+            onClick = guard(onSelectSettings),
         )
 
         Spacer(Modifier.height(if (style.compactMode) 2.dp else 4.dp))
@@ -220,7 +226,7 @@ fun EpicSidebar(
             icon = L4DIcons.Info,
             iconsOnly = iconsOnly,
             selected = activeSection == EpicNavSection.ABOUT,
-            onClick = onSelectAbout,
+            onClick = guard(onSelectAbout),
         )
 
         Spacer(Modifier.height(if (style.compactMode) 8.dp else 10.dp))
@@ -254,8 +260,13 @@ fun EpicSidebar(
                         Modifier
                     },
                 )
-                .clickable(interactionSource = interaction, indication = null, onClick = onSelectAccounts)
-                .pointerHoverIcon(PointerIcon.Hand)
+                .clickable(
+                    enabled = !navigationLocked,
+                    interactionSource = interaction,
+                    indication = null,
+                    onClick = guard(onSelectAccounts),
+                )
+                .pointerHoverIcon(if (navigationLocked) PointerIcon.Default else PointerIcon.Hand)
                 .padding(horizontal = if (iconsOnly) 6.dp else 10.dp, vertical = if (style.compactMode) 6.dp else 8.dp),
         ) {
             RemoteResourceLogo(

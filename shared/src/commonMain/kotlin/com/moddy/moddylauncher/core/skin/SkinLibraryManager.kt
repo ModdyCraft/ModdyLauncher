@@ -19,103 +19,75 @@ data class SkinEntry(
     val name: String,
     val modelType: SkinModelType,
     val builtIn: Boolean,
+    val isAccount: Boolean = false,
     val filePath: String? = null,
     val pixels64x64: IntArray, // ARGB 64*64
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is SkinEntry) return false
-        return id == other.id && name == other.name && modelType == other.modelType && builtIn == other.builtIn && filePath == other.filePath
+        return id == other.id &&
+            name == other.name &&
+            modelType == other.modelType &&
+            builtIn == other.builtIn &&
+            isAccount == other.isAccount &&
+            filePath == other.filePath
     }
 
     override fun hashCode(): Int = id.hashCode()
 }
 
 /**
- * Manages built-in procedural skins, local skin files under `LauncherPaths.skinsDir`,
- * remote Mojang/MC-Heads account skin fetching, 64x32->64x64 normalization, and PNG export.
+ * Manages bundled default skins from `resources/skins/`, local user skins in
+ * `LauncherPaths.skinsDir`, remote Mojang/MC-Heads account skin fetching, and
+ * 64x32 -> 64x64 PNG normalization.
  */
 object SkinLibraryManager {
 
     const val SKIN_SIZE = 64
+    private const val BUNDLED_SKINS_RESOURCE_DIR = "skins"
+    private const val BUNDLED_SKINS_INDEX = "$BUNDLED_SKINS_RESOURCE_DIR/skins_index.txt"
 
-    fun builtInPresets(): List<SkinEntry> = listOf(
-        SkinEntry(
-            id = "preset_steve",
-            name = "Classic Steve",
-            modelType = SkinModelType.CLASSIC,
-            builtIn = true,
-            pixels64x64 = generateProceduralSkin(
-                skinBase = 0xFFC69C72.toInt(),
-                hair = 0xFF3E2723.toInt(),
-                eyes = 0xFF4555A5.toInt(),
-                shirt = 0xFF00A8B5.toInt(),
-                pants = 0xFF364385.toInt(),
-                shoes = 0xFF4A4A4A.toInt(),
-                hatAccent = 0x00000000,
-            ),
-        ),
-        SkinEntry(
-            id = "preset_alex",
-            name = "Slim Alex",
-            modelType = SkinModelType.SLIM,
-            builtIn = true,
-            pixels64x64 = generateProceduralSkin(
-                skinBase = 0xFFF0C6A8.toInt(),
-                hair = 0xFFD97228.toInt(),
-                eyes = 0xFF4E8C3A.toInt(),
-                shirt = 0xFF6B9E3D.toInt(),
-                pants = 0xFF5D4635.toInt(),
-                shoes = 0xFF6E6E6E.toInt(),
-                hatAccent = 0x00000000,
-            ),
-        ),
-        SkinEntry(
-            id = "preset_knight",
-            name = "Obsidian Knight",
-            modelType = SkinModelType.CLASSIC,
-            builtIn = true,
-            pixels64x64 = generateProceduralSkin(
-                skinBase = 0xFFD7B194.toInt(),
-                hair = 0xFF1E1E24.toInt(),
-                eyes = 0xFF38BDF8.toInt(),
-                shirt = 0xFF3B4252.toInt(),
-                pants = 0xFF2E3440.toInt(),
-                shoes = 0xFF1F232A.toInt(),
-                hatAccent = 0xFF4C566A.toInt(),
-            ),
-        ),
-        SkinEntry(
-            id = "preset_cyber",
-            name = "Cyber Runner",
-            modelType = SkinModelType.SLIM,
-            builtIn = true,
-            pixels64x64 = generateProceduralSkin(
-                skinBase = 0xFFE5BCA0.toInt(),
-                hair = 0xFF161622.toInt(),
-                eyes = 0xFF00E5FF.toInt(),
-                shirt = 0xFF1C2233.toInt(),
-                pants = 0xFF131722.toInt(),
-                shoes = 0xFF0078F2.toInt(),
-                hatAccent = 0xFF0078F2.toInt(),
-            ),
-        ),
-        SkinEntry(
-            id = "preset_emerald",
-            name = "Emerald Explorer",
-            modelType = SkinModelType.CLASSIC,
-            builtIn = true,
-            pixels64x64 = generateProceduralSkin(
-                skinBase = 0xFFD2A47E.toInt(),
-                hair = 0xFF2B1D14.toInt(),
-                eyes = 0xFF22C55E.toInt(),
-                shirt = 0xFF15803D.toInt(),
-                pants = 0xFF3F2E21.toInt(),
-                shoes = 0xFF261C15.toInt(),
-                hatAccent = 0xFF166534.toInt(),
-            ),
-        ),
-    )
+    /**
+     * Loads all default skins bundled inside `shared/src/commonMain/resources/skins/`.
+     * Uses `skins_index.txt` so discovery works identically in dev runs and packaged JARs.
+     */
+    fun loadBundledSkins(): List<SkinEntry> {
+        val loader = SkinLibraryManager::class.java.classLoader
+        val indexText = loader?.getResourceAsStream(BUNDLED_SKINS_INDEX)
+            ?.bufferedReader(Charsets.UTF_8)
+            ?.use { it.readText() }
+            .orEmpty()
+
+        return indexText.lineSequence()
+            .map { it.trim().removePrefix("\uFEFF") }
+            .filter { it.isNotBlank() && it.endsWith(".png", ignoreCase = true) }
+            .mapNotNull { fileName ->
+                val bytes = loader?.getResourceAsStream("$BUNDLED_SKINS_RESOURCE_DIR/$fileName")
+                    ?.use { it.readBytes() }
+                    ?: return@mapNotNull null
+                val pixels = runCatching { decodeSkinBytes(bytes) }.getOrNull() ?: return@mapNotNull null
+                val baseName = fileName.substringBeforeLast('.')
+                val isSlim = baseName.endsWith("_slim", ignoreCase = true)
+                val displayName = baseName
+                    .removeSuffix("_slim")
+                    .replace('_', ' ')
+                    .split(' ')
+                    .filter { it.isNotBlank() }
+                    .joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } }
+                SkinEntry(
+                    id = "bundled_$fileName",
+                    name = displayName.ifBlank { baseName },
+                    modelType = if (isSlim) SkinModelType.SLIM else SkinModelType.CLASSIC,
+                    builtIn = true,
+                    pixels64x64 = pixels,
+                )
+            }
+            .toList()
+    }
+
+    /** Backwards-compatible alias for [loadBundledSkins]. */
+    fun builtInPresets(): List<SkinEntry> = loadBundledSkins()
 
     fun loadLocalSkins(dir: File = LauncherPaths.skinsDir): List<SkinEntry> {
         if (!dir.exists() || !dir.isDirectory) return emptyList()
@@ -150,16 +122,16 @@ object SkinLibraryManager {
                 conn.readTimeout = 8_000
                 conn.setRequestProperty("User-Agent", "ModdyLauncher")
                 conn.inputStream.use { stream ->
-                    val bytes = stream.readBytes()
-                    decodeSkinBytes(bytes)
+                    decodeSkinBytes(stream.readBytes())
                 }
             }.getOrNull()
             if (loaded != null) {
                 return SkinEntry(
-                    id = "account_$username",
+                    id = "account_${uuid ?: username}",
                     name = username,
                     modelType = SkinModelType.CLASSIC,
                     builtIn = true,
+                    isAccount = true,
                     pixels64x64 = loaded,
                 )
             }
@@ -179,49 +151,72 @@ object SkinLibraryManager {
             idx++
         }
         writeSkinPng(pixels, dest)
+        val isSlim = dest.nameWithoutExtension.endsWith("_slim", ignoreCase = true)
         LauncherActivityLogger.info("SKIN", "Imported skin '${dest.name}'")
         SkinEntry(
             id = "local_${dest.name}",
-            name = dest.nameWithoutExtension.replace('_', ' '),
-            modelType = SkinModelType.CLASSIC,
+            name = dest.nameWithoutExtension.removeSuffix("_slim").replace('_', ' '),
+            modelType = if (isSlim) SkinModelType.SLIM else SkinModelType.CLASSIC,
             builtIn = false,
             filePath = dest.absolutePath,
             pixels64x64 = pixels,
         )
     }
 
-    fun saveCustomSkin(
-        name: String,
-        pixels64x64: IntArray,
-        modelType: SkinModelType,
+    fun renameLocalSkin(
+        entry: SkinEntry,
+        newName: String,
         dir: File = LauncherPaths.skinsDir,
     ): Result<SkinEntry> = runCatching {
-        dir.mkdirs()
-        val safeBase = name.trim().replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "custom_skin" }
-        val suffix = if (modelType == SkinModelType.SLIM && !safeBase.endsWith("_slim")) "_slim" else ""
-        val dest = File(dir, "$safeBase$suffix.png")
-        writeSkinPng(pixels64x64, dest)
-        LauncherActivityLogger.info("SKIN", "Saved custom skin '${dest.name}'")
-        SkinEntry(
+        require(!entry.builtIn && !entry.isAccount) { "Only manually added skins can be renamed." }
+        val sourcePath = entry.filePath ?: error("Skin file path is missing.")
+        val sourceFile = File(sourcePath)
+        require(sourceFile.exists() && sourceFile.isFile) { "Skin file not found on disk." }
+
+        val cleaned = newName.trim()
+        require(cleaned.isNotBlank()) { "Skin name cannot be empty." }
+
+        val preserveSlim = entry.modelType == SkinModelType.SLIM ||
+            sourceFile.nameWithoutExtension.endsWith("_slim", ignoreCase = true)
+        val safeBase = cleaned
+            .replace(Regex("[^A-Za-z0-9._ -]"), "_")
+            .trim()
+            .replace(Regex("\\s+"), "_")
+            .removeSuffix("_slim")
+            .ifBlank { "skin" }
+        val targetBase = if (preserveSlim) "${safeBase}_slim" else safeBase
+
+        val parentDir = sourceFile.parentFile ?: dir
+        parentDir.mkdirs()
+        var dest = File(parentDir, "$targetBase.png")
+        if (!dest.absolutePath.equals(sourceFile.absolutePath, ignoreCase = true)) {
+            var idx = 1
+            while (dest.exists()) {
+                dest = File(parentDir, "${targetBase}_$idx.png")
+                idx++
+            }
+            if (!sourceFile.renameTo(dest)) {
+                sourceFile.copyTo(dest, overwrite = true)
+                sourceFile.delete()
+            }
+        }
+
+        val displayName = dest.nameWithoutExtension.removeSuffix("_slim").replace('_', ' ')
+        LauncherActivityLogger.info("SKIN", "Renamed local skin '${sourceFile.name}' -> '${dest.name}'")
+        entry.copy(
             id = "local_${dest.name}",
-            name = name.trim().ifBlank { "Custom Skin" },
-            modelType = modelType,
-            builtIn = false,
+            name = displayName.ifBlank { cleaned },
             filePath = dest.absolutePath,
-            pixels64x64 = pixels64x64.copyOf(),
         )
     }
 
-    fun exportSkinPng(pixels64x64: IntArray, destination: File): File {
-        val out = if (destination.name.endsWith(".png", ignoreCase = true)) {
-            destination
-        } else {
-            File(destination.parentFile, "${destination.name}.png")
-        }
-        out.parentFile?.mkdirs()
-        writeSkinPng(pixels64x64, out)
-        LauncherActivityLogger.info("SKIN", "Exported skin to ${out.name}")
-        return out
+    fun resolveSkinById(
+        skinId: String,
+        localDir: File = LauncherPaths.skinsDir,
+    ): SkinEntry? {
+        if (skinId.isBlank() || skinId.startsWith("account_")) return null
+        return loadLocalSkins(localDir).firstOrNull { it.id == skinId }
+            ?: loadBundledSkins().firstOrNull { it.id == skinId }
     }
 
     fun deleteLocalSkin(entry: SkinEntry) {
@@ -252,127 +247,22 @@ object SkinLibraryManager {
         return out
     }
 
-    /**
-     * Recolors a named body region on a copy of [pixels64x64] for instant live customization.
-     */
-    fun applyRegionTint(pixels64x64: IntArray, region: SkinPaintRegion, argbColor: Int): IntArray {
-        val copy = pixels64x64.copyOf()
-        when (region) {
-            SkinPaintRegion.HAIR_HAT -> {
-                fillRect(copy, 0, 0, 32, 8, argbColor)
-                fillRect(copy, 32, 0, 32, 16, argbColor)
-            }
-            SkinPaintRegion.SHIRT -> {
-                fillRect(copy, 16, 16, 24, 16, argbColor)
-                fillRect(copy, 40, 16, 16, 10, argbColor)
-                fillRect(copy, 32, 48, 16, 10, argbColor)
-            }
-            SkinPaintRegion.PANTS -> {
-                fillRect(copy, 0, 16, 16, 13, argbColor)
-                fillRect(copy, 16, 48, 16, 13, argbColor)
-            }
-            SkinPaintRegion.SHOES -> {
-                fillRect(copy, 0, 29, 16, 3, argbColor)
-                fillRect(copy, 16, 61, 16, 3, argbColor)
-            }
-            SkinPaintRegion.EYES -> {
-                copy[12 * 64 + 9] = argbColor
-                copy[12 * 64 + 14] = argbColor
-            }
-            SkinPaintRegion.SKIN_TONE -> {
-                fillRect(copy, 8, 8, 8, 8, argbColor)
-                fillRect(copy, 0, 8, 8, 8, argbColor)
-                fillRect(copy, 16, 8, 8, 8, argbColor)
-                fillRect(copy, 24, 8, 8, 8, argbColor)
-                // Preserve eyes & mouth contrast
-                copy[12 * 64 + 9] = 0xFFFFFFFF.toInt()
-                copy[12 * 64 + 10] = 0xFF2B3A67.toInt()
-                copy[12 * 64 + 13] = 0xFF2B3A67.toInt()
-                copy[12 * 64 + 14] = 0xFFFFFFFF.toInt()
-                fillRect(copy, 40, 26, 16, 6, argbColor)
-                fillRect(copy, 32, 58, 16, 6, argbColor)
-            }
-        }
-        return copy
-    }
-
     private fun writeSkinPng(pixels64x64: IntArray, file: File) {
         val img = BufferedImage(SKIN_SIZE, SKIN_SIZE, BufferedImage.TYPE_INT_ARGB)
         img.setRGB(0, 0, SKIN_SIZE, SKIN_SIZE, pixels64x64, 0, SKIN_SIZE)
         ImageIO.write(img, "png", file)
     }
 
-    private fun generateProceduralSkin(
-        skinBase: Int,
-        hair: Int,
-        eyes: Int,
-        shirt: Int,
-        pants: Int,
-        shoes: Int,
-        hatAccent: Int,
-    ): IntArray {
-        val px = IntArray(SKIN_SIZE * SKIN_SIZE) { 0x00000000 }
-        val skinShade = darken(skinBase, 0.88f)
-        val shirtShade = darken(shirt, 0.84f)
-        val pantsShade = darken(pants, 0.86f)
-
-        // Head base (0..31, 0..15)
-        fillRect(px, 0, 0, 32, 16, skinBase)
-        // Hair cap (top + back + sides + bangs)
-        fillRect(px, 8, 0, 8, 8, hair)
-        fillRect(px, 24, 8, 8, 8, hair)
-        fillRect(px, 0, 8, 8, 4, hair)
-        fillRect(px, 16, 8, 8, 4, hair)
-        fillRect(px, 8, 8, 8, 2, hair)
-        px[10 * 64 + 8] = hair
-        px[10 * 64 + 15] = hair
-        // Eyes (face is 8..15, 8..15)
-        px[12 * 64 + 9] = 0xFFFFFFFF.toInt()
-        px[12 * 64 + 10] = eyes
-        px[12 * 64 + 13] = eyes
-        px[12 * 64 + 14] = 0xFFFFFFFF.toInt()
-        // Nose & smile
-        px[13 * 64 + 11] = skinShade
-        px[13 * 64 + 12] = skinShade
-        px[14 * 64 + 10] = skinShade
-        px[14 * 64 + 11] = darken(skinBase, 0.72f)
-        px[14 * 64 + 12] = darken(skinBase, 0.72f)
-        px[14 * 64 + 13] = skinShade
-
-        // Optional hat / visor overlay (32..63, 0..15)
-        if ((hatAccent ushr 24) > 0) {
-            fillRect(px, 40, 0, 8, 8, hatAccent)
-            fillRect(px, 32, 8, 32, 3, hatAccent)
+    /** Encodes a 64x64 ARGB skin pixel buffer to PNG bytes (for Mojang upload / export). */
+    fun encodeSkinPngBytes(pixels64x64: IntArray): ByteArray {
+        require(pixels64x64.size == SKIN_SIZE * SKIN_SIZE) {
+            "Expected ${SKIN_SIZE * SKIN_SIZE} pixels, got ${pixels64x64.size}"
         }
-
-        // Torso (16..39, 16..31)
-        fillRect(px, 16, 16, 24, 16, shirt)
-        fillRect(px, 20, 20, 8, 2, shirtShade)
-        fillRect(px, 20, 30, 8, 2, shirtShade)
-
-        // Right Arm (40..55, 16..31) + Left Arm (32..47, 48..63)
-        fillRect(px, 40, 16, 16, 10, shirt)
-        fillRect(px, 40, 26, 16, 6, skinBase)
-        fillRect(px, 32, 48, 16, 10, shirt)
-        fillRect(px, 32, 58, 16, 6, skinBase)
-
-        // Right Leg (0..15, 16..31) + Left Leg (16..31, 48..63)
-        fillRect(px, 0, 16, 16, 13, pants)
-        fillRect(px, 0, 20, 16, 2, pantsShade)
-        fillRect(px, 0, 29, 16, 3, shoes)
-        fillRect(px, 16, 48, 16, 13, pants)
-        fillRect(px, 16, 52, 16, 2, pantsShade)
-        fillRect(px, 16, 61, 16, 3, shoes)
-
-        return px
-    }
-
-    private fun fillRect(px: IntArray, x0: Int, y0: Int, w: Int, h: Int, color: Int) {
-        for (y in y0 until (y0 + h).coerceAtMost(SKIN_SIZE)) {
-            for (x in x0 until (x0 + w).coerceAtMost(SKIN_SIZE)) {
-                px[y * SKIN_SIZE + x] = color
-            }
-        }
+        val img = BufferedImage(SKIN_SIZE, SKIN_SIZE, BufferedImage.TYPE_INT_ARGB)
+        img.setRGB(0, 0, SKIN_SIZE, SKIN_SIZE, pixels64x64, 0, SKIN_SIZE)
+        val out = java.io.ByteArrayOutputStream()
+        ImageIO.write(img, "png", out)
+        return out.toByteArray()
     }
 
     private fun copyRect(px: IntArray, srcX: Int, srcY: Int, dstX: Int, dstY: Int, w: Int, h: Int) {
@@ -382,21 +272,4 @@ object SkinLibraryManager {
             }
         }
     }
-
-    private fun darken(argb: Int, factor: Float): Int {
-        val a = (argb ushr 24) and 0xFF
-        val r = (((argb ushr 16) and 0xFF) * factor).toInt().coerceIn(0, 255)
-        val g = (((argb ushr 8) and 0xFF) * factor).toInt().coerceIn(0, 255)
-        val b = ((argb and 0xFF) * factor).toInt().coerceIn(0, 255)
-        return (a shl 24) or (r shl 16) or (g shl 8) or b
-    }
-}
-
-enum class SkinPaintRegion(val labelKey: String) {
-    HAIR_HAT("skins.region_hair"),
-    SHIRT("skins.region_shirt"),
-    PANTS("skins.region_pants"),
-    SHOES("skins.region_shoes"),
-    EYES("skins.region_eyes"),
-    SKIN_TONE("skins.region_tone"),
 }

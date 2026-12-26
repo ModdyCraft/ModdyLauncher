@@ -94,6 +94,7 @@ fun EpicTopBar(
     onOpenAccounts: () -> Unit,
     onOpenSettings: () -> Unit,
     onExitApp: () -> Unit,
+    navigationLocked: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val chrome = LocalWindowFrameController.current
@@ -115,7 +116,7 @@ fun EpicTopBar(
         var searchFieldFocused by remember { mutableStateOf(false) }
         val density = LocalDensity.current
         val popupOffsetY = remember(density) { with(density) { 42.dp.roundToPx() } }
-        val showSearchPopup = searchMenuOpen && searchFieldFocused && globalQuery.isNotBlank()
+        val showSearchPopup = !navigationLocked && searchMenuOpen && searchFieldFocused && globalQuery.isNotBlank()
 
         Box(modifier = Modifier.width(340.dp)) {
             Row(
@@ -125,13 +126,14 @@ fun EpicTopBar(
                     .fillMaxWidth()
                     .height(36.dp)
                     .clip(searchShape)
-                    .background(L4DColors.SurfaceElevated)
+                    .background(L4DColors.SurfaceElevated.copy(alpha = if (navigationLocked) 0.5f else 1f))
                     .border(
                         width = 1.dp,
-                        color = if (searchFieldFocused || globalQuery.isNotBlank()) L4DColors.Accent else L4DColors.Border,
+                        color = if (!navigationLocked && (searchFieldFocused || globalQuery.isNotBlank())) L4DColors.Accent else L4DColors.Border,
                         shape = searchShape,
                     )
                     .clickable(
+                        enabled = !navigationLocked,
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                     ) {
@@ -143,7 +145,7 @@ fun EpicTopBar(
                 Icon(
                     imageVector = L4DIcons.Search,
                     contentDescription = tr("common.search"),
-                    tint = if (searchFieldFocused) L4DColors.AccentBright else L4DColors.TextSecondary,
+                    tint = if (!navigationLocked && searchFieldFocused) L4DColors.AccentBright else L4DColors.TextSecondary,
                     modifier = Modifier.size(15.dp),
                 )
                 Box(
@@ -162,9 +164,12 @@ fun EpicTopBar(
                     BasicTextField(
                         value = globalQuery,
                         onValueChange = { next ->
-                            onGlobalQueryChange(next)
-                            searchMenuOpen = next.isNotBlank()
+                            if (!navigationLocked) {
+                                onGlobalQueryChange(next)
+                                searchMenuOpen = next.isNotBlank()
+                            }
                         },
+                        enabled = !navigationLocked,
                         singleLine = true,
                         cursorBrush = SolidColor(L4DColors.AccentBright),
                         textStyle = TextStyle(
@@ -174,8 +179,10 @@ fun EpicTopBar(
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(
                             onSearch = {
-                                searchMenuOpen = false
-                                onSubmitGlobalSearch(globalQuery)
+                                if (!navigationLocked) {
+                                    searchMenuOpen = false
+                                    onSubmitGlobalSearch(globalQuery)
+                                }
                             },
                         ),
                         modifier = Modifier
@@ -342,12 +349,14 @@ fun EpicTopBar(
                 icon = L4DIcons.Download,
                 contentDescription = tr("menu.downloads"),
                 badgeCount = activeDownloadCount,
+                enabled = !navigationLocked,
                 onClick = onOpenDownloads,
             )
 
             TopBarIconButton(
                 icon = L4DIcons.Settings,
                 contentDescription = tr("menu.settings"),
+                enabled = !navigationLocked,
                 onClick = onOpenSettings,
             )
 
@@ -362,12 +371,16 @@ fun EpicTopBar(
                     modifier = Modifier
                         .height(34.dp)
                         .clip(pillShape)
-                        .background(if (hovered || accountMenuOpen) L4DColors.SurfaceHover else L4DColors.SurfaceElevated)
+                        .background(if (!navigationLocked && (hovered || accountMenuOpen)) L4DColors.SurfaceHover else L4DColors.SurfaceElevated)
                         .border(1.dp, L4DColors.Border, pillShape)
-                        .clickable(interactionSource = interaction, indication = null) {
+                        .clickable(
+                            enabled = !navigationLocked,
+                            interactionSource = interaction,
+                            indication = null,
+                        ) {
                             accountMenuOpen = true
                         }
-                        .pointerHoverIcon(PointerIcon.Hand)
+                        .pointerHoverIcon(if (navigationLocked) PointerIcon.Default else PointerIcon.Hand)
                         .padding(start = 4.dp, end = 10.dp),
                 ) {
                     RemoteResourceLogo(
@@ -392,7 +405,7 @@ fun EpicTopBar(
                 }
 
                 DropdownMenu(
-                    expanded = accountMenuOpen,
+                    expanded = !navigationLocked && accountMenuOpen,
                     onDismissRequest = { accountMenuOpen = false },
                     modifier = Modifier
                         .width(240.dp)
@@ -474,6 +487,10 @@ fun EpicTopBar(
 
         // Integrated Desktop Window Controls (Minimize, Maximize/Restore, Close)
         if (chrome.isCustomChrome) {
+            val (modeIcon, modeDescription) = when (chrome.displayMode) {
+                WindowDisplayMode.WINDOWED -> L4DIcons.Maximize to "Maximize"
+                WindowDisplayMode.MAXIMIZED -> L4DIcons.RestoreWindow to "Restore"
+            }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxHeight(),
@@ -485,10 +502,10 @@ fun EpicTopBar(
                     onClick = chrome.onMinimize,
                 )
                 WindowCaptionButton(
-                    icon = L4DIcons.Maximize,
-                    contentDescription = if (chrome.isMaximized) "Restore" else "Maximize",
+                    icon = modeIcon,
+                    contentDescription = modeDescription,
                     isClose = false,
-                    onClick = chrome.onToggleMaximize,
+                    onClick = chrome.onCycleDisplayMode,
                 )
                 WindowCaptionButton(
                     icon = L4DIcons.Close,
@@ -506,12 +523,13 @@ private fun TopBarIconButton(
     icon: ImageVector,
     contentDescription: String,
     badgeCount: Int = 0,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val bg by animateColorAsState(
-        targetValue = if (hovered) L4DColors.SurfaceHover else Color.Transparent,
+        targetValue = if (enabled && hovered) L4DColors.SurfaceHover else Color.Transparent,
         animationSpec = tween(110),
         label = "topbar_icon_bg",
     )
@@ -522,13 +540,17 @@ private fun TopBarIconButton(
             .size(34.dp)
             .clip(CircleShape)
             .background(bg)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .pointerHoverIcon(PointerIcon.Hand),
+            .clickable(enabled = enabled, interactionSource = interaction, indication = null, onClick = onClick)
+            .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default),
     ) {
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = if (hovered || badgeCount > 0) L4DColors.TextPrimary else L4DColors.TextSecondary,
+            tint = when {
+                !enabled -> L4DColors.TextDim
+                hovered || badgeCount > 0 -> L4DColors.TextPrimary
+                else -> L4DColors.TextSecondary
+            },
             modifier = Modifier.size(17.dp),
         )
         if (badgeCount > 0) {

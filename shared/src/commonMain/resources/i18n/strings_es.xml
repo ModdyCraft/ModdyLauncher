@@ -384,7 +384,7 @@
     <string name="personalization.accent_title">Color de acento</string>
     <string name="personalization.accent_desc">Actualiza botones principales, indicadores activos, barras de progreso y bordes de enfoque.</string>
     <string name="personalization.accent_custom_label">Color hexadecimal personalizado (#RRGGBB)</string>
-    <string name="personalization.accent_invalid_hex">Introduce un color hex válido de 6 dígitos (ej. #0074E4).</string>
+    <string name="personalization.accent_invalid_hex">Introduce un color hex válido de 6 dígitos (ej. #FF7719).</string>
     <string name="personalization.surfaces_title">Bordes y esquinas</string>
     <string name="personalization.corner_radius_label">Radio de esquinas</string>
     <string name="personalization.radius_sharp">Afilado</string>
@@ -554,8 +554,8 @@
     <string name="instance_io.import_sandbox_notice_body">"%1$s" se importó con el Modo Sandbox activado automáticamente para proteger tu PC frente a mods o configuraciones desconocidas. Puedes cambiarlo cuando quieras en la pestaña Configuración de la instancia.</string>
 
     <!-- Editor / Visor de Skins 3D -->
-    <string name="skins.title">Visor y editor de Skins 3D</string>
-    <string name="skins.subtitle">Modelo 3D interactivo que sigue tu cursor. Importa, personaliza y exporta skins 64x64.</string>
+    <string name="skins.title">Biblioteca de Skins 3D</string>
+    <string name="skins.subtitle">Modelo 3D interactivo que sigue tu cursor. Previsualiza, importa y aplica skins 64x64 a tu cuenta de Minecraft.</string>
     <string name="skins.import_png">Importar skin (.png)</string>
     <string name="skins.export_png">Exportar skin (.png)</string>
     <string name="skins.viewport_hint">Mueve el cursor para guiar la mirada • Arrastra para rotar 360°</string>

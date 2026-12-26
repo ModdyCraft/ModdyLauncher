@@ -341,6 +341,27 @@ class InstanceDetailViewModel(
         processManager.clearConsole(id)
     }
 
+    /** Releases large transient lists/logs/screenshots when navigating away from the instance detail panel. */
+    fun clearTransientState() {
+        consoleObserveJob?.cancel()
+        consoleObserveJob = null
+        _uiState.update {
+            it.copy(
+                consoleSession = null,
+                installedResources = emptyList(),
+                worlds = emptyList(),
+                logFiles = emptyList(),
+                selectedLogPath = null,
+                logContent = "",
+                screenshots = emptyList(),
+                loaderVersionEntries = emptyList(),
+                loaderVersions = emptyList(),
+                postLoaderUpdate = null,
+                repairReport = null,
+            )
+        }
+    }
+
     fun toggleShowUnstableLoaders(show: Boolean) {
         _uiState.update { state ->
             val next = state.copy(showUnstableLoaders = show)

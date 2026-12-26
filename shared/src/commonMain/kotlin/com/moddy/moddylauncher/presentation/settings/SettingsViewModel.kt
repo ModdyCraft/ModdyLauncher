@@ -168,6 +168,18 @@ class SettingsViewModel(
         updateSettings { it.copy(accentColorHex = normalized) }
     }
 
+    fun confirmCustomAccentColor(hex: String) {
+        val normalized = normalizeHex(hex) ?: return
+        _uiState.update {
+            it.copy(
+                customAccentInput = normalized,
+                customAccentError = false,
+                personalizationFeedback = null,
+            )
+        }
+        updateSettings { it.withCustomAccentColor(normalized) }
+    }
+
     fun onCustomAccentInputChange(raw: String) {
         val cleaned = raw.trim().take(7)
         val parsed = ColorHexUtil.parseHexColor(cleaned)

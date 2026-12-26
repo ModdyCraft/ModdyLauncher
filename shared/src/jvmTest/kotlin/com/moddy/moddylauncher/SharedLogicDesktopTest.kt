@@ -684,7 +684,7 @@ class SharedLogicDesktopTest {
             val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; isLenient = true }
             val defaults = LauncherSettings()
             val defaultPalette = com.moddy.moddylauncher.presentation.theme.resolvePersonalizedPalette(defaults)
-            assertEquals("#0074E4", ColorHexUtil.toHex(defaultPalette.accent))
+            assertEquals("#FF7719", ColorHexUtil.toHex(defaultPalette.accent))
             assertEquals("#121212", ColorHexUtil.toHex(defaultPalette.background))
             assertEquals(
                 androidx.compose.ui.graphics.Color.White,
@@ -713,9 +713,19 @@ class SharedLogicDesktopTest {
             assertEquals(0, customStyle.animMs(180))
             assertTrue(customStyle.sidebarIconsOnly)
 
+            // Custom accent FIFO recent colors list (hard cap of 3; 4th drops oldest)
+            val withRecents = defaults
+                .withCustomAccentColor("#AA1122")
+                .withCustomAccentColor("#22BB33")
+                .withCustomAccentColor("#3344CC")
+                .withCustomAccentColor("#DD88FF")
+            assertEquals(listOf("#22BB33", "#3344CC", "#DD88FF"), withRecents.recentAccentColors)
+            assertEquals("#DD88FF", withRecents.accentColorHex)
+
             // Reset personalization restores visual defaults while preserving non-visual settings
-            val restored = custom.copy(defaultRamGb = 8, sandboxDefaultEnabled = true).resetPersonalization()
-            assertEquals("#0074E4", restored.accentColorHex)
+            val restored = withRecents.copy(defaultRamGb = 8, sandboxDefaultEnabled = true, pureBlackOled = true, compactMode = true).resetPersonalization()
+            assertEquals("#FF7719", restored.accentColorHex)
+            assertTrue(restored.recentAccentColors.isEmpty())
             assertFalse(restored.pureBlackOled)
             assertFalse(restored.compactMode)
             assertEquals(8, restored.defaultRamGb)
@@ -734,6 +744,7 @@ class SharedLogicDesktopTest {
                 override suspend fun requestDeviceCode() = error("unused")
                 override suspend fun completeDeviceCodeLogin(codeInfo: MicrosoftDeviceCodeInfo, onStep: (MicrosoftAuthStep) -> Unit) = error("unused")
                 override suspend fun refreshAccount(account: MinecraftAccount) = account
+                override suspend fun applySkinToProfile(account: MinecraftAccount, skinPngBytes: ByteArray, variant: String): MinecraftAccount = account
             }
             val accountRepo = AccountRepositoryImpl(userRepo, fakeMsAuth, json, File(tempDir, "accounts.json"))
             accountRepo.addOfflineAccount("ModdyPlayer")
@@ -1616,18 +1627,80 @@ class SharedLogicDesktopTest {
             assertEquals("1.21.4", importedInst.version)
             assertTrue(File(profilesDir, "${importedInst.id}/mods/demo.jar").exists())
 
-            // 5. 3D Skin Library Manager + Region Paint + Export/Import roundtrip
-            val presets = com.moddy.moddylauncher.core.skin.SkinLibraryManager.builtInPresets()
-            assertTrue(presets.size >= 4)
-            val painted = com.moddy.moddylauncher.core.skin.SkinLibraryManager.applyRegionTint(
-                presets.first().pixels64x64,
-                com.moddy.moddylauncher.core.skin.SkinPaintRegion.SHIRT,
-                0xFF0078F2.toInt(),
-            )
-            val skinPng = com.moddy.moddylauncher.core.skin.SkinLibraryManager.exportSkinPng(painted, File(tempDir, "custom.png"))
-            assertTrue(skinPng.exists())
-            val importedSkin = com.moddy.moddylauncher.core.skin.SkinLibraryManager.importSkinFile(skinPng, File(tempDir, "skins")).getOrThrow()
+            // 5. Bundled Skin Library + Import (editor/export removed in 1.1.3)
+            val bundledSkins = com.moddy.moddylauncher.core.skin.SkinLibraryManager.loadBundledSkins()
+            assertTrue(bundledSkins.size >= 4, "Expected at least 4 bundled skins from resources/skins/")
+            val samplePng = File(tempDir, "custom.png")
+            val img = java.awt.image.BufferedImage(64, 64, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+            img.setRGB(0, 0, 64, 64, bundledSkins.first().pixels64x64, 0, 64)
+            javax.imageio.ImageIO.write(img, "png", samplePng)
+            val skinsDir = File(tempDir, "skins")
+            val importedSkin = com.moddy.moddylauncher.core.skin.SkinLibraryManager.importSkinFile(samplePng, skinsDir).getOrThrow()
             assertEquals(64 * 64, importedSkin.pixels64x64.size)
+
+            // 5a. Rename local skin & inject into instance resource pack for offline/local play
+            val renamedSkin = com.moddy.moddylauncher.core.skin.SkinLibraryManager.renameLocalSkin(importedSkin, "My Hero Skin", skinsDir).getOrThrow()
+            assertEquals("My Hero Skin", renamedSkin.name)
+            assertTrue(File(renamedSkin.filePath!!).exists())
+            val skinProfileDir = File(tempDir, "skin-profile").apply { mkdirs() }
+            val fakeAssetsDir = File(tempDir, "skin-assets").apply { mkdirs() }
+            val fakeHash = "abcdef1234567890abcdef1234567890"
+            val officialSkinAcc = MinecraftAccount(
+                id = "00000000-0000-0000-0000-000000000001",
+                username = "OfficialTester",
+                type = AccountType.MICROSOFT,
+                skinUrl = "http://textures.minecraft.net/texture/$fakeHash",
+            )
+            val injected = com.moddy.moddylauncher.core.skin.LocalSkinInjector.syncForLaunch(
+                profileDir = skinProfileDir,
+                settings = LauncherSettings(selectedSkinId = renamedSkin.id, selectedSkinModel = "CLASSIC"),
+                mcVersion = "1.21.4",
+                localSkinsDir = skinsDir,
+                activeAccount = officialSkinAcc,
+                assetsDir = fakeAssetsDir,
+            )
+            assertTrue(injected)
+            assertTrue(File(skinProfileDir, "resourcepacks/${com.moddy.moddylauncher.core.skin.LocalSkinInjector.PACK_FILE_NAME}").exists())
+            assertTrue(File(skinProfileDir, "options.txt").readText().contains(com.moddy.moddylauncher.core.skin.LocalSkinInjector.PACK_FILE_NAME))
+            assertTrue(File(fakeAssetsDir, "skins/ab/$fakeHash").exists(), "Local skin must override official account skin cache")
+            // Resetting to Default Skin (empty selectedSkinId) cleans up both the pack and the official skin cache override
+            val cleaned = com.moddy.moddylauncher.core.skin.LocalSkinInjector.syncForLaunch(
+                profileDir = skinProfileDir,
+                settings = LauncherSettings(selectedSkinId = ""),
+                mcVersion = "1.21.4",
+                localSkinsDir = skinsDir,
+                activeAccount = officialSkinAcc,
+                assetsDir = fakeAssetsDir,
+            )
+            assertFalse(cleaned)
+            assertFalse(File(skinProfileDir, "resourcepacks/${com.moddy.moddylauncher.core.skin.LocalSkinInjector.PACK_FILE_NAME}").exists())
+            assertFalse(File(fakeAssetsDir, "skins/ab/$fakeHash").exists(), "Default Skin must clear official skin cache override")
+
+            // 5b. InstalledResourceMatcher duplicate detection (projectId, slug, filename)
+            val installedList = listOf(
+                com.moddy.moddylauncher.domain.model.InstalledModFile(
+                    fileName = "sodium-fabric-0.6.0.jar",
+                    displayName = "Sodium",
+                    sizeBytes = 1024L,
+                    enabled = true,
+                    resourceType = ResourceType.MOD,
+                    platform = ModPlatform.MODRINTH,
+                    projectId = "AANobbMI",
+                    slug = "sodium",
+                ),
+            )
+            assertTrue(
+                com.moddy.moddylauncher.domain.model.InstalledResourceMatcher.isInstalled(
+                    ModSearchItem(id = "AANobbMI", slug = "sodium", title = "Sodium", description = "", author = "jellysquid3", downloads = 1, iconUrl = null, platform = ModPlatform.MODRINTH, resourceType = ResourceType.MOD),
+                    installedList,
+                ),
+            )
+            assertFalse(
+                com.moddy.moddylauncher.domain.model.InstalledResourceMatcher.isInstalled(
+                    ModSearchItem(id = "gvQqBUqZ", slug = "lithium", title = "Lithium", description = "", author = "jellysquid3", downloads = 1, iconUrl = null, platform = ModPlatform.MODRINTH, resourceType = ResourceType.MOD),
+                    installedList,
+                ),
+            )
 
             // 6. Native/Custom FilePickerController filter & extension helpers
             val normalized = com.moddy.moddylauncher.core.files.FilePickerController.normalizeSaveExtension(
@@ -1651,6 +1724,12 @@ class SharedLogicDesktopTest {
         ): MinecraftAccount = error("Not used in unit test")
 
         override suspend fun refreshAccount(account: MinecraftAccount): MinecraftAccount = account
+
+        override suspend fun applySkinToProfile(
+            account: MinecraftAccount,
+            skinPngBytes: ByteArray,
+            variant: String,
+        ): MinecraftAccount = account
     }
 
     private class InMemoryUserRepository : UserRepository {

@@ -16,17 +16,15 @@ data class AccentColorPreset(
     val hex: String,
 ) {
     companion object {
-        const val DEFAULT_HEX = "#0074E4"
+        const val DEFAULT_HEX = "#FF7719"
 
         val Presets: List<AccentColorPreset> = listOf(
-            AccentColorPreset("epic_blue", "Epic Blue", "#0074E4"),
+            AccentColorPreset("orange", "Orange", "#FF7719"),
+            AccentColorPreset("epic_blue", "Blue", "#0074E4"),
             AccentColorPreset("emerald", "Emerald", "#10B981"),
             AccentColorPreset("violet", "Violet", "#8B5CF6"),
-            AccentColorPreset("amber", "Amber", "#F59E0B"),
             AccentColorPreset("crimson", "Crimson", "#EF4444"),
             AccentColorPreset("cyan", "Cyan", "#06B6D4"),
-            AccentColorPreset("rose", "Rose", "#EC4899"),
-            AccentColorPreset("slate", "Steel", "#64748B"),
         )
     }
 }
@@ -63,6 +61,7 @@ data class LauncherVisualStyle(
 data class LauncherSettings(
     // Personalization (Modern Epic Games-inspired design system)
     val accentColorHex: String = AccentColorPreset.DEFAULT_HEX,
+    val recentAccentColors: List<String> = emptyList(),
     val cornerRadiusPreset: CornerRadiusPreset = CornerRadiusPreset.BALANCED,
     val borderIntensity: BorderIntensity = BorderIntensity.SUBTLE,
     val pureBlackOled: Boolean = false,
@@ -87,6 +86,9 @@ data class LauncherSettings(
     val microsoftClientId: String = "",
     // Library view mode
     val instanceViewMode: InstanceViewMode = InstanceViewMode.LIST,
+    // Skins (persisted selection)
+    val selectedSkinId: String = "",
+    val selectedSkinModel: String = "CLASSIC",
     // Optional Sandboxed Launch Mode (global settings)
     val sandboxDefaultEnabled: Boolean = false,
     val sandboxReadOnlySharedDirs: Boolean = true,
@@ -102,8 +104,32 @@ data class LauncherSettings(
         sidebarStyle = sidebarStyle,
     )
 
+    /**
+     * Applies a confirmed custom accent color and records it in [recentAccentColors]
+     * with a hard FIFO cap of [maxRecent] (3 by default) — adding a 4th drops the oldest.
+     * Built-in preset hexes are applied without duplicating into [recentAccentColors].
+     */
+    fun withCustomAccentColor(
+        hex: String,
+        maxRecent: Int = MAX_RECENT_ACCENT_COLORS,
+    ): LauncherSettings {
+        val normalized = hex.trim().uppercase().let { if (it.startsWith("#")) it else "#$it" }
+        val isBuiltInPreset = AccentColorPreset.Presets.any { it.hex.equals(normalized, ignoreCase = true) }
+        val updatedRecents = if (isBuiltInPreset) {
+            recentAccentColors.takeLast(maxRecent)
+        } else {
+            (recentAccentColors.filterNot { it.equals(normalized, ignoreCase = true) } + normalized)
+                .takeLast(maxRecent)
+        }
+        return copy(
+            accentColorHex = normalized,
+            recentAccentColors = updatedRecents,
+        )
+    }
+
     fun resetPersonalization(): LauncherSettings = copy(
         accentColorHex = AccentColorPreset.DEFAULT_HEX,
+        recentAccentColors = emptyList(),
         cornerRadiusPreset = CornerRadiusPreset.BALANCED,
         borderIntensity = BorderIntensity.SUBTLE,
         pureBlackOled = false,
@@ -112,6 +138,10 @@ data class LauncherSettings(
         reduceMotion = false,
         sidebarStyle = SidebarStyle.STANDARD,
     )
+
+    companion object {
+        const val MAX_RECENT_ACCENT_COLORS = 3
+    }
 }
 
 data class JavaRequirementInfo(

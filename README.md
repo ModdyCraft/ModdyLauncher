@@ -1,91 +1,86 @@
-# ModdyLauncher `v1.1.1`
+# ModdyLauncher `v1.2.0`
 
-An open-source, free **Minecraft Desktop Launcher** built with **Kotlin Multiplatform** and **Compose Multiplatform**, featuring a sleek **Epic Games Launcher-inspired** interface, deep personalization, modern modloader tooling, optional sandboxed launches, and an interactive 3D skin viewer/editor.
+An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin Multiplatform** and **Compose Multiplatform** for **Windows**, **Linux**, and **macOS** — featuring an **Epic Games Launcher-inspired** interface, `#FF7719` orange theme with circular color picker, modern modloader tooling, optional sandboxed launches, and a Modrinth-inspired 3D skin library.
 
-> **Just a heads-up:** This is a fun hobby project made to play around like a good guy — built with the help of an AI coding agent alongside its human creator. Ideas, feedback, and contributions are always welcome!
+> **Heads-up:** ModdyLauncher is a hobby project built by its creator alongside an AI coding agent. Feedback, ideas, and contributions are always welcome!
 
-- **Official Website:** [moddycraft.github.io/ModdyLauncher-Web](https://moddycraft.github.io/ModdyLauncher-Web/)
-- **Discord Community:** [discord.gg/7as4nD5aU6](https://discord.gg/7as4nD5aU6)
+- **Website:** [moddycraft.github.io/ModdyLauncher-Web](https://moddycraft.github.io/ModdyLauncher-Web/)
+- **Discord:** [discord.gg/7as4nD5aU6](https://discord.gg/7as4nD5aU6)
 - **Downloads:** [GitHub Releases](https://github.com/ModdyCraft/ModdyLauncher/releases)
 
 ---
 
-## What's Inside `v1.1.1`
+## What's New in `v1.2.0`
 
-### Modern Epic Games-Inspired Shell & Personalization
-- **Full Layout Overhaul:** Persistent collapsible sidebar, integrated custom window frame with unified global search bar, Discover hero hub (always featuring your **last played instance**), Library (Grid/List views sorted by most recently played), Browse storefront, Downloads manager, 3D Skins, Statistics, Settings, and About.
-- **Settings → Personalization:** Customize your launcher without leaving the app:
-  - **Accent Color Picker** (curated swatches + custom `#RRGGBB` hex).
-  - **Corner Radius** (`Sharp`, `Balanced`, `Rounded`) & **Border Intensity** (`Subtle`, `High Contrast`, `Borderless`).
-  - **Pure Black (OLED) Mode** (`#000000` matte surfaces) & **Compact Mode**.
-  - **UI Scale / Font Density**, **Sidebar Width Style** (`Standard`, `Compact`, `Slim Icons`), **Reduce Motion**, live preview, and one-click **Reset Personalization**.
-- **Factory Reset:** Clean **Reset Launcher** option in *Settings → Advanced* with confirmation and an optional checkbox to keep or wipe saved instances and worlds.
+### Built-In CurseForge & Improved Content Discovery
+- **Zero-Config CurseForge in Official Releases:** Official CI builds inject `CURSEFORGE_API_KEY` at compile time so users can browse and download CurseForge mods/modpacks out of the box (with a graceful Settings / `local.properties` fallback for forks and source builds).
+- **Duplicate Install Prevention & Hide Installed:** Persisted per-instance resource metadata (`.moddy_resources.json`), project/slug/filename matching across Mods, Shaders, Resource Packs, and Datapacks, a **Hide installed** toggle, browser-style installed resource cards, and numbered pagination with auto-scroll.
 
-### Upgraded Instance Manager, Loaders & Embedded Console
-- **Multi-Loader Support:** **Vanilla**, **Fabric**, **Forge**, **NeoForge**, and **Quilt** across Releases, Snapshots, and classic Old Beta / Old Alpha versions — including **Forge/NeoForge 1.20+ and 26.1+**, **Java 25** detection, and **beta/non-release loader builds** with clear stability badges.
-- **Compact Icon Picker & Safe Local Storage:** Clean modal picker dynamically filtered to built-in `instance` icons plus custom image upload (`.png`, `.jpg`, `.jpeg`, `.webp`) that resizes and stores a safe managed copy inside the launcher directory (surviving deletion of the original file). Modpacks automatically extract/download and cache their own icons.
-- **Repair Instance:** Verifies and repairs missing or SHA-1 corrupted client JARs, manifests, libraries, natives, assets, Java runtimes, and loader files without touching your worlds, configs, or mods.
-- **Update Loader + Resource Check:** One-click loader update followed by an automatic check across your installed mods and resource packs for compatible updates.
-- **Embedded Selectable Console:** Live color-coded `INFO`/`WARN`/`ERROR` log stream embedded directly inside each instance's **Console** tab with full text selection (`Ctrl+C`), Copy All, Clear, and Auto-Scroll — no separate pop-out window.
-- **All Played Worlds:** View and launch all played Minecraft worlds sorted by most recently played directly from Discover (*View All*) or inside each instance.
+### 3D Skin Library, Offline/Local Injection & Mojang Uploads
+- **Play with Selected Skin Offline & Online:** Selected local or bundled skins are applied in-game automatically via `LocalSkinInjector` (auto-managed resource pack + official-account cache priority override) without needing an online upload.
+- **Official Account Uploads & Default Skin Reset:** Fixed Mojang multipart skin uploads, added persisted skin selection, inline renaming for saved skins, a **Default Skin** reset button (Steve/Alex offline; official Microsoft skin online), and automatic Gradle indexing of any `.png` dropped into `shared/src/commonMain/resources/skins/`.
 
-### Content Discovery, Modpacks & Scoped Search
-- **Global Storefront (Modrinth & CurseForge):** Browse **Modpacks**, **Mods**, **Shaders**, **Resource Packs**, and **Datapacks** with filters, pagination, and rich descriptions.
-- **Modpack Version Selector:** Choose from available published Minecraft versions and modpack releases when creating an instance from a Modrinth, CurseForge, or local `.mrpack` modpack.
-- **Scoped In-Instance Content Browser:** Adding Mods, Resource Packs, Shaders, or Datapacks inside an instance opens a dedicated browser locked directly to that instance's Minecraft version, loader, and content type.
+### `#FF7719` Theme, Circular Color Picker, Window & Console Polish
+- **Orange Theme & Circular Color Picker:** Set `#FF7719` as the default primary accent, streamlined Personalization into two compact cards, added a **`+ Add color`** button opening an interactive HSV **Circular Color Picker** dialog, and persisted up to **3 Recent Colors** (FIFO).
+- **Centered Startup & Strict 2-State Window Toggle:** Launcher opens centered on screen and cleanly toggles **Windowed ↔ Maximized** while restoring exact `(x, y, width, height)` geometry.
+- **Animated Sidebar Head & Non-Blocking Console:** Replaced the static sidebar icon with the cursor-tracking `TrackingSkinHead`; redesigned the embedded Console with a responsive 2-row control bar, **Full Window** mode, **Export Log**, and running-only navigation lock.
 
-### Security, Sandbox Mode & Instance Export/Import
-- **Optional Sandboxed Launch Mode:** Configure globally in *Settings → Sandbox* (or trigger a one-off *"Play in Sandbox"* launch from Instance Detail). Uses OS-appropriate isolation where available (Linux **Bubblewrap `bwrap`** / **Firejail**, Windows **Win32 Job Object + isolated profile paths**, macOS `sandbox-exec`, with honest performance & fallback notices).
-- **Instance Export & Import:** Export full instances (`.moddyinst` / `.zip`) or Modrinth `.mrpack` archives with a clear security advisory for shared modpacks. Imported instances automatically enable **Sandbox Mode by default** for safety.
-- **Official Microsoft Account Sign-In:** Microsoft OAuth2 Device Code authentication with Xbox Live / XSTS verification, avatars, and automatic token refresh. Offline profiles unlock after signing in with an official Microsoft/Minecraft account.
+### Cross-Platform RAM Optimizations & macOS Packaging
+- **Lower Memory Footprint (Linux, Windows, macOS):** Byte-bounded **24 MiB / 96-entry** `BitmapLruCache`, Skia downscaling (`128px` / `256px`), **64 MiB** SHA-256 disk cache (`<launcher>/cache/images`), removed unbounded Ktor `HttpCache`, capped console buffers (**1,000** active / **250** stopped lines), `DisposableEffect` ViewModel cleanup, and tuned cross-platform `jvmArgs` (`-Xms32m`, `-Xmx256m`, G1GC).
+- **macOS Support & Versioned Release Artifacts:** Added `macOS` packaging (`bundleID`, `dockName`, HiDPI `infoPlist`, `.dmg` + portable `.tar.gz` for **Apple Silicon `arm64`** and **Intel `x64`**), Linux JRE downloader fix, single-source-of-truth versioning (`appVersion=1.2.0` in `gradle.properties`), and versioned artifact filenames (`ModdyLauncher-<version>-<os>-<arch>.<ext>`) across all platforms.
 
-### 3D Skins, Statistics, Diagnostics & UX Polish
-- **3D Skin Viewer & Editor:** Interactive 3D Minecraft character model (Classic 4px & Slim 3px arms + outer layers) whose head smoothly tracks your mouse cursor, with 360° drag-orbit, walk animation, official account skin loading, built-in presets, quick region color customization, and PNG import/export.
-- **Statistics View:** Track total hours played, active days & daily streaks, total session count, average session length, most played instance, and per-instance playtime breakdown.
-- **Activity Logging & Export:** Daily rotating logs written to `logs/` capturing launcher events, launches, downloads, and errors — exportable as `.zip` or `.log` from *Settings → Advanced*.
-- **Native / Custom File Pickers:** Zero Java Swing/AWT file choosers — uses native OS dialogs on Windows, Linux (`zenity`/`kdialog`), and macOS with a sleek themed in-app browser fallback.
-- **Clean Downloads Queue:** Live speeds, byte progress, ETA, cancel/retry controls, auto-dismissing completion toasts, and automatic cleanup of completed tasks.
-- **About Hub & XML Localization:** Live GitHub release notes & author info, English (default) & Spanish XML catalogs with custom XML template export, and GitHub auto-updater.
+---
+
+## Core Features
+
+- **Modern Shell & Personalization:** Collapsible sidebar with cursor-tracking head, unified global search, Discover hero hub, Library (Grid/List views), `#FF7719` orange theme + circular color wheel + max-3 recent colors, OLED Black mode, Compact mode, Reduce Motion, and Factory Reset.
+- **Multi-Loader Instance Manager:** **Vanilla**, **Fabric**, **Forge**, **NeoForge**, and **Quilt** (including 1.20+, 26.1+, Java 25 detection, and beta builds), Repair Instance, one-click Update Loader + resource update checks, and an **embedded selectable Console** tab with Full Window mode and Export.
+- **Content Discovery:** Browse Modrinth & CurseForge for **Modpacks**, **Mods**, **Shaders**, **Resource Packs**, and **Datapacks**, with numbered pagination, scoped in-instance browsing, duplicate-install prevention, and modpack version selection.
+- **Security & Sandbox Mode:** Optional OS-level isolation (Linux `bwrap` / `firejail`, Windows Win32 Job Object + isolated profile paths, macOS `sandbox-exec`), instance export/import (`.moddyinst`, `.zip`, `.mrpack`), and official Microsoft OAuth2 sign-in.
+- **3D Skin Library, Stats & Diagnostics:** Interactive 3D skin viewer with offline/local injection and Mojang profile uploads, playtime statistics, daily rotating exportable logs (`.zip`/`.log`), native OS file pickers, downloads queue, EN/ES XML i18n, and GitHub auto-updater.
 
 ---
 
 ## Downloads & Installation
 
-Prebuilt installers and portable archives for **Windows** and **Linux** are available on the **[GitHub Releases](https://github.com/ModdyCraft/ModdyLauncher/releases)** page:
+Prebuilt installers and portable archives are available on **[GitHub Releases](https://github.com/ModdyCraft/ModdyLauncher/releases)**:
 
-- **Windows:** `.msi` installer and portable `.zip` archive.
-- **Linux:** `.deb` package (Debian/Ubuntu) and portable `.tar.gz` archive.
+- **Windows (`x64`):** `ModdyLauncher-<version>-windows-x64.msi` installer and `ModdyLauncher-<version>-windows-x64.zip` portable archive.
+- **Linux (`x64`):** `ModdyLauncher-<version>-linux-x64.deb` package (Debian/Ubuntu) and `ModdyLauncher-<version>-linux-x64.tar.gz` portable archive.
+- **macOS (`arm64` & `x64`):** `ModdyLauncher-<version>-macos-<arch>.dmg` installer and `ModdyLauncher-<version>-macos-<arch>.tar.gz` portable `ModdyLauncher.app` archive.
 
-> **Windows SmartScreen Notice (Unsigned App):**  
-> Because ModdyLauncher is a free, open-source community project without a paid code-signing certificate, Windows Defender SmartScreen may display *"Windows protected your PC"* when launching the installer or binary for the first time. To proceed, click **More info** → **Run anyway**.
+> **Unsigned App Notices:**
+> - **Windows:** Click **More info** → **Run anyway** if SmartScreen prompts *"Windows protected your PC"*.
+> - **macOS:** If Gatekeeper blocks the first launch, right-click `ModdyLauncher.app` → **Open**, or run `xattr -cr /Applications/ModdyLauncher.app`.
 
-> **Optional API Keys (Settings → General):**
-> - **Modrinth** works out of the box with no API key.
-> - **CurseForge** requires a free API key from [console.curseforge.com](https://console.curseforge.com).
-> - **Microsoft sign-in** includes a default public Client ID; you can optionally provide your own Azure Entra ID Application Client ID with *"Allow public client flows"* enabled.
+> **Optional API Keys (*Settings → General*):**
+> - **Modrinth** works out of the box.
+> - **CurseForge** works out of the box in official release builds; local/fork builds can set `CURSEFORGE_API_KEY` via environment variable, untracked `local.properties`, or in **Settings → General**.
+> - **Microsoft sign-in** ships with a default public Client ID (or supply your own Azure Entra ID App Client ID).
 
 ---
 
 ## Build & Run from Source
 
 ### Prerequisites
-- **JDK 21** (required for Gradle and `jpackage` native distributions)
-- **Windows** (for `.msi` installers): WiX Toolset v3
-- **Linux** (for `.deb` packages): `dpkg-deb` and `fakeroot`
+- **JDK 21** (required for Gradle and `jpackage`)
+- **Windows** (`.msi`): WiX Toolset v3
+- **Linux** (`.deb`): `dpkg-deb` and `fakeroot`
+- **macOS** (`.dmg`): Xcode Command Line Tools
 
 ### Commands
 
 ```bash
-# Run the desktop app in development
+# Run in development
 ./gradlew :desktopApp:run
 
 # Run unit tests
 ./gradlew :shared:jvmTest
 
-# Build portable distributable for the current OS
-./gradlew :desktopApp:createDistributable
+# Build versioned portable archive (ModdyLauncher-<version>-<os>-<arch>) for the current OS
+./gradlew :desktopApp:packagePortableForCurrentOS
 
-# Build native installer for the current OS (.deb on Linux, .msi on Windows, .dmg on macOS)
+# Build native installer (.msi / .deb / .dmg) for the current OS
 ./gradlew :desktopApp:packageDistributionForCurrentOS
 ```
 
@@ -95,12 +90,12 @@ Build outputs are written under `desktopApp/build/compose/binaries/main/`.
 
 ## Project Structure
 
-- `shared/src/commonMain/kotlin/` — Shared domain models, repositories, use cases, native/custom file picker, sandbox launcher, activity logger, 3D skin renderer, XML i18n codec, and Compose UI screens.
-- `shared/src/commonMain/resources/i18n/` — Master `strings_en.xml` (default) and `strings_es.xml` localization catalogs.
-- `desktopApp/` — JVM Desktop entrypoint and Compose `nativeDistributions` packaging configuration.
+- `shared/src/commonMain/kotlin/` — Domain models, repositories, use cases, native file picker, sandbox launcher, activity logger, 3D skin renderer, XML i18n codec, and Compose UI.
+- `shared/src/commonMain/resources/i18n/` — `strings_en.xml` (default) and `strings_es.xml` catalogs.
+- `desktopApp/` — JVM Desktop entrypoint, tuned `jvmArgs`, and `nativeDistributions` packaging for Windows, Linux, and macOS.
 
 ---
 
 ## Disclaimer
 
-ModdyLauncher is **an unofficial Minecraft project** and is not affiliated with, approved by, or associated with Mojang Studios or Microsoft. It does not aim to replace the official Minecraft Launcher. Please support the developers by purchasing an official copy of Minecraft at **[minecraft.net](https://www.minecraft.net/)**.
+ModdyLauncher is **an unofficial Minecraft project** and is not affiliated with, approved by, or associated with Mojang Studios or Microsoft. Please support the developers by purchasing an official copy of Minecraft at **[minecraft.net](https://www.minecraft.net/)**.

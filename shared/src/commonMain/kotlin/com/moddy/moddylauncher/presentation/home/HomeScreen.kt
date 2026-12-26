@@ -36,16 +36,26 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -84,7 +94,9 @@ import com.moddy.moddylauncher.presentation.components.epic.EpicLibraryScreen
 import com.moddy.moddylauncher.presentation.components.epic.EpicNavSection
 import com.moddy.moddylauncher.presentation.components.epic.EpicSidebar
 import com.moddy.moddylauncher.presentation.components.epic.EpicTopBar
+import com.moddy.moddylauncher.presentation.components.epic.LocalPointerPositionState
 import com.moddy.moddylauncher.presentation.components.epic.LocalWindowFrameController
+import com.moddy.moddylauncher.presentation.components.epic.PointerPositionState
 import com.moddy.moddylauncher.presentation.downloads.DownloadsPanel
 import com.moddy.moddylauncher.presentation.instance.InstanceDetailPanel
 import com.moddy.moddylauncher.presentation.instance.InstanceDetailTab
@@ -109,9 +121,19 @@ fun HomeScreen(
     viewModel: HomeViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    var isConsoleActive by remember { mutableStateOf(false) }
+    var consoleFullWindow by remember { mutableStateOf(false) }
+    LaunchedEffect(uiState.activePanel) {
+        if (uiState.activePanel !is MenuPanel.InstanceDetail) {
+            isConsoleActive = false
+            consoleFullWindow = false
+        }
+    }
 
     HomeScreenContent(
         uiState = uiState,
+        isConsoleActive = isConsoleActive,
+        isConsoleFullWindow = consoleFullWindow && uiState.activePanel is MenuPanel.InstanceDetail,
         onOpenPlay = { viewModel.openPanel(MenuPanel.Play) },
         onOpenResources = { viewModel.openPanel(MenuPanel.Resources(null)) },
         onOpenSkins = { viewModel.openPanel(MenuPanel.Skins) },
@@ -176,6 +198,11 @@ fun HomeScreen(
                 isRunning = uiState.consoleInstanceId == instanceId,
                 sandboxDefaultEnabled = uiState.sandboxDefaultEnabled,
                 initialTab = if (openConsole) InstanceDetailTab.CONSOLE else InstanceDetailTab.CONFIG,
+                isConsoleFullWindow = consoleFullWindow,
+                onConsoleActiveChanged = { active ->
+                    isConsoleActive = active
+                },
+                onToggleConsoleFullWindow = { consoleFullWindow = !consoleFullWindow },
                 onPlay = { id -> viewModel.launchInstance(id, sandboxOverride = null) },
                 onPlaySandboxed = { id -> viewModel.launchInstance(id, sandboxOverride = true) },
                 onBack = viewModel::backToPlayHub,
@@ -202,6 +229,8 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxSize(),
             )
         },
+        onPersistSkinSelection = { id, model -> viewModel.persistSkinSelection(id, model.name) },
+        onApplySkinToAccount = viewModel::applySelectedSkinToAccount,
     )
 
     uiState.pendingMrpackImport?.let { preview ->
@@ -231,9 +260,12 @@ fun HomeScreen(
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun HomeScreenContent(
     uiState: HomeUiState,
+    isConsoleActive: Boolean = false,
+    isConsoleFullWindow: Boolean = false,
     onOpenPlay: () -> Unit,
     onOpenResources: () -> Unit,
     onOpenSkins: () -> Unit = {},
@@ -278,6 +310,8 @@ fun HomeScreenContent(
     instanceDetailContent: @Composable (instanceId: Int, openConsole: Boolean) -> Unit = { _, _ -> },
     resourcesContent: @Composable (preset: CatalogFilterPreset?) -> Unit = {},
     settingsContent: @Composable () -> Unit = {},
+    onPersistSkinSelection: (String, com.moddy.moddylauncher.core.skin.SkinModelType) -> Unit = { _, _ -> },
+    onApplySkinToAccount: (com.moddy.moddylauncher.core.skin.SkinEntry, com.moddy.moddylauncher.core.skin.SkinModelType) -> Unit = { _, _ -> },
 ) {
     val selected = uiState.selectedInstance
     val isDownloading = uiState.isDownloading
@@ -302,37 +336,64 @@ fun HomeScreenContent(
             MenuPanel.Profile -> EpicNavSection.ACCOUNTS
         }
 
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(L4DColors.Background),
-        ) {
-            Row(modifier = Modifier.fillMaxSize()) {
-                // Fixed-width Persistent Epic Sidebar
-                EpicSidebar(
-                    activeSection = activeSection,
-                    instanceCount = uiState.instances.size,
-                    downloadState = uiState.downloadState,
-                    activeDownloadCount = uiState.activeDownloadCount,
-                    activeAccount = activeAccount,
-                    fallbackUsername = uiState.username,
-                    onSelectDiscover = onClosePanel,
-                    onSelectLibrary = onOpenPlay,
-                    onSelectBrowse = onOpenResources,
-                    onSelectSkins = onOpenSkins,
-                    onSelectStatistics = onOpenStatistics,
-                    onSelectDownloads = onOpenDownloads,
-                    onSelectSettings = onOpenSettings,
-                    onSelectAbout = onOpenAbout,
-                    onSelectAccounts = onOpenProfile,
-                )
+        val pointerState = remember { PointerPositionState() }
+        var rootTopLeft by remember { mutableStateOf(Offset.Zero) }
+        CompositionLocalProvider(LocalPointerPositionState provides pointerState) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(L4DColors.Background)
+                    .onGloballyPositioned { rootTopLeft = it.positionInRoot() }
+                    .onPointerEvent(PointerEventType.Move) { event ->
+                        val local = event.changes.firstOrNull()?.position
+                        if (local != null) pointerState.positionInRoot = rootTopLeft + local
+                    }
+                    .onPointerEvent(PointerEventType.Exit) { pointerState.positionInRoot = null },
+            ) {
+                Row(modifier = Modifier.fillMaxSize()) {
+                val style = com.moddy.moddylauncher.presentation.theme.L4DTheme.style
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = !isConsoleFullWindow,
+                    enter = androidx.compose.animation.fadeIn(
+                        androidx.compose.animation.core.tween(style.animMs(160), easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                    ) + androidx.compose.animation.expandHorizontally(
+                        androidx.compose.animation.core.tween(style.animMs(180), easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                    ),
+                    exit = androidx.compose.animation.fadeOut(
+                        androidx.compose.animation.core.tween(style.animMs(120), easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                    ) + androidx.compose.animation.shrinkHorizontally(
+                        androidx.compose.animation.core.tween(style.animMs(160), easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                    ),
+                ) {
+                    Row(modifier = Modifier.fillMaxHeight()) {
+                        // Fixed-width Persistent Epic Sidebar
+                        EpicSidebar(
+                            activeSection = activeSection,
+                            instanceCount = uiState.instances.size,
+                            downloadState = uiState.downloadState,
+                            activeDownloadCount = uiState.activeDownloadCount,
+                            activeAccount = activeAccount,
+                            fallbackUsername = uiState.username,
+                            onSelectDiscover = onClosePanel,
+                            onSelectLibrary = onOpenPlay,
+                            onSelectBrowse = onOpenResources,
+                            onSelectSkins = onOpenSkins,
+                            onSelectStatistics = onOpenStatistics,
+                            onSelectDownloads = onOpenDownloads,
+                            onSelectSettings = onOpenSettings,
+                            onSelectAbout = onOpenAbout,
+                            onSelectAccounts = onOpenProfile,
+                            navigationLocked = isConsoleActive,
+                        )
 
-                Box(
-                    modifier = Modifier
-                        .width(1.dp)
-                        .fillMaxHeight()
-                        .background(L4DColors.Border),
-                )
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .fillMaxHeight()
+                                .background(L4DColors.Border),
+                        )
+                    }
+                }
 
                 // Right Column: Custom Slim Top Bar + Full-Bleed Screen Stage
                 Column(
@@ -355,6 +416,7 @@ fun HomeScreenContent(
                         onOpenAccounts = onOpenProfile,
                         onOpenSettings = onOpenSettings,
                         onExitApp = onExitApp,
+                        navigationLocked = isConsoleActive,
                     )
 
                     HorizontalDivider(thickness = 1.dp, color = L4DColors.Border)
@@ -367,7 +429,19 @@ fun HomeScreenContent(
                     ) {
                         AnimatedContent(
                             targetState = uiState.activePanel,
-                            transitionSpec = { fadeIn() togetherWith fadeOut() },
+                            transitionSpec = {
+                                fadeIn(
+                                    animationSpec = androidx.compose.animation.core.tween(
+                                        durationMillis = style.animMs(160),
+                                        easing = androidx.compose.animation.core.FastOutSlowInEasing,
+                                    ),
+                                ) togetherWith fadeOut(
+                                    animationSpec = androidx.compose.animation.core.tween(
+                                        durationMillis = style.animMs(110),
+                                        easing = androidx.compose.animation.core.FastOutSlowInEasing,
+                                    ),
+                                )
+                            },
                             label = "epic_stage_transition",
                             modifier = Modifier.fillMaxSize(),
                         ) { panel ->
@@ -427,6 +501,13 @@ fun HomeScreenContent(
 
                                 MenuPanel.Skins -> com.moddy.moddylauncher.presentation.skins.SkinEditorPanel(
                                     activeAccount = activeAccount,
+                                    persistedSkinId = uiState.selectedSkinId,
+                                    persistedSkinModel = uiState.selectedSkinModel,
+                                    onPersistSelection = onPersistSkinSelection,
+                                    onApplySkin = onApplySkinToAccount,
+                                    applyingSkin = uiState.applyingSkin,
+                                    applyStatusMessage = uiState.skinApplyMessage,
+                                    applyStatusError = uiState.skinApplyError,
                                     modifier = Modifier.fillMaxSize(),
                                 )
 
@@ -447,7 +528,12 @@ fun HomeScreenContent(
                                 )
 
                                 is MenuPanel.InstanceDetail -> Box(
-                                    modifier = Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 20.dp),
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(
+                                            horizontal = if (isConsoleFullWindow) 0.dp else 28.dp,
+                                            vertical = if (isConsoleFullWindow) 0.dp else 20.dp,
+                                        ),
                                 ) {
                                     instanceDetailContent(panel.instanceId, panel.openConsole)
                                 }
@@ -506,6 +592,7 @@ fun HomeScreenContent(
                         .padding(bottom = 20.dp, end = 24.dp),
                 )
             }
+        }
         }
     }
 }

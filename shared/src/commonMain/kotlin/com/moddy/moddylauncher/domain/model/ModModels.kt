@@ -167,13 +167,85 @@ data class ModFileDownload(
     val sizeBytes: Long = 0L,
 )
 
+/**
+ * Persisted source metadata saved in `<profile>/.moddy_resources.json` whenever a
+ * resource is installed through the browser so installed cards match browser cards
+ * and duplicate-install detection works reliably across restarts.
+ */
+@Serializable
+data class InstalledResourceMetadata(
+    val fileName: String,
+    val platform: String = "",
+    val projectId: String = "",
+    val slug: String = "",
+    val title: String = "",
+    val author: String = "",
+    val description: String = "",
+    val iconUrl: String? = null,
+    val versionNumber: String = "",
+    val resourceType: String = ResourceType.MOD.name,
+    val sha1: String? = null,
+)
+
 data class InstalledModFile(
     val fileName: String,
     val displayName: String,
     val sizeBytes: Long,
     val enabled: Boolean,
     val resourceType: ResourceType = ResourceType.MOD,
+    val platform: ModPlatform? = null,
+    val projectId: String? = null,
+    val slug: String? = null,
+    val author: String = "",
+    val description: String = "",
+    val iconUrl: String? = null,
+    val versionNumber: String = "",
+    val sha1: String? = null,
 )
+
+/**
+ * Matches catalog items against already-installed instance resources using
+ * project ID, slug, and normalized filename stem (catching both tracked and manual installs).
+ */
+object InstalledResourceMatcher {
+
+    fun normalizeKey(raw: String): String =
+        raw.lowercase()
+            .removeSuffix(".disabled")
+            .removeSuffix(".jar")
+            .removeSuffix(".mrpack")
+            .removeSuffix(".zip")
+            .replace(Regex("[^a-z0-9]"), "")
+
+    fun isInstalled(item: ModSearchItem, installed: List<InstalledModFile>): Boolean {
+        if (installed.isEmpty()) return false
+        val itemSlugNorm = normalizeKey(item.slug)
+        val itemTitleNorm = normalizeKey(item.title)
+
+        return installed.any { file ->
+            // 1. Exact platform + projectId match (most reliable)
+            if (!file.projectId.isNullOrBlank() && file.projectId.equals(item.id, ignoreCase = true) &&
+                (file.platform == null || file.platform == item.platform)
+            ) {
+                return@any true
+            }
+            // 2. Exact slug match
+            if (!file.slug.isNullOrBlank() && item.slug.isNotBlank() &&
+                file.slug.equals(item.slug, ignoreCase = true)
+            ) {
+                return@any true
+            }
+            // 3. Filename / displayName stem heuristic for manually dropped files
+            val fileNorm = normalizeKey(file.fileName)
+            val displayNorm = normalizeKey(file.displayName)
+            val slugMatchesFile = itemSlugNorm.length >= 4 &&
+                (fileNorm == itemSlugNorm || fileNorm.startsWith(itemSlugNorm) || displayNorm == itemSlugNorm)
+            val titleMatchesFile = itemTitleNorm.length >= 5 &&
+                (fileNorm == itemTitleNorm || displayNorm == itemTitleNorm)
+            slugMatchesFile || titleMatchesFile
+        }
+    }
+}
 
 /**
  * Subset of a modloader profile JSON (Fabric Meta / Forge / NeoForge version.json).

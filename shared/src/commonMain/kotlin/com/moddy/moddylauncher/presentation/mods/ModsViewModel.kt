@@ -257,6 +257,14 @@ class ModsViewModel(
         }
     }
 
+    fun goToPage(targetPage: Int) {
+        val state = _uiState.value
+        val clamped = targetPage.coerceIn(0, (state.totalPages - 1).coerceAtLeast(0))
+        if (clamped != state.page && !state.searching) {
+            searchPage(clamped)
+        }
+    }
+
     private fun searchPage(targetPage: Int) {
         val state = _uiState.value
         val hasKey = hasCurseForgeKeyUseCase()
@@ -437,6 +445,20 @@ class ModsViewModel(
         val modal = _uiState.value.installModal
         if (modal is InstallModalState.CreateModpackInstance && modal.creating) return
         _uiState.update { it.copy(installModal = InstallModalState.Hidden) }
+    }
+
+    /** Releases large search result lists and modal compatibility metadata when leaving the browser. */
+    fun clearTransientState() {
+        val modal = _uiState.value.installModal
+        if (modal is InstallModalState.CreateModpackInstance && modal.creating) return
+        if (_uiState.value.installingId != null) return
+        initialized = false
+        _uiState.update {
+            it.copy(
+                results = emptyList(),
+                installModal = InstallModalState.Hidden,
+            )
+        }
     }
 
     fun installIntoInstance(resource: ModSearchItem, instance: InstanceData) {

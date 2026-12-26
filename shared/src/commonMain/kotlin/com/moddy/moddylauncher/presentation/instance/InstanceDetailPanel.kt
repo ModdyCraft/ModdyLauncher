@@ -90,6 +90,9 @@ fun InstanceDetailPanel(
     isRunning: Boolean = false,
     sandboxDefaultEnabled: Boolean = false,
     initialTab: InstanceDetailTab = InstanceDetailTab.CONFIG,
+    isConsoleFullWindow: Boolean = false,
+    onConsoleActiveChanged: (Boolean) -> Unit = {},
+    onToggleConsoleFullWindow: () -> Unit = {},
     onPlay: (Int) -> Unit,
     onPlaySandboxed: (Int) -> Unit = {},
     onBack: () -> Unit,
@@ -104,13 +107,31 @@ fun InstanceDetailPanel(
     }
 
     val uiState by viewModel.uiState.collectAsState()
+    val effectiveRunning = isRunning || uiState.consoleSession?.isRunning == true
+
+    LaunchedEffect(uiState.activeTab, effectiveRunning) {
+        onConsoleActiveChanged(uiState.activeTab == InstanceDetailTab.CONSOLE && effectiveRunning)
+    }
+
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose {
+            onConsoleActiveChanged(false)
+            viewModel.clearTransientState()
+        }
+    }
 
     InstanceDetailPanelContent(
         uiState = uiState,
         isReady = isReady,
         isDownloading = isDownloading,
-        isRunning = isRunning || uiState.consoleSession?.isRunning == true,
+        isRunning = effectiveRunning,
         sandboxDefaultEnabled = sandboxDefaultEnabled,
+        isConsoleFullWindow = isConsoleFullWindow,
+        onToggleConsoleFullWindow = onToggleConsoleFullWindow,
+        onExitConsole = {
+            if (isConsoleFullWindow) onToggleConsoleFullWindow()
+            viewModel.selectTab(InstanceDetailTab.CONFIG)
+        },
         onPlay = { uiState.instance?.let { onPlay(it.id) } },
         onPlaySandboxed = { uiState.instance?.let { onPlaySandboxed(it.id) } },
         onBack = onBack,
@@ -232,6 +253,9 @@ fun InstanceDetailPanelContent(
     onDeleteScreenshot: (String) -> Unit,
     onRefreshScreenshots: () -> Unit,
     onOpenScreenshotsFolder: () -> Unit,
+    isConsoleFullWindow: Boolean = false,
+    onToggleConsoleFullWindow: () -> Unit = {},
+    onExitConsole: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val style = L4DTheme.style
@@ -245,6 +269,28 @@ fun InstanceDetailPanelContent(
         uiState.clientFilter.displayName
     }
     var scopedBrowserType by remember(instance?.id) { mutableStateOf<ResourceType?>(null) }
+    val isConsoleTab = uiState.activeTab == InstanceDetailTab.CONSOLE
+    val consoleLocked = isConsoleTab && isRunning
+
+    if (isConsoleFullWindow && isConsoleTab) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(L4DColors.Background)
+                .padding(14.dp),
+        ) {
+            EmbeddedInstanceConsole(
+                session = uiState.consoleSession,
+                onStopGame = onStopGame,
+                onClearConsole = onClearConsole,
+                isFullWindow = true,
+                onToggleFullWindow = onToggleConsoleFullWindow,
+                onExitConsole = onExitConsole,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        return
+    }
 
     Column(
         modifier = modifier
@@ -337,6 +383,7 @@ fun InstanceDetailPanelContent(
                     text = tr("common.back"),
                     icon = L4DIcons.ArrowBack,
                     variant = L4DButtonVariant.Secondary,
+                    enabled = !consoleLocked,
                     onClick = onBack,
                 )
                 // Instance Detail ONLY: secondary one-off "Play in Sandbox" button when Sandbox is not already enabled
@@ -420,29 +467,38 @@ fun InstanceDetailPanelContent(
                 val interaction = remember { MutableInteractionSource() }
                 val hovered by interaction.collectIsHoveredAsState()
 
+                val tabBg by androidx.compose.animation.animateColorAsState(
+                    targetValue = when {
+                        active -> L4DColors.Accent.copy(alpha = 0.18f)
+                        hovered && !consoleLocked -> L4DColors.SurfaceHover
+                        else -> Color.Transparent
+                    },
+                    animationSpec = androidx.compose.animation.core.tween(style.animMs(130)),
+                    label = "instance_tab_bg",
+                )
+                val tabBorder by androidx.compose.animation.animateColorAsState(
+                    targetValue = if (active) L4DColors.Accent else if (hovered && !consoleLocked) L4DColors.Border else Color.Transparent,
+                    animationSpec = androidx.compose.animation.core.tween(style.animMs(130)),
+                    label = "instance_tab_border",
+                )
+
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(7.dp),
                     modifier = Modifier
                         .clip(tabShape)
-                        .background(
-                            when {
-                                active -> L4DColors.Accent.copy(alpha = 0.18f)
-                                hovered -> L4DColors.SurfaceHover
-                                else -> Color.Transparent
-                            },
-                        )
+                        .background(tabBg)
                         .border(
                             width = 1.dp,
-                            color = if (active) L4DColors.Accent else if (hovered) L4DColors.Border else Color.Transparent,
+                            color = tabBorder,
                             shape = tabShape,
                         )
                         .hoverable(interaction)
-                        .clickable {
+                        .clickable(enabled = !consoleLocked || tab == InstanceDetailTab.CONSOLE) {
                             scopedBrowserType = null
                             onSelectTab(tab)
                         }
-                        .pointerHoverIcon(PointerIcon.Hand)
+                        .pointerHoverIcon(if (!consoleLocked || tab == InstanceDetailTab.CONSOLE) PointerIcon.Hand else PointerIcon.Default)
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                 ) {
                     Icon(
@@ -583,6 +639,9 @@ fun InstanceDetailPanelContent(
                         session = uiState.consoleSession,
                         onStopGame = onStopGame,
                         onClearConsole = onClearConsole,
+                        isFullWindow = false,
+                        onToggleFullWindow = onToggleConsoleFullWindow,
+                        onExitConsole = onExitConsole,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -1839,30 +1898,79 @@ private fun InstanceInstalledFilesList(
     ) {
         items(items, key = { it.fileName }) { file ->
             val isUpdating = updatingFileName == file.fileName
+            val cardShape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(L4DColors.InputBg)
-                    .border(1.dp, L4DColors.Border, RoundedCornerShape(3.dp))
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .clip(cardShape)
+                    .background(if (file.enabled) L4DColors.PanelBg else L4DColors.InputBg)
+                    .border(1.dp, L4DColors.Border, cardShape)
+                    .padding(10.dp),
             ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                com.moddy.moddylauncher.presentation.components.RemoteResourceLogo(
+                    url = file.iconUrl,
+                    fallbackLetter = file.displayName,
+                    modifier = Modifier.size(44.dp),
+                )
+
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = file.displayName,
+                            color = if (file.enabled) L4DColors.TextPrimary else L4DColors.TextDim,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (file.author.isNotBlank()) {
+                            Text(
+                                text = "by ${file.author}",
+                                color = L4DColors.TextDim,
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                            )
+                        }
+                        if (file.versionNumber.isNotBlank()) {
+                            L4DBadge(
+                                text = file.versionNumber,
+                                accentColor = L4DColors.AccentBright,
+                            )
+                        }
+                        file.platform?.let { plat ->
+                            L4DBadge(
+                                text = plat.displayName,
+                                accentColor = L4DColors.Info,
+                            )
+                        }
+                    }
+
+                    if (file.description.isNotBlank()) {
+                        Text(
+                            text = file.description,
+                            color = if (file.enabled) L4DColors.TextSecondary else L4DColors.TextDim,
+                            fontSize = 11.5.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+
                     Text(
-                        text = file.displayName,
-                        color = if (file.enabled) L4DColors.TextPrimary else L4DColors.TextDim,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = "${ByteFormatter.format(file.sizeBytes)}  •  ${if (file.enabled) "ACTIVO" else "DESACTIVADO"}",
+                        text = "${file.fileName}  •  ${ByteFormatter.format(file.sizeBytes)}  •  ${if (file.enabled) "ACTIVO" else "DESACTIVADO"}",
                         color = if (file.enabled) L4DColors.StatusReady else L4DColors.TextDim,
                         fontSize = 10.sp,
                         fontFamily = FontFamily.Monospace,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
 

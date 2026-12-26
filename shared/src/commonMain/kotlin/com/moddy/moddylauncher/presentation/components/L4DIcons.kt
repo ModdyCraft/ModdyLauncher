@@ -625,6 +625,67 @@ object L4DIcons {
         }
     }
 
+    val Fullscreen: ImageVector by lazy {
+        icon("fullscreen") {
+            // Top-left bracket
+            moveTo(4f, 4f)
+            horizontalLineTo(10f)
+            verticalLineTo(6f)
+            horizontalLineTo(6f)
+            verticalLineTo(10f)
+            horizontalLineTo(4f)
+            close()
+            // Top-right bracket
+            moveTo(14f, 4f)
+            horizontalLineTo(20f)
+            verticalLineTo(10f)
+            horizontalLineTo(18f)
+            verticalLineTo(6f)
+            horizontalLineTo(14f)
+            close()
+            // Bottom-left bracket
+            moveTo(4f, 14f)
+            horizontalLineTo(6f)
+            verticalLineTo(18f)
+            horizontalLineTo(10f)
+            verticalLineTo(20f)
+            horizontalLineTo(4f)
+            close()
+            // Bottom-right bracket
+            moveTo(18f, 14f)
+            horizontalLineTo(20f)
+            verticalLineTo(20f)
+            horizontalLineTo(14f)
+            verticalLineTo(18f)
+            horizontalLineTo(18f)
+            close()
+        }
+    }
+
+    val RestoreWindow: ImageVector by lazy {
+        icon("restore_window") {
+            // Back square (top-right offset)
+            moveTo(8f, 4f)
+            horizontalLineTo(20f)
+            verticalLineTo(16f)
+            horizontalLineTo(18f)
+            verticalLineTo(6f)
+            horizontalLineTo(8f)
+            close()
+            // Front square (bottom-left)
+            moveTo(4f, 8f)
+            horizontalLineTo(16f)
+            verticalLineTo(20f)
+            horizontalLineTo(4f)
+            close()
+            moveTo(6f, 10f)
+            verticalLineTo(18f)
+            horizontalLineTo(14f)
+            verticalLineTo(10f)
+            close()
+        }
+    }
+
     val MoreVert: ImageVector by lazy {
         icon("more_vert") {
             moveTo(12f, 8f)

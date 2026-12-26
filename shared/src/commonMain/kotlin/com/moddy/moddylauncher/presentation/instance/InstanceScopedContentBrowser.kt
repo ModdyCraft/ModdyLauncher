@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -42,12 +43,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moddy.moddylauncher.domain.model.ClientType
+import com.moddy.moddylauncher.domain.model.InstalledModFile
+import com.moddy.moddylauncher.domain.model.InstalledResourceMatcher
 import com.moddy.moddylauncher.domain.model.InstanceData
 import com.moddy.moddylauncher.domain.model.ModPlatform
 import com.moddy.moddylauncher.domain.model.ModSearchItem
 import com.moddy.moddylauncher.domain.model.ResourceCategoryOption
 import com.moddy.moddylauncher.domain.model.ResourceSortOption
 import com.moddy.moddylauncher.domain.model.ResourceType
+import com.moddy.moddylauncher.domain.usecase.GetInstalledResourcesUseCase
 import com.moddy.moddylauncher.domain.usecase.HasCurseForgeKeyUseCase
 import com.moddy.moddylauncher.domain.usecase.InstallResourceUseCase
 import com.moddy.moddylauncher.domain.usecase.SearchResourcesUseCase
@@ -84,6 +88,7 @@ fun InstanceScopedContentBrowser(
 ) {
     val searchResources: SearchResourcesUseCase = koinInject()
     val installResource: InstallResourceUseCase = koinInject()
+    val getInstalledResources: GetInstalledResourcesUseCase = koinInject()
     val hasCurseForgeKeyUseCase: HasCurseForgeKeyUseCase = koinInject()
 
     val style = L4DTheme.style
@@ -108,8 +113,23 @@ fun InstanceScopedContentBrowser(
     var error by remember { mutableStateOf<String?>(null) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var installingId by remember { mutableStateOf<String?>(null) }
-    var installedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var installedResources by remember { mutableStateOf<List<InstalledModFile>>(emptyList()) }
+    var hideInstalled by remember { mutableStateOf(false) }
     var inspectItem by remember { mutableStateOf<ModSearchItem?>(null) }
+
+    val displayedResults = remember(results, installedResources, hideInstalled) {
+        if (hideInstalled) {
+            results.filterNot { InstalledResourceMatcher.isInstalled(it, installedResources) }
+        } else {
+            results
+        }
+    }
+
+    LaunchedEffect(instance.id, resourceType) {
+        installedResources = withContext(Dispatchers.IO) {
+            getInstalledResources(instance, resourceType)
+        }
+    }
 
     val hasCfKey = remember(platform) { hasCurseForgeKeyUseCase() }
     val strings = com.moddy.moddylauncher.presentation.theme.LocalStrings.current
@@ -166,6 +186,10 @@ fun InstanceScopedContentBrowser(
 
     fun installDirect(item: ModSearchItem) {
         if (installingId != null || vanillaModBlocked) return
+        if (InstalledResourceMatcher.isInstalled(item, installedResources)) {
+            error = "'${item.title}' is already installed in ${instance.instanceName}."
+            return
+        }
         installingId = item.id
         error = null
         statusMessage = null
@@ -177,7 +201,9 @@ fun InstanceScopedContentBrowser(
             }
             installingId = null
             if (res.isSuccess) {
-                installedIds = installedIds + item.id
+                installedResources = withContext(Dispatchers.IO) {
+                    getInstalledResources(instance, resourceType)
+                }
                 statusMessage = strings.get("scoped.installed_toast", item.title, instance.instanceName)
                 onResourceInstalled()
             } else {
@@ -338,6 +364,38 @@ fun InstanceScopedContentBrowser(
                 },
                 modifier = Modifier.weight(0.85f),
             )
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .height(40.dp)
+                    .clip(pillShape)
+                    .background(if (hideInstalled) L4DColors.Accent.copy(alpha = 0.20f) else L4DColors.PanelBg)
+                    .border(1.dp, if (hideInstalled) L4DColors.Accent else L4DColors.Border, pillShape)
+                    .clickable { hideInstalled = !hideInstalled }
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .padding(horizontal = 10.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    if (hideInstalled) {
+                        Icon(
+                            imageVector = L4DIcons.Check,
+                            contentDescription = null,
+                            tint = L4DColors.AccentBright,
+                            modifier = Modifier.size(13.dp),
+                        )
+                    }
+                    Text(
+                        text = "Hide installed",
+                        color = if (hideInstalled) L4DColors.AccentBright else L4DColors.TextSecondary,
+                        fontSize = 11.5.sp,
+                        fontWeight = if (hideInstalled) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1,
+                    )
+                }
+            }
             L4DButton(
                 text = tr("common.search"),
                 icon = L4DIcons.Search,
@@ -409,10 +467,14 @@ fun InstanceScopedContentBrowser(
                 }
             }
 
-            !searching && results.isEmpty() -> {
+            !searching && displayedResults.isEmpty() -> {
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f).fillMaxWidth()) {
                     Text(
-                        text = tr("scoped.no_results", instance.version),
+                        text = if (hideInstalled && results.isNotEmpty()) {
+                            "All results on this page are already installed."
+                        } else {
+                            tr("scoped.no_results", instance.version)
+                        },
                         color = L4DColors.TextSecondary,
                         fontSize = 13.sp,
                     )
@@ -420,13 +482,18 @@ fun InstanceScopedContentBrowser(
             }
 
             else -> {
+                val listState = rememberLazyListState()
+                LaunchedEffect(page, resourceType, platform, category, sortOption) {
+                    listState.scrollToItem(0)
+                }
                 LazyColumn(
+                    state = listState,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                 ) {
-                    items(results, key = { "${it.platform.name}_${it.id}" }) { item ->
+                    items(displayedResults, key = { "${it.platform.name}_${it.id}" }) { item ->
                         val isInstalling = installingId == item.id
-                        val isInstalled = item.id in installedIds
+                        val isInstalled = InstalledResourceMatcher.isInstalled(item, installedResources)
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -496,43 +563,76 @@ fun InstanceScopedContentBrowser(
 
                 Spacer(Modifier.height(8.dp))
 
-                // Pagination Footer
+                // Pagination Footer (direct pages + prev/next)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text(
-                        text = "${page + 1} / $totalPages ($totalHits)",
-                        color = L4DColors.TextDim,
-                        fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace,
+                    L4DButton(
+                        text = tr("common.previous"),
+                        variant = L4DButtonVariant.Secondary,
+                        enabled = page > 0 && !searching,
+                        onClick = { runSearch(page - 1) },
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        L4DButton(
-                            text = tr("common.previous"),
-                            variant = L4DButtonVariant.Secondary,
-                            enabled = page > 0 && !searching,
-                            onClick = { runSearch(page - 1) },
-                        )
-                        L4DButton(
-                            text = tr("common.next"),
-                            variant = L4DButtonVariant.Secondary,
-                            enabled = (page + 1) < totalPages && !searching,
-                            onClick = { runSearch(page + 1) },
-                        )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        val pageItems = buildScopedPageItems(page + 1, totalPages)
+                        pageItems.forEach { item ->
+                            if (item == -1) {
+                                Text("…", color = L4DColors.TextDim, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
+                            } else {
+                                val target = item - 1
+                                val active = target == page
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .height(28.dp)
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(if (active) L4DColors.Accent.copy(alpha = 0.22f) else L4DColors.PanelBg)
+                                        .border(1.dp, if (active) L4DColors.Accent else L4DColors.Border, RoundedCornerShape(6.dp))
+                                        .clickable(enabled = !active && !searching) { runSearch(target) }
+                                        .pointerHoverIcon(if (!active && !searching) PointerIcon.Hand else PointerIcon.Default)
+                                        .padding(horizontal = 8.dp),
+                                ) {
+                                    Text(
+                                        text = item.toString(),
+                                        color = if (active) L4DColors.AccentBright else L4DColors.TextSecondary,
+                                        fontSize = 11.sp,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                    )
+                                }
+                            }
+                        }
                     }
+                    Text(
+                        text = "${page + 1}/$totalPages · $totalHits",
+                        color = L4DColors.TextDim,
+                        fontSize = 10.5.sp,
+                        fontFamily = FontFamily.Monospace,
+                        maxLines = 1,
+                    )
+                    L4DButton(
+                        text = tr("common.next"),
+                        variant = L4DButtonVariant.Secondary,
+                        enabled = (page + 1) < totalPages && !searching,
+                        onClick = { runSearch(page + 1) },
+                    )
                 }
             }
         }
     }
 
     inspectItem?.let { item ->
+        val alreadyInstalled = InstalledResourceMatcher.isInstalled(item, installedResources)
         ModDetailDialog(
             mod = item,
             isInstalling = installingId == item.id,
-            isInstalled = item.id in installedIds,
-            canInstall = installingId == null && !vanillaModBlocked,
+            isInstalled = alreadyInstalled,
+            canInstall = installingId == null && !vanillaModBlocked && !alreadyInstalled,
             onInstall = {
                 inspectItem = null
                 installDirect(item)
@@ -540,4 +640,24 @@ fun InstanceScopedContentBrowser(
             onCloseRequest = { inspectItem = null },
         )
     }
+}
+
+
+private fun buildScopedPageItems(current: Int, total: Int): List<Int> {
+    if (total <= 1) return listOf(1)
+    val pages = linkedSetOf<Int>()
+    pages += 1
+    pages += total
+    for (p in (current - 1)..(current + 1)) if (p in 1..total) pages += p
+    if (current <= 3) for (p in 1..minOf(4, total)) pages += p
+    if (current >= total - 2) for (p in maxOf(1, total - 3)..total) pages += p
+    val sorted = pages.toList().sorted()
+    val out = mutableListOf<Int>()
+    var last = 0
+    for (p in sorted) {
+        if (last != 0 && p - last > 1) out += -1
+        out += p
+        last = p
+    }
+    return out
 }

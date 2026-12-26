@@ -14,9 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -33,8 +31,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.font.FontWeight
@@ -47,13 +43,11 @@ import com.moddy.moddylauncher.core.files.FilePickerMode
 import com.moddy.moddylauncher.core.skin.SkinEntry
 import com.moddy.moddylauncher.core.skin.SkinLibraryManager
 import com.moddy.moddylauncher.core.skin.SkinModelType
-import com.moddy.moddylauncher.core.skin.SkinPaintRegion
 import com.moddy.moddylauncher.domain.model.MinecraftAccount
 import com.moddy.moddylauncher.presentation.components.L4DBadge
 import com.moddy.moddylauncher.presentation.components.L4DButton
 import com.moddy.moddylauncher.presentation.components.L4DButtonVariant
 import com.moddy.moddylauncher.presentation.components.L4DIcons
-import com.moddy.moddylauncher.presentation.components.L4DTextField
 import com.moddy.moddylauncher.presentation.theme.L4DColors
 import com.moddy.moddylauncher.presentation.theme.L4DTheme
 import com.moddy.moddylauncher.presentation.theme.tr
@@ -61,29 +55,21 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val PainterSwatches = listOf(
-    Color(0xFF0078F2),
-    Color(0xFF10B981),
-    Color(0xFFEF4444),
-    Color(0xFFF59E0B),
-    Color(0xFF8B5CF6),
-    Color(0xFFEC4899),
-    Color(0xFF06B6D4),
-    Color(0xFF1F2937),
-    Color(0xFFE5E7EB),
-    Color(0xFFC69C72),
-    Color(0xFF5D4037),
-    Color(0xFF22C55E),
-)
-
 /**
- * 3D Skin Editor / Viewer screen featuring the interactive mouse-tracking 3D player model,
- * built-in + official account + local skin library, native/custom PNG import & export,
- * Classic/Slim model switcher, and quick live region painter.
+ * Modrinth-inspired Skins library & 3D preview screen.
+ * Displays the signed-in account skin, user-imported PNG skins, and bundled default skins
+ * from `resources/skins/` with an interactive 3D preview (no editor or export).
  */
 @Composable
 fun SkinEditorPanel(
     activeAccount: MinecraftAccount?,
+    persistedSkinId: String = "",
+    persistedSkinModel: String = "CLASSIC",
+    onPersistSelection: (skinId: String, modelType: SkinModelType) -> Unit = { _, _ -> },
+    onApplySkin: ((skin: SkinEntry, modelType: SkinModelType) -> Unit)? = null,
+    applyingSkin: Boolean = false,
+    applyStatusMessage: String? = null,
+    applyStatusError: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val style = L4DTheme.style
@@ -91,25 +77,53 @@ fun SkinEditorPanel(
     val itemShape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
     val scope = rememberCoroutineScope()
 
-    val presets = remember { SkinLibraryManager.builtInPresets() }
+    val bundledSkins = remember { SkinLibraryManager.loadBundledSkins() }
     var localSkins by remember { mutableStateOf(SkinLibraryManager.loadLocalSkins()) }
     var accountSkin by remember { mutableStateOf<SkinEntry?>(null) }
 
-    var selectedSkin by remember { mutableStateOf(presets.first()) }
-    var activePixels by remember { mutableStateOf(presets.first().pixels64x64.copyOf()) }
-    var modelType by remember { mutableStateOf(presets.first().modelType) }
+    val fallbackSkin = remember(bundledSkins) {
+        bundledSkins.firstOrNull() ?: SkinEntry(
+            id = "empty",
+            name = "Default",
+            modelType = SkinModelType.CLASSIC,
+            builtIn = true,
+            pixels64x64 = IntArray(SkinLibraryManager.SKIN_SIZE * SkinLibraryManager.SKIN_SIZE),
+        )
+    }
+
+    var selectedSkin by remember { mutableStateOf(fallbackSkin) }
+    var modelType by remember {
+        mutableStateOf(
+            runCatching { SkinModelType.valueOf(persistedSkinModel) }.getOrDefault(fallbackSkin.modelType)
+        )
+    }
+    var restoredPersistedSelection by remember { mutableStateOf(false) }
     var showOuterLayer by remember { mutableStateOf(true) }
     var animateWalk by remember { mutableStateOf(true) }
     var cameraYaw by remember { mutableFloatStateOf(-18f) }
     var cameraPitch by remember { mutableFloatStateOf(-6f) }
 
-    var activePaintRegion by remember { mutableStateOf(SkinPaintRegion.SHIRT) }
-    var saveNameInput by remember { mutableStateOf("My Custom Skin") }
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var isError by remember { mutableStateOf(false) }
+    var renamingSkin by remember { mutableStateOf<SkinEntry?>(null) }
+    var renameDraft by remember { mutableStateOf("") }
 
-    // Automatically load the signed-in official account's live skin if available
-    LaunchedEffect(activeAccount?.id, activeAccount?.skinUrl) {
+    // Restore persisted selection once (survives panel navigation/restarts).
+    LaunchedEffect(persistedSkinId, bundledSkins, localSkins) {
+        if (restoredPersistedSelection) return@LaunchedEffect
+        val all = bundledSkins + localSkins
+        val match = all.find { it.id == persistedSkinId }
+        if (match != null) {
+            selectedSkin = match
+            modelType = runCatching { SkinModelType.valueOf(persistedSkinModel) }.getOrDefault(match.modelType)
+        }
+        restoredPersistedSelection = true
+    }
+
+    // Fetch live account skin when switching official accounts.
+    // Do NOT override an explicitly persisted local/bundled selection.
+    LaunchedEffect(activeAccount?.id, activeAccount?.skinUrl, restoredPersistedSelection) {
+        if (!restoredPersistedSelection) return@LaunchedEffect
         if (activeAccount?.isOfficial == true) {
             val fetched = withContext(Dispatchers.IO) {
                 SkinLibraryManager.fetchAccountSkin(
@@ -118,20 +132,23 @@ fun SkinEditorPanel(
                     username = activeAccount.username,
                 )
             }
-            if (fetched != null) {
-                accountSkin = fetched
-                selectedSkin = fetched
-                activePixels = fetched.pixels64x64.copyOf()
-                modelType = fetched.modelType
+            accountSkin = fetched
+            val persistedMatchesLocalOrBundled = (bundledSkins + localSkins).any { it.id == persistedSkinId }
+            if (fetched != null && (!persistedMatchesLocalOrBundled || selectedSkin.id == fetched.id)) {
+                // Auto-select account skin only when no explicit local/bundled selection is persisted.
+                if (!persistedMatchesLocalOrBundled) {
+                    selectedSkin = fetched
+                    modelType = runCatching { SkinModelType.valueOf(persistedSkinModel) }.getOrDefault(fetched.modelType)
+                }
             }
-        }
-    }
-
-    val allSkins = remember(accountSkin, localSkins, presets) {
-        buildList {
-            accountSkin?.let { add(it) }
-            addAll(localSkins)
-            addAll(presets)
+        } else {
+            val wasAccount = selectedSkin.isAccount
+            accountSkin = null
+            if (wasAccount) {
+                selectedSkin = localSkins.firstOrNull() ?: fallbackSkin
+                modelType = selectedSkin.modelType
+                onPersistSelection(selectedSkin.id, modelType)
+            }
         }
     }
 
@@ -160,54 +177,53 @@ fun SkinEditorPanel(
                 )
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                L4DButton(
+                    text = "Default Skin",
+                    icon = L4DIcons.Refresh,
+                    variant = L4DButtonVariant.Secondary,
+                    onClick = {
+                        val defaultPreview = if (activeAccount?.isOfficial == true && accountSkin != null) {
+                            accountSkin!!
+                        } else {
+                            fallbackSkin
+                        }
+                        selectedSkin = defaultPreview
+                        modelType = defaultPreview.modelType
+                        onPersistSelection("", SkinModelType.CLASSIC)
+                        statusMessage = if (activeAccount?.isOfficial == true) {
+                            "Reset to default skin (using official Microsoft account skin)."
+                        } else {
+                            "Reset to default skin (Minecraft Steve/Alex)."
+                        }
+                        isError = false
+                    },
+                )
+
                 L4DButton(
                     text = tr("skins.import_png"),
                     icon = L4DIcons.Upload,
-                    variant = L4DButtonVariant.Secondary,
+                    variant = L4DButtonVariant.Primary,
                     onClick = {
                         scope.launch {
                             val chosen = FilePickerController.pick(
                                 mode = FilePickerMode.OPEN_FILE,
-                                title = "Import Minecraft Skin (.png)",
+                                title = "Add Minecraft Skin (.png)",
                                 filters = listOf(FilePickerFilter("Minecraft Skin (*.png)", listOf("png"))),
                             ) ?: return@launch
                             val res = withContext(Dispatchers.IO) { SkinLibraryManager.importSkinFile(chosen) }
                             res.onSuccess { entry ->
                                 localSkins = SkinLibraryManager.loadLocalSkins()
                                 selectedSkin = entry
-                                activePixels = entry.pixels64x64.copyOf()
                                 modelType = entry.modelType
-                                statusMessage = entry.name
+                                onPersistSelection(entry.id, modelType)
+                                statusMessage = "Imported: ${entry.name}"
                                 isError = false
                             }.onFailure { err ->
                                 statusMessage = err.message ?: "Invalid skin PNG."
-                                isError = true
-                            }
-                        }
-                    },
-                )
-                L4DButton(
-                    text = tr("skins.export_png"),
-                    icon = L4DIcons.Download,
-                    variant = L4DButtonVariant.Primary,
-                    onClick = {
-                        scope.launch {
-                            val safeName = selectedSkin.name.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "skin" }
-                            val dest = FilePickerController.pick(
-                                mode = FilePickerMode.SAVE_FILE,
-                                title = "Export Minecraft Skin (.png)",
-                                defaultFileName = "$safeName.png",
-                                filters = listOf(FilePickerFilter("PNG Image (*.png)", listOf("png"))),
-                            ) ?: return@launch
-                            val res = runCatching {
-                                withContext(Dispatchers.IO) { SkinLibraryManager.exportSkinPng(activePixels, dest) }
-                            }
-                            res.onSuccess { out ->
-                                statusMessage = out.name
-                                isError = false
-                            }.onFailure { err ->
-                                statusMessage = err.message ?: "Export failed."
                                 isError = true
                             }
                         }
@@ -228,18 +244,18 @@ fun SkinEditorPanel(
 
         Spacer(Modifier.height(16.dp))
 
-        // Main Two-Column Stage: Left 3D Interactive Viewport + Right Library & Painter
+        // Main Two-Column Stage: Left 3D Preview + Right Clean Skin Library
         Row(
             horizontalArrangement = Arrangement.spacedBy(18.dp),
             modifier = Modifier.weight(1f).fillMaxWidth(),
         ) {
-            // Left: 3D Viewport + Controls
+            // Left: 3D Preview + View Controls
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.weight(1.05f).fillMaxHeight(),
             ) {
                 Skin3DViewport(
-                    pixels64x64 = activePixels,
+                    pixels64x64 = selectedSkin.pixels64x64,
                     modelType = modelType,
                     showOuterLayer = showOuterLayer,
                     animateWalk = animateWalk,
@@ -252,7 +268,6 @@ fun SkinEditorPanel(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                 )
 
-                // Viewport Quick Controls
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth(),
@@ -262,6 +277,7 @@ fun SkinEditorPanel(
                         variant = L4DButtonVariant.Secondary,
                         onClick = {
                             modelType = if (modelType == SkinModelType.CLASSIC) SkinModelType.SLIM else SkinModelType.CLASSIC
+                            onPersistSelection(selectedSkin.id, modelType)
                         },
                         modifier = Modifier.weight(1f),
                     )
@@ -289,9 +305,9 @@ fun SkinEditorPanel(
                 }
             }
 
-            // Right: Skin Library + Quick Region Editor
+            // Right: Skin Selector Library (Modrinth App-style)
             Column(
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
@@ -301,239 +317,304 @@ fun SkinEditorPanel(
                     .verticalScroll(rememberScrollState())
                     .padding(18.dp),
             ) {
-                // 1. Skin Selector Library
-                Text(
-                    text = tr("skins.library_title"),
-                    color = L4DColors.TextPrimary,
-                    fontSize = (15f * style.fontScale).sp,
-                    fontWeight = FontWeight.Bold,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = tr("skins.library_title"),
+                        color = L4DColors.TextPrimary,
+                        fontSize = (15f * style.fontScale).sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    L4DBadge(
+                        text = selectedSkin.name,
+                        accentColor = L4DColors.AccentBright,
+                    )
+                }
 
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    allSkins.forEach { entry ->
-                        val active = entry.id == selectedSkin.id
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                accountSkin?.let { acc ->
+                    SkinSectionLabel("Current Account")
+                    SkinSelectorRow(
+                        entry = acc,
+                        active = acc.id == selectedSkin.id,
+                        itemShape = itemShape,
+                        onSelect = {
+                            selectedSkin = acc
+                            modelType = acc.modelType
+                            onPersistSelection(acc.id, modelType)
+                        },
+                        onDelete = null,
+                    )
+                    if (onApplySkin != null) {
+                        L4DButton(
+                            text = if (activeAccount?.isOfficial == true) "Apply to Minecraft account" else "Apply (official account required)",
+                            icon = L4DIcons.Upload,
+                            variant = L4DButtonVariant.Primary,
+                            enabled = !applyingSkin && activeAccount?.isOfficial == true,
+                            onClick = { onApplySkin(selectedSkin, modelType) },
+                        )
+                        if (applyingSkin) {
+                            Text(
+                                text = "Applying skin to Mojang profile...",
+                                color = L4DColors.TextSecondary,
+                                fontSize = 11.sp,
+                            )
+                        }
+                        if (!applyStatusMessage.isNullOrBlank()) {
+                            Text(
+                                text = applyStatusMessage,
+                                color = if (applyStatusError) L4DColors.Danger else L4DColors.StatusReady,
+                                fontSize = 11.sp,
+                            )
+                        }
+                    }
+                    HorizontalDivider(color = L4DColors.Border)
+                }
+
+                if (accountSkin == null && onApplySkin != null) {
+                    L4DButton(
+                        text = if (activeAccount?.isOfficial == true) "Upload to Minecraft account" else "Upload (official account optional)",
+                        icon = L4DIcons.Upload,
+                        variant = L4DButtonVariant.Secondary,
+                        enabled = !applyingSkin && activeAccount?.isOfficial == true,
+                        onClick = { onApplySkin(selectedSkin, modelType) },
+                    )
+                    Text(
+                        text = if (activeAccount?.isOfficial == true)
+                            "Selected skin is automatically applied locally on launch. Upload to sync it to your official Mojang profile for multiplayer."
+                        else
+                            "Selected skin is automatically applied in-game on launch (works offline without uploading).",
+                        color = L4DColors.TextSecondary,
+                        fontSize = 11.sp,
+                    )
+                    if (applyingSkin) {
+                        Text(
+                            text = "Applying skin to Mojang profile...",
+                            color = L4DColors.TextSecondary,
+                            fontSize = 11.sp,
+                        )
+                    }
+                    if (!applyStatusMessage.isNullOrBlank()) {
+                        Text(
+                            text = applyStatusMessage,
+                            color = if (applyStatusError) L4DColors.Danger else L4DColors.StatusReady,
+                            fontSize = 11.sp,
+                        )
+                    }
+                    HorizontalDivider(color = L4DColors.Border)
+                }
+
+                if (localSkins.isNotEmpty()) {
+                    SkinSectionLabel("Saved Skins (${localSkins.size})")
+
+                    renamingSkin?.let { target ->
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(itemShape)
-                                .background(if (active) L4DColors.SurfaceElevated else L4DColors.InputBg)
-                                .border(
-                                    width = 1.dp,
-                                    color = if (active) L4DColors.Accent else L4DColors.Border,
-                                    shape = itemShape,
-                                )
-                                .clickable {
-                                    selectedSkin = entry
-                                    activePixels = entry.pixels64x64.copyOf()
-                                    modelType = entry.modelType
-                                    saveNameInput = "${entry.name} Custom"
-                                }
-                                .pointerHoverIcon(PointerIcon.Hand)
-                                .padding(horizontal = 12.dp, vertical = 9.dp),
+                                .background(L4DColors.SurfaceElevated)
+                                .border(1.dp, L4DColors.Accent, itemShape)
+                                .padding(10.dp),
                         ) {
+                            com.moddy.moddylauncher.presentation.components.L4DTextField(
+                                value = renameDraft,
+                                onValueChange = { renameDraft = it },
+                                label = "Rename Skin",
+                                placeholder = target.name,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
                             Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                modifier = Modifier.weight(1f),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth(),
                             ) {
-                                Icon(
-                                    imageVector = L4DIcons.Skin,
-                                    contentDescription = null,
-                                    tint = if (active) L4DColors.AccentBright else L4DColors.TextSecondary,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Text(
-                                    text = entry.name,
-                                    color = L4DColors.TextPrimary,
-                                    fontSize = 13.sp,
-                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                L4DBadge(
-                                    text = if (entry.modelType == SkinModelType.SLIM) tr("skins.badge_slim") else tr("skins.badge_classic"),
-                                    accentColor = L4DColors.TextSecondary,
-                                )
-                                if (!entry.builtIn) {
-                                    Icon(
-                                        imageVector = L4DIcons.Delete,
-                                        contentDescription = tr("common.delete"),
-                                        tint = L4DColors.DangerBright,
-                                        modifier = Modifier
-                                            .size(16.dp)
-                                            .clickable {
-                                                SkinLibraryManager.deleteLocalSkin(entry)
-                                                localSkins = SkinLibraryManager.loadLocalSkins()
-                                                if (selectedSkin.id == entry.id) {
-                                                    selectedSkin = presets.first()
-                                                    activePixels = presets.first().pixels64x64.copyOf()
-                                                }
+                                L4DButton(
+                                    text = tr("common.save"),
+                                    icon = L4DIcons.Check,
+                                    variant = L4DButtonVariant.Primary,
+                                    enabled = renameDraft.isNotBlank(),
+                                    onClick = {
+                                        val res = SkinLibraryManager.renameLocalSkin(target, renameDraft)
+                                        res.onSuccess { updated ->
+                                            localSkins = SkinLibraryManager.loadLocalSkins()
+                                            if (selectedSkin.id == target.id) {
+                                                selectedSkin = updated
+                                                onPersistSelection(updated.id, modelType)
                                             }
-                                            .pointerHoverIcon(PointerIcon.Hand),
-                                    )
-                                }
+                                            renamingSkin = null
+                                            renameDraft = ""
+                                            statusMessage = "Renamed to: ${updated.name}"
+                                            isError = false
+                                        }.onFailure { err ->
+                                            statusMessage = err.message ?: "Failed to rename skin."
+                                            isError = true
+                                        }
+                                    },
+                                )
+                                L4DButton(
+                                    text = tr("common.cancel"),
+                                    variant = L4DButtonVariant.Ghost,
+                                    onClick = {
+                                        renamingSkin = null
+                                        renameDraft = ""
+                                    },
+                                )
                             }
                         }
                     }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        localSkins.forEach { entry ->
+                            SkinSelectorRow(
+                                entry = entry,
+                                active = entry.id == selectedSkin.id,
+                                itemShape = itemShape,
+                                onSelect = {
+                                    selectedSkin = entry
+                                    modelType = entry.modelType
+                                    onPersistSelection(entry.id, modelType)
+                                },
+                                onRename = {
+                                    renamingSkin = entry
+                                    renameDraft = entry.name
+                                },
+                                onDelete = {
+                                    if (renamingSkin?.id == entry.id) {
+                                        renamingSkin = null
+                                        renameDraft = ""
+                                    }
+                                    SkinLibraryManager.deleteLocalSkin(entry)
+                                    val refreshed = SkinLibraryManager.loadLocalSkins()
+                                    localSkins = refreshed
+                                    if (selectedSkin.id == entry.id) {
+                                        selectedSkin = accountSkin ?: refreshed.firstOrNull() ?: fallbackSkin
+                                        modelType = selectedSkin.modelType
+                                        onPersistSelection(selectedSkin.id, modelType)
+                                    }
+                                },
+                            )
+                        }
+                    }
+                    HorizontalDivider(color = L4DColors.Border)
                 }
 
-                HorizontalDivider(color = L4DColors.Border)
-
-                // 2. Quick Live Skin Customizer (Region Tint)
-                Text(
-                    text = tr("skins.editor_title"),
-                    color = L4DColors.TextPrimary,
-                    fontSize = (15f * style.fontScale).sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    text = tr("skins.editor_desc"),
-                    color = L4DColors.TextSecondary,
-                    fontSize = 11.5.sp,
-                )
-
-                // Region selector chips
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    SkinPaintRegion.entries.take(3).forEach { reg ->
-                        val active = reg == activePaintRegion
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(itemShape)
-                                .background(if (active) L4DColors.Accent.copy(alpha = 0.2f) else L4DColors.InputBg)
-                                .border(1.dp, if (active) L4DColors.Accent else L4DColors.Border, itemShape)
-                                .clickable { activePaintRegion = reg }
-                                .pointerHoverIcon(PointerIcon.Hand)
-                                .padding(vertical = 7.dp),
-                        ) {
-                            Text(
-                                text = tr(reg.labelKey),
-                                color = if (active) L4DColors.AccentBright else L4DColors.TextSecondary,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.SemiBold,
+                SkinSectionLabel("Default Skins (${bundledSkins.size})")
+                if (bundledSkins.isEmpty()) {
+                    Text(
+                        text = "No bundled skins found in resources/skins/.",
+                        color = L4DColors.TextDim,
+                        fontSize = 12.sp,
+                    )
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        bundledSkins.forEach { entry ->
+                            SkinSelectorRow(
+                                entry = entry,
+                                active = entry.id == selectedSkin.id,
+                                itemShape = itemShape,
+                                onSelect = {
+                                    selectedSkin = entry
+                                    modelType = entry.modelType
+                                    onPersistSelection(entry.id, modelType)
+                                },
+                                onRename = null,
+                                onDelete = null,
                             )
                         }
                     }
                 }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    SkinPaintRegion.entries.drop(3).forEach { reg ->
-                        val active = reg == activePaintRegion
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(itemShape)
-                                .background(if (active) L4DColors.Accent.copy(alpha = 0.2f) else L4DColors.InputBg)
-                                .border(1.dp, if (active) L4DColors.Accent else L4DColors.Border, itemShape)
-                                .clickable { activePaintRegion = reg }
-                                .pointerHoverIcon(PointerIcon.Hand)
-                                .padding(vertical = 7.dp),
-                        ) {
-                            Text(
-                                text = tr(reg.labelKey),
-                                color = if (active) L4DColors.AccentBright else L4DColors.TextSecondary,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        }
-                    }
-                }
+            }
+        }
+    }
+}
 
-                // Color Swatches Grid
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    PainterSwatches.take(6).forEach { swatch ->
-                        Box(
-                            modifier = Modifier
-                                .size(30.dp)
-                                .clip(CircleShape)
-                                .background(swatch)
-                                .border(1.dp, L4DColors.BorderStrong, CircleShape)
-                                .clickable {
-                                    activePixels = SkinLibraryManager.applyRegionTint(
-                                        activePixels,
-                                        activePaintRegion,
-                                        swatch.toArgb(),
-                                    )
-                                }
-                                .pointerHoverIcon(PointerIcon.Hand),
-                        )
-                    }
-                }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    PainterSwatches.drop(6).forEach { swatch ->
-                        Box(
-                            modifier = Modifier
-                                .size(30.dp)
-                                .clip(CircleShape)
-                                .background(swatch)
-                                .border(1.dp, L4DColors.BorderStrong, CircleShape)
-                                .clickable {
-                                    activePixels = SkinLibraryManager.applyRegionTint(
-                                        activePixels,
-                                        activePaintRegion,
-                                        swatch.toArgb(),
-                                    )
-                                }
-                                .pointerHoverIcon(PointerIcon.Hand),
-                        )
-                    }
-                }
+@Composable
+private fun SkinSectionLabel(text: String) {
+    Text(
+        text = text.uppercase(),
+        color = L4DColors.TextSecondary,
+        fontSize = 10.5.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 1.sp,
+    )
+}
 
-                // Save edited skin to library
-                Row(
-                    verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    L4DTextField(
-                        value = saveNameInput,
-                        onValueChange = { saveNameInput = it },
-                        label = tr("skins.save_name_label"),
-                        placeholder = "My Skin",
-                        modifier = Modifier.weight(1f),
-                    )
-                    L4DButton(
-                        text = tr("skins.save_to_library"),
-                        icon = L4DIcons.Check,
-                        variant = L4DButtonVariant.Primary,
-                        onClick = {
-                            scope.launch {
-                                val res = withContext(Dispatchers.IO) {
-                                    SkinLibraryManager.saveCustomSkin(saveNameInput, activePixels, modelType)
-                                }
-                                res.onSuccess { saved ->
-                                    localSkins = SkinLibraryManager.loadLocalSkins()
-                                    selectedSkin = saved
-                                    statusMessage = saved.name
-                                    isError = false
-                                }.onFailure { err ->
-                                    statusMessage = err.message ?: "Failed to save skin."
-                                    isError = true
-                                }
-                            }
-                        },
-                    )
-                }
+@Composable
+private fun SkinSelectorRow(
+    entry: SkinEntry,
+    active: Boolean,
+    itemShape: RoundedCornerShape,
+    onSelect: () -> Unit,
+    onRename: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(itemShape)
+            .background(if (active) L4DColors.SurfaceElevated else L4DColors.InputBg)
+            .border(
+                width = 1.dp,
+                color = if (active) L4DColors.Accent else L4DColors.Border,
+                shape = itemShape,
+            )
+            .clickable(onClick = onSelect)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.weight(1f),
+        ) {
+            Icon(
+                imageVector = if (active) L4DIcons.Check else L4DIcons.Skin,
+                contentDescription = null,
+                tint = if (active) L4DColors.AccentBright else L4DColors.TextSecondary,
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                text = entry.name,
+                color = L4DColors.TextPrimary,
+                fontSize = 13.sp,
+                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            L4DBadge(
+                text = if (entry.modelType == SkinModelType.SLIM) tr("skins.badge_slim") else tr("skins.badge_classic"),
+                accentColor = if (active) L4DColors.AccentBright else L4DColors.TextSecondary,
+            )
+            if (onRename != null) {
+                Icon(
+                    imageVector = L4DIcons.Edit,
+                    contentDescription = tr("common.edit"),
+                    tint = L4DColors.TextSecondary,
+                    modifier = Modifier
+                        .size(16.dp)
+                        .clickable(onClick = onRename)
+                        .pointerHoverIcon(PointerIcon.Hand),
+                )
+            }
+            if (onDelete != null) {
+                Icon(
+                    imageVector = L4DIcons.Delete,
+                    contentDescription = tr("common.delete"),
+                    tint = L4DColors.DangerBright,
+                    modifier = Modifier
+                        .size(16.dp)
+                        .clickable(onClick = onDelete)
+                        .pointerHoverIcon(PointerIcon.Hand),
+                )
             }
         }
     }

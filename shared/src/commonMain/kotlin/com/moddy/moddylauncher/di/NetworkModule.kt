@@ -5,7 +5,6 @@ import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpRedirect
 import io.ktor.client.plugins.HttpRequestRetry
 import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.plugins.cache.HttpCache
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.http.ContentType
 import io.ktor.serialization.kotlinx.KotlinxSerializationConverter
@@ -18,14 +17,13 @@ val NetworkModule = module {
         Json {
             ignoreUnknownKeys = true
             isLenient = true
-            prettyPrint = true
+            prettyPrint = false
         }
     }
 
     single {
         val jsonInstance = get<Json>()
         HttpClient(CIO) {
-            install(HttpCache)
             install(ContentNegotiation) {
                 register(
                     ContentType.Application.Json,

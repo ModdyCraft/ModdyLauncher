@@ -1,0 +1,108 @@
+# Changelog
+
+All notable changes to ModdyLauncher are documented in this file.
+
+## [1.2.0] - 2026-12-25
+
+### Release Highlights (since `1.1.0`)
+- **Cross-Platform RAM Optimizations & macOS Support:** Byte-bounded 24 MiB `BitmapLruCache`, Skia downscaling, 64 MiB disk cache, tuned cross-platform `jvmArgs`, Linux JRE downloader fix, and full macOS packaging (`arm64` + `x64` `.dmg` & portable `.tar.gz`).
+- **Versioned Artifact Filenames:** Added `:desktopApp:packagePortableForCurrentOS` and updated `.github/workflows/release.yml` so every Windows, Linux, and macOS installer and portable archive includes `appVersion` (`ModdyLauncher-<version>-<os>-<arch>.<ext>`).
+- **Built-In CurseForge Support:** Build-time `CURSEFORGE_API_KEY` secret injection (`:shared:generateBuildSecrets` + GitHub Actions secrets) with graceful Settings/`local.properties` fallback.
+- **3D Skin Library Overhaul:** Local/offline & official-priority skin injection (`LocalSkinInjector`), fixed Mojang multipart skin uploads, inline skin renaming, **Default Skin** reset button, and auto-indexed `shared/src/commonMain/resources/skins/`.
+- **`#FF7719` Orange Theme, Color Wheel & Window/Console Polish:** Exact `#FF7719` default accent, interactive HSV `CircularColorPicker` modal + persisted max-3 FIFO recent colors, centered 2-state Windowed/Maximized toggle with bounds restore, cursor-tracking `TrackingSkinHead`, and non-blocking 2-row Console with Full Window & Export.
+
+## [1.1.9] - 2026-12-25
+
+### Added
+- **Build-Time CurseForge API Key Injection:** Added `:shared:generateBuildSecrets` in `shared/build.gradle.kts` to inject `CURSEFORGE_API_KEY` from environment variables, Gradle properties, or untracked `local.properties` at compile time, and wired `${{ secrets.CURSEFORGE_API_KEY }}` into all OS build jobs in `.github/workflows/release.yml`.
+- **Simplified CurseForge Settings UI:** When a built-in CurseForge key is present, users can browse/download CurseForge content without configuration and the manual input is collapsed behind an optional developer override toggle; local/fork builds without a key fall back cleanly to the Settings field.
+
+## [1.1.8] - 2026-12-25
+
+### Fixed
+- **Strictly 2-State Window Toggle:** Eliminated competing AWT/Compose `WindowPlacement` state races in `desktopApp/main.kt` so the maximize/restore button strictly toggles between **Windowed** and **Maximized** and accurately restores the saved `(x, y, width, height)` windowed geometry.
+- **Circular Color Picker Visibility:** Added a prominent **`+` ("Add color")** button right beside the accent presets in Personalization that opens a centered **Circular Color Picker** dialog.
+
+### Added
+- **Persisted Recent Colors (Max 3 FIFO):** Confirmed custom colors from the circular color picker are stored in `LauncherSettings.recentAccentColors` (separate from presets, persisted across restarts) with a hard limit of 3 entries (adding a 4th evicts the oldest).
+
+## [1.1.7] - 2026-12-25
+
+### Added
+- **Interactive Circular Color Picker:** Added `CircularColorPicker` (HSV color wheel + brightness slider) inside Personalization for real-time accent selection.
+- **Default Skin Button:** Added a **Default Skin** button in `SkinEditorPanel` that resets to Minecraft Steve/Alex (offline) or the official Microsoft account skin (online).
+
+### Changed
+- **Exact `#FF7719` Primary Orange Theme:** Updated default primary accent across `LauncherSettings`, `ModernPalette`, and personalization reset to `#FF7719`.
+- **Reliable 2-State Window Controls:** Removed True Fullscreen; window toggle now cleanly switches between **Windowed** and **Maximized** (respecting OS taskbar insets and saving/restoring windowed bounds while opening centered on startup).
+- **Non-Blocking Console & UX Polish:** Only locks navigation when the game is actively running on the Console tab; redesigned `EmbeddedInstanceConsole` with a clean 2-row responsive toolbar and smoother animations across panels and tabs.
+- **Local Skin Priority for Official Accounts:** `LocalSkinInjector` now also overrides Minecraft's local `assets/skins/<2>/<hash>` cache when an official account selects a local/bundled skin, and cleanly clears the override when reset to Default Skin.
+
+## [1.1.6] - 2026-12-25
+
+### Added
+- **Local & Offline Skin Injection:** Added `LocalSkinInjector` wired into `MinecraftLauncherImpl` so the selected local/bundled skin is automatically applied in-game via an auto-managed resource pack (`ModdyLauncher_LocalSkin.zip`) without requiring an online Mojang upload.
+- **Skin Renaming & Auto-Indexed Default Skins:** Added `SkinLibraryManager.renameLocalSkin()` + inline rename UI in `SkinEditorPanel`, and added the `:shared:generateSkinsIndex` Gradle task to automatically index any `.png` placed in `shared/src/commonMain/resources/skins/`.
+- **Console Navigation Lock, Export & Full-Window Mode:** Locked launcher/tab navigation while viewing an instance's console until explicitly clicking **Exit Console**, and added **Full Window** expansion and **Export** log buttons.
+- **3-State Window Display Mode:** Updated the window caption control to cycle cleanly between **Windowed → Maximized → Fullscreen**.
+
+### Changed
+- **Orange Default Theme & Streamlined Personalization:** Set Orange (`#F97316`) as the default primary accent color across `LauncherSettings` and `ModernPalette`, and simplified the Personalization settings section into two compact cards.
+
+### Fixed
+- **Mojang Skin Upload Error:** Fixed the duplicate `form-data; name="file";` in Ktor's multipart `Content-Disposition` header inside `MicrosoftAuthRepositoryImpl.applySkinToProfile()` and added actionable HTTP status logging.
+- **Centered Window Startup:** Configured `WindowPosition.Aligned(Alignment.Center)` and `setLocationRelativeTo(null)` in `desktopApp/main.kt` so the launcher opens centered on screen.
+
+## [1.1.5] - 2026-12-25
+
+### Fixed
+- **Locale-Independent Byte Formatting:** Pinned `ByteFormatter.format()` to `Locale.US` so decimal separators are consistent across non-US OS locales.
+- **Windows `.offline_bypass` Overwrite:** Cleared `dos:hidden` before overwriting an existing `.offline_bypass` file on Windows to prevent `AccessDeniedException`.
+- **Pagination Unicode Glitches:** Restored proper ellipsis (`…`) and separator (`·`) characters in `ModsPanel` and `InstanceScopedContentBrowser`.
+- **Outdated Skin Labels & Docs:** Updated EN/ES skin library labels, `desktopApp` description, `README.md`, and `ARCHITECTURE.md`.
+
+### Added
+- **Project-Local Skill:** Added `.agents/skills/auto-version-release/SKILL.md` for automated PATCH version bumps and explicit MINOR PR/release workflows.
+
+## [1.1.4] - 2026-12-22
+
+### Added
+- **Official Minecraft Skin Upload:** Added `MicrosoftAuthRepository.applySkinToProfile()` (`POST https://api.minecraftservices.com/minecraft/profile/skins`) and "Apply to Minecraft account" actions in `SkinEditorPanel`, with persisted `selectedSkinId` and `selectedSkinModel` in `LauncherSettings`.
+- **Animated Cursor-Tracking Sidebar Head:** Replaced the static sidebar launcher icon with `TrackingSkinHead` backed by window-wide `LocalPointerPositionState` in `HomeScreen`.
+- **Numbered Pagination & Auto-Scroll:** Added direct page-number navigation and automatic scroll-to-top in `ModsPanel` and `InstanceScopedContentBrowser`.
+
+## [1.1.3] - 2026-12-22
+
+### Changed
+- **Overhauled Skins System (Modrinth-inspired):** Simplified the Skins screen to a clean skin library/selector with live 3D preview. Removed the region customization/editor, color swatches, and PNG export functionality.
+- **Bundled Default Skins Folder:** Added `shared/src/commonMain/resources/skins/` with default 64×64 PNG skins (`skins_index.txt` manifest) loaded automatically alongside account and user-imported skins.
+- **Centralized Versioning (Single Source of Truth):** Defined `appVersion=1.1.3` once in `gradle.properties`, feeding `desktopApp/build.gradle.kts` (`packageVersion`, `debPackageVersion`, `macOS.packageVersion`) and a generated `moddy-version.txt` resource read by `AppConfig.APP_VERSION`.
+
+### Fixed & Improved
+- **Duplicate Resource Install Prevention:** Persisted per-instance resource metadata in `<profile>/.moddy_resources.json` (project ID, slug, title, author, description, icon URL, version, SHA-1) and added `InstalledResourceMatcher` to detect already-installed mods, shaders, resource packs, and datapacks across restarts.
+- **Hide Installed Filter Toggle:** Added a **Hide installed** toggle in `InstanceScopedContentBrowser` applied consistently to Mods, Shaders, Resource Packs, and Datapacks.
+- **Browser-Style Installed Resource Cards:** Updated `InstanceInstalledFilesList` in `InstanceDetailPanel` to display installed resources with icons, titles, authors, version/platform badges, and summaries (falling back cleanly for untracked local files).
+
+## [1.1.2] - 2026-12-22
+
+### Performance & RAM Optimizations (Linux, Windows, macOS)
+- Replaced entry-only `BitmapLruCache` with a **24 MiB / 96-entry byte-bounded LRU cache** and added `trimToHalf()` / `clear()`.
+- Added Skia **image downscaling** (`128px` remote logos, `256px` local icons) with deterministic `.use {}` cleanup of native Skia handles.
+- Added a **64 MiB SHA-256 disk cache** (`ImageDiskCache`) under `<launcher>/cache/images` with oldest-first pruning.
+- Downscaled bundled `INSTANCE_DEFAULT.png` from 1254×1254 (6.0 MiB decoded RGBA) to **256×256** (0.25 MiB decoded).
+- Removed Ktor's unbounded in-memory `HttpCache` and disabled `prettyPrint` on the global `Json` serializer in `NetworkModule.kt`.
+- Capped embedded console log buffers to **1,000 lines** while running, **250 lines** when stopped, and **2,000 characters** per line, with single-allocation `ArrayList` appends.
+- Added `DisposableEffect` cleanup hooks in `InstanceDetailPanel`, `ModsPanel`, and `ModDetailDialog` to release transient lists, logs, screenshots, and README HTML on exit.
+- Added tuned cross-platform JVM flags in `desktopApp/build.gradle.kts` (`-Xms32m`, `-Xmx256m`, G1GC, string deduplication, periodic concurrent GC, heap free ratios, and `SoftReference` LRU policy).
+
+### Added
+- **macOS packaging configuration** in `desktopApp/build.gradle.kts` (`bundleID`, `dockName`, `packageVersion`, HiDPI `infoPlist`, optional `icon.icns`, `TargetFormat.Dmg`).
+- **macOS CI release matrix** (`build-macos`) in `.github/workflows/release.yml` for Apple Silicon (`macos-latest` / `arm64`) and Intel (`macos-15-intel` / `x64`), publishing `.dmg` and portable `ModdyLauncher.app` `.tar.gz` assets.
+
+## [1.1.0]
+
+### Added
+- Epic Games Launcher-inspired shell with collapsible sidebar, global search, Discover hub, Library (Grid/List views), and Personalization settings (accent color, OLED black, compact mode, UI scale, reduce motion).
+- Multi-loader support (Vanilla, Fabric, Forge, NeoForge, Quilt) including 1.20+, 26.1+, Java 25 detection, Repair Instance, Update Loader + resource update check, and embedded selectable Console tab.
+- Optional Sandbox Mode (Linux `bwrap`/`firejail`, Windows Job Object, macOS `sandbox-exec`), instance export/import (`.moddyinst`/`.zip`/`.mrpack`), and Microsoft OAuth2 sign-in.
+- Interactive 3D skin viewer/editor, playtime statistics, exportable daily rotating activity logs, native OS file pickers, EN/ES XML i18n, and GitHub auto-updater.

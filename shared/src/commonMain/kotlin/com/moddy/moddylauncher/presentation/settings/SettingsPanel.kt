@@ -32,6 +32,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,6 +57,7 @@ import com.moddy.moddylauncher.domain.model.AccentColorPreset
 import com.moddy.moddylauncher.domain.model.BorderIntensity
 import com.moddy.moddylauncher.domain.model.CornerRadiusPreset
 import com.moddy.moddylauncher.domain.model.JavaRequirementInfo
+import com.moddy.moddylauncher.domain.model.LauncherSettings
 import com.moddy.moddylauncher.domain.model.MemoryRam
 import com.moddy.moddylauncher.domain.model.SidebarStyle
 import com.moddy.moddylauncher.domain.model.UiScalePreset
@@ -87,6 +91,7 @@ fun SettingsPanel(
         onExportTranslationTemplate = viewModel::exportTranslationTemplate,
         onReloadLanguages = viewModel::reloadLanguages,
         onSelectAccentPreset = viewModel::selectAccentColorPreset,
+        onConfirmCustomAccent = viewModel::confirmCustomAccentColor,
         onCustomAccentChange = viewModel::onCustomAccentInputChange,
         onSelectCornerRadius = viewModel::setCornerRadiusPreset,
         onSelectBorderIntensity = viewModel::setBorderIntensity,
@@ -134,6 +139,7 @@ fun SettingsPanelContent(
     onExportTranslationTemplate: () -> Unit = {},
     onReloadLanguages: () -> Unit = {},
     onSelectAccentPreset: (String) -> Unit = {},
+    onConfirmCustomAccent: (String) -> Unit = {},
     onCustomAccentChange: (String) -> Unit = {},
     onSelectCornerRadius: (CornerRadiusPreset) -> Unit = {},
     onSelectBorderIntensity: (BorderIntensity) -> Unit = {},
@@ -334,6 +340,7 @@ fun SettingsPanelContent(
                     SettingsTab.PERSONALIZATION -> PersonalizationSection(
                         uiState = uiState,
                         onSelectAccentPreset = onSelectAccentPreset,
+                        onConfirmCustomAccent = onConfirmCustomAccent,
                         onCustomAccentChange = onCustomAccentChange,
                         onSelectCornerRadius = onSelectCornerRadius,
                         onSelectBorderIntensity = onSelectBorderIntensity,
@@ -551,13 +558,50 @@ private fun GeneralSettingsSection(
 
     SectionHeader(title = tr("settings.integrations"))
 
-    L4DTextField(
-        value = uiState.settings.curseForgeApiKey,
-        onValueChange = onCurseForgeApiKeyChange,
-        label = tr("settings.curseforge_key"),
-        placeholder = "x-api-key (console.curseforge.com)",
-        monospace = true,
-    )
+    val hasBuiltInCurseForge = AppConfig.HAS_BUILT_IN_CURSEFORGE_KEY
+    var showCurseForgeOverride by remember(hasBuiltInCurseForge) {
+        mutableStateOf(!hasBuiltInCurseForge || uiState.settings.curseForgeApiKey.isNotBlank())
+    }
+
+    if (hasBuiltInCurseForge) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp))
+                .background(L4DColors.PanelBg)
+                .border(1.dp, L4DColors.Border, RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp))
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                L4DBadge(text = "CURSEFORGE", accentColor = L4DColors.StatusReady)
+                Text(
+                    text = "Built-in API access enabled",
+                    color = L4DColors.TextSecondary,
+                    fontSize = 12.sp,
+                )
+            }
+            L4DButton(
+                text = if (showCurseForgeOverride) "Hide override" else "Custom key",
+                variant = L4DButtonVariant.Ghost,
+                onClick = { showCurseForgeOverride = !showCurseForgeOverride },
+            )
+        }
+    }
+
+    if (showCurseForgeOverride) {
+        L4DTextField(
+            value = uiState.settings.curseForgeApiKey,
+            onValueChange = onCurseForgeApiKeyChange,
+            label = tr("settings.curseforge_key"),
+            placeholder = if (hasBuiltInCurseForge) "Optional override key" else "x-api-key (console.curseforge.com)",
+            monospace = true,
+        )
+    }
 
     L4DTextField(
         value = uiState.settings.microsoftClientId,
@@ -576,6 +620,7 @@ private fun GeneralSettingsSection(
 private fun PersonalizationSection(
     uiState: SettingsUiState,
     onSelectAccentPreset: (String) -> Unit,
+    onConfirmCustomAccent: (String) -> Unit,
     onCustomAccentChange: (String) -> Unit,
     onSelectCornerRadius: (CornerRadiusPreset) -> Unit,
     onSelectBorderIntensity: (BorderIntensity) -> Unit,
@@ -588,6 +633,8 @@ private fun PersonalizationSection(
 ) {
     val settings = uiState.settings
     val style = L4DTheme.style
+    var colorPickerOpen by remember { mutableStateOf(false) }
+    var draftPickerHex by remember { mutableStateOf(settings.accentColorHex) }
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -615,78 +662,28 @@ private fun PersonalizationSection(
         )
     }
 
-    // Live Preview Card showing active surfaces, accent, borders, and radius
+    // Card 1: Accent Color (Presets + "+ Add Color" trigger button + Recent Colors [max 3])
     SettingsCard {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(
-                    text = tr("personalization.preview_title"),
-                    color = L4DColors.TextPrimary,
-                    fontSize = (13.5f * style.fontScale).sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    L4DBadge(
-                        text = if (settings.pureBlackOled) tr("personalization.oled_badge") else tr("personalization.obsidian_badge"),
-                        accentColor = L4DColors.AccentBright,
-                    )
-                    if (settings.compactMode) {
-                        L4DBadge(text = tr("personalization.compact_badge"), accentColor = L4DColors.Info)
-                    }
-                    L4DBadge(text = settings.accentColorHex, accentColor = L4DColors.StatusReady)
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                L4DButton(
-                    text = tr("common.play"),
-                    icon = L4DIcons.Play,
-                    variant = L4DButtonVariant.Primary,
-                    onClick = {},
-                )
-                L4DButton(
-                    text = tr("common.edit"),
-                    variant = L4DButtonVariant.Secondary,
-                    onClick = {},
-                )
-            }
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(4.dp)
-                .clip(RoundedCornerShape(style.badgeCornerRadiusDp.dp))
-                .background(L4DColors.SurfaceElevated),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(0.68f)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(style.badgeCornerRadiusDp.dp))
-                    .background(L4DColors.Accent),
+            Text(
+                text = tr("personalization.accent_title"),
+                color = L4DColors.TextPrimary,
+                fontSize = (13.5f * style.fontScale).sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            L4DBadge(
+                text = settings.accentColorHex.uppercase(),
+                accentColor = L4DColors.AccentBright,
             )
         }
-    }
 
-    // Accent Color Swatches + Custom Hex Input
-    SettingsCard {
-        Text(
-            text = tr("personalization.accent_title"),
-            color = L4DColors.TextPrimary,
-            fontSize = (13.5f * style.fontScale).sp,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Text(
-            text = tr("personalization.accent_desc"),
-            color = L4DColors.TextSecondary,
-            fontSize = (11.5f * style.fontScale).sp,
-        )
-
+        // Default Presets + Prominent "+" Add Color Button
         Row(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth(),
         ) {
@@ -717,7 +714,7 @@ private fun PersonalizationSection(
                                 imageVector = L4DIcons.Check,
                                 contentDescription = preset.label,
                                 tint = contrastOn(swatch),
-                                modifier = Modifier.size(16.dp),
+                                modifier = Modifier.size(15.dp),
                             )
                         }
                     }
@@ -729,41 +726,226 @@ private fun PersonalizationSection(
                     )
                 }
             }
+
+            // Clearly visible "+" Add Color trigger button opening the Circular Color Picker
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier
+                    .clickable {
+                        draftPickerHex = settings.accentColorHex
+                        colorPickerOpen = true
+                    }
+                    .pointerHoverIcon(PointerIcon.Hand),
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(L4DColors.SurfaceElevated)
+                        .border(1.5.dp, L4DColors.Accent, CircleShape),
+                ) {
+                    Icon(
+                        imageVector = L4DIcons.Add,
+                        contentDescription = "Add color",
+                        tint = L4DColors.AccentBright,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+                Text(
+                    text = "Add color",
+                    color = L4DColors.AccentBright,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
         }
 
-        Row(
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            val previewColor = ColorHexUtil.parseHexColor(uiState.customAccentInput) ?: L4DColors.Accent
-            Box(
-                modifier = Modifier
-                    .padding(bottom = if (uiState.customAccentError) 20.dp else 2.dp)
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(style.buttonCornerRadiusDp.dp))
-                    .background(previewColor)
-                    .border(1.dp, L4DColors.BorderStrong, RoundedCornerShape(style.buttonCornerRadiusDp.dp)),
-            )
-            L4DTextField(
-                value = uiState.customAccentInput,
-                onValueChange = onCustomAccentChange,
-                label = tr("personalization.accent_custom_label"),
-                placeholder = "#0074E4",
-                monospace = true,
-                errorText = if (uiState.customAccentError) tr("personalization.accent_invalid_hex") else null,
-                modifier = Modifier.weight(1f),
-            )
+        // Separate Recent Colors Row (persisted, max 3 FIFO)
+        val recentColors = settings.recentAccentColors.takeLast(LauncherSettings.MAX_RECENT_ACCENT_COLORS)
+        if (recentColors.isNotEmpty()) {
+            HorizontalDivider(color = L4DColors.Border.copy(alpha = 0.6f))
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "RECENT COLORS (${recentColors.size}/${LauncherSettings.MAX_RECENT_ACCENT_COLORS})",
+                    color = L4DColors.TextDim,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp,
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    recentColors.reversed().forEach { hex ->
+                        val swatch = ColorHexUtil.parseHexColor(hex) ?: L4DColors.Accent
+                        val selected = settings.accentColorHex.equals(hex, ignoreCase = true)
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier
+                                .clickable { onSelectAccentPreset(hex) }
+                                .pointerHoverIcon(PointerIcon.Hand),
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(swatch)
+                                    .border(
+                                        width = if (selected) 2.5.dp else 1.dp,
+                                        color = if (selected) L4DColors.TextPrimary else L4DColors.BorderStrong,
+                                        shape = CircleShape,
+                                    ),
+                            ) {
+                                if (selected) {
+                                    Icon(
+                                        imageVector = L4DIcons.Check,
+                                        contentDescription = hex,
+                                        tint = contrastOn(swatch),
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                }
+                            }
+                            Text(
+                                text = hex.uppercase(),
+                                color = if (selected) L4DColors.TextPrimary else L4DColors.TextDim,
+                                fontSize = 9.5.sp,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 
-    // Surface & Border Styling
+    // Circular Color Picker Modal Dialog
+    if (colorPickerOpen) {
+        val modalShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
+        val parsedDraft = ColorHexUtil.parseHexColor(draftPickerHex)
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { colorPickerOpen = false },
+        ) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .width(340.dp)
+                    .clip(modalShape)
+                    .background(L4DColors.PanelBg)
+                    .border(1.dp, L4DColors.BorderStrong, modalShape)
+                    .padding(20.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = tr("personalization.accent_title"),
+                        color = L4DColors.TextPrimary,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    L4DBadge(
+                        text = draftPickerHex.uppercase(),
+                        accentColor = parsedDraft ?: L4DColors.AccentBright,
+                    )
+                }
+
+                com.moddy.moddylauncher.presentation.components.CircularColorPicker(
+                    selectedHex = draftPickerHex,
+                    onColorSelected = { pickedHex ->
+                        draftPickerHex = pickedHex
+                    },
+                    wheelSize = 190.dp,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .padding(bottom = 2.dp)
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(style.buttonCornerRadiusDp.dp))
+                            .background(parsedDraft ?: L4DColors.Accent)
+                            .border(1.dp, L4DColors.BorderStrong, RoundedCornerShape(style.buttonCornerRadiusDp.dp)),
+                    )
+                    L4DTextField(
+                        value = draftPickerHex,
+                        onValueChange = { raw -> draftPickerHex = raw.trim().take(7) },
+                        label = tr("personalization.accent_custom_label"),
+                        placeholder = "#FF7719",
+                        monospace = true,
+                        errorText = if (parsedDraft == null) tr("personalization.accent_invalid_hex") else null,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    L4DButton(
+                        text = tr("common.cancel"),
+                        variant = L4DButtonVariant.Ghost,
+                        onClick = { colorPickerOpen = false },
+                        modifier = Modifier.weight(1f),
+                    )
+                    L4DButton(
+                        text = tr("common.save"),
+                        icon = L4DIcons.Check,
+                        variant = L4DButtonVariant.Primary,
+                        enabled = parsedDraft != null,
+                        onClick = {
+                            if (parsedDraft != null) {
+                                onConfirmCustomAccent(ColorHexUtil.toHex(parsedDraft))
+                                colorPickerOpen = false
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+    }
+
+    // Card 2: Appearance & Layout (essential toggles + clean segmented choices)
     SettingsCard {
         Text(
             text = tr("personalization.surfaces_title"),
             color = L4DColors.TextPrimary,
             fontSize = (13.5f * style.fontScale).sp,
             fontWeight = FontWeight.SemiBold,
+        )
+
+        SettingsToggleRow(
+            title = tr("personalization.pure_black_title"),
+            subtitle = tr("personalization.pure_black_desc"),
+            checked = settings.pureBlackOled,
+            onCheckedChange = onTogglePureBlackOled,
+        )
+
+        SettingsToggleRow(
+            title = tr("personalization.compact_mode_title"),
+            subtitle = tr("personalization.compact_mode_desc"),
+            checked = settings.compactMode,
+            onCheckedChange = onToggleCompactMode,
+        )
+
+        SettingsToggleRow(
+            title = tr("personalization.reduce_motion_title"),
+            subtitle = tr("personalization.reduce_motion_desc"),
+            checked = settings.reduceMotion,
+            onCheckedChange = onToggleReduceMotion,
         )
 
         L4DSegmentedChoice(
@@ -774,58 +956,7 @@ private fun PersonalizationSection(
                 CornerRadiusPreset.ROUNDED.name to tr("personalization.radius_rounded"),
             ),
             selectedKey = settings.cornerRadiusPreset.name,
-            onSelect = { key ->
-                onSelectCornerRadius(CornerRadiusPreset.valueOf(key))
-            },
-        )
-
-        L4DSegmentedChoice(
-            label = tr("personalization.border_intensity_label"),
-            options = listOf(
-                BorderIntensity.SUBTLE.name to tr("personalization.border_subtle"),
-                BorderIntensity.HIGH_CONTRAST.name to tr("personalization.border_high_contrast"),
-                BorderIntensity.BORDERLESS.name to tr("personalization.border_borderless"),
-            ),
-            selectedKey = settings.borderIntensity.name,
-            onSelect = { key ->
-                onSelectBorderIntensity(BorderIntensity.valueOf(key))
-            },
-        )
-    }
-
-    // Display Modes: Pure Black OLED & Compact Mode
-    SettingsToggleRow(
-        title = tr("personalization.pure_black_title"),
-        subtitle = tr("personalization.pure_black_desc"),
-        checked = settings.pureBlackOled,
-        onCheckedChange = onTogglePureBlackOled,
-    )
-
-    SettingsToggleRow(
-        title = tr("personalization.compact_mode_title"),
-        subtitle = tr("personalization.compact_mode_desc"),
-        checked = settings.compactMode,
-        onCheckedChange = onToggleCompactMode,
-    )
-
-    // Additional Lightweight Personalization Controls
-    SettingsCard {
-        Text(
-            text = tr("personalization.layout_extras_title"),
-            color = L4DColors.TextPrimary,
-            fontSize = (13.5f * style.fontScale).sp,
-            fontWeight = FontWeight.SemiBold,
-        )
-
-        L4DSegmentedChoice(
-            label = tr("personalization.ui_scale_label"),
-            options = listOf(
-                UiScalePreset.SMALL.name to tr("personalization.scale_small"),
-                UiScalePreset.NORMAL.name to tr("personalization.scale_normal"),
-                UiScalePreset.LARGE.name to tr("personalization.scale_large"),
-            ),
-            selectedKey = settings.uiScale.name,
-            onSelect = { key -> onSelectUiScale(UiScalePreset.valueOf(key)) },
+            onSelect = { key -> onSelectCornerRadius(CornerRadiusPreset.valueOf(key)) },
         )
 
         L4DSegmentedChoice(
@@ -839,13 +970,6 @@ private fun PersonalizationSection(
             onSelect = { key -> onSelectSidebarStyle(SidebarStyle.valueOf(key)) },
         )
     }
-
-    SettingsToggleRow(
-        title = tr("personalization.reduce_motion_title"),
-        subtitle = tr("personalization.reduce_motion_desc"),
-        checked = settings.reduceMotion,
-        onCheckedChange = onToggleReduceMotion,
-    )
 }
 
 // =========================================================================

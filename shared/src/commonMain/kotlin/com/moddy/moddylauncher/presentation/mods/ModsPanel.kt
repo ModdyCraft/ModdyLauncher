@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -32,7 +33,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -85,6 +88,12 @@ fun ModsPanel(
         viewModel.ensureLoaded(filterPreset)
     }
 
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose {
+            viewModel.clearTransientState()
+        }
+    }
+
     val uiState by viewModel.uiState.collectAsState()
     var selectedResourceForDetail by remember { mutableStateOf<ModSearchItem?>(null) }
 
@@ -101,6 +110,7 @@ fun ModsPanel(
         onSearch = viewModel::search,
         onPreviousPage = viewModel::previousPage,
         onNextPage = viewModel::nextPage,
+        onGoToPage = viewModel::goToPage,
         onRequestInstall = viewModel::requestInstall,
         onInspectResource = { selectedResourceForDetail = it },
         onDismissModal = viewModel::dismissInstallModal,
@@ -148,6 +158,7 @@ fun ModsPanelContent(
     onSearch: () -> Unit,
     onPreviousPage: () -> Unit,
     onNextPage: () -> Unit,
+    onGoToPage: (Int) -> Unit = {},
     onRequestInstall: (ModSearchItem) -> Unit,
     onInspectResource: (ModSearchItem) -> Unit = {},
     onDismissModal: () -> Unit = {},
@@ -176,6 +187,7 @@ fun ModsPanelContent(
             onSearch = onSearch,
             onPreviousPage = onPreviousPage,
             onNextPage = onNextPage,
+            onGoToPage = onGoToPage,
             onRequestInstall = onRequestInstall,
             onInspectResource = onInspectResource,
             onOpenSettings = onOpenSettings,
@@ -253,6 +265,7 @@ private fun EpicBrowseStorefront(
     onSearch: () -> Unit,
     onPreviousPage: () -> Unit,
     onNextPage: () -> Unit,
+    onGoToPage: (Int) -> Unit,
     onRequestInstall: (ModSearchItem) -> Unit,
     onInspectResource: (ModSearchItem) -> Unit,
     onOpenSettings: () -> Unit,
@@ -355,6 +368,7 @@ private fun EpicBrowseStorefront(
                     uiState = uiState,
                     onPreviousPage = onPreviousPage,
                     onNextPage = onNextPage,
+                    onGoToPage = onGoToPage,
                     onRequestInstall = onRequestInstall,
                     onInspectResource = onInspectResource,
                     onOpenSettings = onOpenSettings,
@@ -480,6 +494,7 @@ private fun BrowseResourcesContent(
     onSearch: () -> Unit,
     onPreviousPage: () -> Unit,
     onNextPage: () -> Unit,
+    onGoToPage: (Int) -> Unit,
     onRequestInstall: (ModSearchItem) -> Unit,
     onInspectResource: (ModSearchItem) -> Unit,
     onOpenSettings: () -> Unit,
@@ -593,6 +608,7 @@ private fun BrowseResourcesContent(
             uiState = uiState,
             onPreviousPage = onPreviousPage,
             onNextPage = onNextPage,
+            onGoToPage = onGoToPage,
             onRequestInstall = onRequestInstall,
             onInspectResource = onInspectResource,
             onOpenSettings = onOpenSettings,
@@ -605,6 +621,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.BrowseResultsFeed(
     uiState: ModsUiState,
     onPreviousPage: () -> Unit,
     onNextPage: () -> Unit,
+    onGoToPage: (Int) -> Unit,
     onRequestInstall: (ModSearchItem) -> Unit,
     onInspectResource: (ModSearchItem) -> Unit,
     onOpenSettings: () -> Unit,
@@ -686,7 +703,12 @@ private fun androidx.compose.foundation.layout.ColumnScope.BrowseResultsFeed(
                 )
             }
         } else {
+            val listState = rememberLazyListState()
+            androidx.compose.runtime.LaunchedEffect(uiState.page, uiState.resourceType, uiState.platform) {
+                listState.scrollToItem(0)
+            }
             LazyColumn(
+                state = listState,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             ) {
@@ -711,10 +733,10 @@ private fun androidx.compose.foundation.layout.ColumnScope.BrowseResultsFeed(
             HorizontalDivider(thickness = 1.dp, color = L4DColors.Border)
             Spacer(Modifier.height(8.dp))
 
-            // Paginator Bar
+            // Paginator Bar (responsive: prev/next + direct page numbers + jump)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 L4DButton(
@@ -724,12 +746,51 @@ private fun androidx.compose.foundation.layout.ColumnScope.BrowseResultsFeed(
                     onClick = onPreviousPage,
                 )
 
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    val pageItems = buildPageItems(uiState.page + 1, uiState.totalPages)
+                    pageItems.forEach { item ->
+                        if (item == -1) {
+                            Text(
+                                text = "…",
+                                color = L4DColors.TextDim,
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(horizontal = 4.dp),
+                            )
+                        } else {
+                            val pageIndex = item - 1
+                            val active = pageIndex == uiState.page
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .height(30.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(if (active) L4DColors.Accent.copy(alpha = 0.22f) else L4DColors.PanelBg)
+                                    .border(1.dp, if (active) L4DColors.Accent else L4DColors.Border, RoundedCornerShape(6.dp))
+                                    .clickable(enabled = !active && !uiState.searching) { onGoToPage(pageIndex) }
+                                    .pointerHoverIcon(if (!active && !uiState.searching) PointerIcon.Hand else PointerIcon.Default)
+                                    .padding(horizontal = 9.dp),
+                            ) {
+                                Text(
+                                    text = item.toString(),
+                                    color = if (active) L4DColors.AccentBright else L4DColors.TextSecondary,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                )
+                            }
+                        }
+                    }
+                }
+
                 Text(
-                    text = tr("catalog.page_info", uiState.page + 1, uiState.totalPages, uiState.totalHits).uppercase(),
+                    text = "${uiState.page + 1}/${uiState.totalPages} · ${uiState.totalHits}",
                     color = L4DColors.TextSecondary,
-                    fontSize = 11.sp,
+                    fontSize = 10.5.sp,
                     fontFamily = FontFamily.Monospace,
-                    letterSpacing = 1.sp,
+                    maxLines = 1,
                 )
 
                 L4DButton(
@@ -1321,4 +1382,32 @@ private fun formatCompactDownloads(count: Long): String = when {
     count >= 1_000_000L -> "%.1fM".format(count / 1_000_000.0)
     count >= 1_000L -> "%.1fK".format(count / 1_000.0)
     else -> "$count"
+}
+
+
+/** Builds a compact page-number list with -1 sentinels for ellipses. 1-based pages. */
+private fun buildPageItems(current: Int, total: Int): List<Int> {
+    if (total <= 1) return listOf(1)
+    val pages = linkedSetOf<Int>()
+    pages += 1
+    pages += total
+    for (p in (current - 1)..(current + 1)) {
+        if (p in 1..total) pages += p
+    }
+    // ensure at least first/last two when near edges for nicer feel
+    if (current <= 3) {
+        for (p in 1..minOf(4, total)) pages += p
+    }
+    if (current >= total - 2) {
+        for (p in maxOf(1, total - 3)..total) pages += p
+    }
+    val sorted = pages.toList().sorted()
+    val out = mutableListOf<Int>()
+    var last = 0
+    for (p in sorted) {
+        if (last != 0 && p - last > 1) out += -1
+        out += p
+        last = p
+    }
+    return out
 }

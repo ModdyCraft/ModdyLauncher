@@ -615,63 +615,7 @@ private fun PersonalizationSection(
         )
     }
 
-    // Live Preview Card showing active surfaces, accent, borders, and radius
-    SettingsCard {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(
-                    text = tr("personalization.preview_title"),
-                    color = L4DColors.TextPrimary,
-                    fontSize = (13.5f * style.fontScale).sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    L4DBadge(
-                        text = if (settings.pureBlackOled) tr("personalization.oled_badge") else tr("personalization.obsidian_badge"),
-                        accentColor = L4DColors.AccentBright,
-                    )
-                    if (settings.compactMode) {
-                        L4DBadge(text = tr("personalization.compact_badge"), accentColor = L4DColors.Info)
-                    }
-                    L4DBadge(text = settings.accentColorHex, accentColor = L4DColors.StatusReady)
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                L4DButton(
-                    text = tr("common.play"),
-                    icon = L4DIcons.Play,
-                    variant = L4DButtonVariant.Primary,
-                    onClick = {},
-                )
-                L4DButton(
-                    text = tr("common.edit"),
-                    variant = L4DButtonVariant.Secondary,
-                    onClick = {},
-                )
-            }
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(4.dp)
-                .clip(RoundedCornerShape(style.badgeCornerRadiusDp.dp))
-                .background(L4DColors.SurfaceElevated),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(0.68f)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(style.badgeCornerRadiusDp.dp))
-                    .background(L4DColors.Accent),
-            )
-        }
-    }
-
-    // Accent Color Swatches + Custom Hex Input
+    // Card 1: Accent Color (compact swatches + inline custom hex)
     SettingsCard {
         Text(
             text = tr("personalization.accent_title"),
@@ -679,14 +623,9 @@ private fun PersonalizationSection(
             fontSize = (13.5f * style.fontScale).sp,
             fontWeight = FontWeight.SemiBold,
         )
-        Text(
-            text = tr("personalization.accent_desc"),
-            color = L4DColors.TextSecondary,
-            fontSize = (11.5f * style.fontScale).sp,
-        )
 
         Row(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth(),
         ) {
@@ -703,7 +642,7 @@ private fun PersonalizationSection(
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(32.dp)
                             .clip(CircleShape)
                             .background(swatch)
                             .border(
@@ -717,7 +656,7 @@ private fun PersonalizationSection(
                                 imageVector = L4DIcons.Check,
                                 contentDescription = preset.label,
                                 tint = contrastOn(swatch),
-                                modifier = Modifier.size(16.dp),
+                                modifier = Modifier.size(15.dp),
                             )
                         }
                     }
@@ -733,14 +672,14 @@ private fun PersonalizationSection(
 
         Row(
             verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
             val previewColor = ColorHexUtil.parseHexColor(uiState.customAccentInput) ?: L4DColors.Accent
             Box(
                 modifier = Modifier
                     .padding(bottom = if (uiState.customAccentError) 20.dp else 2.dp)
-                    .size(38.dp)
+                    .size(36.dp)
                     .clip(RoundedCornerShape(style.buttonCornerRadiusDp.dp))
                     .background(previewColor)
                     .border(1.dp, L4DColors.BorderStrong, RoundedCornerShape(style.buttonCornerRadiusDp.dp)),
@@ -749,7 +688,7 @@ private fun PersonalizationSection(
                 value = uiState.customAccentInput,
                 onValueChange = onCustomAccentChange,
                 label = tr("personalization.accent_custom_label"),
-                placeholder = "#0074E4",
+                placeholder = "#F97316",
                 monospace = true,
                 errorText = if (uiState.customAccentError) tr("personalization.accent_invalid_hex") else null,
                 modifier = Modifier.weight(1f),
@@ -757,13 +696,34 @@ private fun PersonalizationSection(
         }
     }
 
-    // Surface & Border Styling
+    // Card 2: Appearance & Layout (essential toggles + clean segmented choices)
     SettingsCard {
         Text(
             text = tr("personalization.surfaces_title"),
             color = L4DColors.TextPrimary,
             fontSize = (13.5f * style.fontScale).sp,
             fontWeight = FontWeight.SemiBold,
+        )
+
+        SettingsToggleRow(
+            title = tr("personalization.pure_black_title"),
+            subtitle = tr("personalization.pure_black_desc"),
+            checked = settings.pureBlackOled,
+            onCheckedChange = onTogglePureBlackOled,
+        )
+
+        SettingsToggleRow(
+            title = tr("personalization.compact_mode_title"),
+            subtitle = tr("personalization.compact_mode_desc"),
+            checked = settings.compactMode,
+            onCheckedChange = onToggleCompactMode,
+        )
+
+        SettingsToggleRow(
+            title = tr("personalization.reduce_motion_title"),
+            subtitle = tr("personalization.reduce_motion_desc"),
+            checked = settings.reduceMotion,
+            onCheckedChange = onToggleReduceMotion,
         )
 
         L4DSegmentedChoice(
@@ -774,58 +734,7 @@ private fun PersonalizationSection(
                 CornerRadiusPreset.ROUNDED.name to tr("personalization.radius_rounded"),
             ),
             selectedKey = settings.cornerRadiusPreset.name,
-            onSelect = { key ->
-                onSelectCornerRadius(CornerRadiusPreset.valueOf(key))
-            },
-        )
-
-        L4DSegmentedChoice(
-            label = tr("personalization.border_intensity_label"),
-            options = listOf(
-                BorderIntensity.SUBTLE.name to tr("personalization.border_subtle"),
-                BorderIntensity.HIGH_CONTRAST.name to tr("personalization.border_high_contrast"),
-                BorderIntensity.BORDERLESS.name to tr("personalization.border_borderless"),
-            ),
-            selectedKey = settings.borderIntensity.name,
-            onSelect = { key ->
-                onSelectBorderIntensity(BorderIntensity.valueOf(key))
-            },
-        )
-    }
-
-    // Display Modes: Pure Black OLED & Compact Mode
-    SettingsToggleRow(
-        title = tr("personalization.pure_black_title"),
-        subtitle = tr("personalization.pure_black_desc"),
-        checked = settings.pureBlackOled,
-        onCheckedChange = onTogglePureBlackOled,
-    )
-
-    SettingsToggleRow(
-        title = tr("personalization.compact_mode_title"),
-        subtitle = tr("personalization.compact_mode_desc"),
-        checked = settings.compactMode,
-        onCheckedChange = onToggleCompactMode,
-    )
-
-    // Additional Lightweight Personalization Controls
-    SettingsCard {
-        Text(
-            text = tr("personalization.layout_extras_title"),
-            color = L4DColors.TextPrimary,
-            fontSize = (13.5f * style.fontScale).sp,
-            fontWeight = FontWeight.SemiBold,
-        )
-
-        L4DSegmentedChoice(
-            label = tr("personalization.ui_scale_label"),
-            options = listOf(
-                UiScalePreset.SMALL.name to tr("personalization.scale_small"),
-                UiScalePreset.NORMAL.name to tr("personalization.scale_normal"),
-                UiScalePreset.LARGE.name to tr("personalization.scale_large"),
-            ),
-            selectedKey = settings.uiScale.name,
-            onSelect = { key -> onSelectUiScale(UiScalePreset.valueOf(key)) },
+            onSelect = { key -> onSelectCornerRadius(CornerRadiusPreset.valueOf(key)) },
         )
 
         L4DSegmentedChoice(
@@ -839,13 +748,6 @@ private fun PersonalizationSection(
             onSelect = { key -> onSelectSidebarStyle(SidebarStyle.valueOf(key)) },
         )
     }
-
-    SettingsToggleRow(
-        title = tr("personalization.reduce_motion_title"),
-        subtitle = tr("personalization.reduce_motion_desc"),
-        checked = settings.reduceMotion,
-        onCheckedChange = onToggleReduceMotion,
-    )
 }
 
 // =========================================================================

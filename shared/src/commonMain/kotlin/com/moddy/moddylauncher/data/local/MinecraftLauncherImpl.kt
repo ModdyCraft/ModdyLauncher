@@ -24,6 +24,7 @@ import kotlin.concurrent.thread
 class MinecraftLauncherImpl(
     private val userRepository: UserRepository,
     private val accountRepository: AccountRepository? = null,
+    private val settingsRepository: com.moddy.moddylauncher.domain.repository.SettingsRepository? = null,
 ) : MinecraftLauncher {
 
     private var activeLaunchAccount: MinecraftAccount? = null
@@ -61,6 +62,16 @@ class MinecraftLauncherImpl(
 
         val profileDir = LauncherPaths.newProfile(instance.id.toString()).root.apply { mkdirs() }
         val resolvedProfileName = profileVersionName.ifBlank { version.id }
+
+        // Apply selected local/bundled skin into the instance without requiring an online Mojang upload
+        settingsRepository?.getSettings()?.let { currentSettings ->
+            com.moddy.moddylauncher.core.skin.LocalSkinInjector.syncForLaunch(
+                profileDir = profileDir,
+                settings = currentSettings,
+                mcVersion = version.id,
+                output = output,
+            )
+        }
 
         output("[LAUNCHING] Preparing game arguments (profile=$resolvedProfileName)...")
 

@@ -50,6 +50,7 @@ import com.moddy.moddylauncher.presentation.theme.L4DColors
 import com.moddy.moddylauncher.presentation.theme.L4DTheme
 import com.moddy.moddylauncher.presentation.theme.tr
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 
@@ -73,15 +74,20 @@ fun EmbeddedInstanceConsole(
     session: InstanceConsoleSession?,
     onStopGame: () -> Unit,
     onClearConsole: () -> Unit,
+    isFullWindow: Boolean = false,
+    onToggleFullWindow: (() -> Unit)? = null,
+    onExitConsole: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val style = L4DTheme.style
     val cardShape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
     val pillShape = RoundedCornerShape(style.badgeCornerRadiusDp.dp)
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     var autoScroll by remember { mutableStateOf(true) }
     var levelFilter by remember { mutableStateOf(ConsoleLevelFilter.ALL) }
     var copiedFeedback by remember { mutableStateOf(false) }
+    var exportedFeedback by remember { mutableStateOf(false) }
 
     val lines = session?.lines.orEmpty()
     val filteredLines = remember(lines, levelFilter) {
@@ -110,6 +116,13 @@ fun EmbeddedInstanceConsole(
         if (copiedFeedback) {
             delay(2_000L)
             copiedFeedback = false
+        }
+    }
+
+    LaunchedEffect(exportedFeedback) {
+        if (exportedFeedback) {
+            delay(2_500L)
+            exportedFeedback = false
         }
     }
 
@@ -272,6 +285,37 @@ fun EmbeddedInstanceConsole(
                 )
 
                 L4DButton(
+                    text = if (exportedFeedback) "Exported" else "Export",
+                    icon = if (exportedFeedback) L4DIcons.Check else L4DIcons.Upload,
+                    variant = L4DButtonVariant.Secondary,
+                    enabled = filteredLines.isNotEmpty(),
+                    onClick = {
+                        val snapshot = filteredLines.joinToString("\n") { it.text }
+                        val safeName = (session?.instanceName?.ifBlank { "console" } ?: "console")
+                            .replace(Regex("[^A-Za-z0-9._-]"), "_")
+                        scope.launch {
+                            val filters = listOf(
+                                com.moddy.moddylauncher.core.files.FilePickerFilter("Log File (*.log)", listOf("log", "txt")),
+                            )
+                            val target = com.moddy.moddylauncher.core.files.FilePickerController.pick(
+                                mode = com.moddy.moddylauncher.core.files.FilePickerMode.SAVE_FILE,
+                                title = "Export Console Log",
+                                defaultFileName = "${safeName}_console.log",
+                                filters = filters,
+                            ) ?: return@launch
+                            val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                runCatching {
+                                    target.parentFile?.mkdirs()
+                                    target.writeText(snapshot, Charsets.UTF_8)
+                                    true
+                                }.getOrDefault(false)
+                            }
+                            if (ok) exportedFeedback = true
+                        }
+                    },
+                )
+
+                L4DButton(
                     text = tr("console.clear"),
                     icon = L4DIcons.Delete,
                     variant = L4DButtonVariant.Ghost,
@@ -285,6 +329,24 @@ fun EmbeddedInstanceConsole(
                         icon = L4DIcons.Stop,
                         variant = L4DButtonVariant.Danger,
                         onClick = onStopGame,
+                    )
+                }
+
+                if (onToggleFullWindow != null) {
+                    L4DButton(
+                        text = if (isFullWindow) "Restore" else "Full Window",
+                        icon = if (isFullWindow) L4DIcons.RestoreWindow else L4DIcons.Fullscreen,
+                        variant = L4DButtonVariant.Secondary,
+                        onClick = onToggleFullWindow,
+                    )
+                }
+
+                if (onExitConsole != null) {
+                    L4DButton(
+                        text = "Exit Console",
+                        icon = L4DIcons.Close,
+                        variant = L4DButtonVariant.Primary,
+                        onClick = onExitConsole,
                     )
                 }
             }

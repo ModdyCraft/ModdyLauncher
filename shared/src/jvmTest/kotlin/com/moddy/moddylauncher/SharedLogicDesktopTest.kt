@@ -684,7 +684,7 @@ class SharedLogicDesktopTest {
             val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; isLenient = true }
             val defaults = LauncherSettings()
             val defaultPalette = com.moddy.moddylauncher.presentation.theme.resolvePersonalizedPalette(defaults)
-            assertEquals("#0074E4", ColorHexUtil.toHex(defaultPalette.accent))
+            assertEquals("#F97316", ColorHexUtil.toHex(defaultPalette.accent))
             assertEquals("#121212", ColorHexUtil.toHex(defaultPalette.background))
             assertEquals(
                 androidx.compose.ui.graphics.Color.White,
@@ -715,7 +715,7 @@ class SharedLogicDesktopTest {
 
             // Reset personalization restores visual defaults while preserving non-visual settings
             val restored = custom.copy(defaultRamGb = 8, sandboxDefaultEnabled = true).resetPersonalization()
-            assertEquals("#0074E4", restored.accentColorHex)
+            assertEquals("#F97316", restored.accentColorHex)
             assertFalse(restored.pureBlackOled)
             assertFalse(restored.compactMode)
             assertEquals(8, restored.defaultRamGb)
@@ -1624,8 +1624,33 @@ class SharedLogicDesktopTest {
             val img = java.awt.image.BufferedImage(64, 64, java.awt.image.BufferedImage.TYPE_INT_ARGB)
             img.setRGB(0, 0, 64, 64, bundledSkins.first().pixels64x64, 0, 64)
             javax.imageio.ImageIO.write(img, "png", samplePng)
-            val importedSkin = com.moddy.moddylauncher.core.skin.SkinLibraryManager.importSkinFile(samplePng, File(tempDir, "skins")).getOrThrow()
+            val skinsDir = File(tempDir, "skins")
+            val importedSkin = com.moddy.moddylauncher.core.skin.SkinLibraryManager.importSkinFile(samplePng, skinsDir).getOrThrow()
             assertEquals(64 * 64, importedSkin.pixels64x64.size)
+
+            // 5a. Rename local skin & inject into instance resource pack for offline/local play
+            val renamedSkin = com.moddy.moddylauncher.core.skin.SkinLibraryManager.renameLocalSkin(importedSkin, "My Hero Skin", skinsDir).getOrThrow()
+            assertEquals("My Hero Skin", renamedSkin.name)
+            assertTrue(File(renamedSkin.filePath!!).exists())
+            val skinProfileDir = File(tempDir, "skin-profile").apply { mkdirs() }
+            val injected = com.moddy.moddylauncher.core.skin.LocalSkinInjector.syncForLaunch(
+                profileDir = skinProfileDir,
+                settings = LauncherSettings(selectedSkinId = renamedSkin.id, selectedSkinModel = "CLASSIC"),
+                mcVersion = "1.21.4",
+                localSkinsDir = skinsDir,
+            )
+            assertTrue(injected)
+            assertTrue(File(skinProfileDir, "resourcepacks/${com.moddy.moddylauncher.core.skin.LocalSkinInjector.PACK_FILE_NAME}").exists())
+            assertTrue(File(skinProfileDir, "options.txt").readText().contains(com.moddy.moddylauncher.core.skin.LocalSkinInjector.PACK_FILE_NAME))
+            // Switching back to blank/account skin cleans up the injected pack
+            val cleaned = com.moddy.moddylauncher.core.skin.LocalSkinInjector.syncForLaunch(
+                profileDir = skinProfileDir,
+                settings = LauncherSettings(selectedSkinId = "account_test"),
+                mcVersion = "1.21.4",
+                localSkinsDir = skinsDir,
+            )
+            assertFalse(cleaned)
+            assertFalse(File(skinProfileDir, "resourcepacks/${com.moddy.moddylauncher.core.skin.LocalSkinInjector.PACK_FILE_NAME}").exists())
 
             // 5b. InstalledResourceMatcher duplicate detection (projectId, slug, filename)
             val installedList = listOf(

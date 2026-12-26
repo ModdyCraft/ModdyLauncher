@@ -47,7 +47,7 @@ val RepositoryModule = module {
     singleOf(::AdoptiumRepositoryImpl) bind AdoptiumRepository::class
     singleOf(::ModLoaderRepositoryImpl) bind ModLoaderRepository::class
     singleOf(::ModCatalogRepositoryImpl) bind ModCatalogRepository::class
-    single<MinecraftLauncher> { MinecraftLauncherImpl(get(), get()) }
+    single<MinecraftLauncher> { MinecraftLauncherImpl(get(), get(), get()) }
     singleOf(::MinecraftRepositoryImpl) bind MinecraftRepository::class
     singleOf(::GitHubUpdaterRepositoryImpl) bind AppUpdaterRepository::class
     single<com.moddy.moddylauncher.domain.model.AboutRepository> {

@@ -7,6 +7,7 @@ plugins {
 }
 
 val generatedVersionDir = layout.buildDirectory.dir("generated/moddyVersion")
+val generatedSkinsIndexDir = layout.buildDirectory.dir("generated/moddySkinsIndex")
 val appVersionProvider = providers.gradleProperty("appVersion")
 
 val generateVersionResource by tasks.registering {
@@ -21,12 +22,32 @@ val generateVersionResource by tasks.registering {
     }
 }
 
+val generateSkinsIndex by tasks.registering {
+    val skinsSourceDir = layout.projectDirectory.dir("src/commonMain/resources/skins")
+    val outDir = generatedSkinsIndexDir
+    inputs.dir(skinsSourceDir).optional()
+    outputs.dir(outDir)
+    doLast {
+        val dir = outDir.get().asFile.resolve("skins")
+        dir.mkdirs()
+        val pngNames = skinsSourceDir.asFile
+            .takeIf { it.exists() && it.isDirectory }
+            ?.listFiles()
+            ?.filter { it.isFile && it.extension.equals("png", ignoreCase = true) }
+            ?.map { it.name }
+            ?.sorted()
+            .orEmpty()
+        dir.resolve("skins_index.txt").writeText(pngNames.joinToString("\n"))
+    }
+}
+
 kotlin {
     jvm()
 
     sourceSets {
         val commonMain by getting {
             resources.srcDir(generateVersionResource.map { generatedVersionDir.get() })
+            resources.srcDir(generateSkinsIndex.map { generatedSkinsIndexDir.get() })
         }
 
         commonMain.dependencies {

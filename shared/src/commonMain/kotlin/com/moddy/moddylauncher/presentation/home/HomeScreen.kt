@@ -37,6 +37,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -120,9 +121,19 @@ fun HomeScreen(
     viewModel: HomeViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    var isConsoleActive by remember { mutableStateOf(false) }
+    var consoleFullWindow by remember { mutableStateOf(false) }
+    LaunchedEffect(uiState.activePanel) {
+        if (uiState.activePanel !is MenuPanel.InstanceDetail) {
+            isConsoleActive = false
+            consoleFullWindow = false
+        }
+    }
 
     HomeScreenContent(
         uiState = uiState,
+        isConsoleActive = isConsoleActive,
+        isConsoleFullWindow = consoleFullWindow && isConsoleActive,
         onOpenPlay = { viewModel.openPanel(MenuPanel.Play) },
         onOpenResources = { viewModel.openPanel(MenuPanel.Resources(null)) },
         onOpenSkins = { viewModel.openPanel(MenuPanel.Skins) },
@@ -187,6 +198,12 @@ fun HomeScreen(
                 isRunning = uiState.consoleInstanceId == instanceId,
                 sandboxDefaultEnabled = uiState.sandboxDefaultEnabled,
                 initialTab = if (openConsole) InstanceDetailTab.CONSOLE else InstanceDetailTab.CONFIG,
+                isConsoleFullWindow = consoleFullWindow,
+                onConsoleActiveChanged = { active ->
+                    isConsoleActive = active
+                    if (!active) consoleFullWindow = false
+                },
+                onToggleConsoleFullWindow = { consoleFullWindow = !consoleFullWindow },
                 onPlay = { id -> viewModel.launchInstance(id, sandboxOverride = null) },
                 onPlaySandboxed = { id -> viewModel.launchInstance(id, sandboxOverride = true) },
                 onBack = viewModel::backToPlayHub,
@@ -248,6 +265,8 @@ fun HomeScreen(
 @Composable
 fun HomeScreenContent(
     uiState: HomeUiState,
+    isConsoleActive: Boolean = false,
+    isConsoleFullWindow: Boolean = false,
     onOpenPlay: () -> Unit,
     onOpenResources: () -> Unit,
     onOpenSkins: () -> Unit = {},
@@ -333,31 +352,34 @@ fun HomeScreenContent(
                     .onPointerEvent(PointerEventType.Exit) { pointerState.positionInRoot = null },
             ) {
                 Row(modifier = Modifier.fillMaxSize()) {
-                // Fixed-width Persistent Epic Sidebar
-                EpicSidebar(
-                    activeSection = activeSection,
-                    instanceCount = uiState.instances.size,
-                    downloadState = uiState.downloadState,
-                    activeDownloadCount = uiState.activeDownloadCount,
-                    activeAccount = activeAccount,
-                    fallbackUsername = uiState.username,
-                    onSelectDiscover = onClosePanel,
-                    onSelectLibrary = onOpenPlay,
-                    onSelectBrowse = onOpenResources,
-                    onSelectSkins = onOpenSkins,
-                    onSelectStatistics = onOpenStatistics,
-                    onSelectDownloads = onOpenDownloads,
-                    onSelectSettings = onOpenSettings,
-                    onSelectAbout = onOpenAbout,
-                    onSelectAccounts = onOpenProfile,
-                )
+                if (!isConsoleFullWindow) {
+                    // Fixed-width Persistent Epic Sidebar
+                    EpicSidebar(
+                        activeSection = activeSection,
+                        instanceCount = uiState.instances.size,
+                        downloadState = uiState.downloadState,
+                        activeDownloadCount = uiState.activeDownloadCount,
+                        activeAccount = activeAccount,
+                        fallbackUsername = uiState.username,
+                        onSelectDiscover = onClosePanel,
+                        onSelectLibrary = onOpenPlay,
+                        onSelectBrowse = onOpenResources,
+                        onSelectSkins = onOpenSkins,
+                        onSelectStatistics = onOpenStatistics,
+                        onSelectDownloads = onOpenDownloads,
+                        onSelectSettings = onOpenSettings,
+                        onSelectAbout = onOpenAbout,
+                        onSelectAccounts = onOpenProfile,
+                        navigationLocked = isConsoleActive,
+                    )
 
-                Box(
-                    modifier = Modifier
-                        .width(1.dp)
-                        .fillMaxHeight()
-                        .background(L4DColors.Border),
-                )
+                    Box(
+                        modifier = Modifier
+                            .width(1.dp)
+                            .fillMaxHeight()
+                            .background(L4DColors.Border),
+                    )
+                }
 
                 // Right Column: Custom Slim Top Bar + Full-Bleed Screen Stage
                 Column(
@@ -380,6 +402,7 @@ fun HomeScreenContent(
                         onOpenAccounts = onOpenProfile,
                         onOpenSettings = onOpenSettings,
                         onExitApp = onExitApp,
+                        navigationLocked = isConsoleActive,
                     )
 
                     HorizontalDivider(thickness = 1.dp, color = L4DColors.Border)
@@ -479,7 +502,12 @@ fun HomeScreenContent(
                                 )
 
                                 is MenuPanel.InstanceDetail -> Box(
-                                    modifier = Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 20.dp),
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(
+                                            horizontal = if (isConsoleFullWindow) 0.dp else 28.dp,
+                                            vertical = if (isConsoleFullWindow) 0.dp else 20.dp,
+                                        ),
                                 ) {
                                     instanceDetailContent(panel.instanceId, panel.openConsole)
                                 }

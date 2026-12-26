@@ -163,6 +163,62 @@ object SkinLibraryManager {
         )
     }
 
+    fun renameLocalSkin(
+        entry: SkinEntry,
+        newName: String,
+        dir: File = LauncherPaths.skinsDir,
+    ): Result<SkinEntry> = runCatching {
+        require(!entry.builtIn && !entry.isAccount) { "Only manually added skins can be renamed." }
+        val sourcePath = entry.filePath ?: error("Skin file path is missing.")
+        val sourceFile = File(sourcePath)
+        require(sourceFile.exists() && sourceFile.isFile) { "Skin file not found on disk." }
+
+        val cleaned = newName.trim()
+        require(cleaned.isNotBlank()) { "Skin name cannot be empty." }
+
+        val preserveSlim = entry.modelType == SkinModelType.SLIM ||
+            sourceFile.nameWithoutExtension.endsWith("_slim", ignoreCase = true)
+        val safeBase = cleaned
+            .replace(Regex("[^A-Za-z0-9._ -]"), "_")
+            .trim()
+            .replace(Regex("\\s+"), "_")
+            .removeSuffix("_slim")
+            .ifBlank { "skin" }
+        val targetBase = if (preserveSlim) "${safeBase}_slim" else safeBase
+
+        val parentDir = sourceFile.parentFile ?: dir
+        parentDir.mkdirs()
+        var dest = File(parentDir, "$targetBase.png")
+        if (!dest.absolutePath.equals(sourceFile.absolutePath, ignoreCase = true)) {
+            var idx = 1
+            while (dest.exists()) {
+                dest = File(parentDir, "${targetBase}_$idx.png")
+                idx++
+            }
+            if (!sourceFile.renameTo(dest)) {
+                sourceFile.copyTo(dest, overwrite = true)
+                sourceFile.delete()
+            }
+        }
+
+        val displayName = dest.nameWithoutExtension.removeSuffix("_slim").replace('_', ' ')
+        LauncherActivityLogger.info("SKIN", "Renamed local skin '${sourceFile.name}' -> '${dest.name}'")
+        entry.copy(
+            id = "local_${dest.name}",
+            name = displayName.ifBlank { cleaned },
+            filePath = dest.absolutePath,
+        )
+    }
+
+    fun resolveSkinById(
+        skinId: String,
+        localDir: File = LauncherPaths.skinsDir,
+    ): SkinEntry? {
+        if (skinId.isBlank() || skinId.startsWith("account_")) return null
+        return loadLocalSkins(localDir).firstOrNull { it.id == skinId }
+            ?: loadBundledSkins().firstOrNull { it.id == skinId }
+    }
+
     fun deleteLocalSkin(entry: SkinEntry) {
         if (entry.builtIn) return
         val path = entry.filePath ?: return

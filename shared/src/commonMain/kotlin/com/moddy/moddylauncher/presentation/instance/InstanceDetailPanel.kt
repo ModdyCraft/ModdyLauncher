@@ -90,6 +90,9 @@ fun InstanceDetailPanel(
     isRunning: Boolean = false,
     sandboxDefaultEnabled: Boolean = false,
     initialTab: InstanceDetailTab = InstanceDetailTab.CONFIG,
+    isConsoleFullWindow: Boolean = false,
+    onConsoleActiveChanged: (Boolean) -> Unit = {},
+    onToggleConsoleFullWindow: () -> Unit = {},
     onPlay: (Int) -> Unit,
     onPlaySandboxed: (Int) -> Unit = {},
     onBack: () -> Unit,
@@ -103,13 +106,18 @@ fun InstanceDetailPanel(
         viewModel.load(instanceId, initialTab = initialTab)
     }
 
+    val uiState by viewModel.uiState.collectAsState()
+
+    LaunchedEffect(uiState.activeTab) {
+        onConsoleActiveChanged(uiState.activeTab == InstanceDetailTab.CONSOLE)
+    }
+
     androidx.compose.runtime.DisposableEffect(Unit) {
         onDispose {
+            onConsoleActiveChanged(false)
             viewModel.clearTransientState()
         }
     }
-
-    val uiState by viewModel.uiState.collectAsState()
 
     InstanceDetailPanelContent(
         uiState = uiState,
@@ -117,6 +125,12 @@ fun InstanceDetailPanel(
         isDownloading = isDownloading,
         isRunning = isRunning || uiState.consoleSession?.isRunning == true,
         sandboxDefaultEnabled = sandboxDefaultEnabled,
+        isConsoleFullWindow = isConsoleFullWindow,
+        onToggleConsoleFullWindow = onToggleConsoleFullWindow,
+        onExitConsole = {
+            if (isConsoleFullWindow) onToggleConsoleFullWindow()
+            viewModel.selectTab(InstanceDetailTab.CONFIG)
+        },
         onPlay = { uiState.instance?.let { onPlay(it.id) } },
         onPlaySandboxed = { uiState.instance?.let { onPlaySandboxed(it.id) } },
         onBack = onBack,
@@ -238,6 +252,9 @@ fun InstanceDetailPanelContent(
     onDeleteScreenshot: (String) -> Unit,
     onRefreshScreenshots: () -> Unit,
     onOpenScreenshotsFolder: () -> Unit,
+    isConsoleFullWindow: Boolean = false,
+    onToggleConsoleFullWindow: () -> Unit = {},
+    onExitConsole: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val style = L4DTheme.style
@@ -251,6 +268,27 @@ fun InstanceDetailPanelContent(
         uiState.clientFilter.displayName
     }
     var scopedBrowserType by remember(instance?.id) { mutableStateOf<ResourceType?>(null) }
+    val consoleLocked = uiState.activeTab == InstanceDetailTab.CONSOLE
+
+    if (isConsoleFullWindow && consoleLocked) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(L4DColors.Background)
+                .padding(14.dp),
+        ) {
+            EmbeddedInstanceConsole(
+                session = uiState.consoleSession,
+                onStopGame = onStopGame,
+                onClearConsole = onClearConsole,
+                isFullWindow = true,
+                onToggleFullWindow = onToggleConsoleFullWindow,
+                onExitConsole = onExitConsole,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        return
+    }
 
     Column(
         modifier = modifier
@@ -343,6 +381,7 @@ fun InstanceDetailPanelContent(
                     text = tr("common.back"),
                     icon = L4DIcons.ArrowBack,
                     variant = L4DButtonVariant.Secondary,
+                    enabled = !consoleLocked,
                     onClick = onBack,
                 )
                 // Instance Detail ONLY: secondary one-off "Play in Sandbox" button when Sandbox is not already enabled
@@ -444,11 +483,11 @@ fun InstanceDetailPanelContent(
                             shape = tabShape,
                         )
                         .hoverable(interaction)
-                        .clickable {
+                        .clickable(enabled = !consoleLocked || tab == InstanceDetailTab.CONSOLE) {
                             scopedBrowserType = null
                             onSelectTab(tab)
                         }
-                        .pointerHoverIcon(PointerIcon.Hand)
+                        .pointerHoverIcon(if (!consoleLocked || tab == InstanceDetailTab.CONSOLE) PointerIcon.Hand else PointerIcon.Default)
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                 ) {
                     Icon(
@@ -589,6 +628,9 @@ fun InstanceDetailPanelContent(
                         session = uiState.consoleSession,
                         onStopGame = onStopGame,
                         onClearConsole = onClearConsole,
+                        isFullWindow = false,
+                        onToggleFullWindow = onToggleConsoleFullWindow,
+                        onExitConsole = onExitConsole,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }

@@ -259,6 +259,11 @@ class MicrosoftAuthRepositoryImpl(
         require(skinPngBytes.isNotEmpty()) { "Skin file is empty." }
         val normalizedVariant = if (variant.equals("slim", ignoreCase = true)) "slim" else "classic"
 
+        com.moddy.moddylauncher.core.logging.LauncherActivityLogger.info(
+            "SKIN",
+            "Uploading skin (${skinPngBytes.size} bytes, variant=$normalizedVariant) to Minecraft Services for '${account.username}'",
+        )
+
         val response = httpClient.post("https://api.minecraftservices.com/minecraft/profile/skins") {
             header(HttpHeaders.Authorization, "Bearer ${account.mcAccessToken}")
             header(HttpHeaders.Accept, "application/json")
@@ -266,12 +271,14 @@ class MicrosoftAuthRepositoryImpl(
                 io.ktor.client.request.forms.MultiPartFormDataContent(
                     io.ktor.client.request.forms.formData {
                         append("variant", normalizedVariant)
+                        // Note: Ktor automatically prepends `form-data; name="file"; ` to Content-Disposition.
+                        // Including it manually causes a duplicate header that Mojang rejects with HTTP 400.
                         append(
                             key = "file",
                             value = skinPngBytes,
                             headers = io.ktor.http.Headers.build {
                                 append(HttpHeaders.ContentType, "image/png")
-                                append(HttpHeaders.ContentDisposition, "form-data; name=\"file\"; filename=\"skin.png\"")
+                                append(HttpHeaders.ContentDisposition, "filename=\"skin.png\"")
                             },
                         )
                     },
@@ -280,9 +287,18 @@ class MicrosoftAuthRepositoryImpl(
         }
 
         if (!response.status.isSuccess()) {
-            val raw = runCatching { response.bodyAsText() }.getOrDefault("")
-            val detail = raw.take(300).ifBlank { "HTTP ${response.status.value}" }
-            error("Minecraft Services rejected the skin upload: $detail")
+            val raw = runCatching { response.bodyAsText() }.getOrDefault("").trim()
+            com.moddy.moddylauncher.core.logging.LauncherActivityLogger.error(
+                "SKIN",
+                "Mojang skin upload failed (HTTP ${response.status.value}): ${raw.take(400)}",
+            )
+            val actionable = when (response.status.value) {
+                401 -> "Minecraft session expired or unauthorized (HTTP 401). Sign in again with Microsoft."
+                400 -> "Mojang rejected the skin file (HTTP 400). Ensure it is a valid 64x64 or 64x32 PNG. ${raw.take(180)}".trim()
+                429 -> "Too many skin uploads (HTTP 429). Wait a moment and try again."
+                else -> "Minecraft Services rejected the skin upload (HTTP ${response.status.value}): ${raw.take(220).ifBlank { response.status.description }}"
+            }
+            error(actionable)
         }
 
         // Fetch refreshed profile so we store the actual active skin URL.
@@ -291,7 +307,10 @@ class MicrosoftAuthRepositoryImpl(
             header(HttpHeaders.Accept, "application/json")
         }
         if (!profileResp.status.isSuccess()) {
-            // Upload succeeded but profile refresh failed; keep account but without new URL.
+            com.moddy.moddylauncher.core.logging.LauncherActivityLogger.warn(
+                "SKIN",
+                "Skin upload succeeded but profile refresh returned HTTP ${profileResp.status.value}",
+            )
             return account
         }
         val profile = profileResp.body<McProfileResponse>()
@@ -299,6 +318,10 @@ class MicrosoftAuthRepositoryImpl(
             ?: profile.skins.firstOrNull()?.url
             ?: account.skinUrl
         val formattedUuid = formatUuid(profile.id.ifBlank { account.id.replace("-", "") })
+        com.moddy.moddylauncher.core.logging.LauncherActivityLogger.info(
+            "SKIN",
+            "Skin uploaded and applied to '${profile.name.ifBlank { account.username }}'",
+        )
         return account.copy(
             id = formattedUuid,
             username = profile.name.ifBlank { account.username },

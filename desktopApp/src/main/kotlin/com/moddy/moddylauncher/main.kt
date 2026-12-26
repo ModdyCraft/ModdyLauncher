@@ -1,17 +1,21 @@
 package com.moddy.moddylauncher
 
 import androidx.compose.foundation.window.WindowDraggableArea
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPlacement
+import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.moddy.moddylauncher.core.config.AppConfig
 import com.moddy.moddylauncher.core.config.LauncherPaths
 import com.moddy.moddylauncher.di.initKoin
+import com.moddy.moddylauncher.presentation.components.epic.WindowDisplayMode
 import com.moddy.moddylauncher.presentation.components.epic.WindowFrameController
 import java.awt.Dimension
 import javax.imageio.ImageIO
@@ -34,6 +38,7 @@ fun main() = application {
     val windowState = rememberWindowState(
         width = 1260.dp,
         height = 780.dp,
+        position = WindowPosition.Aligned(Alignment.Center),
     )
 
     Window(
@@ -45,15 +50,26 @@ fun main() = application {
         icon = loadWindowIcon(),
     ) {
         window.minimumSize = Dimension(980, 620)
+        // Ensure the undecorated frame is centered across Linux/Windows/macOS window managers
+        LaunchedEffect(Unit) {
+            if (windowState.placement == WindowPlacement.Floating) {
+                window.setLocationRelativeTo(null)
+            }
+        }
+        val currentDisplayMode = when (windowState.placement) {
+            WindowPlacement.Floating -> WindowDisplayMode.WINDOWED
+            WindowPlacement.Maximized -> WindowDisplayMode.MAXIMIZED
+            WindowPlacement.Fullscreen -> WindowDisplayMode.FULLSCREEN
+        }
         val chrome = WindowFrameController(
             isCustomChrome = true,
-            isMaximized = windowState.placement == WindowPlacement.Maximized,
+            displayMode = currentDisplayMode,
             onMinimize = { windowState.isMinimized = true },
-            onToggleMaximize = {
-                windowState.placement = if (windowState.placement == WindowPlacement.Maximized) {
-                    WindowPlacement.Floating
-                } else {
-                    WindowPlacement.Maximized
+            onCycleDisplayMode = {
+                windowState.placement = when (windowState.placement) {
+                    WindowPlacement.Floating -> WindowPlacement.Maximized
+                    WindowPlacement.Maximized -> WindowPlacement.Fullscreen
+                    WindowPlacement.Fullscreen -> WindowPlacement.Floating
                 }
             },
             onClose = ::exitApplication,

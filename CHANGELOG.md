@@ -2,6 +2,21 @@
 
 All notable changes to ModdyLauncher are documented in this file.
 
+## [1.1.6] - 2026-12-25
+
+### Added
+- **Local & Offline Skin Injection:** Added `LocalSkinInjector` wired into `MinecraftLauncherImpl` so the selected local/bundled skin is automatically applied in-game via an auto-managed resource pack (`ModdyLauncher_LocalSkin.zip`) without requiring an online Mojang upload.
+- **Skin Renaming & Auto-Indexed Default Skins:** Added `SkinLibraryManager.renameLocalSkin()` + inline rename UI in `SkinEditorPanel`, and added the `:shared:generateSkinsIndex` Gradle task to automatically index any `.png` placed in `shared/src/commonMain/resources/skins/`.
+- **Console Navigation Lock, Export & Full-Window Mode:** Locked launcher/tab navigation while viewing an instance's console until explicitly clicking **Exit Console**, and added **Full Window** expansion and **Export** log buttons.
+- **3-State Window Display Mode:** Updated the window caption control to cycle cleanly between **Windowed → Maximized → Fullscreen**.
+
+### Changed
+- **Orange Default Theme & Streamlined Personalization:** Set Orange (`#F97316`) as the default primary accent color across `LauncherSettings` and `ModernPalette`, and simplified the Personalization settings section into two compact cards.
+
+### Fixed
+- **Mojang Skin Upload Error:** Fixed the duplicate `form-data; name="file";` in Ktor's multipart `Content-Disposition` header inside `MicrosoftAuthRepositoryImpl.applySkinToProfile()` and added actionable HTTP status logging.
+- **Centered Window Startup:** Configured `WindowPosition.Aligned(Alignment.Center)` and `setLocationRelativeTo(null)` in `desktopApp/main.kt` so the launcher opens centered on screen.
+
 ## [1.1.5] - 2026-12-25
 
 ### Fixed

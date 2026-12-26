@@ -400,7 +400,7 @@
     <string name="personalization.accent_title">Accent Color</string>
     <string name="personalization.accent_desc">Updates primary action buttons, active indicators, progress bars, and focus rings.</string>
     <string name="personalization.accent_custom_label">Custom Hex Color (#RRGGBB)</string>
-    <string name="personalization.accent_invalid_hex">Enter a valid 6-digit hex color (e.g. #0074E4).</string>
+    <string name="personalization.accent_invalid_hex">Enter a valid 6-digit hex color (e.g. #F97316).</string>
     <string name="personalization.surfaces_title">Borders &amp; Corners</string>
     <string name="personalization.corner_radius_label">Corner Radius</string>
     <string name="personalization.radius_sharp">Sharp</string>

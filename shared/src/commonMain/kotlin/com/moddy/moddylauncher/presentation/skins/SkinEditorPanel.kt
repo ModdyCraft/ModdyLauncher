@@ -105,6 +105,8 @@ fun SkinEditorPanel(
 
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var isError by remember { mutableStateOf(false) }
+    var renamingSkin by remember { mutableStateOf<SkinEntry?>(null) }
+    var renameDraft by remember { mutableStateOf("") }
 
     // Restore persisted selection once (survives panel navigation/restarts).
     LaunchedEffect(persistedSkinId, bundledSkins, localSkins) {
@@ -346,17 +348,17 @@ fun SkinEditorPanel(
 
                 if (accountSkin == null && onApplySkin != null) {
                     L4DButton(
-                        text = "Apply selected skin to Minecraft account",
+                        text = if (activeAccount?.isOfficial == true) "Upload to Minecraft account" else "Upload (official account optional)",
                         icon = L4DIcons.Upload,
-                        variant = L4DButtonVariant.Primary,
+                        variant = L4DButtonVariant.Secondary,
                         enabled = !applyingSkin && activeAccount?.isOfficial == true,
                         onClick = { onApplySkin(selectedSkin, modelType) },
                     )
                     Text(
                         text = if (activeAccount?.isOfficial == true)
-                            "Uploads the selected PNG to your official Minecraft profile."
+                            "Selected skin is automatically applied locally on launch. Upload to sync it to your official Mojang profile for multiplayer."
                         else
-                            "Sign in with an official Microsoft account to apply skins in-game. Offline accounts cannot change Mojang skins.",
+                            "Selected skin is automatically applied in-game on launch (works offline without uploading).",
                         color = L4DColors.TextSecondary,
                         fontSize = 11.sp,
                     )
@@ -379,6 +381,63 @@ fun SkinEditorPanel(
 
                 if (localSkins.isNotEmpty()) {
                     SkinSectionLabel("Saved Skins (${localSkins.size})")
+
+                    renamingSkin?.let { target ->
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(itemShape)
+                                .background(L4DColors.SurfaceElevated)
+                                .border(1.dp, L4DColors.Accent, itemShape)
+                                .padding(10.dp),
+                        ) {
+                            com.moddy.moddylauncher.presentation.components.L4DTextField(
+                                value = renameDraft,
+                                onValueChange = { renameDraft = it },
+                                label = "Rename Skin",
+                                placeholder = target.name,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                L4DButton(
+                                    text = tr("common.save"),
+                                    icon = L4DIcons.Check,
+                                    variant = L4DButtonVariant.Primary,
+                                    enabled = renameDraft.isNotBlank(),
+                                    onClick = {
+                                        val res = SkinLibraryManager.renameLocalSkin(target, renameDraft)
+                                        res.onSuccess { updated ->
+                                            localSkins = SkinLibraryManager.loadLocalSkins()
+                                            if (selectedSkin.id == target.id) {
+                                                selectedSkin = updated
+                                                onPersistSelection(updated.id, modelType)
+                                            }
+                                            renamingSkin = null
+                                            renameDraft = ""
+                                            statusMessage = "Renamed to: ${updated.name}"
+                                            isError = false
+                                        }.onFailure { err ->
+                                            statusMessage = err.message ?: "Failed to rename skin."
+                                            isError = true
+                                        }
+                                    },
+                                )
+                                L4DButton(
+                                    text = tr("common.cancel"),
+                                    variant = L4DButtonVariant.Ghost,
+                                    onClick = {
+                                        renamingSkin = null
+                                        renameDraft = ""
+                                    },
+                                )
+                            }
+                        }
+                    }
+
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         localSkins.forEach { entry ->
                             SkinSelectorRow(
@@ -390,7 +449,15 @@ fun SkinEditorPanel(
                                     modelType = entry.modelType
                                     onPersistSelection(entry.id, modelType)
                                 },
+                                onRename = {
+                                    renamingSkin = entry
+                                    renameDraft = entry.name
+                                },
                                 onDelete = {
+                                    if (renamingSkin?.id == entry.id) {
+                                        renamingSkin = null
+                                        renameDraft = ""
+                                    }
                                     SkinLibraryManager.deleteLocalSkin(entry)
                                     val refreshed = SkinLibraryManager.loadLocalSkins()
                                     localSkins = refreshed
@@ -425,6 +492,7 @@ fun SkinEditorPanel(
                                     modelType = entry.modelType
                                     onPersistSelection(entry.id, modelType)
                                 },
+                                onRename = null,
                                 onDelete = null,
                             )
                         }
@@ -452,7 +520,8 @@ private fun SkinSelectorRow(
     active: Boolean,
     itemShape: RoundedCornerShape,
     onSelect: () -> Unit,
-    onDelete: (() -> Unit)?,
+    onRename: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -498,6 +567,17 @@ private fun SkinSelectorRow(
                 text = if (entry.modelType == SkinModelType.SLIM) tr("skins.badge_slim") else tr("skins.badge_classic"),
                 accentColor = if (active) L4DColors.AccentBright else L4DColors.TextSecondary,
             )
+            if (onRename != null) {
+                Icon(
+                    imageVector = L4DIcons.Edit,
+                    contentDescription = tr("common.edit"),
+                    tint = L4DColors.TextSecondary,
+                    modifier = Modifier
+                        .size(16.dp)
+                        .clickable(onClick = onRename)
+                        .pointerHoverIcon(PointerIcon.Hand),
+                )
+            }
             if (onDelete != null) {
                 Icon(
                     imageVector = L4DIcons.Delete,

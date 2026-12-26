@@ -42,7 +42,7 @@ class ModdyApplication : Application() {
 
         LauncherActivityLogger.info(
             "STARTUP",
-            "ModdyLauncher v${AppConfig.APP_VERSION} started on Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.SDK_INT}, ABI=${android.os.Build.SUPPORTED_ABIS.firstOrNull().orEmpty()})",
+            "ModdyLauncher v${AppConfig.APP_VERSION} started on Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT}, ABI=${android.os.Build.SUPPORTED_ABIS.firstOrNull().orEmpty()})",
         )
     }
 }

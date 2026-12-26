@@ -32,7 +32,6 @@ val enableNativeBridge = providers.gradleProperty("enableNativeBridge")
 android {
     namespace = "com.moddy.moddylauncher.android"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
-    buildToolsVersion = "35.0.0"
 
     defaultConfig {
         applicationId = "com.moddy.moddylauncher.android"

@@ -7,6 +7,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +28,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -120,53 +122,105 @@ fun EpicLibraryScreen(
     onImportMrpack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val windowLayout = com.moddy.moddylauncher.presentation.theme.LocalWindowLayout.current
+    val isCompact = windowLayout.isCompact
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 28.dp, vertical = 20.dp),
+            .padding(
+                horizontal = if (isCompact) 14.dp else 28.dp,
+                vertical = if (isCompact) 12.dp else 20.dp,
+            ),
     ) {
         // Header Row: Library title + count + primary CTAs
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Row(
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+        if (isCompact) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(
-                    text = tr("epic.nav_library"),
-                    color = L4DColors.TextPrimary,
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    text = "$allInstancesCount",
-                    color = L4DColors.TextSecondary,
-                    fontSize = 15.sp,
-                    fontFamily = FontFamily.Monospace,
-                    modifier = Modifier.padding(bottom = 3.dp),
-                )
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = tr("epic.nav_library"),
+                        color = L4DColors.TextPrimary,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = "$allInstancesCount",
+                        color = L4DColors.TextSecondary,
+                        fontSize = 14.sp,
+                        fontFamily = FontFamily.Monospace,
+                        modifier = Modifier.padding(bottom = 2.dp),
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    L4DButton(
+                        text = tr("playhub.import_mrpack"),
+                        icon = L4DIcons.Upload,
+                        variant = L4DButtonVariant.Secondary,
+                        enabled = !isDownloading,
+                        onClick = onImportMrpack,
+                        modifier = Modifier.weight(1f),
+                    )
+                    L4DButton(
+                        text = tr("playhub.new_instance"),
+                        icon = L4DIcons.Add,
+                        variant = L4DButtonVariant.Primary,
+                        onClick = onCreateNew,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
-
+        } else {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                L4DButton(
-                    text = tr("playhub.import_mrpack"),
-                    icon = L4DIcons.Upload,
-                    variant = L4DButtonVariant.Secondary,
-                    enabled = !isDownloading,
-                    onClick = onImportMrpack,
-                )
-                L4DButton(
-                    text = tr("playhub.new_instance"),
-                    icon = L4DIcons.Add,
-                    variant = L4DButtonVariant.Primary,
-                    onClick = onCreateNew,
-                )
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = tr("epic.nav_library"),
+                        color = L4DColors.TextPrimary,
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = "$allInstancesCount",
+                        color = L4DColors.TextSecondary,
+                        fontSize = 15.sp,
+                        fontFamily = FontFamily.Monospace,
+                        modifier = Modifier.padding(bottom = 3.dp),
+                    )
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    L4DButton(
+                        text = tr("playhub.import_mrpack"),
+                        icon = L4DIcons.Upload,
+                        variant = L4DButtonVariant.Secondary,
+                        enabled = !isDownloading,
+                        onClick = onImportMrpack,
+                    )
+                    L4DButton(
+                        text = tr("playhub.new_instance"),
+                        icon = L4DIcons.Add,
+                        variant = L4DButtonVariant.Primary,
+                        onClick = onCreateNew,
+                    )
+                }
             }
         }
 
@@ -314,9 +368,9 @@ fun EpicLibraryScreen(
 
             viewMode == InstanceViewMode.GRID -> {
                 LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 192.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(18.dp),
+                    columns = GridCells.Adaptive(minSize = if (isCompact) 152.dp else 192.dp),
+                    horizontalArrangement = Arrangement.spacedBy(if (isCompact) 10.dp else 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (isCompact) 12.dp else 18.dp),
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                 ) {
                     items(instances, key = { it.id }) { inst ->
@@ -397,6 +451,7 @@ fun FilterBar(
 ) {
     val allLabel = tr("common.all")
     val chipShape = RoundedCornerShape(L4DTheme.style.buttonCornerRadiusDp.coerceIn(6f, 10f).dp)
+    val windowLayout = com.moddy.moddylauncher.presentation.theme.LocalWindowLayout.current
 
     val sortLabels = mapOf(
         InstanceSortMode.RECENT to tr("playhub.sort_recent"),
@@ -411,76 +466,156 @@ fun FilterBar(
     )
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = modifier.fillMaxWidth()) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            L4DTextField(
-                value = searchQuery,
-                onValueChange = onSearchQueryChange,
-                label = "",
-                placeholder = tr("playhub.search_placeholder"),
-                modifier = Modifier.weight(1.4f),
-            )
-
-            L4DDropdown(
-                label = "",
-                options = listOf(allLabel) + availableVersions,
-                selectedOption = versionFilter ?: allLabel,
-                onSelect = { chosen -> onVersionFilterChange(if (chosen == allLabel) null else chosen) },
-                modifier = Modifier.width(135.dp),
-            )
-
-            L4DDropdown(
-                label = "",
-                options = statusLabels.values.toList(),
-                selectedOption = statusLabels[statusFilter] ?: allLabel,
-                onSelect = { chosen ->
-                    statusLabels.entries.firstOrNull { it.value == chosen }?.let { onStatusFilterChange(it.key) }
-                },
-                modifier = Modifier.width(135.dp),
-            )
-
-            L4DDropdown(
-                label = "",
-                options = sortLabels.values.toList(),
-                selectedOption = sortLabels[sortMode] ?: tr("playhub.sort_recent"),
-                onSelect = { chosen ->
-                    sortLabels.entries.firstOrNull { it.value == chosen }?.let { onSortModeChange(it.key) }
-                },
-                modifier = Modifier.width(145.dp),
-            )
-
-            // Grid / List Toggle
+        if (windowLayout.isNarrow) {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                modifier = Modifier
-                    .clip(chipShape)
-                    .background(L4DColors.PanelBg)
-                    .border(1.dp, L4DColors.Border, chipShape)
-                    .padding(3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                listOf(
-                    InstanceViewMode.GRID to L4DIcons.ViewGrid,
-                    InstanceViewMode.LIST to L4DIcons.ViewList,
-                ).forEach { (mode, icon) ->
-                    val active = viewMode == mode
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(if (active) L4DColors.SurfaceHover else Color.Transparent)
-                            .clickable { onChangeViewMode(mode) }
-                            .pointerHoverIcon(PointerIcon.Hand),
-                    ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = mode.name,
-                            tint = if (active) L4DColors.AccentBright else L4DColors.TextSecondary,
-                            modifier = Modifier.size(16.dp),
-                        )
+                L4DTextField(
+                    value = searchQuery,
+                    onValueChange = onSearchQueryChange,
+                    label = "",
+                    placeholder = tr("playhub.search_placeholder"),
+                    modifier = Modifier.weight(1f),
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    modifier = Modifier
+                        .clip(chipShape)
+                        .background(L4DColors.PanelBg)
+                        .border(1.dp, L4DColors.Border, chipShape)
+                        .padding(3.dp),
+                ) {
+                    listOf(
+                        InstanceViewMode.GRID to L4DIcons.ViewGrid,
+                        InstanceViewMode.LIST to L4DIcons.ViewList,
+                    ).forEach { (mode, icon) ->
+                        val active = viewMode == mode
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(RoundedCornerShape(5.dp))
+                                .background(if (active) L4DColors.SurfaceHover else Color.Transparent)
+                                .clickable { onChangeViewMode(mode) }
+                                .pointerHoverIcon(PointerIcon.Hand),
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = mode.name,
+                                tint = if (active) L4DColors.AccentBright else L4DColors.TextSecondary,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
+                }
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+            ) {
+                L4DDropdown(
+                    label = "",
+                    options = listOf(allLabel) + availableVersions,
+                    selectedOption = versionFilter ?: allLabel,
+                    onSelect = { chosen -> onVersionFilterChange(if (chosen == allLabel) null else chosen) },
+                    modifier = Modifier.width(126.dp),
+                )
+                L4DDropdown(
+                    label = "",
+                    options = statusLabels.values.toList(),
+                    selectedOption = statusLabels[statusFilter] ?: allLabel,
+                    onSelect = { chosen ->
+                        statusLabels.entries.firstOrNull { it.value == chosen }?.let { onStatusFilterChange(it.key) }
+                    },
+                    modifier = Modifier.width(126.dp),
+                )
+                L4DDropdown(
+                    label = "",
+                    options = sortLabels.values.toList(),
+                    selectedOption = sortLabels[sortMode] ?: tr("playhub.sort_recent"),
+                    onSelect = { chosen ->
+                        sortLabels.entries.firstOrNull { it.value == chosen }?.let { onSortModeChange(it.key) }
+                    },
+                    modifier = Modifier.width(136.dp),
+                )
+            }
+        } else {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                L4DTextField(
+                    value = searchQuery,
+                    onValueChange = onSearchQueryChange,
+                    label = "",
+                    placeholder = tr("playhub.search_placeholder"),
+                    modifier = Modifier.weight(1.4f),
+                )
+
+                L4DDropdown(
+                    label = "",
+                    options = listOf(allLabel) + availableVersions,
+                    selectedOption = versionFilter ?: allLabel,
+                    onSelect = { chosen -> onVersionFilterChange(if (chosen == allLabel) null else chosen) },
+                    modifier = Modifier.width(135.dp),
+                )
+
+                L4DDropdown(
+                    label = "",
+                    options = statusLabels.values.toList(),
+                    selectedOption = statusLabels[statusFilter] ?: allLabel,
+                    onSelect = { chosen ->
+                        statusLabels.entries.firstOrNull { it.value == chosen }?.let { onStatusFilterChange(it.key) }
+                    },
+                    modifier = Modifier.width(135.dp),
+                )
+
+                L4DDropdown(
+                    label = "",
+                    options = sortLabels.values.toList(),
+                    selectedOption = sortLabels[sortMode] ?: tr("playhub.sort_recent"),
+                    onSelect = { chosen ->
+                        sortLabels.entries.firstOrNull { it.value == chosen }?.let { onSortModeChange(it.key) }
+                    },
+                    modifier = Modifier.width(145.dp),
+                )
+
+                // Grid / List Toggle
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    modifier = Modifier
+                        .clip(chipShape)
+                        .background(L4DColors.PanelBg)
+                        .border(1.dp, L4DColors.Border, chipShape)
+                        .padding(3.dp),
+                ) {
+                    listOf(
+                        InstanceViewMode.GRID to L4DIcons.ViewGrid,
+                        InstanceViewMode.LIST to L4DIcons.ViewList,
+                    ).forEach { (mode, icon) ->
+                        val active = viewMode == mode
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(RoundedCornerShape(5.dp))
+                                .background(if (active) L4DColors.SurfaceHover else Color.Transparent)
+                                .clickable { onChangeViewMode(mode) }
+                                .pointerHoverIcon(PointerIcon.Hand),
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = mode.name,
+                                tint = if (active) L4DColors.AccentBright else L4DColors.TextSecondary,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -490,7 +625,15 @@ fun FilterBar(
         Row(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (windowLayout.isNarrow) {
+                        Modifier.horizontalScroll(rememberScrollState())
+                    } else {
+                        Modifier
+                    },
+                ),
         ) {
             val loaders: List<Pair<ClientType?, String>> = listOf(
                 null to allLabel,

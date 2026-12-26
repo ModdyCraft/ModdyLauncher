@@ -3,6 +3,7 @@ package com.moddy.moddylauncher.presentation.settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -179,11 +180,12 @@ fun SettingsPanelContent(
     modifier: Modifier = Modifier,
 ) {
     val style = L4DTheme.style
+    val windowLayout = com.moddy.moddylauncher.presentation.theme.LocalWindowLayout.current
     val scrollState = rememberScrollState()
     val panelShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
     val itemShape = RoundedCornerShape(style.buttonCornerRadiusDp.dp)
-    val outerHPad = (28f * style.spacingScale).dp
-    val outerVPad = (20f * style.spacingScale).dp
+    val outerHPad = if (windowLayout.isCompact) 14.dp else (28f * style.spacingScale).dp
+    val outerVPad = if (windowLayout.isCompact) 12.dp else (20f * style.spacingScale).dp
 
     Column(
         modifier = modifier
@@ -193,7 +195,7 @@ fun SettingsPanelContent(
         Text(
             text = tr("settings.title"),
             color = L4DColors.TextPrimary,
-            fontSize = (26f * style.fontScale).sp,
+            fontSize = if (windowLayout.isCompact) 22.sp else (26f * style.fontScale).sp,
             fontWeight = FontWeight.Bold,
         )
         Spacer(Modifier.height(4.dp))
@@ -202,108 +204,161 @@ fun SettingsPanelContent(
             color = L4DColors.TextSecondary,
             fontSize = (12.5f * style.fontScale).sp,
         )
-        Spacer(Modifier.height((18f * style.spacingScale).dp))
+        Spacer(Modifier.height((if (windowLayout.isCompact) 12f else 18f * style.spacingScale).dp))
+
+        if (windowLayout.isNarrow) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(bottom = 12.dp),
+            ) {
+                SettingsTab.entries.forEach { tab ->
+                    val active = tab == uiState.activeTab
+                    val isDangerTab = tab == SettingsTab.ADVANCED
+                    val pillShape = RoundedCornerShape(18.dp)
+                    Box(
+                        modifier = Modifier
+                            .clip(pillShape)
+                            .background(
+                                when {
+                                    active && isDangerTab -> L4DColors.DangerBright.copy(alpha = 0.22f)
+                                    active -> L4DColors.Accent
+                                    else -> L4DColors.PanelBg
+                                },
+                            )
+                            .border(
+                                width = 1.dp,
+                                color = when {
+                                    active && isDangerTab -> L4DColors.DangerBright
+                                    active -> L4DColors.Accent
+                                    else -> L4DColors.Border
+                                },
+                                shape = pillShape,
+                            )
+                            .clickable { onSelectTab(tab) }
+                            .padding(horizontal = 14.dp, vertical = 9.dp),
+                    ) {
+                        Text(
+                            text = tr(tab.titleKey),
+                            color = when {
+                                active && isDangerTab -> L4DColors.DangerBright
+                                active -> contrastOn(L4DColors.Accent)
+                                else -> L4DColors.TextSecondary
+                            },
+                            fontSize = 12.5.sp,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
 
         Row(
             horizontalArrangement = Arrangement.spacedBy((20f * style.spacingScale).dp),
             modifier = Modifier.weight(1f).fillMaxWidth(),
         ) {
-            // Left Category Column
-            Column(
-                verticalArrangement = Arrangement.spacedBy(if (style.compactMode) 2.dp else 4.dp),
-                modifier = Modifier
-                    .width(220.dp)
-                    .clip(panelShape)
-                    .background(L4DColors.PanelBg)
-                    .then(
-                        if (style.showBorders) {
-                            Modifier.border(style.borderWidthDp.dp, L4DColors.Border, panelShape)
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .padding(10.dp),
-            ) {
-                SettingsTab.entries.forEach { tab ->
-                    val active = tab == uiState.activeTab
-                    val isDangerTab = tab == SettingsTab.ADVANCED
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(itemShape)
-                            .background(if (active) L4DColors.SurfaceElevated else Color.Transparent)
-                            .clickable { onSelectTab(tab) }
-                            .pointerHoverIcon(PointerIcon.Hand)
-                            .padding(horizontal = 10.dp, vertical = if (style.compactMode) 8.dp else 10.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .width(3.dp)
-                                .height(16.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(
-                                    when {
-                                        active && isDangerTab -> L4DColors.DangerBright
-                                        active -> L4DColors.Accent
-                                        else -> Color.Transparent
-                                    },
-                                ),
-                        )
-                        Text(
-                            text = tr(tab.titleKey),
-                            color = when {
-                                active && isDangerTab -> L4DColors.DangerBright
-                                active -> L4DColors.TextPrimary
-                                else -> L4DColors.TextSecondary
-                            },
-                            fontSize = (13f * style.fontScale).sp,
-                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (tab == SettingsTab.SANDBOX && uiState.settings.sandboxDefaultEnabled) {
-                            Box(
-                                modifier = Modifier
-                                    .size(7.dp)
-                                    .clip(CircleShape)
-                                    .background(L4DColors.StatusReady),
-                            )
-                        }
-                    }
-                }
-
-                Spacer(Modifier.weight(1f))
-
-                val verCardShape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
+            if (!windowLayout.isNarrow) {
+                // Left Category Column (Desktop & large tablets)
                 Column(
+                    verticalArrangement = Arrangement.spacedBy(if (style.compactMode) 2.dp else 4.dp),
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(verCardShape)
-                        .background(L4DColors.InputBg)
+                        .width(220.dp)
+                        .clip(panelShape)
+                        .background(L4DColors.PanelBg)
                         .then(
                             if (style.showBorders) {
-                                Modifier.border(style.borderWidthDp.dp, L4DColors.Border, verCardShape)
+                                Modifier.border(style.borderWidthDp.dp, L4DColors.Border, panelShape)
                             } else {
                                 Modifier
                             },
                         )
                         .padding(10.dp),
                 ) {
-                    Text(
-                        text = tr("app.name"),
-                        color = L4DColors.TextPrimary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = "v${AppConfig.APP_VERSION}",
-                        color = L4DColors.TextSecondary,
-                        fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace,
-                    )
+                    SettingsTab.entries.forEach { tab ->
+                        val active = tab == uiState.activeTab
+                        val isDangerTab = tab == SettingsTab.ADVANCED
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(itemShape)
+                                .background(if (active) L4DColors.SurfaceElevated else Color.Transparent)
+                                .clickable { onSelectTab(tab) }
+                                .pointerHoverIcon(PointerIcon.Hand)
+                                .padding(horizontal = 10.dp, vertical = if (style.compactMode) 8.dp else 10.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(3.dp)
+                                    .height(16.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(
+                                        when {
+                                            active && isDangerTab -> L4DColors.DangerBright
+                                            active -> L4DColors.Accent
+                                            else -> Color.Transparent
+                                        },
+                                    ),
+                            )
+                            Text(
+                                text = tr(tab.titleKey),
+                                color = when {
+                                    active && isDangerTab -> L4DColors.DangerBright
+                                    active -> L4DColors.TextPrimary
+                                    else -> L4DColors.TextSecondary
+                                },
+                                fontSize = (13f * style.fontScale).sp,
+                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (tab == SettingsTab.SANDBOX && uiState.settings.sandboxDefaultEnabled) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(L4DColors.StatusReady),
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.weight(1f))
+
+                    val verCardShape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(verCardShape)
+                            .background(L4DColors.InputBg)
+                            .then(
+                                if (style.showBorders) {
+                                    Modifier.border(style.borderWidthDp.dp, L4DColors.Border, verCardShape)
+                                } else {
+                                    Modifier
+                                },
+                            )
+                            .padding(10.dp),
+                    ) {
+                        Text(
+                            text = tr("app.name"),
+                            color = L4DColors.TextPrimary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = "v${AppConfig.APP_VERSION}",
+                            color = L4DColors.TextSecondary,
+                            fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace,
+                        )
+                    }
                 }
             }
 
@@ -323,7 +378,7 @@ fun SettingsPanelContent(
                         },
                     )
                     .verticalScroll(scrollState)
-                    .padding((22f * style.spacingScale).dp),
+                    .padding(if (windowLayout.isCompact) 14.dp else (22f * style.spacingScale).dp),
             ) {
                 when (uiState.activeTab) {
                     SettingsTab.GENERAL -> GeneralSettingsSection(

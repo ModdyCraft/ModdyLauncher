@@ -106,7 +106,7 @@ class AdoptiumRepositoryImpl(
         else -> error("OS no soportado")
     }
 
-    private fun getAdoptiumArch(): String = when (System.getProperty("os.arch").lowercase()) {
+    private fun getAdoptiumArch(): String = when (System.getProperty("os.arch").orEmpty().lowercase()) {
         "amd64", "x86_64" -> "x64"
         "x86", "i386", "i686" -> "x86"
         "aarch64", "arm64" -> "aarch64"

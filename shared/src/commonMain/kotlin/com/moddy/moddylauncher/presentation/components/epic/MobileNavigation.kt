@@ -242,7 +242,7 @@ fun MobileTopBar(
                     .clickable(enabled = !navigationLocked, onClick = onOpenAccounts),
             ) {
                 RemoteResourceLogo(
-                    url = if (isOfficial) activeAccount?.avatarUrl else null,
+                    url = if (isOfficial) activeAccount.avatarUrl else null,
                     fallbackLetter = username,
                     modifier = Modifier
                         .size(28.dp)
@@ -494,7 +494,7 @@ fun MobileDrawerSheetContent(
                 .padding(12.dp),
         ) {
             RemoteResourceLogo(
-                url = if (isOfficial) activeAccount?.avatarUrl else null,
+                url = if (isOfficial) activeAccount.avatarUrl else null,
                 fallbackLetter = username,
                 modifier = Modifier.size(34.dp).clip(CircleShape),
             )

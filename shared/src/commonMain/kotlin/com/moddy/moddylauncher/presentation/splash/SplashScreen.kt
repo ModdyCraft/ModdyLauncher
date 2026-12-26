@@ -73,11 +73,15 @@ fun SplashScreenContent(
         label = "splash_progress",
     )
 
+    val windowLayout = com.moddy.moddylauncher.presentation.theme.LocalWindowLayout.current
     L4DBackground(showMascotSilhouette = true) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 56.dp, vertical = 48.dp),
+                .padding(
+                    horizontal = if (windowLayout.isCompact) 24.dp else 56.dp,
+                    vertical = if (windowLayout.isCompact) 36.dp else 48.dp,
+                ),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
@@ -89,7 +93,7 @@ fun SplashScreenContent(
             )
 
             Column(
-                modifier = Modifier.width(500.dp),
+                modifier = if (windowLayout.isCompact) Modifier.fillMaxWidth() else Modifier.width(500.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Image(

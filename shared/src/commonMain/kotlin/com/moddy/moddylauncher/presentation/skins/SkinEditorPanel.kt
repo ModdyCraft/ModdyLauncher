@@ -152,83 +152,156 @@ fun SkinEditorPanel(
         }
     }
 
+    val windowLayout = com.moddy.moddylauncher.presentation.theme.LocalWindowLayout.current
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = (28f * style.spacingScale).dp, vertical = (20f * style.spacingScale).dp),
+            .padding(
+                horizontal = if (windowLayout.isCompact) 14.dp else (28f * style.spacingScale).dp,
+                vertical = if (windowLayout.isCompact) 12.dp else (20f * style.spacingScale).dp,
+            ),
     ) {
         // Header Row
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        if (windowLayout.isCompact) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 Text(
                     text = tr("skins.title"),
                     color = L4DColors.TextPrimary,
-                    fontSize = (26f * style.fontScale).sp,
+                    fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
                 )
-                Text(
-                    text = tr("skins.subtitle"),
-                    color = L4DColors.TextSecondary,
-                    fontSize = (12.5f * style.fontScale).sp,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    L4DButton(
+                        text = "Default",
+                        icon = L4DIcons.Refresh,
+                        variant = L4DButtonVariant.Secondary,
+                        onClick = {
+                            val defaultPreview = if (activeAccount?.isOfficial == true && accountSkin != null) {
+                                accountSkin!!
+                            } else {
+                                fallbackSkin
+                            }
+                            selectedSkin = defaultPreview
+                            modelType = defaultPreview.modelType
+                            onPersistSelection("", SkinModelType.CLASSIC)
+                            statusMessage = if (activeAccount?.isOfficial == true) {
+                                "Reset to default skin (using official Microsoft account skin)."
+                            } else {
+                                "Reset to default skin (Minecraft Steve/Alex)."
+                            }
+                            isError = false
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                    L4DButton(
+                        text = tr("skins.import_png"),
+                        icon = L4DIcons.Upload,
+                        variant = L4DButtonVariant.Primary,
+                        onClick = {
+                            scope.launch {
+                                val chosen = FilePickerController.pick(
+                                    mode = FilePickerMode.OPEN_FILE,
+                                    title = "Add Minecraft Skin (.png)",
+                                    filters = listOf(FilePickerFilter("Minecraft Skin (*.png)", listOf("png"))),
+                                ) ?: return@launch
+                                val res = withContext(Dispatchers.IO) { SkinLibraryManager.importSkinFile(chosen) }
+                                res.onSuccess { entry ->
+                                    localSkins = SkinLibraryManager.loadLocalSkins()
+                                    selectedSkin = entry
+                                    modelType = entry.modelType
+                                    onPersistSelection(entry.id, modelType)
+                                    statusMessage = "Imported: ${entry.name}"
+                                    isError = false
+                                }.onFailure { err ->
+                                    statusMessage = err.message ?: "Invalid skin PNG."
+                                    isError = true
+                                }
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
-
+        } else {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                L4DButton(
-                    text = "Default Skin",
-                    icon = L4DIcons.Refresh,
-                    variant = L4DButtonVariant.Secondary,
-                    onClick = {
-                        val defaultPreview = if (activeAccount?.isOfficial == true && accountSkin != null) {
-                            accountSkin!!
-                        } else {
-                            fallbackSkin
-                        }
-                        selectedSkin = defaultPreview
-                        modelType = defaultPreview.modelType
-                        onPersistSelection("", SkinModelType.CLASSIC)
-                        statusMessage = if (activeAccount?.isOfficial == true) {
-                            "Reset to default skin (using official Microsoft account skin)."
-                        } else {
-                            "Reset to default skin (Minecraft Steve/Alex)."
-                        }
-                        isError = false
-                    },
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = tr("skins.title"),
+                        color = L4DColors.TextPrimary,
+                        fontSize = (26f * style.fontScale).sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = tr("skins.subtitle"),
+                        color = L4DColors.TextSecondary,
+                        fontSize = (12.5f * style.fontScale).sp,
+                    )
+                }
 
-                L4DButton(
-                    text = tr("skins.import_png"),
-                    icon = L4DIcons.Upload,
-                    variant = L4DButtonVariant.Primary,
-                    onClick = {
-                        scope.launch {
-                            val chosen = FilePickerController.pick(
-                                mode = FilePickerMode.OPEN_FILE,
-                                title = "Add Minecraft Skin (.png)",
-                                filters = listOf(FilePickerFilter("Minecraft Skin (*.png)", listOf("png"))),
-                            ) ?: return@launch
-                            val res = withContext(Dispatchers.IO) { SkinLibraryManager.importSkinFile(chosen) }
-                            res.onSuccess { entry ->
-                                localSkins = SkinLibraryManager.loadLocalSkins()
-                                selectedSkin = entry
-                                modelType = entry.modelType
-                                onPersistSelection(entry.id, modelType)
-                                statusMessage = "Imported: ${entry.name}"
-                                isError = false
-                            }.onFailure { err ->
-                                statusMessage = err.message ?: "Invalid skin PNG."
-                                isError = true
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    L4DButton(
+                        text = "Default Skin",
+                        icon = L4DIcons.Refresh,
+                        variant = L4DButtonVariant.Secondary,
+                        onClick = {
+                            val defaultPreview = if (activeAccount?.isOfficial == true && accountSkin != null) {
+                                accountSkin!!
+                            } else {
+                                fallbackSkin
                             }
-                        }
-                    },
-                )
+                            selectedSkin = defaultPreview
+                            modelType = defaultPreview.modelType
+                            onPersistSelection("", SkinModelType.CLASSIC)
+                            statusMessage = if (activeAccount?.isOfficial == true) {
+                                "Reset to default skin (using official Microsoft account skin)."
+                            } else {
+                                "Reset to default skin (Minecraft Steve/Alex)."
+                            }
+                            isError = false
+                        },
+                    )
+
+                    L4DButton(
+                        text = tr("skins.import_png"),
+                        icon = L4DIcons.Upload,
+                        variant = L4DButtonVariant.Primary,
+                        onClick = {
+                            scope.launch {
+                                val chosen = FilePickerController.pick(
+                                    mode = FilePickerMode.OPEN_FILE,
+                                    title = "Add Minecraft Skin (.png)",
+                                    filters = listOf(FilePickerFilter("Minecraft Skin (*.png)", listOf("png"))),
+                                ) ?: return@launch
+                                val res = withContext(Dispatchers.IO) { SkinLibraryManager.importSkinFile(chosen) }
+                                res.onSuccess { entry ->
+                                    localSkins = SkinLibraryManager.loadLocalSkins()
+                                    selectedSkin = entry
+                                    modelType = entry.modelType
+                                    onPersistSelection(entry.id, modelType)
+                                    statusMessage = "Imported: ${entry.name}"
+                                    isError = false
+                                }.onFailure { err ->
+                                    statusMessage = err.message ?: "Invalid skin PNG."
+                                    isError = true
+                                }
+                            }
+                        },
+                    )
+                }
             }
         }
 
@@ -242,17 +315,12 @@ fun SkinEditorPanel(
             )
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(if (windowLayout.isCompact) 10.dp else 16.dp))
 
-        // Main Two-Column Stage: Left 3D Preview + Right Clean Skin Library
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(18.dp),
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-        ) {
-            // Left: 3D Preview + View Controls
+        val previewPane: @Composable (Modifier) -> Unit = { paneMod ->
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.weight(1.05f).fillMaxHeight(),
+                modifier = paneMod,
             ) {
                 Skin3DViewport(
                     pixels64x64 = selectedSkin.pixels64x64,
@@ -265,7 +333,11 @@ fun SkinEditorPanel(
                         cameraYaw = (cameraYaw + dy) % 360f
                         cameraPitch = (cameraPitch + dp).coerceIn(-48f, 48f)
                     },
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    modifier = if (windowLayout.isNarrow) {
+                        Modifier.fillMaxWidth().height(290.dp)
+                    } else {
+                        Modifier.weight(1f).fillMaxWidth()
+                    },
                 )
 
                 Row(
@@ -304,18 +376,17 @@ fun SkinEditorPanel(
                     )
                 }
             }
+        }
 
-            // Right: Skin Selector Library (Modrinth App-style)
+        val libraryPane: @Composable (Modifier) -> Unit = { paneMod ->
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
+                modifier = paneMod
                     .clip(panelShape)
                     .background(L4DColors.PanelBg)
                     .border(1.dp, L4DColors.Border, panelShape)
-                    .verticalScroll(rememberScrollState())
-                    .padding(18.dp),
+                    .then(if (windowLayout.isNarrow) Modifier else Modifier.verticalScroll(rememberScrollState()))
+                    .padding(if (windowLayout.isCompact) 14.dp else 18.dp),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -525,6 +596,27 @@ fun SkinEditorPanel(
                         }
                     }
                 }
+            }
+        }
+
+        if (windowLayout.isNarrow) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                previewPane(Modifier.fillMaxWidth())
+                libraryPane(Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            ) {
+                previewPane(Modifier.weight(1.05f).fillMaxHeight())
+                libraryPane(Modifier.weight(1f).fillMaxHeight())
             }
         }
     }

@@ -103,6 +103,7 @@ import com.moddy.moddylauncher.presentation.settings.SettingsPanel
 import com.moddy.moddylauncher.presentation.theme.L4DColors
 import com.moddy.moddylauncher.presentation.theme.L4DTheme
 import com.moddy.moddylauncher.presentation.theme.tr
+import kotlinx.coroutines.launch
 import moddylauncher.shared.generated.resources.INSTANCE_DEFAULT
 import moddylauncher.shared.generated.resources.Res
 import org.jetbrains.compose.resources.painterResource
@@ -334,6 +335,164 @@ fun HomeScreenContent(
 
         val pointerState = remember { PointerPositionState() }
         var rootTopLeft by remember { mutableStateOf(Offset.Zero) }
+        val windowLayout = com.moddy.moddylauncher.presentation.theme.LocalWindowLayout.current
+        val style = com.moddy.moddylauncher.presentation.theme.L4DTheme.style
+        val panelHPad = if (windowLayout.isCompact) 14.dp else 28.dp
+        val panelVPad = if (windowLayout.isCompact) 12.dp else 20.dp
+
+        val stageContent: @Composable () -> Unit = {
+            AnimatedContent(
+                targetState = uiState.activePanel,
+                transitionSpec = {
+                    fadeIn(
+                        animationSpec = androidx.compose.animation.core.tween(
+                            durationMillis = style.animMs(160),
+                            easing = androidx.compose.animation.core.FastOutSlowInEasing,
+                        ),
+                    ) togetherWith fadeOut(
+                        animationSpec = androidx.compose.animation.core.tween(
+                            durationMillis = style.animMs(110),
+                            easing = androidx.compose.animation.core.FastOutSlowInEasing,
+                        ),
+                    )
+                },
+                label = "epic_stage_transition",
+                modifier = Modifier.fillMaxSize(),
+            ) { panel ->
+                when (panel) {
+                    MenuPanel.Overview -> EpicDiscoverHub(
+                        instances = uiState.instances,
+                        recentWorlds = uiState.recentWorlds,
+                        featuredModpacks = uiState.featuredModpacks,
+                        readyIds = uiState.readyInstanceIds,
+                        playStats = uiState.playStats,
+                        runningInstanceId = uiState.consoleInstanceId,
+                        isDownloading = isDownloading,
+                        onLaunchInstance = onLaunchInstance,
+                        onOpenInstanceDetail = onOpenInstanceDetail,
+                        onCreateInstance = onOpenCreateInstance,
+                        onImportMrpack = onImportMrpack,
+                        onOpenLibrary = onOpenPlay,
+                        onOpenBrowseModpacks = onOpenBrowseModpacks,
+                    )
+
+                    MenuPanel.Play -> EpicLibraryScreen(
+                        allInstancesCount = uiState.instances.size,
+                        instances = uiState.filteredInstances,
+                        availableVersions = uiState.availableInstanceVersions,
+                        searchQuery = uiState.instanceSearchQuery,
+                        loaderFilter = uiState.instanceLoaderFilter,
+                        versionFilter = uiState.instanceVersionFilter,
+                        statusFilter = uiState.instanceStatusFilter,
+                        sortMode = uiState.instanceSortMode,
+                        viewMode = uiState.instanceViewMode,
+                        readyIds = uiState.readyInstanceIds,
+                        diskSummaries = uiState.diskSummaries,
+                        playStats = uiState.playStats,
+                        runningInstanceId = uiState.consoleInstanceId,
+                        pendingDeleteId = uiState.pendingDeleteId,
+                        isDownloading = isDownloading,
+                        downloadingInstanceId = uiState.downloadState.instanceId,
+                        downloadProgress = uiState.downloadState.progress,
+                        statusMessage = uiState.hubStatusMessage,
+                        onSearchQueryChange = onSearchQueryChange,
+                        onLoaderFilterChange = onLoaderFilterChange,
+                        onVersionFilterChange = onVersionFilterChange,
+                        onStatusFilterChange = onStatusFilterChange,
+                        onSortModeChange = onSortModeChange,
+                        onClearFilters = onClearInstanceFilters,
+                        onChangeViewMode = onChangeViewMode,
+                        onOpenInstanceDetail = onOpenInstanceDetail,
+                        onLaunchInstance = onLaunchInstance,
+                        onPrepareInstance = onPrepareInstance,
+                        onDuplicateInstance = onDuplicateInstance,
+                        onRequestDelete = onRequestDelete,
+                        onCancelDelete = onCancelDelete,
+                        onConfirmDelete = onConfirmDelete,
+                        onCreateNew = onOpenCreateInstance,
+                        onImportMrpack = onImportMrpack,
+                    )
+
+                    MenuPanel.Skins -> com.moddy.moddylauncher.presentation.skins.SkinEditorPanel(
+                        activeAccount = activeAccount,
+                        persistedSkinId = uiState.selectedSkinId,
+                        persistedSkinModel = uiState.selectedSkinModel,
+                        onPersistSelection = onPersistSkinSelection,
+                        onApplySkin = onApplySkinToAccount,
+                        applyingSkin = uiState.applyingSkin,
+                        applyStatusMessage = uiState.skinApplyMessage,
+                        applyStatusError = uiState.skinApplyError,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+
+                    MenuPanel.Statistics -> com.moddy.moddylauncher.presentation.stats.StatisticsPanel(
+                        instances = uiState.instances,
+                        playStats = uiState.playStats,
+                        onOpenInstance = onOpenInstanceDetail,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+
+                    MenuPanel.Downloads -> DownloadsPanel(
+                        tasks = uiState.downloadTasks,
+                        onCancelTask = onCancelDownloadTask,
+                        onRetryTask = onRetryDownloadTask,
+                        onClearCompleted = onClearCompletedDownloads,
+                        onClose = onClosePanel,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+
+                    is MenuPanel.InstanceDetail -> Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(
+                                horizontal = if (isConsoleFullWindow) 0.dp else panelHPad,
+                                vertical = if (isConsoleFullWindow) 0.dp else panelVPad,
+                            ),
+                    ) {
+                        instanceDetailContent(panel.instanceId, panel.openConsole)
+                    }
+
+                    is MenuPanel.CreateInstance -> Box(
+                        contentAlignment = Alignment.TopCenter,
+                        modifier = Modifier.fillMaxSize().padding(horizontal = panelHPad, vertical = panelVPad),
+                    ) {
+                        createInstanceContent(panel.preset)
+                    }
+
+                    is MenuPanel.Resources -> resourcesContent(panel.filterPreset)
+
+                    MenuPanel.Settings -> settingsContent()
+
+                    MenuPanel.About -> com.moddy.moddylauncher.presentation.about.AboutPanel(
+                        modifier = Modifier.fillMaxSize(),
+                    )
+
+                    MenuPanel.Profile -> Box(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = panelHPad, vertical = panelVPad),
+                    ) {
+                        AccountsManagerPanel(
+                            accounts = uiState.accounts,
+                            activeAccount = uiState.activeAccount,
+                            offlineAccountsUnlocked = uiState.offlineAccountsUnlocked,
+                            msAuthStep = uiState.msAuthStep,
+                            msCodeCopied = uiState.msCodeCopied,
+                            offlineInput = uiState.profileInput,
+                            error = uiState.profileError,
+                            savedMessage = uiState.profileSavedMessage,
+                            onOfflineInputChange = onProfileInputChange,
+                            onAddOffline = onAddOfflineAccount,
+                            onSwitchAccount = onSwitchAccount,
+                            onRemoveAccount = onRemoveAccount,
+                            onStartMicrosoft = onStartMicrosoftLogin,
+                            onCopyMsCode = onCopyMsCode,
+                            onCancelMicrosoft = onCancelMicrosoftLogin,
+                            onClose = onClosePanel,
+                        )
+                    }
+                }
+            }
+        }
+
         CompositionLocalProvider(LocalPointerPositionState provides pointerState) {
             Box(
                 modifier = Modifier
@@ -345,249 +504,178 @@ fun HomeScreenContent(
                     }
                     .onDesktopPointerExit { pointerState.positionInRoot = null },
             ) {
-                Row(modifier = Modifier.fillMaxSize()) {
-                val style = com.moddy.moddylauncher.presentation.theme.L4DTheme.style
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = !isConsoleFullWindow,
-                    enter = androidx.compose.animation.fadeIn(
-                        androidx.compose.animation.core.tween(style.animMs(160), easing = androidx.compose.animation.core.FastOutSlowInEasing),
-                    ) + androidx.compose.animation.expandHorizontally(
-                        androidx.compose.animation.core.tween(style.animMs(180), easing = androidx.compose.animation.core.FastOutSlowInEasing),
-                    ),
-                    exit = androidx.compose.animation.fadeOut(
-                        androidx.compose.animation.core.tween(style.animMs(120), easing = androidx.compose.animation.core.FastOutSlowInEasing),
-                    ) + androidx.compose.animation.shrinkHorizontally(
-                        androidx.compose.animation.core.tween(style.animMs(160), easing = androidx.compose.animation.core.FastOutSlowInEasing),
-                    ),
-                ) {
-                    Row(modifier = Modifier.fillMaxHeight()) {
-                        // Fixed-width Persistent Epic Sidebar
-                        EpicSidebar(
-                            activeSection = activeSection,
-                            instanceCount = uiState.instances.size,
-                            downloadState = uiState.downloadState,
-                            activeDownloadCount = uiState.activeDownloadCount,
-                            activeAccount = activeAccount,
-                            fallbackUsername = uiState.username,
-                            onSelectDiscover = onClosePanel,
-                            onSelectLibrary = onOpenPlay,
-                            onSelectBrowse = onOpenResources,
-                            onSelectSkins = onOpenSkins,
-                            onSelectStatistics = onOpenStatistics,
-                            onSelectDownloads = onOpenDownloads,
-                            onSelectSettings = onOpenSettings,
-                            onSelectAbout = onOpenAbout,
-                            onSelectAccounts = onOpenProfile,
-                            navigationLocked = isConsoleActive,
-                        )
-
-                        Box(
-                            modifier = Modifier
-                                .width(1.dp)
-                                .fillMaxHeight()
-                                .background(L4DColors.Border),
-                        )
-                    }
-                }
-
-                // Right Column: Custom Slim Top Bar + Full-Bleed Screen Stage
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
-                ) {
-                    EpicTopBar(
-                        globalQuery = uiState.globalSearchQuery,
-                        onGlobalQueryChange = onGlobalSearchChange,
-                        onSubmitGlobalSearch = onSubmitGlobalSearch,
-                        matchingInstances = uiState.globalSearchMatchingInstances,
-                        onSelectInstance = onOpenInstanceDetail,
-                        activeDownloadCount = uiState.activeDownloadCount,
-                        onOpenDownloads = onOpenDownloads,
-                        accounts = uiState.accounts,
-                        activeAccount = activeAccount,
-                        fallbackUsername = uiState.username,
-                        onSwitchAccount = onSwitchAccount,
-                        onOpenAccounts = onOpenProfile,
-                        onOpenSettings = onOpenSettings,
-                        onExitApp = onExitApp,
-                        navigationLocked = isConsoleActive,
+                if (windowLayout.isCompact) {
+                    val drawerState = androidx.compose.material3.rememberDrawerState(
+                        initialValue = androidx.compose.material3.DrawerValue.Closed,
                     )
+                    val drawerScope = androidx.compose.runtime.rememberCoroutineScope()
+                    fun navigateAndClose(action: () -> Unit) {
+                        drawerScope.launch { drawerState.close() }
+                        action()
+                    }
 
-                    HorizontalDivider(thickness = 1.dp, color = L4DColors.Border)
-
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .background(L4DColors.Background),
+                    androidx.compose.material3.ModalNavigationDrawer(
+                        drawerState = drawerState,
+                        gesturesEnabled = !isConsoleActive,
+                        drawerContent = {
+                            com.moddy.moddylauncher.presentation.components.epic.MobileDrawerSheetContent(
+                                activeSection = activeSection,
+                                instanceCount = uiState.instances.size,
+                                downloadState = uiState.downloadState,
+                                activeDownloadCount = uiState.activeDownloadCount,
+                                activeAccount = activeAccount,
+                                fallbackUsername = uiState.username,
+                                onSelectDiscover = { navigateAndClose(onClosePanel) },
+                                onSelectLibrary = { navigateAndClose(onOpenPlay) },
+                                onSelectBrowse = { navigateAndClose(onOpenResources) },
+                                onSelectSkins = { navigateAndClose(onOpenSkins) },
+                                onSelectStatistics = { navigateAndClose(onOpenStatistics) },
+                                onSelectDownloads = { navigateAndClose(onOpenDownloads) },
+                                onSelectSettings = { navigateAndClose(onOpenSettings) },
+                                onSelectAbout = { navigateAndClose(onOpenAbout) },
+                                onSelectAccounts = { navigateAndClose(onOpenProfile) },
+                            )
+                        },
                     ) {
-                        AnimatedContent(
-                            targetState = uiState.activePanel,
-                            transitionSpec = {
-                                fadeIn(
-                                    animationSpec = androidx.compose.animation.core.tween(
-                                        durationMillis = style.animMs(160),
-                                        easing = androidx.compose.animation.core.FastOutSlowInEasing,
-                                    ),
-                                ) togetherWith fadeOut(
-                                    animationSpec = androidx.compose.animation.core.tween(
-                                        durationMillis = style.animMs(110),
-                                        easing = androidx.compose.animation.core.FastOutSlowInEasing,
-                                    ),
-                                )
-                            },
-                            label = "epic_stage_transition",
-                            modifier = Modifier.fillMaxSize(),
-                        ) { panel ->
-                            when (panel) {
-                                MenuPanel.Overview -> EpicDiscoverHub(
-                                    instances = uiState.instances,
-                                    recentWorlds = uiState.recentWorlds,
-                                    featuredModpacks = uiState.featuredModpacks,
-                                    readyIds = uiState.readyInstanceIds,
-                                    playStats = uiState.playStats,
-                                    runningInstanceId = uiState.consoleInstanceId,
-                                    isDownloading = isDownloading,
-                                    onLaunchInstance = onLaunchInstance,
-                                    onOpenInstanceDetail = onOpenInstanceDetail,
-                                    onCreateInstance = onOpenCreateInstance,
-                                    onImportMrpack = onImportMrpack,
-                                    onOpenLibrary = onOpenPlay,
-                                    onOpenBrowseModpacks = onOpenBrowseModpacks,
-                                )
-
-                                MenuPanel.Play -> EpicLibraryScreen(
-                                    allInstancesCount = uiState.instances.size,
-                                    instances = uiState.filteredInstances,
-                                    availableVersions = uiState.availableInstanceVersions,
-                                    searchQuery = uiState.instanceSearchQuery,
-                                    loaderFilter = uiState.instanceLoaderFilter,
-                                    versionFilter = uiState.instanceVersionFilter,
-                                    statusFilter = uiState.instanceStatusFilter,
-                                    sortMode = uiState.instanceSortMode,
-                                    viewMode = uiState.instanceViewMode,
-                                    readyIds = uiState.readyInstanceIds,
-                                    diskSummaries = uiState.diskSummaries,
-                                    playStats = uiState.playStats,
-                                    runningInstanceId = uiState.consoleInstanceId,
-                                    pendingDeleteId = uiState.pendingDeleteId,
-                                    isDownloading = isDownloading,
-                                    downloadingInstanceId = uiState.downloadState.instanceId,
-                                    downloadProgress = uiState.downloadState.progress,
-                                    statusMessage = uiState.hubStatusMessage,
-                                    onSearchQueryChange = onSearchQueryChange,
-                                    onLoaderFilterChange = onLoaderFilterChange,
-                                    onVersionFilterChange = onVersionFilterChange,
-                                    onStatusFilterChange = onStatusFilterChange,
-                                    onSortModeChange = onSortModeChange,
-                                    onClearFilters = onClearInstanceFilters,
-                                    onChangeViewMode = onChangeViewMode,
-                                    onOpenInstanceDetail = onOpenInstanceDetail,
-                                    onLaunchInstance = onLaunchInstance,
-                                    onPrepareInstance = onPrepareInstance,
-                                    onDuplicateInstance = onDuplicateInstance,
-                                    onRequestDelete = onRequestDelete,
-                                    onCancelDelete = onCancelDelete,
-                                    onConfirmDelete = onConfirmDelete,
-                                    onCreateNew = onOpenCreateInstance,
-                                    onImportMrpack = onImportMrpack,
-                                )
-
-                                MenuPanel.Skins -> com.moddy.moddylauncher.presentation.skins.SkinEditorPanel(
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            if (!isConsoleFullWindow) {
+                                com.moddy.moddylauncher.presentation.components.epic.MobileTopBar(
+                                    activeSection = activeSection,
+                                    globalQuery = uiState.globalSearchQuery,
+                                    onGlobalQueryChange = onGlobalSearchChange,
+                                    onSubmitGlobalSearch = onSubmitGlobalSearch,
+                                    activeDownloadCount = uiState.activeDownloadCount,
                                     activeAccount = activeAccount,
-                                    persistedSkinId = uiState.selectedSkinId,
-                                    persistedSkinModel = uiState.selectedSkinModel,
-                                    onPersistSelection = onPersistSkinSelection,
-                                    onApplySkin = onApplySkinToAccount,
-                                    applyingSkin = uiState.applyingSkin,
-                                    applyStatusMessage = uiState.skinApplyMessage,
-                                    applyStatusError = uiState.skinApplyError,
-                                    modifier = Modifier.fillMaxSize(),
+                                    fallbackUsername = uiState.username,
+                                    navigationLocked = isConsoleActive,
+                                    onOpenDrawer = { drawerScope.launch { drawerState.open() } },
+                                    onOpenDownloads = onOpenDownloads,
+                                    onOpenAccounts = onOpenProfile,
+                                )
+                                HorizontalDivider(thickness = 1.dp, color = L4DColors.Border)
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                                    .background(L4DColors.Background),
+                            ) {
+                                stageContent()
+                            }
+
+                            if (!isConsoleFullWindow) {
+                                com.moddy.moddylauncher.presentation.components.epic.MobileBottomNavigationBar(
+                                    activeSection = activeSection,
+                                    instanceCount = uiState.instances.size,
+                                    navigationLocked = isConsoleActive,
+                                    onSelectDiscover = onClosePanel,
+                                    onSelectLibrary = onOpenPlay,
+                                    onSelectBrowse = onOpenResources,
+                                    onSelectSkins = onOpenSkins,
+                                    onOpenMore = { drawerScope.launch { drawerState.open() } },
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    Row(modifier = Modifier.fillMaxSize()) {
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = !isConsoleFullWindow,
+                            enter = androidx.compose.animation.fadeIn(
+                                androidx.compose.animation.core.tween(style.animMs(160), easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                            ) + androidx.compose.animation.expandHorizontally(
+                                androidx.compose.animation.core.tween(style.animMs(180), easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                            ),
+                            exit = androidx.compose.animation.fadeOut(
+                                androidx.compose.animation.core.tween(style.animMs(120), easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                            ) + androidx.compose.animation.shrinkHorizontally(
+                                androidx.compose.animation.core.tween(style.animMs(160), easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                            ),
+                        ) {
+                            Row(modifier = Modifier.fillMaxHeight()) {
+                                // Fixed-width Persistent Epic Sidebar
+                                EpicSidebar(
+                                    activeSection = activeSection,
+                                    instanceCount = uiState.instances.size,
+                                    downloadState = uiState.downloadState,
+                                    activeDownloadCount = uiState.activeDownloadCount,
+                                    activeAccount = activeAccount,
+                                    fallbackUsername = uiState.username,
+                                    onSelectDiscover = onClosePanel,
+                                    onSelectLibrary = onOpenPlay,
+                                    onSelectBrowse = onOpenResources,
+                                    onSelectSkins = onOpenSkins,
+                                    onSelectStatistics = onOpenStatistics,
+                                    onSelectDownloads = onOpenDownloads,
+                                    onSelectSettings = onOpenSettings,
+                                    onSelectAbout = onOpenAbout,
+                                    onSelectAccounts = onOpenProfile,
+                                    navigationLocked = isConsoleActive,
                                 )
 
-                                MenuPanel.Statistics -> com.moddy.moddylauncher.presentation.stats.StatisticsPanel(
-                                    instances = uiState.instances,
-                                    playStats = uiState.playStats,
-                                    onOpenInstance = onOpenInstanceDetail,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-
-                                MenuPanel.Downloads -> DownloadsPanel(
-                                    tasks = uiState.downloadTasks,
-                                    onCancelTask = onCancelDownloadTask,
-                                    onRetryTask = onRetryDownloadTask,
-                                    onClearCompleted = onClearCompletedDownloads,
-                                    onClose = onClosePanel,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-
-                                is MenuPanel.InstanceDetail -> Box(
+                                Box(
                                     modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(
-                                            horizontal = if (isConsoleFullWindow) 0.dp else 28.dp,
-                                            vertical = if (isConsoleFullWindow) 0.dp else 20.dp,
-                                        ),
-                                ) {
-                                    instanceDetailContent(panel.instanceId, panel.openConsole)
-                                }
-
-                                is MenuPanel.CreateInstance -> Box(
-                                    contentAlignment = Alignment.TopCenter,
-                                    modifier = Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 20.dp),
-                                ) {
-                                    createInstanceContent(panel.preset)
-                                }
-
-                                is MenuPanel.Resources -> resourcesContent(panel.filterPreset)
-
-                                MenuPanel.Settings -> settingsContent()
-
-                                MenuPanel.About -> com.moddy.moddylauncher.presentation.about.AboutPanel(
-                                    modifier = Modifier.fillMaxSize(),
+                                        .width(1.dp)
+                                        .fillMaxHeight()
+                                        .background(L4DColors.Border),
                                 )
+                            }
+                        }
 
-                                MenuPanel.Profile -> Box(
-                                    modifier = Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 20.dp),
-                                ) {
-                                    AccountsManagerPanel(
-                                        accounts = uiState.accounts,
-                                        activeAccount = uiState.activeAccount,
-                                        offlineAccountsUnlocked = uiState.offlineAccountsUnlocked,
-                                        msAuthStep = uiState.msAuthStep,
-                                        msCodeCopied = uiState.msCodeCopied,
-                                        offlineInput = uiState.profileInput,
-                                        error = uiState.profileError,
-                                        savedMessage = uiState.profileSavedMessage,
-                                        onOfflineInputChange = onProfileInputChange,
-                                        onAddOffline = onAddOfflineAccount,
-                                        onSwitchAccount = onSwitchAccount,
-                                        onRemoveAccount = onRemoveAccount,
-                                        onStartMicrosoft = onStartMicrosoftLogin,
-                                        onCopyMsCode = onCopyMsCode,
-                                        onCancelMicrosoft = onCancelMicrosoftLogin,
-                                        onClose = onClosePanel,
-                                    )
-                                }
+                        // Right Column: Custom Slim Top Bar + Full-Bleed Screen Stage
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                        ) {
+                            EpicTopBar(
+                                globalQuery = uiState.globalSearchQuery,
+                                onGlobalQueryChange = onGlobalSearchChange,
+                                onSubmitGlobalSearch = onSubmitGlobalSearch,
+                                matchingInstances = uiState.globalSearchMatchingInstances,
+                                onSelectInstance = onOpenInstanceDetail,
+                                activeDownloadCount = uiState.activeDownloadCount,
+                                onOpenDownloads = onOpenDownloads,
+                                accounts = uiState.accounts,
+                                activeAccount = activeAccount,
+                                fallbackUsername = uiState.username,
+                                onSwitchAccount = onSwitchAccount,
+                                onOpenAccounts = onOpenProfile,
+                                onOpenSettings = onOpenSettings,
+                                onExitApp = onExitApp,
+                                navigationLocked = isConsoleActive,
+                            )
+
+                            HorizontalDivider(thickness = 1.dp, color = L4DColors.Border)
+
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                                    .background(L4DColors.Background),
+                            ) {
+                                stageContent()
                             }
                         }
                     }
                 }
-            }
 
-            // Floating In-App Download Toast (only when not already viewing Downloads)
-            if (uiState.activePanel != MenuPanel.Downloads) {
-                DownloadNotificationHud(
-                    state = uiState.downloadState,
-                    onDismiss = onDismissNotification,
-                    onOpenDownloads = onOpenDownloads,
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(bottom = 20.dp, end = 24.dp),
-                )
+                // Floating In-App Download Toast (only when not already viewing Downloads)
+                if (uiState.activePanel != MenuPanel.Downloads) {
+                    DownloadNotificationHud(
+                        state = uiState.downloadState,
+                        onDismiss = onDismissNotification,
+                        onOpenDownloads = onOpenDownloads,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(
+                                bottom = if (windowLayout.isCompact) 76.dp else 20.dp,
+                                end = if (windowLayout.isCompact) 12.dp else 24.dp,
+                            ),
+                    )
+                }
             }
-        }
         }
     }
 }
@@ -898,10 +986,11 @@ private fun LocalMrpackImportDialog(
     }
 
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        val isCompact = com.moddy.moddylauncher.presentation.theme.LocalWindowLayout.current.isCompact
         Column(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier
-                .width(500.dp)
+                .then(if (isCompact) Modifier.fillMaxWidth(0.95f) else Modifier.width(500.dp))
                 .clip(modalShape)
                 .background(L4DColors.PanelBg)
                 .border(1.dp, L4DColors.Accent.copy(alpha = 0.75f), modalShape)

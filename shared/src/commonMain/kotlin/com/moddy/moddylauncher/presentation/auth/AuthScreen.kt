@@ -143,10 +143,20 @@ fun AuthScreenContent(
                 }
             }
 
+            val windowLayout = com.moddy.moddylauncher.presentation.theme.LocalWindowLayout.current
+            val hPad = if (windowLayout.isCompact) 20.dp else 56.dp
+            val vPad = if (windowLayout.isCompact) 24.dp else 40.dp
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 56.dp, vertical = 40.dp),
+                    .then(
+                        if (windowLayout.isCompact) {
+                            Modifier.padding(top = 24.dp, bottom = 16.dp)
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .padding(horizontal = hPad, vertical = vPad),
                 verticalArrangement = Arrangement.Center,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -163,16 +173,16 @@ fun AuthScreenContent(
                     Text(
                         text = tr("app.brand"),
                         color = L4DColors.TextPrimary,
-                        fontSize = 32.sp,
+                        fontSize = if (windowLayout.isCompact) 26.sp else 32.sp,
                         fontWeight = FontWeight.Black,
-                        letterSpacing = 5.sp,
+                        letterSpacing = if (windowLayout.isCompact) 3.sp else 5.sp,
                     )
                     Text(
                         text = tr("app.brand_sub"),
                         color = L4DColors.Accent,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 5.5.sp,
+                        letterSpacing = if (windowLayout.isCompact) 3.5.sp else 5.5.sp,
                     )
                 }
             }
@@ -182,7 +192,7 @@ fun AuthScreenContent(
             L4DPanel(
                 title = tr("auth.title"),
                 subtitle = tr("auth.subtitle"),
-                modifier = Modifier.width(460.dp),
+                modifier = if (windowLayout.isCompact) Modifier.fillMaxWidth() else Modifier.width(460.dp),
             ) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),

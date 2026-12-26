@@ -113,9 +113,11 @@ class AndroidGameLauncher(
         output("[ANDROID-LAUNCH] Resolving classpath (${libraries.size} libraries, modular=$excludeVanillaClientJar)...")
         val classPath = buildAndroidClasspath(libraries, version.id, excludeVanillaClientJar)
 
+        val parsedArguments = version.arguments
+        val legacyMinecraftArguments = version.minecraftArguments
         val gameArgs = when {
-            version.arguments != null -> sharedArgBuilder.buildGameArgs(
-                args = version.arguments.game,
+            parsedArguments != null -> sharedArgBuilder.buildGameArgs(
+                args = parsedArguments.game,
                 assetIndex = version.assetIndex.id,
                 versionId = resolvedProfileName,
                 directory = instance.id.toString(),
@@ -124,8 +126,8 @@ class AndroidGameLauncher(
                 height = surfaceH.toString(),
             )
 
-            !version.minecraftArguments.isNullOrBlank() -> sharedArgBuilder.buildLegacyGameArgs(
-                minecraftArguments = version.minecraftArguments,
+            !legacyMinecraftArguments.isNullOrBlank() -> sharedArgBuilder.buildLegacyGameArgs(
+                minecraftArguments = legacyMinecraftArguments,
                 assetIndex = version.assetIndex.id,
                 versionId = resolvedProfileName,
                 directory = instance.id.toString(),

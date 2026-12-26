@@ -4,7 +4,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -275,33 +277,125 @@ private fun EpicBrowseStorefront(
     val loaderOptions = listOf(allLabel, "Fabric", "Forge", "NeoForge", "Quilt")
     val mcVersionOptions = listOf(allLabel) + uiState.availableMcVersions
     val pillShape = RoundedCornerShape(8.dp)
+    val windowLayout = com.moddy.moddylauncher.presentation.theme.LocalWindowLayout.current
+    var showMobileFilters by remember { mutableStateOf(false) }
+
+    val filterSidebarContent: @Composable () -> Unit = {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            modifier = Modifier
+                .then(if (windowLayout.isNarrow) Modifier.fillMaxWidth() else Modifier.width(236.dp))
+                .clip(RoundedCornerShape(10.dp))
+                .background(L4DColors.PanelBg)
+                .border(1.dp, L4DColors.Border, RoundedCornerShape(10.dp))
+                .padding(16.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = tr("epic.filters_title"),
+                    color = L4DColors.TextPrimary,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                if (uiState.hasActiveFilters) {
+                    Text(
+                        text = tr("catalog.clear_filters"),
+                        color = L4DColors.AccentBright,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .clickable(onClick = onClearFilters)
+                            .pointerHoverIcon(PointerIcon.Hand),
+                    )
+                }
+            }
+
+            HorizontalDivider(color = L4DColors.Border)
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = tr("epic.filter_source").uppercase(),
+                    color = L4DColors.TextSecondary,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    ModPlatform.entries.forEach { platform ->
+                        val active = platform == uiState.platform
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(pillShape)
+                                .background(if (active) L4DColors.Accent.copy(alpha = 0.2f) else L4DColors.InputBg)
+                                .border(1.dp, if (active) L4DColors.Accent else L4DColors.Border, pillShape)
+                                .clickable { onSelectPlatform(platform) }
+                                .pointerHoverIcon(PointerIcon.Hand)
+                                .padding(vertical = 8.dp),
+                        ) {
+                            Text(
+                                text = if (platform == ModPlatform.MODRINTH) "Modrinth" else "CurseForge",
+                                color = if (active) L4DColors.AccentBright else L4DColors.TextMenuIdle,
+                                fontSize = 11.5.sp,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                            )
+                        }
+                    }
+                }
+            }
+
+            L4DDropdown(
+                label = tr("catalog.filter_sort"),
+                options = ResourceSortOption.entries.map { it.displayName },
+                selectedOption = uiState.sortOption.displayName,
+                onSelect = { selectedLabel ->
+                    ResourceSortOption.entries.find { it.displayName == selectedLabel }?.let(onSelectSort)
+                },
+            )
+
+            L4DDropdown(
+                label = tr("catalog.filter_mc_version"),
+                options = mcVersionOptions,
+                selectedOption = uiState.filterMinecraftVersion.ifBlank { allLabel },
+                onSelect = onSelectMcVersion,
+            )
+
+            if (showLoaderFilter) {
+                L4DDropdown(
+                    label = tr("catalog.filter_loader"),
+                    options = loaderOptions,
+                    selectedOption = uiState.filterLoader?.displayName ?: allLabel,
+                    onSelect = onSelectLoader,
+                )
+            }
+
+            if (uiState.platform == ModPlatform.MODRINTH) {
+                L4DDropdown(
+                    label = tr("catalog.filter_category"),
+                    options = ResourceCategoryOption.entries.map { it.displayName },
+                    selectedOption = uiState.filterCategory.displayName,
+                    onSelect = onSelectCategory,
+                )
+            }
+        }
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 28.dp, vertical = 20.dp),
+            .padding(
+                horizontal = if (windowLayout.isCompact) 14.dp else 28.dp,
+                vertical = if (windowLayout.isCompact) 12.dp else 20.dp,
+            ),
     ) {
         // Storefront Header + Category Pills
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column {
-                Text(
-                    text = tr("epic.nav_browse"),
-                    color = L4DColors.TextPrimary,
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    text = tr("catalog.subtitle"),
-                    color = L4DColors.TextSecondary,
-                    fontSize = 12.5.sp,
-                )
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        val categoryPills: @Composable (Modifier) -> Unit = { rowMod ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = rowMod) {
                 ResourceType.entries.forEach { type ->
                     val active = type == uiState.resourceType
                     val label = when (type) {
@@ -325,15 +419,69 @@ private fun EpicBrowseStorefront(
                             color = if (active) Color.White else L4DColors.TextMenuIdle,
                             fontSize = 12.sp,
                             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
                         )
                     }
                 }
             }
         }
 
-        Spacer(Modifier.height(16.dp))
+        if (windowLayout.isNarrow) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = tr("epic.nav_browse"),
+                        color = L4DColors.TextPrimary,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    L4DButton(
+                        text = if (showMobileFilters) tr("common.close") else tr("epic.filters_title"),
+                        variant = if (showMobileFilters || uiState.hasActiveFilters) L4DButtonVariant.Primary else L4DButtonVariant.Secondary,
+                        onClick = { showMobileFilters = !showMobileFilters },
+                    )
+                }
+                categoryPills(
+                    Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                )
+            }
+        } else {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column {
+                    Text(
+                        text = tr("epic.nav_browse"),
+                        color = L4DColors.TextPrimary,
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = tr("catalog.subtitle"),
+                        color = L4DColors.TextSecondary,
+                        fontSize = 12.5.sp,
+                    )
+                }
+                categoryPills(Modifier)
+            }
+        }
 
-        // Two-Column Epic Storefront Body: Results Feed + Right Filter Sidebar
+        Spacer(Modifier.height(if (windowLayout.isCompact) 10.dp else 16.dp))
+
+        if (windowLayout.isNarrow && showMobileFilters) {
+            filterSidebarContent()
+            Spacer(Modifier.height(10.dp))
+        }
+
+        // Two-Column Epic Storefront Body (or Single Column on Compact/Medium)
         Row(
             horizontalArrangement = Arrangement.spacedBy(20.dp),
             modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -375,108 +523,8 @@ private fun EpicBrowseStorefront(
                 )
             }
 
-            // Right Filter Sidebar
-            Column(
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-                modifier = Modifier
-                    .width(236.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(L4DColors.PanelBg)
-                    .border(1.dp, L4DColors.Border, RoundedCornerShape(10.dp))
-                    .padding(16.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        text = tr("epic.filters_title"),
-                        color = L4DColors.TextPrimary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    if (uiState.hasActiveFilters) {
-                        Text(
-                            text = tr("catalog.clear_filters"),
-                            color = L4DColors.AccentBright,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier
-                                .clickable(onClick = onClearFilters)
-                                .pointerHoverIcon(PointerIcon.Hand),
-                        )
-                    }
-                }
-
-                HorizontalDivider(color = L4DColors.Border)
-
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = tr("epic.filter_source").uppercase(),
-                        color = L4DColors.TextSecondary,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.8.sp,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                        ModPlatform.entries.forEach { platform ->
-                            val active = platform == uiState.platform
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(pillShape)
-                                    .background(if (active) L4DColors.Accent.copy(alpha = 0.2f) else L4DColors.InputBg)
-                                    .border(1.dp, if (active) L4DColors.Accent else L4DColors.Border, pillShape)
-                                    .clickable { onSelectPlatform(platform) }
-                                    .pointerHoverIcon(PointerIcon.Hand)
-                                    .padding(vertical = 8.dp),
-                            ) {
-                                Text(
-                                    text = if (platform == ModPlatform.MODRINTH) "Modrinth" else "CurseForge",
-                                    color = if (active) L4DColors.AccentBright else L4DColors.TextMenuIdle,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                )
-                            }
-                        }
-                    }
-                }
-
-                L4DDropdown(
-                    label = tr("catalog.filter_sort"),
-                    options = ResourceSortOption.entries.map { it.displayName },
-                    selectedOption = uiState.sortOption.displayName,
-                    onSelect = { selectedLabel ->
-                        ResourceSortOption.entries.find { it.displayName == selectedLabel }?.let(onSelectSort)
-                    },
-                )
-
-                L4DDropdown(
-                    label = tr("catalog.filter_mc_version"),
-                    options = mcVersionOptions,
-                    selectedOption = uiState.filterMinecraftVersion.ifBlank { allLabel },
-                    onSelect = onSelectMcVersion,
-                )
-
-                if (showLoaderFilter) {
-                    L4DDropdown(
-                        label = tr("catalog.filter_loader"),
-                        options = loaderOptions,
-                        selectedOption = uiState.filterLoader?.displayName ?: allLabel,
-                        onSelect = onSelectLoader,
-                    )
-                }
-
-                if (uiState.platform == ModPlatform.MODRINTH) {
-                    L4DDropdown(
-                        label = tr("catalog.filter_category"),
-                        options = ResourceCategoryOption.entries.map { it.displayName },
-                        selectedOption = uiState.filterCategory.displayName,
-                        onSelect = onSelectCategory,
-                    )
-                }
+            if (!windowLayout.isNarrow) {
+                filterSidebarContent()
             }
         }
     }

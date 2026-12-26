@@ -1,6 +1,6 @@
-# ModdyLauncher `v1.2.1`
+# ModdyLauncher `v1.2.2`
 
-An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin Multiplatform** and **Compose Multiplatform** for **Windows**, **Linux**, and **macOS** — featuring an **Epic Games Launcher-inspired** interface, `#FF7719` orange theme with circular color picker, modern modloader tooling, optional sandboxed launches, Discord Rich Presence, and a Modrinth-inspired 3D skin library.
+An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin Multiplatform** and **Compose Multiplatform** for **Windows**, **Linux**, and **macOS** (plus an experimental **Android** target on `feat/android-experimental`) — featuring an **Epic Games Launcher-inspired** interface, `#FF7719` orange theme with circular color picker, modern modloader tooling, optional sandboxed launches, Discord Rich Presence, and a Modrinth-inspired 3D skin library.
 
 > **Heads-up:** ModdyLauncher is a hobby project built by its creator alongside an AI coding agent. Feedback, ideas, and contributions are always welcome!
 
@@ -10,18 +10,16 @@ An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin M
 
 ---
 
-## What's New in `v1.2.1`
+## What's New in `v1.2.2`
 
-### Discord Rich Presence (Pure Kotlin/JVM IPC)
-- **Cross-Platform Discord IPC Without Native Binaries:** Added a pure Kotlin/JVM Discord IPC v1 client (`DiscordIpcClient` & `DiscordRpcManager`) using JDK `UnixDomainSocketAddress` on Linux/macOS (including Flatpak and Snap socket paths) and Windows Named Pipes (`\\.\pipe\discord-ipc-0..9`), with silent background reconnection and clean shutdown.
-- **Dynamic Presence & Modloader Badges:** Displays `"In the launcher"` when browsing and automatically switches to `"Playing <Instance Name>"` / `"Minecraft <Version> (<ModLoader>)"` with loader art assets (`vanilla`, `fabric`, `forge`, `neoforge`, `quilt`) and a ModdyLauncher website button.
-- **Settings Toggle & EN/ES i18n:** Added a persisted **Discord Rich Presence** toggle (enabled by default) in **Settings → Personalization** with full English and Spanish localization.
+### Android Experimental Prototype (`feat/android-experimental`)
+- **KMP Android Target & `:androidApp` Module:** Added AGP 9 `com.android.kotlin.multiplatform.library` support in `:shared`, isolated OS-dependent desktop APIs behind `expect`/`actual` platform bridges, and added `:androidApp` (`arm64-v8a`) with zero regressions to Desktop builds. See [`ANDROID_EXPERIMENT.md`](ANDROID_EXPERIMENT.md).
+- **Responsive Mobile UI:** Added `WindowWidthSizeClass` breakpoints (`Compact` / `Medium` / `Expanded`) with mobile bottom navigation, collapsible drawer, and touch-friendly layouts on narrow screens while keeping Desktop (`Expanded`) identical.
+- **Android Minecraft Execution & Touch Controls:** Added `AndroidRuntimeManager`, `AndroidGameLauncher`, NDK/CMake JNI bridge scaffolding (`moddy_bridge.cpp`), dedicated landscape `GameActivity`, and customizable on-screen `TouchControlsOverlay` (D-Pad/Thumbstick, Sprint/Sneak/Jump, Attack/Use, Hotbar 1–9, Camera & Virtual Mouse Cursor, and persisted HUD customization).
 
-### Highlights from `v1.2.0`
-- **Zero-Config CurseForge in Official Releases:** Official CI builds inject `CURSEFORGE_API_KEY` at compile time so users can browse and download CurseForge mods/modpacks out of the box (with a graceful Settings / `local.properties` fallback for forks and source builds).
-- **Duplicate Install Prevention & Hide Installed:** Persisted per-instance resource metadata (`.moddy_resources.json`), project/slug/filename matching across Mods, Shaders, Resource Packs, and Datapacks, a **Hide installed** toggle, browser-style installed resource cards, and numbered pagination with auto-scroll.
-- **3D Skin Library & Offline/Local Injection:** Selected local or bundled skins are applied in-game automatically via `LocalSkinInjector`, with Mojang multipart uploads, inline renaming, and Default Skin reset.
-- **`#FF7719` Theme, Circular Color Picker & Cross-Platform Optimizations:** `#FF7719` default accent, interactive HSV Circular Color Picker + max-3 FIFO recent colors, centered 2-state Windowed/Maximized toggle, cursor-tracking `TrackingSkinHead`, memory-bounded image caches, and macOS/Linux/Windows versioned packaging (`appVersion=1.2.1`).
+### Highlights from `v1.2.1`
+- **Discord Rich Presence (Pure Kotlin/JVM IPC):** Cross-platform Discord IPC v1 client (`DiscordIpcClient` & `DiscordRpcManager`) using JDK `UnixDomainSocketAddress` on Linux/macOS and Windows Named Pipes (`\\.\pipe\discord-ipc-0..9`) with dynamic launcher/gameplay presence and EN/ES settings toggle.
+- **Built-In CurseForge, 3D Skin Library & `#FF7719` Theme (`v1.2.0`):** Compile-time CurseForge API key injection, duplicate install prevention, local/offline skin injection (`LocalSkinInjector`), HSV Circular Color Picker, memory-bounded image caches, and macOS/Linux/Windows versioned packaging (`appVersion=1.2.2`).
 
 ---
 

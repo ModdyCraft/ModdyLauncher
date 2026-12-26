@@ -2,6 +2,15 @@
 
 All notable changes to ModdyLauncher are documented in this file.
 
+## [1.2.2] - 2026-12-26
+
+### Added
+- **Experimental Android Target (`:androidApp` + `:shared` KMP Android Library):** Integrated AGP 9 `com.android.kotlin.multiplatform.library` into `:shared` and added `:androidApp` (`arm64-v8a`) while isolating all OS-dependent desktop APIs behind `expect`/`actual` platform bridges (`PlatformBridge`, `PlatformImageCodec`, `PlatformDatabaseDriver`, `DiscordIpcTransport`, `PlatformUiBridge`) with zero Desktop regressions.
+- **Responsive Mobile Compose UI:** Added `WindowWidthSizeClass` (`COMPACT` / `MEDIUM` / `EXPANDED`) via `LocalWindowLayout` with `MobileTopBar`, `MobileBottomNavigationBar`, `ModalNavigationDrawer`, safe-area insets, and adaptive layouts for phones/tablets while keeping Desktop (`EXPANDED`) layouts identical.
+- **Android Minecraft Execution & NDK Bridge Scaffolding:** Implemented `AndroidRuntimeManager` (bionic `arm64-v8a` OpenJDK 8/17/21 download/extraction in `filesDir`), `AndroidGameLauncher` (Vanilla/Fabric/Forge/NeoForge args, mobile RAM capping, GL4ES/ANGLE/MobileGL-Zink profiles), `GameActivity` (`SurfaceView` + physical keyboard/mouse forwarding + honest missing-binary diagnostics), and NDK/CMake JNI bridge scaffolding (`moddy_bridge.cpp`).
+- **Customizable On-Screen Touch Controls (`TouchControlsOverlay`):** Full virtual controls (D-Pad/Thumbstick, Sprint, Sneak toggle/hold, Jump, Attack LMB, Use RMB, Drop, Inventory, Esc, Chat, F3, F5, Hotbar 1–9), camera touch-drag look + toggleable Virtual Mouse Cursor mode, opacity/scale/sensitivity settings, quick hide/show, and `SharedPreferences` persistence.
+- **Documentation:** Added `ANDROID_EXPERIMENT.md` detailing architecture, build requirements, and external native runtime dependencies.
+
 ## [1.2.1] - 2026-12-26
 
 ### Added

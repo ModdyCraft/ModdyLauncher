@@ -108,12 +108,16 @@ fun EpicDiscoverHub(
     var selectedSlideIdx by remember(topHeroKey, heroItems.size) { mutableIntStateOf(0) }
     val safeIndex = selectedSlideIdx.coerceIn(0, (heroItems.size - 1).coerceAtLeast(0))
 
+    val windowLayout = com.moddy.moddylauncher.presentation.theme.LocalWindowLayout.current
     Column(
-        verticalArrangement = Arrangement.spacedBy(26.dp),
+        verticalArrangement = Arrangement.spacedBy(if (windowLayout.isCompact) 18.dp else 26.dp),
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(verticalScroll)
-            .padding(horizontal = 28.dp, vertical = 20.dp),
+            .padding(
+                horizontal = if (windowLayout.isCompact) 14.dp else 28.dp,
+                vertical = if (windowLayout.isCompact) 14.dp else 20.dp,
+            ),
     ) {
         // 1. HERO CAROUSEL + VERTICAL MINI-LIST SWITCHER (always defaults to Last Played instance)
         HeroCarousel(
@@ -347,18 +351,11 @@ private fun HeroCarousel(
     }
 
     val current = slides[selectedIndex]
+    val windowLayout = com.moddy.moddylauncher.presentation.theme.LocalWindowLayout.current
 
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(344.dp),
-    ) {
-        // Left: Widescreen Hero Banner
+    val heroBanner: @Composable (Modifier) -> Unit = { bannerMod ->
         Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
+            modifier = bannerMod
                 .clip(heroShape)
                 .background(L4DColors.PanelBg)
                 .border(1.dp, L4DColors.Border, heroShape),
@@ -549,97 +546,164 @@ private fun HeroCarousel(
                 }
             }
         }
+    }
 
-        // Right: Epic Games Vertical Carousel Mini-Switcher
+    if (windowLayout.isNarrow) {
         Column(
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier
-                .width(236.dp)
-                .fillMaxHeight(),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth(),
         ) {
-            slides.forEachIndexed { idx, slide ->
-                val active = idx == selectedIndex
-                val rowShape = RoundedCornerShape(8.dp)
-                val interaction = remember { MutableInteractionSource() }
-                val hovered by interaction.collectIsHoveredAsState()
-
+            heroBanner(Modifier.fillMaxWidth().height(256.dp))
+            if (slides.size > 1) {
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f)
-                        .clip(rowShape)
-                        .background(
-                            when {
-                                active -> L4DColors.SurfaceElevated
-                                hovered -> L4DColors.SurfaceHover.copy(alpha = 0.65f)
-                                else -> Color.Transparent
-                            },
-                        )
-                        .border(
-                            width = 1.dp,
-                            color = if (active) L4DColors.BorderStrong else Color.Transparent,
-                            shape = rowShape,
-                        )
-                        .clickable(interactionSource = interaction, indication = null) { onSelectIndex(idx) }
-                        .pointerHoverIcon(PointerIcon.Hand)
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                        .horizontalScroll(rememberScrollState()),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .width(3.dp)
-                            .fillMaxHeight(0.62f)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(if (active) L4DColors.Accent else Color.Transparent),
-                    )
-                    when (slide) {
-                        is HeroSlide.LocalInstance -> {
-                            InstanceIconImage(
-                                iconKey = slide.instance.iconKey,
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.size(38.dp).clip(RoundedCornerShape(6.dp)),
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = slide.instance.instanceName,
-                                    color = if (active) L4DColors.TextPrimary else L4DColors.TextMenuIdle,
-                                    fontSize = 12.5.sp,
-                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                    slides.forEachIndexed { idx, slide ->
+                        val active = idx == selectedIndex
+                        val pillShape = RoundedCornerShape(10.dp)
+                        val title = when (slide) {
+                            is HeroSlide.LocalInstance -> slide.instance.instanceName
+                            is HeroSlide.FeaturedPack -> slide.pack.title
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .clip(pillShape)
+                                .background(if (active) L4DColors.SurfaceElevated else L4DColors.PanelBg)
+                                .border(1.dp, if (active) L4DColors.Accent else L4DColors.Border, pillShape)
+                                .clickable { onSelectIndex(idx) }
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                        ) {
+                            when (slide) {
+                                is HeroSlide.LocalInstance -> InstanceIconImage(
+                                    iconKey = slide.instance.iconKey,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.size(24.dp).clip(RoundedCornerShape(4.dp)),
                                 )
-                                Text(
-                                    text = "${slide.instance.version} • ${ClientType.fromName(slide.instance.clientFilter).displayName}",
-                                    color = L4DColors.TextSecondary,
-                                    fontSize = 10.5.sp,
-                                    maxLines = 1,
+                                is HeroSlide.FeaturedPack -> RemoteResourceLogo(
+                                    url = slide.pack.iconUrl,
+                                    fallbackLetter = slide.pack.title,
+                                    modifier = Modifier.size(24.dp).clip(RoundedCornerShape(4.dp)),
                                 )
                             }
-                        }
-
-                        is HeroSlide.FeaturedPack -> {
-                            RemoteResourceLogo(
-                                url = slide.pack.iconUrl,
-                                fallbackLetter = slide.pack.title,
-                                modifier = Modifier.size(38.dp).clip(RoundedCornerShape(6.dp)),
+                            Text(
+                                text = title,
+                                color = if (active) L4DColors.TextPrimary else L4DColors.TextSecondary,
+                                fontSize = 12.sp,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = slide.pack.title,
-                                    color = if (active) L4DColors.TextPrimary else L4DColors.TextMenuIdle,
-                                    fontSize = 12.5.sp,
-                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                        }
+                    }
+                }
+            }
+        }
+    } else {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(344.dp),
+        ) {
+            heroBanner(Modifier.weight(1f).fillMaxHeight())
+
+            // Right: Epic Games Vertical Carousel Mini-Switcher
+            Column(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .width(236.dp)
+                    .fillMaxHeight(),
+            ) {
+                slides.forEachIndexed { idx, slide ->
+                    val active = idx == selectedIndex
+                    val rowShape = RoundedCornerShape(8.dp)
+                    val interaction = remember { MutableInteractionSource() }
+                    val hovered by interaction.collectIsHoveredAsState()
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .clip(rowShape)
+                            .background(
+                                when {
+                                    active -> L4DColors.SurfaceElevated
+                                    hovered -> L4DColors.SurfaceHover.copy(alpha = 0.65f)
+                                    else -> Color.Transparent
+                                },
+                            )
+                            .border(
+                                width = 1.dp,
+                                color = if (active) L4DColors.BorderStrong else Color.Transparent,
+                                shape = rowShape,
+                            )
+                            .clickable(interactionSource = interaction, indication = null) { onSelectIndex(idx) }
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(3.dp)
+                                .fillMaxHeight(0.62f)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(if (active) L4DColors.Accent else Color.Transparent),
+                        )
+                        when (slide) {
+                            is HeroSlide.LocalInstance -> {
+                                InstanceIconImage(
+                                    iconKey = slide.instance.iconKey,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.size(38.dp).clip(RoundedCornerShape(6.dp)),
                                 )
-                                Text(
-                                    text = tr("catalog.by_author", slide.pack.author),
-                                    color = L4DColors.TextSecondary,
-                                    fontSize = 10.5.sp,
-                                    maxLines = 1,
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = slide.instance.instanceName,
+                                        color = if (active) L4DColors.TextPrimary else L4DColors.TextMenuIdle,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = "${slide.instance.version} • ${ClientType.fromName(slide.instance.clientFilter).displayName}",
+                                        color = L4DColors.TextSecondary,
+                                        fontSize = 10.5.sp,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+
+                            is HeroSlide.FeaturedPack -> {
+                                RemoteResourceLogo(
+                                    url = slide.pack.iconUrl,
+                                    fallbackLetter = slide.pack.title,
+                                    modifier = Modifier.size(38.dp).clip(RoundedCornerShape(6.dp)),
                                 )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = slide.pack.title,
+                                        color = if (active) L4DColors.TextPrimary else L4DColors.TextMenuIdle,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = tr("catalog.by_author", slide.pack.author),
+                                        color = L4DColors.TextSecondary,
+                                        fontSize = 10.5.sp,
+                                        maxLines = 1,
+                                    )
+                                }
                             }
                         }
                     }

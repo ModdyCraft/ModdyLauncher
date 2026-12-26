@@ -2,6 +2,12 @@
 
 All notable changes to ModdyLauncher are documented in this file.
 
+## [1.2.7] - 2026-12-26
+
+### Fixed & Improved (Android `feat/android-experimental`)
+- **Android AArch64 OpenJDK 25 `assembler_aarch64.hpp` Crash Mitigation:** Added `-XX:+UnlockDiagnosticVMOptions`, `-XX:-UseCompressedOops`, `-XX:-UseCompressedClassPointers`, `-XX:-SegmentedCodeCache`, `-XX:ReservedCodeCacheSize=64m`, `-XX:TieredStopAtLevel=1`, `-XX:UseSVE=0`, and `-XX:ErrorFile=.../hs_err_pid%p.log` to `AndroidGameLauncher` and `ModdyApplication.headlessJarRunner`, plus an optional persisted **Diagnostic Interpreter Mode (`-Xint`)** toggle in `TouchControlsSettingsDialog`.
+- **Full `vmOptions` Logcat Logging & Automatic `hs_err_pid*.log` Surfacing:** `moddy_bridge.cpp` now logs every `vmOptions[i]` entry to Logcat before invoking `JNI_CreateJavaVM`, and both `hotspot_abort_hook()` (in `:game`) and `AndroidGameLauncher`'s `Messenger`/`DeathRecipient` handler (in the main process) automatically read and surface the header + crashing thread/stack-trace section of `hs_err_pid*.log` into Logcat and the launcher console.
+
 ## [1.2.6] - 2026-12-26
 
 ### Fixed (Android `feat/android-experimental`)

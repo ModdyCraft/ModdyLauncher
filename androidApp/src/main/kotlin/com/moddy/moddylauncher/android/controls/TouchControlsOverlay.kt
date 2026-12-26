@@ -912,6 +912,36 @@ private fun TouchControlsSettingsDialog(
                 }
             }
 
+            // Diagnostic JVM Interpreter Fallback (-Xint, applied on next launch)
+            Row(
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Diagnostic Interpreter Mode (-Xint)",
+                        color = HudText,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = if (config.interpreterFallbackMode) {
+                            "JIT disabled (slow, diagnostic fallback for AArch64 crashes)"
+                        } else {
+                            "Off (default: C1 JIT via -XX:TieredStopAtLevel=1)"
+                        },
+                        color = HudTextMuted,
+                        fontSize = 11.sp,
+                    )
+                }
+                Switch(
+                    checked = config.interpreterFallbackMode,
+                    onCheckedChange = { onConfigChange(config.copy(interpreterFallbackMode = it)) },
+                    colors = SwitchDefaults.colors(checkedTrackColor = HudAccent),
+                )
+            }
+
             Row(
                 horizontalArrangement = Arrangement.End,
                 modifier = Modifier.fillMaxWidth(),

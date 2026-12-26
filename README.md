@@ -1,4 +1,4 @@
-# ModdyLauncher `v1.2.6`
+# ModdyLauncher `v1.2.7`
 
 An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin Multiplatform** and **Compose Multiplatform** for **Windows**, **Linux**, and **macOS** (plus an experimental **Android** target on `feat/android-experimental`) — featuring an **Epic Games Launcher-inspired** interface, `#FF7719` orange theme with circular color picker, modern modloader tooling, optional sandboxed launches, Discord Rich Presence, and a Modrinth-inspired 3D skin library.
 
@@ -10,12 +10,11 @@ An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin M
 
 ---
 
-## What's New in `v1.2.6`
+## What's New in `v1.2.7`
 
-### Android `RenderThread` `SIGABRT` Fix, In-Process `JNI_CreateJavaVM` & Isolated `:game` Process (`feat/android-experimental`)
-- **Purely In-Process `JNI_CreateJavaVM` (Zero `bin/java` `exec`):** Replaced `JLI_Launch` (which triggered `avc: denied { execute_no_trans }` on `bin/java` and called C `exit()`, tearing down live mutexes) with direct `JNI_CreateJavaVM` on `libjvm.so` + POSIX `_exit` hooks inside `:game`.
-- **Render-Thread `RTLD_LOCAL` `gl4es` Loading:** Removed eager `System.load` / `RTLD_GLOBAL` loading of `libgl4es_114.so`; `moddy_glfw_android.cpp` now opens `libgl4es_114.so` lazily with `RTLD_LOCAL | RTLD_NOW` strictly on Minecraft's GLFW render thread after `LIBGL_ES=2` / `LIBGL_GL=21` and `eglMakeCurrent`, preventing any collision with Compose/Skia's `RenderThread`.
-- **Isolated `android:process=":game"` & Immortal Mutexes:** Isolated `GameActivity` in `:game` with a bidirectional Binder `Messenger` (live logs, exit code, remote Stop, `DeathRecipient`) and refcounted `ANativeWindow` + immortal mutexes (`appVersion=1.2.6`). See [`ANDROID_EXPERIMENT.md`](ANDROID_EXPERIMENT.md).
+### Android OpenJDK 25 AArch64 Stability Flags & Automatic `hs_err_pid*.log` Surfacing (`feat/android-experimental`)
+- **AArch64 HotSpot Stability Flags:** Added `-XX:+UnlockDiagnosticVMOptions`, `-XX:-UseCompressedOops`, `-XX:-UseCompressedClassPointers`, `-XX:-SegmentedCodeCache`, `-XX:ReservedCodeCacheSize=64m`, `-XX:TieredStopAtLevel=1`, `-XX:UseSVE=0`, and `-XX:ErrorFile=.../hs_err_pid%p.log` to prevent OpenJDK 25 `assembler_aarch64.hpp` immediate-field overflows on Android virtual memory layouts, plus an optional **Diagnostic Interpreter Mode (`-Xint`)** toggle in the in-game settings modal.
+- **Full `vmOptions` Logging & `hs_err_pid*.log` Console Surfacing:** Logs the exact final `vmOptions` array to Logcat prior to `JNI_CreateJavaVM` and automatically reads and streams the header and crashing thread/stack-trace section of `hs_err_pid*.log` to Logcat and the launcher console on JVM abort or `:game` termination (`appVersion=1.2.7`). See [`ANDROID_EXPERIMENT.md`](ANDROID_EXPERIMENT.md).
 
 ---
 

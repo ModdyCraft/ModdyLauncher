@@ -151,6 +151,8 @@ struct GLFWwindow {
     GLFWdropfun dropCb = nullptr;
 };
 
+} // extern "C"
+
 namespace {
 
 // Immortal heap-allocated synchronization primitives so process teardown can never destroy
@@ -385,6 +387,8 @@ void recreate_egl_surface_if_needed(GLFWwindow* win) {
 }
 
 } // namespace
+
+extern "C" {
 
 int glfwInit(void) {
     std::lock_guard<std::mutex> lock(glfw_mutex());

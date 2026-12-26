@@ -76,6 +76,7 @@ data class TouchControlsConfig(
     val controlsVisible: Boolean = true,
     val showHotbar: Boolean = true,
     val rendererProfile: AndroidRendererProfile = AndroidRendererProfile.GL4ES,
+    val interpreterFallbackMode: Boolean = false,
 ) {
     fun normalized(): TouchControlsConfig = copy(
         opacity = opacity.coerceIn(0.20f, 1.0f),

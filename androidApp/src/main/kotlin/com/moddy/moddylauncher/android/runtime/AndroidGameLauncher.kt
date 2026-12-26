@@ -115,7 +115,9 @@ class AndroidGameLauncher(
 
         // 3. Ensure native bridge + Android arm64-v8a GLES renderer & LWJGL 3 libraries are provisioned
         NativeGameBridge.ensureLoaded(context)
-        val rendererProfile = TouchControlsPreferences(context).load().rendererProfile
+        val touchConfig = TouchControlsPreferences(context).load()
+        val rendererProfile = touchConfig.rendererProfile
+        val interpreterFallbackMode = touchConfig.interpreterFallbackMode
         val androidRuntimeLibsDir = runCatching {
             runtimeManager.ensureNativeRuntimeLibraries(rendererProfile, output)
         }.getOrElse { err ->
@@ -200,6 +202,7 @@ class AndroidGameLauncher(
             userRawArgs = instance.jvmArgs,
             classPath = classPath,
             mainClass = version.mainClass,
+            interpreterFallbackMode = interpreterFallbackMode,
         )
 
         val envVars = buildMap {
@@ -222,6 +225,7 @@ class AndroidGameLauncher(
 
         // 6. Register live session + bidirectional cross-process Messenger and start isolated GameActivity (:game)
         val sessionId = UUID.randomUUID().toString()
+        val launchStartedMs = System.currentTimeMillis()
         val launchSpec = GameLaunchSpec(
             sessionId = sessionId,
             instanceId = instance.id,
@@ -253,6 +257,7 @@ class AndroidGameLauncher(
 
         var sessionRef: ActiveGameSession? = null
         var remoteControlMessenger: Messenger? = null
+        val hsErrAlreadyReported = java.util.concurrent.atomic.AtomicBoolean(false)
         val process = AndroidGameSessionProcess(
             spec = launchSpec,
             onRequestStop = {
@@ -277,16 +282,27 @@ class AndroidGameLauncher(
                 when (msg.what) {
                     GameProcessIpc.MSG_LOG -> {
                         val line = msg.data?.getString(GameProcessIpc.KEY_LINE).orEmpty()
-                        if (line.isNotEmpty()) session.log(line)
+                        if (line.isNotEmpty()) {
+                            if (line.contains("[HS-ERR]")) hsErrAlreadyReported.set(true)
+                            session.log(line)
+                        }
                     }
 
                     GameProcessIpc.MSG_ERROR -> {
                         val line = msg.data?.getString(GameProcessIpc.KEY_LINE).orEmpty()
-                        if (line.isNotEmpty()) session.logError(line)
+                        if (line.isNotEmpty()) {
+                            if (line.contains("[HS-ERR]")) hsErrAlreadyReported.set(true)
+                            session.logError(line)
+                        }
                     }
 
                     GameProcessIpc.MSG_EXITED -> {
                         val code = msg.arg1
+                        if (code != 0 && hsErrAlreadyReported.compareAndSet(false, true)) {
+                            emitLatestHsErrReport(profileDir, launchStartedMs) { errLine ->
+                                session.logError(errLine)
+                            }
+                        }
                         runCatching { specFile.delete() }
                         session.finish(code)
                     }
@@ -300,6 +316,11 @@ class AndroidGameLauncher(
                                     IBinder.DeathRecipient {
                                         if (process.isAlive) {
                                             session.log("[GAME-PROCESS] Isolated :game process terminated.")
+                                            if (hsErrAlreadyReported.compareAndSet(false, true)) {
+                                                emitLatestHsErrReport(profileDir, launchStartedMs) { errLine ->
+                                                    session.logError(errLine)
+                                                }
+                                            }
                                             runCatching { specFile.delete() }
                                             session.finish(-1)
                                         }
@@ -488,6 +509,10 @@ class AndroidGameLauncher(
     /**
      * Produces single-token `JavaVMOption` strings directly accepted by HotSpot's
      * `JNI_CreateJavaVM` (no `java` launcher CLI / `libjli.so` argument translation needed).
+     *
+     * Includes Android AArch64 stability flags to prevent OpenJDK 21/25 `assembler_aarch64.hpp`
+     * immediate-field overflows caused by CompressedOops/CompressedClassPointers, SegmentedCodeCache
+     * branch distances, or C2/SVE macro-assembler stubs in Android's fragmented virtual address space.
      */
     private fun buildAndroidJniVmOptions(
         allocatedRamMb: Int,
@@ -501,6 +526,7 @@ class AndroidGameLauncher(
         userRawArgs: String,
         classPath: String,
         mainClass: String,
+        interpreterFallbackMode: Boolean,
     ): List<String> {
         val minRamMb = (allocatedRamMb / 2).coerceAtLeast(384)
         val sanitizedUserFlags = userRawArgs
@@ -512,12 +538,35 @@ class AndroidGameLauncher(
                     !token.startsWith("-Xmx") &&
                     !token.equals("-XstartOnFirstThread", ignoreCase = true)
             }
+        val userHasJitOverride = sanitizedUserFlags.any { flag ->
+            flag == "-Xint" ||
+                flag == "-XX:-TieredCompilation" ||
+                flag.startsWith("-XX:TieredStopAtLevel")
+        }
 
         val rawCombined = buildList {
             add("-Xms${minRamMb}M")
             add("-Xmx${allocatedRamMb}M")
+            add("-XX:+UnlockDiagnosticVMOptions")
+            // Prevent AArch64 narrow-oop / narrow-klass shift & base immediate overflows on Android VA layout
+            add("-XX:-UseCompressedOops")
+            add("-XX:-UseCompressedClassPointers")
+            // Keep all JIT code & stubs within AArch64's +/-128 MiB direct branch range
+            add("-XX:-SegmentedCodeCache")
+            add("-XX:ReservedCodeCacheSize=64m")
+            // Disable C2/SVE AArch64 macro-assembler stubs (use fast C1 by default; -Xint only as diagnostic toggle)
+            if (interpreterFallbackMode) {
+                add("-Xint")
+            } else if (!userHasJitOverride) {
+                add("-XX:TieredStopAtLevel=1")
+            }
+            if (jreMajor >= 21) {
+                add("-XX:UseSVE=0")
+                add("--enable-native-access=ALL-UNNAMED")
+            }
             add("-XX:+UseG1GC")
             add("-XX:MaxGCPauseMillis=50")
+            add("-XX:ErrorFile=${profileDir.absolutePath}/hs_err_pid%p.log")
             add("-Djava.awt.headless=true")
             add("-Djava.io.tmpdir=${context.cacheDir.absolutePath}")
             add("-Duser.home=${profileDir.absolutePath}")
@@ -533,14 +582,71 @@ class AndroidGameLauncher(
             add("-Dminecraft.launcher.brand=${AppConfig.APP_NAME}-Android")
             add("-Dminecraft.launcher.version=${AppConfig.APP_VERSION}")
             add("-Dsun.java.command=$mainClass")
-            if (jreMajor >= 21) {
-                add("--enable-native-access=ALL-UNNAMED")
-            }
             addAll(manifestJvmArgs)
             addAll(sanitizedUserFlags)
         }
 
         return normalizeForJniCreateJavaVm(rawCombined, classPath)
+    }
+
+    private fun emitLatestHsErrReport(
+        profileDir: File,
+        launchStartedMs: Long,
+        emit: (String) -> Unit,
+    ) {
+        val latest = profileDir.listFiles()
+            ?.filter { f ->
+                f.isFile &&
+                    f.name.startsWith("hs_err_pid") &&
+                    f.name.endsWith(".log") &&
+                    f.lastModified() >= launchStartedMs - 2_000L
+            }
+            ?.maxByOrNull { it.lastModified() }
+            ?: return
+
+        runCatching {
+            emit("[HS-ERR] === HotSpot crash report: ${latest.absolutePath} ===")
+            var inHeader = true
+            var headerLines = 0
+            var inThreadSection = false
+            var threadLines = 0
+            latest.bufferedReader().useLines { lines ->
+                for (rawLine in lines) {
+                    val line = rawLine.trimEnd()
+                    if (inHeader) {
+                        if (line.startsWith("#")) {
+                            if (headerLines < 25) {
+                                emit("[HS-ERR] $line")
+                                headerLines++
+                            }
+                            continue
+                        } else if (headerLines > 0) {
+                            inHeader = false
+                        }
+                    }
+                    if (!inThreadSection && line.contains("T H R E A D")) {
+                        inThreadSection = true
+                        emit("[HS-ERR] $line")
+                        threadLines++
+                        continue
+                    }
+                    if (inThreadSection) {
+                        if (line.contains("P R O C E S S") ||
+                            line.startsWith("Register to memory mapping:") ||
+                            threadLines >= 110
+                        ) {
+                            inThreadSection = false
+                            continue
+                        }
+                        emit("[HS-ERR] $line")
+                        threadLines++
+                    } else if (line.startsWith("jvm_args:")) {
+                        emit("[HS-ERR] $line")
+                    }
+                }
+            }
+            emit("[HS-ERR] === End of HotSpot crash summary ===")
+        }
     }
 
     private fun normalizeForJniCreateJavaVm(

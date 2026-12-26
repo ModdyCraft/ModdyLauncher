@@ -60,6 +60,14 @@ class ModdyApplication : Application() {
 
                     val jvmOptions = arrayOf(
                         "-Xmx768M",
+                        "-XX:+UnlockDiagnosticVMOptions",
+                        "-XX:-UseCompressedOops",
+                        "-XX:-UseCompressedClassPointers",
+                        "-XX:-SegmentedCodeCache",
+                        "-XX:ReservedCodeCacheSize=64m",
+                        "-XX:TieredStopAtLevel=1",
+                        "-XX:UseSVE=0",
+                        "-XX:ErrorFile=${workDir.absolutePath}/hs_err_pid%p.log",
                         "-Djava.awt.headless=true",
                         "-Djava.io.tmpdir=${cacheDir.absolutePath}",
                         "-Duser.home=${workDir.absolutePath}",

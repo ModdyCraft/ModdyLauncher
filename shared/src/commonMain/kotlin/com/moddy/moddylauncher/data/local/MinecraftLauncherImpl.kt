@@ -174,9 +174,11 @@ class MinecraftLauncherImpl(
             pb.start()
         }
 
-        output("[PROCESS] Minecraft started (PID: ${process.pid()})")
+        val pid = com.moddy.moddylauncher.core.platform.platformProcessPid(process)
+        val pidLabel = pid?.toString() ?: "unknown"
+        output("[PROCESS] Minecraft started (PID: $pidLabel)")
 
-        val stdoutThread = thread(isDaemon = true, name = "mc-stdout-${process.pid()}") {
+        val stdoutThread = thread(isDaemon = true, name = "mc-stdout-$pidLabel") {
             runCatching {
                 process.inputStream.bufferedReader().useLines { lines ->
                     lines.forEach(output)
@@ -184,7 +186,7 @@ class MinecraftLauncherImpl(
             }
         }
 
-        val stderrThread = thread(isDaemon = true, name = "mc-stderr-${process.pid()}") {
+        val stderrThread = thread(isDaemon = true, name = "mc-stderr-$pidLabel") {
             runCatching {
                 process.errorStream.bufferedReader().useLines { lines ->
                     lines.forEach { line -> output("[STDERR] $line") }
@@ -192,7 +194,7 @@ class MinecraftLauncherImpl(
             }
         }
 
-        thread(isDaemon = true, name = "mc-exit-${process.pid()}") {
+        thread(isDaemon = true, name = "mc-exit-$pidLabel") {
             val exitCode = process.waitFor()
             // Drain stdout & stderr completely before reporting exit so crash stack traces are never truncated
             runCatching { stdoutThread.join(3_000L) }

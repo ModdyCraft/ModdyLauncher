@@ -2,6 +2,8 @@ package com.moddy.moddylauncher.data.remote
 
 import com.moddy.moddylauncher.core.config.AppConfig
 import com.moddy.moddylauncher.core.config.LauncherPaths
+import com.moddy.moddylauncher.core.platform.platformOpenFileOrDirectory
+import com.moddy.moddylauncher.core.platform.platformOpenUrl
 import com.moddy.moddylauncher.core.util.ByteFormatter
 import com.moddy.moddylauncher.domain.model.GitHubRelease
 import com.moddy.moddylauncher.domain.model.GitHubReleaseAsset
@@ -15,9 +17,7 @@ import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
-import java.awt.Desktop
 import java.io.File
-import java.net.URI
 
 class GitHubUpdaterRepositoryImpl(
     private val httpClient: HttpClient,
@@ -138,20 +138,15 @@ class GitHubUpdaterRepositoryImpl(
                     ProcessBuilder(file.absolutePath).start()
                 }
 
-                Desktop.isDesktopSupported() -> {
-                    Desktop.getDesktop().open(file)
+                else -> {
+                    platformOpenFileOrDirectory(file)
                 }
             }
         }
     }
 
     private fun openExternalUrl(url: String) {
-        if (url.isBlank()) return
-        runCatching {
-            if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
-                Desktop.getDesktop().browse(URI(url))
-            }
-        }
+        platformOpenUrl(url)
     }
 
     companion object {

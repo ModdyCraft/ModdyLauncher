@@ -1,7 +1,9 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.util.Properties
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
+    alias(libs.plugins.androidMultiplatformLibrary)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.serialization)
@@ -76,6 +78,20 @@ val generateSkinsIndex by tasks.registering {
 kotlin {
     jvm()
 
+    androidLibrary {
+        namespace = "com.moddy.moddylauncher.shared"
+        compileSdk = libs.versions.android.compileSdk.get().toInt()
+        minSdk = libs.versions.android.minSdk.get().toInt()
+
+        compilerOptions {
+            jvmTarget.set(JvmTarget.JVM_17)
+        }
+
+        androidResources {
+            enable = true
+        }
+    }
+
     sourceSets {
         val commonMain by getting {
             resources.srcDir(generateVersionResource.map { generatedVersionDir.get() })
@@ -104,7 +120,6 @@ kotlin {
             implementation(libs.koin.compose.viewmodel)
 
             implementation(libs.sqldelight.runtime)
-            implementation(libs.sqlite.jdbc)
 
             implementation(libs.navigation.compose)
 
@@ -119,8 +134,16 @@ kotlin {
             implementation(libs.ktor.client.cio)
 
             implementation(libs.sqldelight.driver)
+            implementation(libs.sqlite.jdbc)
 
             implementation(libs.slf4j.simple)
+        }
+
+        androidMain.dependencies {
+            implementation(libs.ktor.client.cio)
+            implementation(libs.sqldelight.android.driver)
+            implementation(libs.kotlinx.coroutinesAndroid)
+            implementation(libs.androidx.core.ktx)
         }
     }
 }

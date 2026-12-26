@@ -3,17 +3,26 @@ package com.moddy.moddylauncher.di
 import com.moddy.moddylauncher.core.discord.DiscordRpcManager
 import org.koin.core.context.GlobalContext
 import org.koin.core.context.GlobalContext.startKoin
+import org.koin.core.module.Module
 import org.koin.dsl.KoinAppDeclaration
 
-fun initKoin(config: KoinAppDeclaration? = null) {
+fun initKoin(
+    extraModules: List<Module> = emptyList(),
+    config: KoinAppDeclaration? = null,
+) {
+    if (GlobalContext.getOrNull() != null) return
     startKoin {
+        allowOverride(true)
         config?.invoke(this)
         modules(
-            NetworkModule,
-            DatabaseModule,
-            RepositoryModule,
-            UseCaseModule,
-            ViewModelModule,
+            buildList {
+                add(NetworkModule)
+                add(DatabaseModule)
+                add(RepositoryModule)
+                add(UseCaseModule)
+                add(ViewModelModule)
+                addAll(extraModules)
+            },
         )
     }
 }

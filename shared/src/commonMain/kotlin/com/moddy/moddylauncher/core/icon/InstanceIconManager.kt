@@ -1,21 +1,16 @@
 package com.moddy.moddylauncher.core.icon
 
 import com.moddy.moddylauncher.core.config.LauncherPaths
-import java.awt.AlphaComposite
-import java.awt.RenderingHints
-import java.awt.image.BufferedImage
-import java.io.ByteArrayInputStream
+import com.moddy.moddylauncher.core.files.FilePickerController
+import com.moddy.moddylauncher.core.files.FilePickerFilter
+import com.moddy.moddylauncher.core.files.FilePickerMode
+import com.moddy.moddylauncher.core.platform.platformCenterCropAndResizeToPng
 import java.io.File
 import java.net.URI
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.util.zip.ZipFile
-import com.moddy.moddylauncher.core.files.FilePickerController
-import com.moddy.moddylauncher.core.files.FilePickerFilter
-import com.moddy.moddylauncher.core.files.FilePickerMode
-import javax.imageio.ImageIO
-import kotlin.math.min
 
 enum class IconImportErrorCode {
     FILE_NOT_FOUND,
@@ -299,15 +294,13 @@ object InstanceIconManager {
             )
         }
 
-        val decoded = decodeImageBytes(bytes)
+        val processedPng = platformCenterCropAndResizeToPng(bytes, TARGET_ICON_SIZE)
             ?: return Result.failure(
                 IconImportException(
                     IconImportErrorCode.CORRUPT_OR_INVALID_IMAGE,
                     "Could not decode image. Ensure it is a valid PNG, JPG, JPEG, or WebP file.",
                 ),
             )
-
-        val processed = centerCropAndResize(decoded, TARGET_ICON_SIZE)
 
         return runCatching {
             iconsDir.mkdirs()
@@ -316,8 +309,8 @@ object InstanceIconManager {
             val target = File(iconsDir, fileName)
             val temp = File(iconsDir, "$fileName.tmp.${System.nanoTime()}")
             try {
-                val written = ImageIO.write(processed, "png", temp)
-                if (!written || !temp.exists() || temp.length() <= 0L) {
+                temp.writeBytes(processedPng)
+                if (!temp.exists() || temp.length() <= 0L) {
                     throw IconImportException(
                         IconImportErrorCode.IO_ERROR,
                         "Failed to encode processed PNG icon.",
@@ -347,64 +340,6 @@ object InstanceIconManager {
                 err,
             )
         }
-    }
-
-    /**
-     * Center-crops [source] to a square and downscales smoothly to at most [maxSize]x[maxSize].
-     * Never upscales tiny source images above their native square crop to avoid blurry pixel art.
-     */
-    internal fun centerCropAndResize(source: BufferedImage, maxSize: Int = TARGET_ICON_SIZE): BufferedImage {
-        val srcW = source.width.coerceAtLeast(1)
-        val srcH = source.height.coerceAtLeast(1)
-        val cropSize = min(srcW, srcH)
-        val cropX = (srcW - cropSize) / 2
-        val cropY = (srcH - cropSize) / 2
-        val targetSize = min(cropSize, maxSize).coerceAtLeast(1)
-
-        val output = BufferedImage(targetSize, targetSize, BufferedImage.TYPE_INT_ARGB)
-        val g2d = output.createGraphics()
-        try {
-            g2d.composite = AlphaComposite.Src
-            g2d.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
-            g2d.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
-            g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
-            g2d.drawImage(
-                source,
-                0,
-                0,
-                targetSize,
-                targetSize,
-                cropX,
-                cropY,
-                cropX + cropSize,
-                cropY + cropSize,
-                null,
-            )
-        } finally {
-            g2d.dispose()
-        }
-        return output
-    }
-
-    private fun decodeImageBytes(bytes: ByteArray): BufferedImage? {
-        // 1. Standard JVM ImageIO (handles PNG, JPEG, GIF, BMP cleanly without native Skiko dependency)
-        val standard = runCatching {
-            ImageIO.read(ByteArrayInputStream(bytes))
-        }.getOrNull()
-        if (standard != null && standard.width > 0 && standard.height > 0) {
-            return standard
-        }
-
-        // 2. Skiko fallback (handles WebP and edge-case encodings in Desktop runtime)
-        return runCatching {
-            val skiaImg = org.jetbrains.skia.Image.makeFromEncoded(bytes)
-            try {
-                val pngData = skiaImg.encodeToData(org.jetbrains.skia.EncodedImageFormat.PNG) ?: return@runCatching null
-                ImageIO.read(ByteArrayInputStream(pngData.bytes))
-            } finally {
-                skiaImg.close()
-            }
-        }.getOrNull()?.takeIf { it.width > 0 && it.height > 0 }
     }
 
     private fun sha256Prefix(bytes: ByteArray, hexChars: Int): String {

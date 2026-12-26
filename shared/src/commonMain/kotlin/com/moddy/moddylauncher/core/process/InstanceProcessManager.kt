@@ -133,7 +133,7 @@ class InstanceProcessManager(
                 }
                 launched = true
                 processes[instanceId] = proc
-                val pid = runCatching { proc.pid() }.getOrNull()
+                val pid = com.moddy.moddylauncher.core.platform.platformProcessPid(proc)
                 val playingInfo = PlayingInstanceInfo(
                     instanceId = instance.id,
                     instanceName = instance.instanceName,

@@ -2,9 +2,6 @@ package com.moddy.moddylauncher.data.local.database
 
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
-import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
-import com.moddy.moddylauncher.cache.AppDatabase
-import com.moddy.moddylauncher.core.config.LauncherPaths
 
 interface DatabaseDriverFactory {
     fun createDriver(): SqlDriver
@@ -12,11 +9,7 @@ interface DatabaseDriverFactory {
 
 class DatabaseFactory : DatabaseDriverFactory {
     override fun createDriver(): SqlDriver {
-        LauncherPaths.initBaseStructure()
-        val driver = JdbcSqliteDriver(
-            url = "jdbc:sqlite:${LauncherPaths.launcher.resolve("db.db").absolutePath}",
-            schema = AppDatabase.Schema,
-        )
+        val driver = createPlatformSqlDriver()
         migrateIfNeeded(driver)
         return driver
     }

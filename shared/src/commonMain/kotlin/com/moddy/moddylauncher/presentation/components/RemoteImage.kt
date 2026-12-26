@@ -17,28 +17,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moddy.moddylauncher.core.config.LauncherPaths
+import com.moddy.moddylauncher.core.platform.platformDecodeAndDownscaleBitmap
 import com.moddy.moddylauncher.presentation.theme.L4DColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.jetbrains.skia.Image as SkiaImage
-import org.jetbrains.skia.Rect
-import org.jetbrains.skia.SamplingMode
-import org.jetbrains.skia.Surface
 import java.io.File
 import java.net.URI
 import java.security.MessageDigest
-import kotlin.math.max
-import kotlin.math.roundToInt
 
 /**
  * Byte-bounded in-memory LRU cache for downscaled ImageBitmaps.
- * Keeps native Skia memory tightly capped across Linux, Windows, and macOS.
+ * Keeps native image memory tightly capped across Linux, Windows, macOS, and Android.
  */
 object BitmapLruCache {
     private const val MAX_ENTRIES = 96
@@ -140,40 +134,11 @@ private object ImageDiskCache {
 }
 
 /**
- * Decodes raw image bytes with Skia and downscales to fit within [maxDimensionPx] x [maxDimensionPx]
- * so full-resolution 1024-4096px textures are never retained in RAM or uploaded to GPU memory.
- * Deterministically closes intermediate native Skia objects.
+ * Decodes raw image bytes and downscales to fit within [maxDimensionPx] x [maxDimensionPx]
+ * using the platform-native image decoder (Skia on Desktop, BitmapFactory on Android).
  */
-private fun decodeAndDownscale(bytes: ByteArray, maxDimensionPx: Int): ImageBitmap? = runCatching {
-    SkiaImage.makeFromEncoded(bytes).use { source ->
-        val srcW = source.width
-        val srcH = source.height
-        if (srcW <= 0 || srcH <= 0) return@use null
-
-        val maxSide = max(srcW, srcH)
-        if (maxSide <= maxDimensionPx || maxDimensionPx <= 0) {
-            return@use source.toComposeImageBitmap()
-        }
-
-        val scale = maxDimensionPx.toFloat() / maxSide.toFloat()
-        val dstW = (srcW * scale).roundToInt().coerceAtLeast(1)
-        val dstH = (srcH * scale).roundToInt().coerceAtLeast(1)
-
-        Surface.makeRasterN32Premul(dstW, dstH).use { surface ->
-            surface.canvas.drawImageRect(
-                image = source,
-                src = Rect.makeWH(srcW.toFloat(), srcH.toFloat()),
-                dst = Rect.makeWH(dstW.toFloat(), dstH.toFloat()),
-                samplingMode = SamplingMode.LINEAR,
-                paint = null,
-                strict = true,
-            )
-            surface.makeImageSnapshot().use { scaled ->
-                scaled.toComposeImageBitmap()
-            }
-        }
-    }
-}.getOrNull()
+private fun decodeAndDownscale(bytes: ByteArray, maxDimensionPx: Int): ImageBitmap? =
+    platformDecodeAndDownscaleBitmap(bytes, maxDimensionPx)
 
 /**
  * Lightweight remote image loader with Skia decoding (supports PNG, JPEG, WebP, GIF),

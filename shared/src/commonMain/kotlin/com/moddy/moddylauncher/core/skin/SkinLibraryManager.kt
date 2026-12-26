@@ -2,12 +2,11 @@ package com.moddy.moddylauncher.core.skin
 
 import com.moddy.moddylauncher.core.config.LauncherPaths
 import com.moddy.moddylauncher.core.logging.LauncherActivityLogger
-import java.awt.image.BufferedImage
-import java.io.ByteArrayInputStream
+import com.moddy.moddylauncher.core.platform.platformDecodeToArgb
+import com.moddy.moddylauncher.core.platform.platformEncodeArgbToPng
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URI
-import javax.imageio.ImageIO
 
 enum class SkinModelType {
     CLASSIC, // 4px wide arms (Steve)
@@ -228,7 +227,7 @@ object SkinLibraryManager {
     fun decodeSkinFile(file: File): IntArray = decodeSkinBytes(file.readBytes())
 
     fun decodeSkinBytes(bytes: ByteArray): IntArray {
-        val img = ImageIO.read(ByteArrayInputStream(bytes))
+        val img = platformDecodeToArgb(bytes)
             ?: error("Invalid PNG skin image.")
         require(img.width == 64 && (img.height == 64 || img.height == 32)) {
             "Minecraft skins must be 64x64 or 64x32 PNG (got ${img.width}x${img.height})."
@@ -236,7 +235,7 @@ object SkinLibraryManager {
         val out = IntArray(SKIN_SIZE * SKIN_SIZE)
         for (y in 0 until img.height) {
             for (x in 0 until img.width) {
-                out[y * SKIN_SIZE + x] = img.getRGB(x, y)
+                out[y * SKIN_SIZE + x] = img.argbPixels[y * img.width + x]
             }
         }
         // Upgrade legacy 64x32 skin to 64x64 by mirroring right leg -> left leg & right arm -> left arm
@@ -248,9 +247,7 @@ object SkinLibraryManager {
     }
 
     private fun writeSkinPng(pixels64x64: IntArray, file: File) {
-        val img = BufferedImage(SKIN_SIZE, SKIN_SIZE, BufferedImage.TYPE_INT_ARGB)
-        img.setRGB(0, 0, SKIN_SIZE, SKIN_SIZE, pixels64x64, 0, SKIN_SIZE)
-        ImageIO.write(img, "png", file)
+        file.writeBytes(encodeSkinPngBytes(pixels64x64))
     }
 
     /** Encodes a 64x64 ARGB skin pixel buffer to PNG bytes (for Mojang upload / export). */
@@ -258,11 +255,7 @@ object SkinLibraryManager {
         require(pixels64x64.size == SKIN_SIZE * SKIN_SIZE) {
             "Expected ${SKIN_SIZE * SKIN_SIZE} pixels, got ${pixels64x64.size}"
         }
-        val img = BufferedImage(SKIN_SIZE, SKIN_SIZE, BufferedImage.TYPE_INT_ARGB)
-        img.setRGB(0, 0, SKIN_SIZE, SKIN_SIZE, pixels64x64, 0, SKIN_SIZE)
-        val out = java.io.ByteArrayOutputStream()
-        ImageIO.write(img, "png", out)
-        return out.toByteArray()
+        return platformEncodeArgbToPng(SKIN_SIZE, SKIN_SIZE, pixels64x64)
     }
 
     private fun copyRect(px: IntArray, srcX: Int, srcY: Int, dstX: Int, dstY: Int, w: Int, h: Int) {

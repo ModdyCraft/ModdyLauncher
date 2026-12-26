@@ -51,8 +51,7 @@ import com.moddy.moddylauncher.presentation.theme.L4DTheme
 import com.moddy.moddylauncher.presentation.theme.tr
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.awt.Toolkit
-import java.awt.datatransfer.StringSelection
+import com.moddy.moddylauncher.core.platform.platformCopyToClipboard
 
 private enum class ConsoleLevelFilter {
     ALL,
@@ -233,10 +232,8 @@ fun EmbeddedInstanceConsole(
                         variant = L4DButtonVariant.Secondary,
                         enabled = filteredLines.isNotEmpty(),
                         onClick = {
-                            runCatching {
-                                val fullText = filteredLines.joinToString("\n") { it.text }
-                                Toolkit.getDefaultToolkit().systemClipboard
-                                    .setContents(StringSelection(fullText), null)
+                            val fullText = filteredLines.joinToString("\n") { it.text }
+                            if (platformCopyToClipboard(fullText)) {
                                 copiedFeedback = true
                             }
                         },

@@ -4,8 +4,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.ContextMenuArea
-import androidx.compose.foundation.ContextMenuItem
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -44,14 +42,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -88,6 +83,8 @@ import com.moddy.moddylauncher.presentation.components.LocalFileBitmap
 import com.moddy.moddylauncher.presentation.components.RemoteResourceLogo
 import com.moddy.moddylauncher.presentation.components.InstanceIconImage
 import com.moddy.moddylauncher.presentation.components.loaderAccentColor
+import com.moddy.moddylauncher.presentation.components.onDesktopPointerExit
+import com.moddy.moddylauncher.presentation.components.onDesktopPointerMove
 import com.moddy.moddylauncher.presentation.components.openUrlInSystemBrowser
 import com.moddy.moddylauncher.presentation.components.epic.EpicDiscoverHub
 import com.moddy.moddylauncher.presentation.components.epic.EpicLibraryScreen
@@ -260,7 +257,6 @@ fun HomeScreen(
     }
 }
 
-@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun HomeScreenContent(
     uiState: HomeUiState,
@@ -344,11 +340,10 @@ fun HomeScreenContent(
                     .fillMaxSize()
                     .background(L4DColors.Background)
                     .onGloballyPositioned { rootTopLeft = it.positionInRoot() }
-                    .onPointerEvent(PointerEventType.Move) { event ->
-                        val local = event.changes.firstOrNull()?.position
-                        if (local != null) pointerState.positionInRoot = rootTopLeft + local
+                    .onDesktopPointerMove { local ->
+                        pointerState.positionInRoot = rootTopLeft + local
                     }
-                    .onPointerEvent(PointerEventType.Exit) { pointerState.positionInRoot = null },
+                    .onDesktopPointerExit { pointerState.positionInRoot = null },
             ) {
                 Row(modifier = Modifier.fillMaxSize()) {
                 val style = com.moddy.moddylauncher.presentation.theme.L4DTheme.style

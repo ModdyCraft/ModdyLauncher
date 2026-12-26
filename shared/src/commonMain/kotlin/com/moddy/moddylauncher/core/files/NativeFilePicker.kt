@@ -1,6 +1,10 @@
 package com.moddy.moddylauncher.core.files
 
 import com.moddy.moddylauncher.core.config.LauncherPaths
+import com.moddy.moddylauncher.core.platform.PlatformFilePickResult
+import com.moddy.moddylauncher.core.platform.platformDefaultFilePickerDir
+import com.moddy.moddylauncher.core.platform.platformIsAndroid
+import com.moddy.moddylauncher.core.platform.platformPickFile
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,6 +52,7 @@ internal sealed interface NativeDialogOutcome {
  *
  * Strategy:
  * 1. Invokes the native OS dialog:
+ *    - Android: Storage Access Framework (SAF) ActivityResult delegate
  *    - Windows: PowerShell WinForms/Explorer native dialogs (OpenFileDialog / SaveFileDialog / FolderBrowserDialog)
  *    - Linux: `zenity` (GTK native) or `kdialog` (KDE Plasma native)
  *    - macOS: `osascript` native Finder dialogs
@@ -73,19 +78,27 @@ object FilePickerController {
     ): File? {
         val startDir = initialDirectory.takeIf { it.exists() && it.isDirectory } ?: defaultStartDirectory()
         if (!forceInAppFallback) {
-            val nativeOutcome = withContext(Dispatchers.IO) {
-                runNativeOsPicker(
-                    mode = mode,
-                    title = title,
-                    initialDirectory = startDir,
-                    defaultFileName = defaultFileName,
-                    filters = filters,
-                )
-            }
-            when (nativeOutcome) {
-                is NativeDialogOutcome.Selected -> return normalizeSaveExtension(nativeOutcome.file, mode, filters)
-                NativeDialogOutcome.Cancelled -> return null
-                NativeDialogOutcome.Unavailable -> Unit // Fall through to themed in-app browser
+            if (platformIsAndroid()) {
+                when (val result = platformPickFile(mode, title, startDir, defaultFileName, filters)) {
+                    is PlatformFilePickResult.Selected -> return normalizeSaveExtension(result.file, mode, filters)
+                    PlatformFilePickResult.Cancelled -> return null
+                    PlatformFilePickResult.Unavailable -> Unit
+                }
+            } else {
+                val nativeOutcome = withContext(Dispatchers.IO) {
+                    runNativeOsPicker(
+                        mode = mode,
+                        title = title,
+                        initialDirectory = startDir,
+                        defaultFileName = defaultFileName,
+                        filters = filters,
+                    )
+                }
+                when (nativeOutcome) {
+                    is NativeDialogOutcome.Selected -> return normalizeSaveExtension(nativeOutcome.file, mode, filters)
+                    NativeDialogOutcome.Cancelled -> return null
+                    NativeDialogOutcome.Unavailable -> Unit // Fall through to themed in-app browser
+                }
             }
         }
 
@@ -110,10 +123,7 @@ object FilePickerController {
         current.onResult(null)
     }
 
-    fun defaultStartDirectory(): File {
-        val home = File(System.getProperty("user.home") ?: ".")
-        return home.takeIf { it.exists() && it.isDirectory } ?: File(".")
-    }
+    fun defaultStartDirectory(): File = platformDefaultFilePickerDir()
 
     internal fun normalizeSaveExtension(
         file: File,

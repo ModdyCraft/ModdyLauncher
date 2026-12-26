@@ -56,9 +56,8 @@ import com.moddy.moddylauncher.core.files.FilePickerFilter
 import com.moddy.moddylauncher.core.files.FilePickerMode
 import com.moddy.moddylauncher.core.logging.LauncherActivityLogger
 import com.moddy.moddylauncher.domain.usecase.ExportInstanceArchiveUseCase
-import java.awt.Desktop
-import java.awt.Toolkit
-import java.awt.datatransfer.StringSelection
+import com.moddy.moddylauncher.core.platform.platformCopyToClipboard
+import com.moddy.moddylauncher.core.platform.platformOpenFileOrDirectory
 import java.io.File
 
 enum class InstanceExportFormat {
@@ -456,8 +455,7 @@ class InstanceDetailViewModel(
     fun copyCurrentLogToClipboard() {
         val text = _uiState.value.filteredLogContent
         if (text.isBlank()) return
-        runCatching {
-            Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)
+        if (platformCopyToClipboard(text)) {
             _uiState.update { it.copy(statusMessage = "Registro copiado al portapapeles.") }
         }
     }
@@ -1163,8 +1161,11 @@ class InstanceDetailViewModel(
     private fun openDirectoryInOs(dir: File) {
         runCatching {
             if (!dir.exists() && !dir.name.contains(".")) dir.mkdirs()
-            if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
-                Desktop.getDesktop().open(dir)
+            val opened = platformOpenFileOrDirectory(dir)
+            if (!opened && com.moddy.moddylauncher.core.platform.platformIsAndroid()) {
+                _uiState.update { state ->
+                    state.copy(statusMessage = "Path copied: ${dir.absolutePath}")
+                }
             }
         }.onFailure {
             _uiState.update { state ->

@@ -20,7 +20,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -28,8 +27,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
@@ -37,6 +34,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moddy.moddylauncher.core.skin.SkinLibraryManager
 import com.moddy.moddylauncher.core.skin.SkinModelType
+import com.moddy.moddylauncher.presentation.components.onDesktopPointerExit
+import com.moddy.moddylauncher.presentation.components.onDesktopPointerMove
 import com.moddy.moddylauncher.presentation.theme.L4DColors
 import com.moddy.moddylauncher.presentation.theme.L4DTheme
 import com.moddy.moddylauncher.presentation.theme.tr
@@ -82,7 +81,6 @@ private data class ProjectedTexel(
  * - Smoothly tracks the mouse cursor with head yaw/pitch & subtle torso rotation
  * - Supports drag-to-orbit camera, Classic (4px) vs Slim (3px) arms, and walk animation
  */
-@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun Skin3DViewport(
     pixels64x64: IntArray,
@@ -136,8 +134,7 @@ fun Skin3DViewport(
             .background(Brush.verticalGradient(listOf(bgTop, bgBottom)))
             .border(1.dp, borderCol, viewportShape)
             .onSizeChanged { viewportSize = it }
-            .onPointerEvent(PointerEventType.Move) { event ->
-                val pos = event.changes.firstOrNull()?.position ?: return@onPointerEvent
+            .onDesktopPointerMove { pos ->
                 val cx = viewportSize.width * 0.5f
                 val cy = viewportSize.height * 0.36f // Approximate head vertical anchor
                 val nx = ((pos.x - cx) / (viewportSize.width * 0.5f).coerceAtLeast(1f)).coerceIn(-1f, 1f)
@@ -145,7 +142,7 @@ fun Skin3DViewport(
                 targetGazeYaw = nx * 36f
                 targetGazePitch = ny * 24f
             }
-            .onPointerEvent(PointerEventType.Exit) {
+            .onDesktopPointerExit {
                 targetGazeYaw = 0f
                 targetGazePitch = 0f
             }

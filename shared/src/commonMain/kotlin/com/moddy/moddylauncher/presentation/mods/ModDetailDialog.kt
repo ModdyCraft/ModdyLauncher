@@ -34,16 +34,14 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.DialogWindow
-import androidx.compose.ui.window.rememberDialogState
 import com.moddy.moddylauncher.domain.model.ModSearchItem
 import com.moddy.moddylauncher.presentation.components.L4DButton
 import com.moddy.moddylauncher.presentation.components.L4DButtonVariant
 import com.moddy.moddylauncher.presentation.components.L4DHtmlWebView
 import com.moddy.moddylauncher.presentation.components.L4DIcons
+import com.moddy.moddylauncher.presentation.components.PlatformModDetailWindow
 import com.moddy.moddylauncher.presentation.components.RemoteResourceLogo
 import com.moddy.moddylauncher.presentation.components.openUrlInSystemBrowser
 import com.moddy.moddylauncher.presentation.theme.L4DColors
@@ -72,12 +70,9 @@ fun ModDetailDialog(
         }
     }
 
-    DialogWindow(
-        onCloseRequest = onCloseRequest,
+    PlatformModDetailWindow(
         title = "${mod.title} — ${mod.resourceType.displayName}",
-        state = rememberDialogState(
-            size = DpSize(width = 880.dp, height = 640.dp),
-        ),
+        onCloseRequest = onCloseRequest,
     ) {
         ModdyActiveTheme {
             ModDetailWindowContent(

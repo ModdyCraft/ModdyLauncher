@@ -407,6 +407,61 @@ Java_com_moddy_moddylauncher_android_runtime_NativeGameBridge_nativeLaunchJvm(
         }
     }
 
+    // Android bionic does not re-read LD_LIBRARY_PATH after process startup, so preload
+    // core OpenJDK and LWJGL shared libraries by absolute path into the global namespace.
+    const char* javaHomeEnv = getenv("JAVA_HOME");
+    if (javaHomeEnv != nullptr && javaHomeEnv[0] != '\0') {
+        const std::string jh(javaHomeEnv);
+        const char* jreRelLibs[] = {
+            "/lib/server/libjvm.so",
+            "/lib/aarch64/server/libjvm.so",
+            "/lib/libverify.so",
+            "/lib/aarch64/libverify.so",
+            "/lib/libjava.so",
+            "/lib/aarch64/libjava.so",
+            "/lib/libzip.so",
+            "/lib/aarch64/libzip.so",
+            "/lib/libjimage.so",
+            "/lib/libnet.so",
+            "/lib/libnio.so",
+            "/lib/libawt.so",
+            "/lib/libawt_headless.so",
+        };
+        for (const char* rel : jreRelLibs) {
+            std::string full = jh + rel;
+            if (access(full.c_str(), R_OK) == 0) {
+                void* h = dlopen(full.c_str(), RTLD_LAZY | RTLD_GLOBAL);
+                if (h == nullptr) {
+                    LOGW("Optional JRE preload %s skipped: %s", full.c_str(), dlerror());
+                }
+            }
+        }
+    }
+
+    const char* runtimeLibsDirEnv = getenv("MODDY_RUNTIME_LIBS_DIR");
+    if (runtimeLibsDirEnv != nullptr && runtimeLibsDirEnv[0] != '\0') {
+        const std::string rdir(runtimeLibsDirEnv);
+        const char* rtLibs[] = {
+            "/libfreetype.so",
+            "/libopenal.so",
+            "/liblwjgl.so",
+            "/liblwjgl_opengl.so",
+            "/liblwjgl_stb.so",
+            "/liblwjgl_tinyfd.so",
+            "/liblwjgl_nanovg.so",
+            "/libjnidispatch.so",
+        };
+        for (const char* rel : rtLibs) {
+            std::string full = rdir + rel;
+            if (access(full.c_str(), R_OK) == 0) {
+                void* h = dlopen(full.c_str(), RTLD_LAZY | RTLD_GLOBAL);
+                if (h == nullptr) {
+                    LOGW("Optional runtime lib preload %s skipped: %s", full.c_str(), dlerror());
+                }
+            }
+        }
+    }
+
     void* jliHandle = dlopen(jliPath.c_str(), RTLD_LAZY | RTLD_GLOBAL);
     if (jliHandle == nullptr) {
         const char* err = dlerror();

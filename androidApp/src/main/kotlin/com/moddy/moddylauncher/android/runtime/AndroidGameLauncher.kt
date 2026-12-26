@@ -105,9 +105,15 @@ class AndroidGameLauncher(
             )
         }
 
-        // 3. Provision Android arm64-v8a GLES renderer & LWJGL 3 native libraries automatically
+        // 3. Ensure native bridge + Android arm64-v8a GLES renderer & LWJGL 3 libraries are provisioned
+        NativeGameBridge.ensureLoaded(context)
         val rendererProfile = TouchControlsPreferences(context).load().rendererProfile
-        val androidRuntimeLibsDir = runtimeManager.ensureNativeRuntimeLibraries(rendererProfile, output)
+        val androidRuntimeLibsDir = runCatching {
+            runtimeManager.ensureNativeRuntimeLibraries(rendererProfile, output)
+        }.getOrElse { err ->
+            output("[WARN] Native library auto-provisioning deferred to GameActivity (${err.message})")
+            AndroidRuntimeRegistry.androidRuntimeLibsDir().apply { mkdirs() }
+        }
 
         // 4. Display resolution, mobile-safe RAM, and JRE paths
         val metrics = context.resources.displayMetrics
@@ -191,6 +197,7 @@ class AndroidGameLauncher(
             put("TMPDIR", context.cacheDir.absolutePath)
             put("JAVA_HOME", jreRoot.absolutePath)
             put("LD_LIBRARY_PATH", javaLibPath)
+            put("MODDY_RUNTIME_LIBS_DIR", androidRuntimeLibsDir.absolutePath)
             put("MODDY_ANDROID_GAME_DIR", profileDir.absolutePath)
             put("MODDY_RENDERER_PROFILE", rendererProfile.id)
             put("LIBGL_MIPMAP", "3")

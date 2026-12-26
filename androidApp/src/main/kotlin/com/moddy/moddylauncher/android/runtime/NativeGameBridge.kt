@@ -1,11 +1,13 @@
 package com.moddy.moddylauncher.android.runtime
 
+import android.content.Context
 import android.view.Surface
 import com.moddy.moddylauncher.android.controls.GlfwKeyCodes
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import java.io.File
 
 data class BridgeInputSnapshot(
     val lastEventSummary: String = "Idle",
@@ -23,25 +25,126 @@ data class BridgeInputSnapshot(
  * Kotlin-to-JNI bridge connecting Android's `GameActivity` (`SurfaceView`, touch controls,
  * physical keyboard/mouse) to `libmoddy_bridge.so` (`moddy_bridge.cpp`) and `libglfw.so`
  * (`moddy_glfw_android.cpp`).
+ *
+ * Supports dynamic reloading via [ensureLoaded] so freshly provisioned runtime libraries can
+ * be loaded without restarting the application.
  */
 object NativeGameBridge {
 
-    val isNativeLoaded: Boolean
-    val loadErrorMessage: String?
+    @Volatile
+    var isNativeLoaded: Boolean = false
+        private set
+
+    @Volatile
+    var isGlfwLoaded: Boolean = false
+        private set
+
+    @Volatile
+    var loadErrorMessage: String? = null
+        private set
 
     init {
-        var loaded = false
-        var err: String? = null
-        try {
-            System.loadLibrary("moddy_bridge")
-            // Also preload Android EGL/GLFW 3 implementation when compiled with NDK
-            runCatching { System.loadLibrary("glfw") }
-            loaded = true
+        tryLoadFromSystem()
+    }
+
+    private fun tryLoadFromSystem(): Boolean {
+        if (isNativeLoaded && isGlfwLoaded) return true
+        return try {
+            if (!isNativeLoaded) {
+                System.loadLibrary("moddy_bridge")
+                isNativeLoaded = true
+            }
+            if (!isGlfwLoaded) {
+                System.loadLibrary("glfw")
+                isGlfwLoaded = true
+            }
+            loadErrorMessage = null
+            true
         } catch (t: UnsatisfiedLinkError) {
-            err = t.message ?: "libmoddy_bridge.so not packaged in APK (build with Android NDK + CMake)"
+            loadErrorMessage = t.message ?: "Native bridge libraries not loaded"
+            isNativeLoaded
         }
-        isNativeLoaded = loaded
-        loadErrorMessage = err
+    }
+
+    /**
+     * Attempts to load `libmoddy_bridge.so` and `libglfw.so` from the APK's `nativeLibraryDir`
+     * first, falling back to `filesDir/.ModdyLauncher/android_runtime_libs/arm64-v8a/`.
+     */
+    @Synchronized
+    fun ensureLoaded(context: Context): Boolean {
+        if (tryLoadFromSystem() && isGlfwLoaded) return true
+
+        val candidateDirs = listOf(
+            File(context.applicationInfo.nativeLibraryDir),
+            AndroidRuntimeRegistry.androidRuntimeLibsDir(),
+        )
+
+        if (!isNativeLoaded) {
+            val bridgeFile = candidateDirs
+                .map { File(it, "libmoddy_bridge.so") }
+                .firstOrNull { it.exists() && it.length() > 0L }
+            if (bridgeFile != null) {
+                runCatching {
+                    System.load(bridgeFile.absolutePath)
+                    isNativeLoaded = true
+                    loadErrorMessage = null
+                }.onFailure { err ->
+                    loadErrorMessage = err.message ?: "Failed to load ${bridgeFile.absolutePath}"
+                }
+            }
+        }
+
+        if (isNativeLoaded && !isGlfwLoaded) {
+            val glfwFile = candidateDirs
+                .map { File(it, "libglfw.so") }
+                .firstOrNull { it.exists() && it.length() > 0L }
+            if (glfwFile != null) {
+                runCatching {
+                    System.load(glfwFile.absolutePath)
+                    isGlfwLoaded = true
+                }.onFailure { err ->
+                    loadErrorMessage = err.message ?: "Failed to load ${glfwFile.absolutePath}"
+                }
+            }
+        }
+
+        return isNativeLoaded && isGlfwLoaded
+    }
+
+    /**
+     * Preloads downloaded arm64-v8a renderer & LWJGL shared libraries via `System.load`
+     * so they are available in Android's linker namespace before `JLI_Launch`.
+     */
+    fun preloadRuntimeLibraries(
+        runtimeLibsDir: File,
+        rendererLib: File?,
+    ): List<String> {
+        val loaded = mutableListOf<String>()
+        val ordered = buildList {
+            if (rendererLib != null && rendererLib.exists()) add(rendererLib)
+            listOf(
+                "libfreetype.so",
+                "libopenal.so",
+                "liblwjgl.so",
+                "liblwjgl_opengl.so",
+                "liblwjgl_stb.so",
+                "liblwjgl_tinyfd.so",
+                "liblwjgl_nanovg.so",
+                "libjnidispatch.so",
+            ).forEach { name ->
+                val f = File(runtimeLibsDir, name)
+                if (f.exists() && f.length() > 0L && f.absolutePath != rendererLib?.absolutePath) {
+                    add(f)
+                }
+            }
+        }
+        ordered.forEach { lib ->
+            runCatching {
+                System.load(lib.absolutePath)
+                loaded.add(lib.name)
+            }
+        }
+        return loaded
     }
 
     private val _telemetry = MutableStateFlow(BridgeInputSnapshot())

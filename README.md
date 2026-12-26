@@ -1,4 +1,4 @@
-# ModdyLauncher `v1.2.3`
+# ModdyLauncher `v1.2.4`
 
 An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin Multiplatform** and **Compose Multiplatform** for **Windows**, **Linux**, and **macOS** (plus an experimental **Android** target on `feat/android-experimental`) — featuring an **Epic Games Launcher-inspired** interface, `#FF7719` orange theme with circular color picker, modern modloader tooling, optional sandboxed launches, Discord Rich Presence, and a Modrinth-inspired 3D skin library.
 
@@ -10,12 +10,11 @@ An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin M
 
 ---
 
-## What's New in `v1.2.3`
+## What's New in `v1.2.4`
 
-### Android Full Compatibility, Fixed i18n, Native Execution & Mobile UI (`feat/android-experimental`)
-- **Fixed EN/ES Localization on Android:** Replaced Android-incompatible `DocumentBuilderFactory` XML parsing in `TranslationXmlCodec` with a pure-Kotlin XXE-proof parser and `BundledResourceReader`, fixing broken translations on Android with live EN/ES switching.
-- **Native Android Execution (`arm64-v8a`):** Compiled both `libmoddy_bridge.so` (JNI + `JLI_Launch` on 8 MiB pthread stack + live stdout/stderr pipe) and `libglfw.so` (Android EGL + `ANativeWindow` GLFW 3.3 bridge) directly into the APK via NDK/CMake, with pure-Java `.tar.xz` extraction (`commons-compress` + `xz`), automatic OpenJDK 8/17/21/25 & GL4ES/LWJGL 3 provisioning, and Forge/NeoForge/Quilt/Fabric/Vanilla support. See [`ANDROID_EXPERIMENT.md`](ANDROID_EXPERIMENT.md).
-- **Restructured Mobile Tabs & Android Hardening:** Redesigned mobile navigation, `InstanceDetailPanel`, `InstanceEditorPanel`, `EmbeddedInstanceConsole`, `ModsPanel`, `DownloadsPanel`, and `AboutPanel` for phone screens, plus `FileProvider` sharing and native `BackHandler` navigation — keeping Desktop (`Expanded`) layouts identical (`appVersion=1.2.3`).
+### Android Native Runtime Always Bundled + Live Runtime Downloader (`feat/android-experimental`)
+- **Unconditional NDK/CMake Packaging:** `androidApp/build.gradle.kts` now unconditionally compiles and packages `lib/arm64-v8a/libmoddy_bridge.so` and `lib/arm64-v8a/libglfw.so` into every APK (even when the SDK is configured via `local.properties` / Android Studio without `ANDROID_HOME`), and preloads OpenJDK/LWJGL `.so` libs by absolute path for Android bionic compatibility.
+- **Live `DOWNLOAD RUNTIME` Progress & Auto-Launch:** Wired byte-level download progress, ELF header validation, dynamic `NativeGameBridge.ensureLoaded()` / `preloadRuntimeLibraries()`, `SurfaceView` re-attachment, and automatic Minecraft JVM launch in `GameActivity` (`appVersion=1.2.4`). See [`ANDROID_EXPERIMENT.md`](ANDROID_EXPERIMENT.md).
 
 ---
 

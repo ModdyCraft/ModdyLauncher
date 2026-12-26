@@ -17,18 +17,6 @@ fun computeVersionCode(semver: String): Int {
     return (major * 10000) + (minor * 100) + patch
 }
 
-// Automatically enable native CMake JNI bridge compilation when Android NDK + CMake are installed,
-// or when explicitly forced via `-PenableNativeBridge=true`.
-val androidSdkRoot = System.getenv("ANDROID_HOME")
-    ?: System.getenv("ANDROID_SDK_ROOT")
-    ?: ""
-val hasLocalNdkAndCmake = androidSdkRoot.isNotBlank() &&
-    file("$androidSdkRoot/ndk").listFiles()?.any { it.isDirectory } == true &&
-    file("$androidSdkRoot/cmake").listFiles()?.any { it.isDirectory } == true
-val enableNativeBridge = providers.gradleProperty("enableNativeBridge")
-    .map { it.equals("true", ignoreCase = true) }
-    .getOrElse(hasLocalNdkAndCmake)
-
 android {
     namespace = "com.moddy.moddylauncher.android"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
@@ -43,14 +31,19 @@ android {
         ndk {
             abiFilters += listOf("arm64-v8a")
         }
-    }
 
-    if (enableNativeBridge) {
         externalNativeBuild {
             cmake {
-                path = file("src/main/cpp/CMakeLists.txt")
-                version = "3.22.1"
+                abiFilters += listOf("arm64-v8a")
             }
+        }
+    }
+
+    // Always compile and bundle libmoddy_bridge.so + libglfw.so for arm64-v8a.
+    // AGP resolves the SDK from local.properties / ANDROID_HOME and auto-installs NDK/CMake if needed.
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
         }
     }
 
@@ -84,7 +77,7 @@ android {
             )
         }
         jniLibs {
-            // Keep .so libraries extracted to nativeLibraryDir so dlopen() can load GL4ES/LWJGL/bridge libs
+            // Keep .so libraries extracted to nativeLibraryDir so dlopen() can load libmoddy_bridge.so, libglfw.so, and renderers
             useLegacyPackaging = true
         }
     }

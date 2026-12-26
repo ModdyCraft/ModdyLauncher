@@ -160,6 +160,7 @@ object AndroidRuntimeRegistry {
         jreMajorVersion: Int,
         rendererProfile: AndroidRendererProfile,
     ): AndroidRuntimeDiagnostics {
+        NativeGameBridge.ensureLoaded(context)
         val supportedAbis = android.os.Build.SUPPORTED_ABIS.orEmpty().toList()
         val primaryAbi = supportedAbis.firstOrNull() ?: "unknown"
         val isArm64 = supportedAbis.any { it.equals("arm64-v8a", ignoreCase = true) }
@@ -173,26 +174,26 @@ object AndroidRuntimeRegistry {
 
         val hasLwjgl = searchDirs.any { File(it, "liblwjgl.so").exists() } &&
             searchDirs.any { File(it, "liblwjgl_opengl.so").exists() }
-        val hasGlfw = searchDirs.any { File(it, "libglfw.so").exists() }
+        val hasGlfw = NativeGameBridge.isGlfwLoaded || searchDirs.any { File(it, "libglfw.so").exists() }
 
         val missing = buildList {
             if (!isArm64) {
                 add("arm64-v8a ABI required (detected: $primaryAbi)")
             }
             if (!NativeGameBridge.isNativeLoaded) {
-                add("libmoddy_bridge.so (${NativeGameBridge.loadErrorMessage ?: "compile with NDK + CMake"})")
+                add("libmoddy_bridge.so (${NativeGameBridge.loadErrorMessage ?: "not found in APK nativeLibraryDir"})")
             }
             if (!hasGlfw) {
-                add("libglfw.so Android EGL bridge (compiled with Android NDK + CMake)")
+                add("libglfw.so Android EGL bridge (not found in APK nativeLibraryDir)")
             }
             if (libJli == null) {
-                add("Android OpenJDK $jreMajorVersion arm64-v8a runtime (auto-downloaded on launch)")
+                add("Android OpenJDK $jreMajorVersion arm64-v8a runtime (tap DOWNLOAD RUNTIME to install)")
             }
             if (rendererLib == null) {
-                add("OpenGL ES renderer ${rendererProfile.libraryFileName} (auto-downloaded on launch)")
+                add("OpenGL ES renderer ${rendererProfile.libraryFileName} (tap DOWNLOAD RUNTIME to install)")
             }
             if (!hasLwjgl) {
-                add("Android LWJGL 3 arm64-v8a native libraries (liblwjgl.so, liblwjgl_opengl.so)")
+                add("Android LWJGL 3 arm64-v8a native libraries (tap DOWNLOAD RUNTIME to install)")
             }
         }
 

@@ -4,6 +4,7 @@ import android.content.Context
 import android.system.Os
 import com.moddy.moddylauncher.android.controls.AndroidRendererProfile
 import com.moddy.moddylauncher.core.config.LauncherPaths
+import com.moddy.moddylauncher.core.util.ByteFormatter
 import com.moddy.moddylauncher.domain.repository.AdoptiumRepository
 import com.moddy.moddylauncher.domain.repository.DownloadRepository
 import kotlinx.coroutines.Dispatchers
@@ -18,12 +19,19 @@ import java.io.File
 import java.security.MessageDigest
 import java.util.zip.ZipInputStream
 
+data class RuntimeProvisionProgress(
+    val stageTitle: String,
+    val detail: String,
+    val fraction: Float? = null,
+)
+
 /**
  * Android arm64-v8a JRE/OpenJDK & native library runtime manager implementing [AdoptiumRepository].
  *
  * Uses pure-Java Apache Commons Compress + Tukaani XZ decompression so `.tar.xz`, `.tar.gz`,
  * and `.zip` archives extract reliably on every Android API 26+ device without relying on
- * OEM `toybox tar` binaries. Preserves symlinks (`Os.symlink`) and executable bits.
+ * OEM `toybox tar` binaries. Validates downloaded `.so` ELF headers, preserves symlinks
+ * (`Os.symlink`), and restores executable permissions.
  */
 class AndroidRuntimeManager(
     private val context: Context,
@@ -32,81 +40,106 @@ class AndroidRuntimeManager(
 ) : AdoptiumRepository {
 
     override suspend fun downloadAdoptium(version: String, output: (String) -> Unit): File =
-        withContext(Dispatchers.IO) {
-            val major = version.trim().toIntOrNull() ?: 21
-            val destination = AndroidRuntimeRegistry.jreDirFor(major)
-            val existing = resolveReadyRuntimeEntry(destination)
-            if (existing != null) {
-                output("[ANDROID-JRE] Java $major arm64-v8a ready (${existing.absolutePath})")
-                return@withContext existing
-            }
+        downloadAdoptiumWithProgress(version, output = output, onProgress = {})
 
-            val spec = resolveArtifactSpec(major)
-                ?: error(
-                    "No Android arm64-v8a OpenJDK $major runtime spec configured. " +
-                        "Configure a mirror in ${customSourcesFile().absolutePath} or import a local tarball.",
-                )
-
-            LauncherPaths.javaJRE.mkdirs()
-            if (destination.exists()) {
-                destination.deleteRecursively()
-            }
-            destination.mkdirs()
-
-            val downloadedPrimary = downloadAndExtractPrimaryOrFallback(major, spec, destination, output)
-            if (!downloadedPrimary) {
-                error("Failed to download and extract Android OpenJDK $major into ${destination.absolutePath}.")
-            }
-
-            flattenSingleRootDirectoryIfNeeded(destination)
-            markBinariesAndSharedLibsExecutable(destination)
-
-            val resolved = resolveReadyRuntimeEntry(destination)
-                ?: error(
-                    "Extracted runtime into ${destination.absolutePath}, but neither libjli.so nor bin/java was found. " +
-                        "Ensure the archive is an Android arm64-v8a bionic OpenJDK build.",
-                )
-
-            output("[ANDROID-JRE] Java $major arm64-v8a runtime ready (${resolved.absolutePath})")
-            resolved
+    suspend fun downloadAdoptiumWithProgress(
+        version: String,
+        output: (String) -> Unit,
+        onProgress: (RuntimeProvisionProgress) -> Unit,
+    ): File = withContext(Dispatchers.IO) {
+        val major = version.trim().toIntOrNull() ?: 21
+        val destination = AndroidRuntimeRegistry.jreDirFor(major)
+        val existing = resolveReadyRuntimeEntry(destination)
+        if (existing != null) {
+            output("[ANDROID-JRE] Java $major arm64-v8a ready (${existing.absolutePath})")
+            onProgress(RuntimeProvisionProgress("OpenJDK $major ready", existing.name, 1f))
+            return@withContext existing
         }
 
+        val spec = resolveArtifactSpec(major)
+            ?: error(
+                "No Android arm64-v8a OpenJDK $major runtime spec configured. " +
+                    "Configure a mirror in ${customSourcesFile().absolutePath} or import a local tarball.",
+            )
+
+        LauncherPaths.javaJRE.mkdirs()
+        if (destination.exists()) {
+            destination.deleteRecursively()
+        }
+        destination.mkdirs()
+
+        val downloadedPrimary = downloadAndExtractPrimaryOrFallback(major, spec, destination, output, onProgress)
+        if (!downloadedPrimary) {
+            error("Failed to download and extract Android OpenJDK $major into ${destination.absolutePath}.")
+        }
+
+        flattenSingleRootDirectoryIfNeeded(destination)
+        markBinariesAndSharedLibsExecutable(destination)
+
+        val resolved = resolveReadyRuntimeEntry(destination)
+            ?: error(
+                "Extracted runtime into ${destination.absolutePath}, but neither libjli.so nor bin/java was found. " +
+                    "Ensure the archive is an Android arm64-v8a bionic OpenJDK build.",
+            )
+
+        output("[ANDROID-JRE] Java $major arm64-v8a runtime ready (${resolved.absolutePath})")
+        onProgress(RuntimeProvisionProgress("OpenJDK $major extracted", resolved.name, 1f))
+        resolved
+    }
+
     /**
-     * Automatically downloads and verifies required Android arm64-v8a native shared libraries
+     * Automatically downloads and validates required Android arm64-v8a native shared libraries
      * (`libgl4es_114.so`, `liblwjgl.so`, `liblwjgl_opengl.so`, `liblwjgl_stb.so`, `libopenal.so`, etc.)
      * into `filesDir/.ModdyLauncher/android_runtime_libs/arm64-v8a/`.
      */
     suspend fun ensureNativeRuntimeLibraries(
         rendererProfile: AndroidRendererProfile,
         output: (String) -> Unit,
+        onProgress: (RuntimeProvisionProgress) -> Unit = {},
     ): File = withContext(Dispatchers.IO) {
         val targetDir = AndroidRuntimeRegistry.androidRuntimeLibsDir().apply { mkdirs() }
         val nativeLibDir = File(context.applicationInfo.nativeLibraryDir)
 
         val libsToFetch = AndroidRuntimeRegistry.defaultNativeLibs.filter { artifact ->
-            val inApk = File(nativeLibDir, artifact.fileName).let { it.exists() && it.length() > 0L }
-            val inCache = File(targetDir, artifact.fileName).let { it.exists() && it.length() > 0L }
+            val inApk = File(nativeLibDir, artifact.fileName).let { it.exists() && isValidElfSharedLib(it) }
+            val inCache = File(targetDir, artifact.fileName).let { it.exists() && isValidElfSharedLib(it) }
             !inApk && !inCache
         }
 
         if (libsToFetch.isEmpty()) {
             output("[ANDROID-LIBS] Native LWJGL 3 + ${rendererProfile.displayName} arm64-v8a libraries ready.")
+            onProgress(RuntimeProvisionProgress("Native libraries ready", "LWJGL 3 + ${rendererProfile.displayName}", 1f))
             return@withContext targetDir
         }
 
         output("[ANDROID-LIBS] Provisioning ${libsToFetch.size} Android arm64-v8a native runtime libraries...")
+        val totalCount = libsToFetch.size
         for ((index, artifact) in libsToFetch.withIndex()) {
             val dest = File(targetDir, artifact.fileName)
             val tmp = File(targetDir, "${artifact.fileName}.part")
-            output("[ANDROID-LIBS] (${index + 1}/${libsToFetch.size}) Downloading ${artifact.fileName}...")
+            val stageLabel = "Downloading ${artifact.fileName} (${index + 1}/$totalCount)"
+            output("[ANDROID-LIBS] $stageLabel...")
+            onProgress(RuntimeProvisionProgress(stageLabel, "Connecting...", index.toFloat() / totalCount))
+
             val result = runCatching {
                 downloader.downloadFile(
                     url = artifact.downloadUrl,
                     destination = tmp,
                     output = output,
+                    onProgress = { dl, total ->
+                        val fileFrac = if (total > 0L) (dl.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
+                        val overall = ((index + fileFrac) / totalCount).coerceIn(0f, 1f)
+                        val detail = if (total > 0L) {
+                            "${ByteFormatter.format(dl)} / ${ByteFormatter.format(total)}"
+                        } else {
+                            ByteFormatter.format(dl)
+                        }
+                        onProgress(RuntimeProvisionProgress(stageLabel, detail, overall))
+                    },
+                    forceRedownload = true,
                 )
-                require(tmp.exists() && tmp.length() > 1024L) {
-                    "Downloaded ${artifact.fileName} is unexpectedly empty (${tmp.length()} bytes)"
+                require(isValidElfSharedLib(tmp)) {
+                    "Downloaded ${artifact.fileName} is not a valid arm64 ELF binary (${tmp.length()} bytes)"
                 }
                 if (dest.exists()) dest.delete()
                 if (!tmp.renameTo(dest)) {
@@ -121,7 +154,7 @@ class AndroidRuntimeManager(
                 if (artifact.required) {
                     output("[ERROR] Failed to download required native library ${artifact.fileName}: $errMsg")
                     throw IllegalStateException(
-                        "Failed to download required Android native library ${artifact.fileName}: $errMsg",
+                        "Failed to download ${artifact.fileName}: $errMsg",
                         result.exceptionOrNull(),
                     )
                 } else {
@@ -131,7 +164,48 @@ class AndroidRuntimeManager(
         }
 
         output("[ANDROID-LIBS] Android arm64-v8a native runtime libraries provisioned in ${targetDir.absolutePath}")
+        onProgress(RuntimeProvisionProgress("Native libraries ready", "$totalCount libraries installed", 1f))
         targetDir
+    }
+
+    /**
+     * One-stop runtime provisioner called by `GameActivity`'s **DOWNLOAD RUNTIME** button:
+     * downloads & extracts the matching Android OpenJDK + all required LWJGL/GL4ES/OpenAL `.so` libs,
+     * preloads them into the linker namespace, and reports live fractional progress (`0.0f..1.0f`).
+     */
+    suspend fun provisionFullRuntime(
+        jreMajorVersion: Int,
+        rendererProfile: AndroidRendererProfile,
+        onProgress: (RuntimeProvisionProgress) -> Unit,
+        output: (String) -> Unit,
+    ): File = withContext(Dispatchers.IO) {
+        val jreEntry = downloadAdoptiumWithProgress(
+            version = jreMajorVersion.toString(),
+            output = output,
+            onProgress = { p ->
+                onProgress(
+                    p.copy(fraction = p.fraction?.let { (it * 0.65f).coerceIn(0f, 0.65f) }),
+                )
+            },
+        )
+        val libsDir = ensureNativeRuntimeLibraries(
+            rendererProfile = rendererProfile,
+            output = output,
+            onProgress = { p ->
+                onProgress(
+                    p.copy(fraction = p.fraction?.let { (0.65f + it * 0.30f).coerceIn(0.65f, 0.95f) }),
+                )
+            },
+        )
+        onProgress(RuntimeProvisionProgress("Loading native bridge...", "Verifying arm64-v8a libraries", 0.97f))
+        NativeGameBridge.ensureLoaded(context)
+        val rendererLib = AndroidRuntimeRegistry.resolveRendererLib(context, rendererProfile)
+        val preloaded = NativeGameBridge.preloadRuntimeLibraries(libsDir, rendererLib)
+        if (preloaded.isNotEmpty()) {
+            output("[ANDROID-LIBS] Preloaded ${preloaded.size} native libraries: ${preloaded.joinToString(", ")}")
+        }
+        onProgress(RuntimeProvisionProgress("Android runtime ready", jreEntry.name, 1f))
+        jreEntry
     }
 
     /**
@@ -148,7 +222,7 @@ class AndroidRuntimeManager(
         val destination = AndroidRuntimeRegistry.jreDirFor(majorVersion)
         if (destination.exists()) destination.deleteRecursively()
         destination.mkdirs()
-        extractArchiveInto(archiveFile, destination, output)
+        extractArchiveInto(archiveFile, destination, output) {}
         flattenSingleRootDirectoryIfNeeded(destination)
         markBinariesAndSharedLibsExecutable(destination)
         resolveReadyRuntimeEntry(destination)
@@ -160,26 +234,84 @@ class AndroidRuntimeManager(
         spec: AndroidJreArtifactSpec,
         destination: File,
         output: (String) -> Unit,
+        onProgress: (RuntimeProvisionProgress) -> Unit,
     ): Boolean {
+        val hasSecondary = spec.secondaryDownloadUrl.isNotBlank() && spec.secondaryArchiveFileName.isNotBlank()
         val primaryResult = runCatching {
             val primaryArchive = File(LauncherPaths.javaJRE, spec.archiveFileName)
             try {
-                output("[ANDROID-JRE] Downloading OpenJDK $major (${spec.archiveFileName})...")
-                downloader.downloadFile(spec.downloadUrl, primaryArchive, output)
+                val label = "Downloading OpenJDK $major (${spec.archiveFileName})"
+                output("[ANDROID-JRE] $label...")
+                downloader.downloadFile(
+                    url = spec.downloadUrl,
+                    destination = primaryArchive,
+                    output = output,
+                    onProgress = { dl, total ->
+                        val frac = if (total > 0L) (dl.toFloat() / total.toFloat()).coerceIn(0f, 1f) else null
+                        val detail = if (total > 0L) {
+                            "${ByteFormatter.format(dl)} / ${ByteFormatter.format(total)}"
+                        } else {
+                            ByteFormatter.format(dl)
+                        }
+                        onProgress(
+                            RuntimeProvisionProgress(
+                                stageTitle = label,
+                                detail = detail,
+                                fraction = frac?.let { it * if (hasSecondary) 0.55f else 0.80f },
+                            ),
+                        )
+                    },
+                    forceRedownload = true,
+                )
                 if (spec.sha256.isNotBlank()) {
                     verifySha256(primaryArchive, spec.sha256)
                 }
-                extractArchiveInto(primaryArchive, destination, output)
+                onProgress(
+                    RuntimeProvisionProgress(
+                        stageTitle = "Extracting OpenJDK $major...",
+                        detail = spec.archiveFileName,
+                        fraction = if (hasSecondary) 0.60f else 0.88f,
+                    ),
+                )
+                extractArchiveInto(primaryArchive, destination, output, onProgress)
             } finally {
                 primaryArchive.delete()
             }
 
-            if (spec.secondaryDownloadUrl.isNotBlank() && spec.secondaryArchiveFileName.isNotBlank()) {
+            if (hasSecondary) {
                 val secondaryArchive = File(LauncherPaths.javaJRE, spec.secondaryArchiveFileName)
                 try {
-                    output("[ANDROID-JRE] Downloading OpenJDK $major arm64 binaries (${spec.secondaryArchiveFileName})...")
-                    downloader.downloadFile(spec.secondaryDownloadUrl, secondaryArchive, output)
-                    extractArchiveInto(secondaryArchive, destination, output)
+                    val label = "Downloading OpenJDK $major arm64 (${spec.secondaryArchiveFileName})"
+                    output("[ANDROID-JRE] $label...")
+                    downloader.downloadFile(
+                        url = spec.secondaryDownloadUrl,
+                        destination = secondaryArchive,
+                        output = output,
+                        onProgress = { dl, total ->
+                            val frac = if (total > 0L) (dl.toFloat() / total.toFloat()).coerceIn(0f, 1f) else null
+                            val detail = if (total > 0L) {
+                                "${ByteFormatter.format(dl)} / ${ByteFormatter.format(total)}"
+                            } else {
+                                ByteFormatter.format(dl)
+                            }
+                            onProgress(
+                                RuntimeProvisionProgress(
+                                    stageTitle = label,
+                                    detail = detail,
+                                    fraction = frac?.let { 0.65f + it * 0.25f },
+                                ),
+                            )
+                        },
+                        forceRedownload = true,
+                    )
+                    onProgress(
+                        RuntimeProvisionProgress(
+                            stageTitle = "Extracting OpenJDK $major arm64 binaries...",
+                            detail = spec.secondaryArchiveFileName,
+                            fraction = 0.93f,
+                        ),
+                    )
+                    extractArchiveInto(secondaryArchive, destination, output, onProgress)
                 } finally {
                     secondaryArchive.delete()
                 }
@@ -197,8 +329,23 @@ class AndroidRuntimeManager(
             destination.mkdirs()
             val fallbackArchive = File(LauncherPaths.javaJRE, spec.fallbackArchiveFileName)
             try {
-                downloader.downloadFile(spec.fallbackDownloadUrl, fallbackArchive, output)
-                extractArchiveInto(fallbackArchive, destination, output)
+                downloader.downloadFile(
+                    url = spec.fallbackDownloadUrl,
+                    destination = fallbackArchive,
+                    output = output,
+                    onProgress = { dl, total ->
+                        val frac = if (total > 0L) (dl.toFloat() / total.toFloat()).coerceIn(0f, 1f) else null
+                        onProgress(
+                            RuntimeProvisionProgress(
+                                stageTitle = "Downloading fallback OpenJDK $major...",
+                                detail = if (total > 0L) "${ByteFormatter.format(dl)} / ${ByteFormatter.format(total)}" else ByteFormatter.format(dl),
+                                fraction = frac?.let { it * 0.85f },
+                            ),
+                        )
+                    },
+                    forceRedownload = true,
+                )
+                extractArchiveInto(fallbackArchive, destination, output, onProgress)
                 return true
             } catch (e: Exception) {
                 throw IllegalStateException(
@@ -215,6 +362,18 @@ class AndroidRuntimeManager(
                 "Check your internet connection or configure a custom mirror in ${customSourcesFile().absolutePath}.",
             primaryResult.exceptionOrNull(),
         )
+    }
+
+    private fun isValidElfSharedLib(file: File): Boolean {
+        if (!file.exists() || !file.isFile || file.length() < 64L) return false
+        return runCatching {
+            val header = ByteArray(4)
+            file.inputStream().use { it.read(header) } == 4 &&
+                header[0] == 0x7F.toByte() &&
+                header[1] == 'E'.code.toByte() &&
+                header[2] == 'L'.code.toByte() &&
+                header[3] == 'F'.code.toByte()
+        }.getOrDefault(false)
     }
 
     private fun resolveReadyRuntimeEntry(jreRoot: File): File? {
@@ -248,6 +407,7 @@ class AndroidRuntimeManager(
         archiveFile: File,
         destination: File,
         output: (String) -> Unit,
+        onProgress: (RuntimeProvisionProgress) -> Unit,
     ) {
         output("[ANDROID-JRE] Extracting ${archiveFile.name}...")
         val lower = archiveFile.name.lowercase()

@@ -64,18 +64,17 @@ Because `:desktopApp` enforces a minimum window width of `980.dp`, Desktop is **
 | **Android SDK** | `compileSdk = 35`, `minSdk = 26`, `targetSdk = 35`, Build-Tools `36.0.0` (AGP 9.0.1 default) |
 | **Android NDK + CMake** | NDK `27.2.12479018` (or r26b+), CMake `3.22.1` |
 
-### Build the Android Debug APK (with Native Bridge + EGL GLFW)
+### Build the Android Debug APK (Always Bundles `libmoddy_bridge.so` + `libglfw.so`)
 ```bash
-export ANDROID_HOME=/path/to/android-sdk
-
-# Build debug APK (automatically compiles libmoddy_bridge.so + libglfw.so when NDK + CMake are installed)
+# Build debug APK (always compiles and packages arm64-v8a libmoddy_bridge.so + libglfw.so;
+# AGP resolves the Android SDK from local.properties or ANDROID_HOME and auto-installs NDK/CMake if needed)
 ./gradlew :androidApp:assembleDebug --no-daemon
 
-# Force-require native CMake compilation (fails fast if NDK/CMake are missing)
-./gradlew :androidApp:assembleDebug -PenableNativeBridge=true --no-daemon
+# Verify bundled arm64-v8a native libraries inside the APK
+unzip -l androidApp/build/outputs/apk/debug/androidApp-debug.apk | grep "lib/arm64-v8a/"
 ```
 Output APK: `androidApp/build/outputs/apk/debug/androidApp-debug.apk`
-Bundled arm64-v8a native libraries inside APK: `lib/arm64-v8a/libmoddy_bridge.so`, `lib/arm64-v8a/libglfw.so`.
+Bundled `arm64-v8a` native libraries inside APK: `lib/arm64-v8a/libmoddy_bridge.so`, `lib/arm64-v8a/libglfw.so`.
 
 ### Verify Desktop Build & Tests (Unchanged)
 ```bash

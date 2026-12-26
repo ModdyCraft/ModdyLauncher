@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import androidx.activity.ComponentActivity
@@ -54,16 +55,18 @@ import com.moddy.moddylauncher.android.runtime.AndroidRuntimeDiagnostics
 import com.moddy.moddylauncher.android.runtime.AndroidRuntimeManager
 import com.moddy.moddylauncher.android.runtime.AndroidRuntimeRegistry
 import com.moddy.moddylauncher.android.runtime.NativeGameBridge
+import com.moddy.moddylauncher.android.runtime.RuntimeProvisionProgress
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import org.koin.core.context.GlobalContext
+import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
 /**
  * Dedicated full-screen landscape Activity hosting Minecraft's native `SurfaceView`,
- * live JVM stdout/stderr forwarding, automatic runtime provisioning retry, and
- * customizable Compose [TouchControlsOverlay].
+ * live JVM stdout/stderr forwarding, real DOWNLOAD RUNTIME provisioning with progress,
+ * and customizable Compose [TouchControlsOverlay].
  */
 class GameActivity : ComponentActivity() {
 
@@ -72,6 +75,15 @@ class GameActivity : ComponentActivity() {
     private var activeSession: ActiveGameSession? = null
     private var launchSpec: GameLaunchSpec? = null
     private val jvmStarted = AtomicBoolean(false)
+
+    @Volatile
+    private var currentSurface: Surface? = null
+
+    @Volatile
+    private var currentSurfaceW: Int = 0
+
+    @Volatile
+    private var currentSurfaceH: Int = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -90,18 +102,19 @@ class GameActivity : ComponentActivity() {
             }
         }
 
+        NativeGameBridge.ensureLoaded(this)
         NativeGameBridge.setLogListener { line ->
             activeSession?.log(line)
         }
 
-        val spec = launchSpec
+        val initialSpec = launchSpec
         val initialDiagnostics = AndroidRuntimeRegistry.inspectDiagnostics(
             context = this,
-            jreMajorVersion = spec?.jreMajorVersion ?: 21,
-            rendererProfile = spec?.rendererProfile ?: AndroidRendererProfile.GL4ES,
+            jreMajorVersion = initialSpec?.jreMajorVersion ?: 21,
+            rendererProfile = initialSpec?.rendererProfile ?: AndroidRendererProfile.GL4ES,
         )
 
-        emitInitialDiagnostics(spec, initialDiagnostics)
+        emitInitialDiagnostics(initialSpec, initialDiagnostics)
 
         setContent {
             val scope = rememberCoroutineScope()
@@ -110,7 +123,8 @@ class GameActivity : ComponentActivity() {
             var diagnostics by remember { mutableStateOf(initialDiagnostics) }
             var showDiagnosticsBanner by remember { mutableStateOf(!initialDiagnostics.isReadyForFullJvmExecution) }
             var provisioningBusy by remember { mutableStateOf(false) }
-            var provisioningStatus by remember { mutableStateOf<String?>(null) }
+            var provisioningProgress by remember { mutableStateOf<RuntimeProvisionProgress?>(null) }
+            var provisioningError by remember { mutableStateOf<String?>(null) }
 
             val telemetry by NativeGameBridge.telemetry.collectAsState()
             val cursorGrabbed by NativeGameBridge.cursorGrabbed.collectAsState()
@@ -140,12 +154,13 @@ class GameActivity : ComponentActivity() {
                                 object : SurfaceHolder.Callback {
                                     override fun surfaceCreated(holder: SurfaceHolder) {
                                         val frame = holder.surfaceFrame
-                                        NativeGameBridge.attachSurface(
-                                            surface = holder.surface,
-                                            width = frame.width().coerceAtLeast(1),
-                                            height = frame.height().coerceAtLeast(1),
-                                        )
-                                        maybeStartNativeJvm(spec, diagnostics)
+                                        val w = frame.width().coerceAtLeast(1)
+                                        val h = frame.height().coerceAtLeast(1)
+                                        currentSurface = holder.surface
+                                        currentSurfaceW = w
+                                        currentSurfaceH = h
+                                        NativeGameBridge.attachSurface(holder.surface, w, h)
+                                        maybeStartNativeJvm(launchSpec, diagnostics)
                                     }
 
                                     override fun surfaceChanged(
@@ -154,10 +169,14 @@ class GameActivity : ComponentActivity() {
                                         width: Int,
                                         height: Int,
                                     ) {
+                                        currentSurface = holder.surface
+                                        currentSurfaceW = width
+                                        currentSurfaceH = height
                                         NativeGameBridge.resizeSurface(width, height)
                                     }
 
                                     override fun surfaceDestroyed(holder: SurfaceHolder) {
+                                        currentSurface = null
                                         NativeGameBridge.detachSurface()
                                     }
                                 },
@@ -166,46 +185,94 @@ class GameActivity : ComponentActivity() {
                     },
                 )
 
-                // 2. Runtime Diagnostics & One-Tap Auto-Provisioning Banner (only when missing runtime components)
+                // 2. Runtime Diagnostics & Real DOWNLOAD RUNTIME Overlay (only when components are missing)
                 if (showDiagnosticsBanner) {
                     RuntimeDiagnosticsOverlayCard(
-                        spec = spec,
+                        spec = launchSpec,
                         diagnostics = diagnostics,
                         provisioningBusy = provisioningBusy,
-                        provisioningStatus = provisioningStatus,
+                        provisioningProgress = provisioningProgress,
+                        provisioningError = provisioningError,
                         telemetrySummary = "${telemetry.lastEventSummary} (${telemetry.totalEventsForwarded} events)",
                         onProvisionRuntime = {
                             if (provisioningBusy) return@RuntimeDiagnosticsOverlayCard
                             provisioningBusy = true
-                            provisioningStatus = "Provisioning arm64-v8a runtime..."
+                            provisioningError = null
+                            provisioningProgress = RuntimeProvisionProgress(
+                                stageTitle = "Preparing Android arm64-v8a runtime...",
+                                detail = "Checking OpenJDK & LWJGL/GL4ES libraries",
+                                fraction = 0f,
+                            )
                             scope.launch {
+                                val major = launchSpec?.jreMajorVersion ?: 21
+                                val profile = launchSpec?.rendererProfile ?: AndroidRendererProfile.GL4ES
                                 val result = runCatching {
                                     val runtimeManager = GlobalContext.get().get<AndroidRuntimeManager>()
-                                    val major = spec?.jreMajorVersion ?: 21
-                                    val profile = spec?.rendererProfile ?: AndroidRendererProfile.GL4ES
-                                    runtimeManager.downloadAdoptium(major.toString()) { msg ->
-                                        provisioningStatus = msg
-                                        activeSession?.log(msg)
-                                    }
-                                    runtimeManager.ensureNativeRuntimeLibraries(profile) { msg ->
-                                        provisioningStatus = msg
-                                        activeSession?.log(msg)
-                                    }
+                                    runtimeManager.provisionFullRuntime(
+                                        jreMajorVersion = major,
+                                        rendererProfile = profile,
+                                        onProgress = { progress -> provisioningProgress = progress },
+                                        output = { msg -> activeSession?.log(msg) },
+                                    )
                                 }
+
+                                // Re-attach SurfaceView if native bridge just loaded
+                                NativeGameBridge.ensureLoaded(this@GameActivity)
+                                val liveSurface = currentSurface
+                                if (liveSurface != null && liveSurface.isValid && NativeGameBridge.isNativeLoaded) {
+                                    NativeGameBridge.attachSurface(
+                                        liveSurface,
+                                        currentSurfaceW.coerceAtLeast(1),
+                                        currentSurfaceH.coerceAtLeast(1),
+                                    )
+                                }
+
                                 val refreshed = AndroidRuntimeRegistry.inspectDiagnostics(
                                     context = this@GameActivity,
-                                    jreMajorVersion = spec?.jreMajorVersion ?: 21,
-                                    rendererProfile = spec?.rendererProfile ?: AndroidRendererProfile.GL4ES,
+                                    jreMajorVersion = major,
+                                    rendererProfile = profile,
                                 )
                                 diagnostics = refreshed
                                 provisioningBusy = false
+
                                 if (result.isSuccess && refreshed.isReadyForFullJvmExecution) {
-                                    provisioningStatus = "Runtime ready! Launching Minecraft..."
+                                    // Refresh launchSpec paths with freshly extracted JRE & runtime libs
+                                    val updatedSpec = launchSpec?.let { spec ->
+                                        val freshJreRoot = refreshed.jreRootDir
+                                        val freshLibJli = refreshed.libJliFile?.absolutePath ?: spec.libJliPath
+                                        val freshEnv = spec.envVars.toMutableMap().apply {
+                                            put("JAVA_HOME", freshJreRoot.absolutePath)
+                                            put("MODDY_RUNTIME_LIBS_DIR", refreshed.lwjglNativeDir.absolutePath)
+                                            val mergedLd = listOf(
+                                                applicationInfo.nativeLibraryDir,
+                                                refreshed.lwjglNativeDir.absolutePath,
+                                                File(freshJreRoot, "lib").absolutePath,
+                                                File(freshJreRoot, "lib/jli").absolutePath,
+                                                File(freshJreRoot, "lib/server").absolutePath,
+                                                File(freshJreRoot, "lib/aarch64").absolutePath,
+                                            ).distinct().joinToString(":")
+                                            put("LD_LIBRARY_PATH", mergedLd)
+                                        }
+                                        spec.copy(
+                                            jreRoot = freshJreRoot.absolutePath,
+                                            libJliPath = freshLibJli,
+                                            envVars = freshEnv,
+                                        )
+                                    }
+                                    if (updatedSpec != null) {
+                                        launchSpec = updatedSpec
+                                    }
+                                    provisioningProgress = RuntimeProvisionProgress(
+                                        stageTitle = "Runtime ready!",
+                                        detail = "Starting Minecraft...",
+                                        fraction = 1f,
+                                    )
                                     showDiagnosticsBanner = false
-                                    maybeStartNativeJvm(spec, refreshed)
+                                    maybeStartNativeJvm(launchSpec, refreshed)
                                 } else {
-                                    provisioningStatus = result.exceptionOrNull()?.message
-                                        ?: "Some native components are still missing."
+                                    provisioningError = result.exceptionOrNull()?.message
+                                        ?: refreshed.missingArtifacts.firstOrNull()
+                                        ?: "Runtime setup incomplete. Check network connection and retry."
                                 }
                             }
                         },
@@ -292,6 +359,7 @@ class GameActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        currentSurface = null
         NativeGameBridge.setLogListener(null)
         NativeGameBridge.detachSurface()
         activeSession?.finish(0)
@@ -313,7 +381,7 @@ class GameActivity : ComponentActivity() {
             session.log("[GAME-ACTIVITY] Renderer: ${spec.rendererProfile.displayName} | RAM: ${spec.allocatedRamMb} MiB")
         }
         if (diagnostics.missingArtifacts.isNotEmpty()) {
-            session.log("[BRIDGE-DIAGNOSTIC] Native runtime artifacts missing:")
+            session.log("[BRIDGE-DIAGNOSTIC] Missing runtime components:")
             diagnostics.missingArtifacts.forEach { item ->
                 session.log("[BRIDGE-DIAGNOSTIC]   • $item")
             }
@@ -331,6 +399,15 @@ class GameActivity : ComponentActivity() {
         val libJliPath = diagnostics.libJliFile?.absolutePath ?: spec.libJliPath
 
         thread(isDaemon = true, name = "moddy-android-jvm") {
+            NativeGameBridge.ensureLoaded(this)
+            val preloaded = NativeGameBridge.preloadRuntimeLibraries(
+                runtimeLibsDir = diagnostics.lwjglNativeDir,
+                rendererLib = diagnostics.rendererLibFile,
+            )
+            if (preloaded.isNotEmpty()) {
+                activeSession?.log("[BRIDGE] Preloaded native libs: ${preloaded.joinToString(", ")}")
+            }
+
             activeSession?.log("[BRIDGE] Initializing native renderer: $rendererPath")
             val bridgeOk = NativeGameBridge.initBridge(rendererPath, nativeLibDir)
             if (!bridgeOk) {
@@ -371,7 +448,8 @@ private fun RuntimeDiagnosticsOverlayCard(
     spec: GameLaunchSpec?,
     diagnostics: AndroidRuntimeDiagnostics,
     provisioningBusy: Boolean,
-    provisioningStatus: String?,
+    provisioningProgress: RuntimeProvisionProgress?,
+    provisioningError: String?,
     telemetrySummary: String,
     onProvisionRuntime: () -> Unit,
     onDismiss: () -> Unit,
@@ -412,7 +490,7 @@ private fun RuntimeDiagnosticsOverlayCard(
         }
 
         Text(
-            text = "Some Android arm64-v8a runtime files are missing before Minecraft can render:",
+            text = "Android arm64-v8a runtime setup required before Minecraft can render:",
             color = Color(0xFF9AA7BD),
             fontSize = 11.5.sp,
             lineHeight = 16.sp,
@@ -428,20 +506,49 @@ private fun RuntimeDiagnosticsOverlayCard(
             )
         }
 
-        if (provisioningBusy) {
-            LinearProgressIndicator(
-                color = Color(0xFFFF7719),
-                trackColor = Color(0xFF1F2736),
-                modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
-            )
+        if (provisioningBusy || provisioningProgress != null) {
+            val frac = provisioningProgress?.fraction
+            if (frac != null) {
+                LinearProgressIndicator(
+                    progress = { frac.coerceIn(0f, 1f) },
+                    color = Color(0xFFFF7719),
+                    trackColor = Color(0xFF1F2736),
+                    modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)),
+                )
+            } else if (provisioningBusy) {
+                LinearProgressIndicator(
+                    color = Color(0xFFFF7719),
+                    trackColor = Color(0xFF1F2736),
+                    modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)),
+                )
+            }
+
+            provisioningProgress?.let { p ->
+                val pctSuffix = p.fraction?.let { " (${(it * 100).toInt()}%)" }.orEmpty()
+                Text(
+                    text = "${p.stageTitle}$pctSuffix",
+                    color = Color(0xFFF0F4FA),
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                if (p.detail.isNotBlank()) {
+                    Text(
+                        text = p.detail,
+                        color = Color(0xFF9AA7BD),
+                        fontSize = 10.5.sp,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                }
+            }
         }
 
-        if (!provisioningStatus.isNullOrBlank()) {
+        if (!provisioningError.isNullOrBlank()) {
             Text(
-                text = provisioningStatus,
-                color = Color(0xFFD5DFEE),
+                text = "Error: $provisioningError",
+                color = Color(0xFFFF8A8A),
                 fontSize = 11.sp,
                 fontFamily = FontFamily.Monospace,
+                lineHeight = 15.sp,
             )
         }
 

@@ -2,6 +2,13 @@
 
 All notable changes to ModdyLauncher are documented in this file.
 
+## [1.2.4] - 2026-12-26
+
+### Fixed (Android `feat/android-experimental`)
+- **Always Compile & Bundle `arm64-v8a` Native Libraries:** Removed the conditional `ANDROID_HOME` bypass in `androidApp/build.gradle.kts` that silently skipped CMake/NDK builds when building from Android Studio or `local.properties`, ensuring `lib/arm64-v8a/libmoddy_bridge.so` and `lib/arm64-v8a/libglfw.so` are always compiled and packaged into every APK.
+- **Android Bionic Absolute-Path Preloading:** Updated `moddy_bridge.cpp` and `NativeGameBridge` to preload OpenJDK (`libjvm.so`, `libjava.so`, etc.) and downloaded LWJGL/GL4ES/OpenAL `.so` files by absolute path before `JLI_Launch`.
+- **Real `DOWNLOAD RUNTIME` Progress & Auto-Start:** Wired real byte-level download progress, ELF header verification, dynamic `NativeGameBridge.ensureLoaded()`, `SurfaceView` re-attachment, launch spec refresh, and automatic Minecraft JVM startup once extraction completes in `GameActivity`.
+
 ## [1.2.3] - 2026-12-26
 
 ### Fixed & Improved (Android `feat/android-experimental`)

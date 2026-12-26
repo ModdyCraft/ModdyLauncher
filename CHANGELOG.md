@@ -2,6 +2,12 @@
 
 All notable changes to ModdyLauncher are documented in this file.
 
+## [1.2.8] - 2026-12-26
+
+### Fixed & Improved (Android `feat/android-experimental`)
+- **Native Temp Directories & JNA Initialization:** Pre-creates `cacheDir/tmp`, `cacheDir/jna`, `cacheDir/lwjgl`, and `cacheDir/netty` (`AndroidNativeTempDirs.ensureCreated`) before `JNI_CreateJavaVM`, passes `-Djna.tmpdir`, `-Dorg.lwjgl.system.SharedLibraryExtractPath`, `-Dio.netty.native.workdir`, `-Djna.library.path`, `-Djna.boot.library.path`, `-Djna.nosys=false`, and `-Djna.nounpack=true`, and marks `libjnidispatch.so` as required in `AndroidRuntimeRegistry`.
+- **Minecraft Crash Report Header Surfacing & SDL3/GLFW Diagnostics:** Automatically prints the top of the latest `crash-reports/crash-*.txt` (`Description:` + exception stacktrace) in both the launcher console and `GameActivity` log drawer, verifies `ANativeWindow` attachment before launching the JVM, auto-wires `-Dorg.lwjgl.sdl.libname` if a user provides `arm64-v8a` `libSDL3.so`, and emits an actionable diagnostic when Minecraft `26.3+` (which switched from GLFW to SDL3 in LWJGL 3.4.3) or Controlify requests `libSDL3.so` while only `libglfw.so` (MC `<= 26.2`) is bundled.
+
 ## [1.2.7] - 2026-12-26
 
 ### Fixed & Improved (Android `feat/android-experimental`)

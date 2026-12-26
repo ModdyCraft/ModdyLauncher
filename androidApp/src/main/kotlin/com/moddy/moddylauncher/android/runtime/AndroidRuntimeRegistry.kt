@@ -125,7 +125,7 @@ object AndroidRuntimeRegistry {
         NativeSharedLibArtifact("liblwjgl_nanovg.so", "$POJAV_JNILIBS_ARM64/liblwjgl_nanovg.so", required = false),
         NativeSharedLibArtifact("libopenal.so", "$POJAV_JNILIBS_ARM64/libopenal.so", required = true),
         NativeSharedLibArtifact("libfreetype.so", "$POJAV_JNILIBS_ARM64/libfreetype.so", required = false),
-        NativeSharedLibArtifact("libjnidispatch.so", "$POJAV_JNILIBS_ARM64/libjnidispatch.so", required = false),
+        NativeSharedLibArtifact("libjnidispatch.so", "$POJAV_JNILIBS_ARM64/libjnidispatch.so", required = true),
     )
 
     fun jreDirFor(majorVersion: Int): File =
@@ -151,6 +151,27 @@ object AndroidRuntimeRegistry {
             File(jreRoot, "lib/libjli.so"),
         )
         return candidates.firstOrNull { it.exists() && it.isFile }
+    }
+
+    fun resolveSdl3Lib(context: Context): File? {
+        val nativeLibDir = File(context.applicationInfo.nativeLibraryDir)
+        val candidates = listOf(
+            File(nativeLibDir, "libSDL3.so"),
+            File(androidRuntimeLibsDir(), "libSDL3.so"),
+            File(LauncherPaths.nativeDirectory, "libSDL3.so"),
+        )
+        return candidates.firstOrNull { it.exists() && it.isFile && it.length() > 0L }
+    }
+
+    /**
+     * Minecraft 26.3 (starting in 26.3-snapshot-4) replaced GLFW with SDL3 (`libSDL3.so`)
+     * via LWJGL 3.4.3 and removed the GLFW windowing backend. Versions <= 26.2 use GLFW (`libglfw.so`).
+     */
+    fun requiresSdl3Backend(mcVersion: String): Boolean {
+        val parts = Regex("""^(\d+)\.(\d+)""").find(mcVersion.trim()) ?: return false
+        val major = parts.groupValues[1].toIntOrNull() ?: return false
+        val minor = parts.groupValues[2].toIntOrNull() ?: return false
+        return major > 26 || (major == 26 && minor >= 3)
     }
 
     fun resolveRendererLib(context: Context, profile: AndroidRendererProfile): File? {

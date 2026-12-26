@@ -1,4 +1,4 @@
-# ModdyLauncher `v1.2.7`
+# ModdyLauncher `v1.2.8`
 
 An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin Multiplatform** and **Compose Multiplatform** for **Windows**, **Linux**, and **macOS** (plus an experimental **Android** target on `feat/android-experimental`) — featuring an **Epic Games Launcher-inspired** interface, `#FF7719` orange theme with circular color picker, modern modloader tooling, optional sandboxed launches, Discord Rich Presence, and a Modrinth-inspired 3D skin library.
 
@@ -10,11 +10,11 @@ An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin M
 
 ---
 
-## What's New in `v1.2.7`
+## What's New in `v1.2.8`
 
-### Android OpenJDK 25 AArch64 Stability Flags & Automatic `hs_err_pid*.log` Surfacing (`feat/android-experimental`)
-- **AArch64 HotSpot Stability Flags:** Added `-XX:+UnlockDiagnosticVMOptions`, `-XX:-UseCompressedOops`, `-XX:-UseCompressedClassPointers`, `-XX:-SegmentedCodeCache`, `-XX:ReservedCodeCacheSize=64m`, `-XX:TieredStopAtLevel=1`, `-XX:UseSVE=0`, and `-XX:ErrorFile=.../hs_err_pid%p.log` to prevent OpenJDK 25 `assembler_aarch64.hpp` immediate-field overflows on Android virtual memory layouts, plus an optional **Diagnostic Interpreter Mode (`-Xint`)** toggle in the in-game settings modal.
-- **Full `vmOptions` Logging & `hs_err_pid*.log` Console Surfacing:** Logs the exact final `vmOptions` array to Logcat prior to `JNI_CreateJavaVM` and automatically reads and streams the header and crashing thread/stack-trace section of `hs_err_pid*.log` to Logcat and the launcher console on JVM abort or `:game` termination (`appVersion=1.2.7`). See [`ANDROID_EXPERIMENT.md`](ANDROID_EXPERIMENT.md).
+### Android Native Temp Dirs, JNA Fix, Minecraft Crash Header Surfacing & MC 26.3 SDL3 Diagnostics (`feat/android-experimental`)
+- **Native Temp Dirs & JNA (`libjnidispatch.so`):** Pre-creates `cacheDir/{tmp,jna,lwjgl,netty}` before `JNI_CreateJavaVM` and wires `-Djna.tmpdir`, `-Dorg.lwjgl.system.SharedLibraryExtractPath`, `-Dio.netty.native.workdir`, `-Djna.library.path`, `-Djna.boot.library.path`, `-Djna.nosys=false`, and `-Djna.nounpack=true` (marking `libjnidispatch.so` as required so JNA/OSHI initialize cleanly).
+- **Minecraft Crash Report Top & SDL3/GLFW Diagnostics:** Automatically streams the top of `crash-reports/crash-*.txt` (`Description:` + exception stacktrace) to the console, enforces `ANativeWindow` attachment before JVM startup, and clearly reports when Minecraft `26.3+` (or Controlify) requires `libSDL3.so` vs. the bundled `libglfw.so` (for Minecraft `<= 26.2`) (`appVersion=1.2.8`). See [`ANDROID_EXPERIMENT.md`](ANDROID_EXPERIMENT.md).
 
 ---
 

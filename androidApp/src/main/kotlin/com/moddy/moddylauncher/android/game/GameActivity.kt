@@ -533,6 +533,11 @@ class GameActivity : ComponentActivity() {
 
     private fun maybeStartNativeJvm(spec: GameLaunchSpec?, diagnostics: AndroidRuntimeDiagnostics) {
         if (spec == null || !diagnostics.isReadyForFullJvmExecution) return
+        val liveSurface = currentSurface
+        if (liveSurface == null || !liveSurface.isValid) {
+            emitSessionLog("[BRIDGE] Waiting for valid ANativeWindow before starting JVM...")
+            return
+        }
         if (!jvmStarted.compareAndSet(false, true)) return
 
         val rendererPath = diagnostics.rendererLibFile?.absolutePath.orEmpty()
@@ -541,15 +546,40 @@ class GameActivity : ComponentActivity() {
         val vmOptions = spec.jvmOptions.ifEmpty {
             listOf("-Djava.class.path=${spec.classpath}")
         }
+        val sessionStartMs = System.currentTimeMillis()
 
         thread(isDaemon = true, name = "moddy-android-jvm") {
+            // 1. Guarantee all native temp/extract directories exist before JNI_CreateJavaVM
+            AndroidNativeTempDirs.ensureCreated(cacheDir)
+
+            // 2. Ensure native bridge + ANativeWindow are attached BEFORE Minecraft creates its window
             NativeGameBridge.ensureLoaded(this)
-            // Only preload non-GL native libs (LWJGL/OpenAL). NEVER preload libgl4es_114.so here!
+            if (!NativeGameBridge.telemetry.value.surfaceAttached && liveSurface.isValid) {
+                NativeGameBridge.attachSurface(
+                    liveSurface,
+                    currentSurfaceW.coerceAtLeast(1),
+                    currentSurfaceH.coerceAtLeast(1),
+                )
+            }
+            emitSessionLog(
+                "[BRIDGE] ANativeWindow ready (${currentSurfaceW.coerceAtLeast(1)}x${currentSurfaceH.coerceAtLeast(1)}, attached=${NativeGameBridge.telemetry.value.surfaceAttached})",
+            )
+
+            // 3. Only preload non-GL native libs (LWJGL/OpenAL/JNA). NEVER preload libgl4es_114.so here!
             val preloaded = NativeGameBridge.preloadRuntimeLibraries(
                 runtimeLibsDir = diagnostics.lwjglNativeDir,
             )
             if (preloaded.isNotEmpty()) {
                 emitSessionLog("[BRIDGE] Preloaded non-GL native libs: ${preloaded.joinToString(", ")}")
+            }
+
+            if (AndroidRuntimeRegistry.requiresSdl3Backend(spec.mcVersion) &&
+                AndroidRuntimeRegistry.resolveSdl3Lib(this) == null
+            ) {
+                emitSessionLog(
+                    "[BRIDGE-DIAGNOSTIC] Minecraft ${spec.mcVersion} requires libSDL3.so (LWJGL 3.4.3 SDL3 backend). " +
+                        "Only libglfw.so (MC <= 26.2) is bundled; expect SDL3 window creation failure on ${spec.mcVersion} unless arm64-v8a libSDL3.so is provided.",
+                )
             }
 
             emitSessionLog("[BRIDGE] Registering deferred render-thread renderer: $rendererPath")
@@ -570,6 +600,13 @@ class GameActivity : ComponentActivity() {
                 envVars = spec.envVars,
                 terminateOnExitHook = isRunningInIsolatedGameProcess(),
             )
+            MinecraftCrashReportHelper.emitLatestCrashReport(
+                profileDir = File(spec.gameDir),
+                launchStartedMs = sessionStartMs,
+                mcVersion = spec.mcVersion,
+            ) { crashLine ->
+                emitSessionError(crashLine)
+            }
             emitSessionLog("[BRIDGE] JVM exited with code $exitCode")
             runOnUiThread {
                 finishGameSession(exitCode)
@@ -777,7 +814,10 @@ private fun LiveGameLogsPanel(
                 Text(
                     text = line,
                     color = when {
-                        line.contains("[ERROR]") || line.contains("[STDERR]") -> Color(0xFFFF8A8A)
+                        line.contains("[ERROR]") ||
+                            line.contains("[STDERR]") ||
+                            line.contains("[MC-CRASH]") ||
+                            line.contains("[HS-ERR]") -> Color(0xFFFF8A8A)
                         line.contains("[BRIDGE") || line.contains("[GLFW") -> Color(0xFFFFD166)
                         else -> Color(0xFFD5DFEE)
                     },

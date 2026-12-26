@@ -58,6 +58,8 @@ class ModdyApplication : Application() {
                         File(jreRoot, "lib/aarch64/server").absolutePath,
                     ).distinct().joinToString(":")
 
+                    val nativeTempDirs = com.moddy.moddylauncher.android.game.AndroidNativeTempDirs.ensureCreated(cacheDir)
+
                     val jvmOptions = arrayOf(
                         "-Xmx768M",
                         "-XX:+UnlockDiagnosticVMOptions",
@@ -69,7 +71,11 @@ class ModdyApplication : Application() {
                         "-XX:UseSVE=0",
                         "-XX:ErrorFile=${workDir.absolutePath}/hs_err_pid%p.log",
                         "-Djava.awt.headless=true",
-                        "-Djava.io.tmpdir=${cacheDir.absolutePath}",
+                        "-Djava.io.tmpdir=${nativeTempDirs.tmpDir.absolutePath}",
+                        "-Djna.tmpdir=${nativeTempDirs.jnaTmpDir.absolutePath}",
+                        "-Djna.library.path=$libPath",
+                        "-Dorg.lwjgl.system.SharedLibraryExtractPath=${nativeTempDirs.lwjglExtractDir.absolutePath}",
+                        "-Dio.netty.native.workdir=${nativeTempDirs.nettyWorkDir.absolutePath}",
                         "-Duser.home=${workDir.absolutePath}",
                         "-Djava.library.path=$libPath",
                         "-Djava.class.path=${installerJar.absolutePath}",
@@ -77,7 +83,7 @@ class ModdyApplication : Application() {
 
                     val env = mapOf(
                         "HOME" to workDir.absolutePath,
-                        "TMPDIR" to cacheDir.absolutePath,
+                        "TMPDIR" to nativeTempDirs.tmpDir.absolutePath,
                         "JAVA_HOME" to jreRoot.absolutePath,
                         "LD_LIBRARY_PATH" to libPath,
                         "MODDY_NATIVE_LIB_DIR" to applicationInfo.nativeLibraryDir,

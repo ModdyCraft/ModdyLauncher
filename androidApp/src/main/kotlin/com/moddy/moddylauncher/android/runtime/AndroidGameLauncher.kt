@@ -11,10 +11,12 @@ import android.os.Messenger
 import com.moddy.moddylauncher.android.controls.TouchControlsPreferences
 import com.moddy.moddylauncher.android.game.ActiveGameSession
 import com.moddy.moddylauncher.android.game.AndroidGameSessionProcess
+import com.moddy.moddylauncher.android.game.AndroidNativeTempDirs
 import com.moddy.moddylauncher.android.game.GameActivity
 import com.moddy.moddylauncher.android.game.GameLaunchSpec
 import com.moddy.moddylauncher.android.game.GameProcessIpc
 import com.moddy.moddylauncher.android.game.GameSessionRegistry
+import com.moddy.moddylauncher.android.game.MinecraftCrashReportHelper
 import com.moddy.moddylauncher.core.auth.OfflineBypassConfig
 import com.moddy.moddylauncher.core.config.AppConfig
 import com.moddy.moddylauncher.core.config.LauncherPaths
@@ -189,13 +191,21 @@ class AndroidGameLauncher(
         val rendererLibFile = AndroidRuntimeRegistry.resolveRendererLib(context, rendererProfile)
         // Use canonical absolute path so LWJGL 3 opens the exact same RTLD_LOCAL soinfo handle as libglfw.so
         val effectiveGlLibPath = rendererLibFile?.absolutePath ?: rendererProfile.lwjglGlLibName
+        val sdl3LibFile = AndroidRuntimeRegistry.resolveSdl3Lib(context)
+        val hasJnaDispatch = File(androidRuntimeLibsDir, "libjnidispatch.so").exists() ||
+            File(nativeLibDir, "libjnidispatch.so").exists()
+        val nativeTempDirs = AndroidNativeTempDirs.ensureCreated(context.cacheDir)
 
         val jvmOptions = buildAndroidJniVmOptions(
             allocatedRamMb = allocatedRamMb,
             jreMajor = jreMajor,
             javaLibPath = javaLibPath,
+            jnaBootLibPath = "${androidRuntimeLibsDir.absolutePath}:$nativeLibDir",
+            hasJnaDispatch = hasJnaDispatch,
+            nativeTempDirs = nativeTempDirs,
             profileDir = profileDir,
             glLibName = effectiveGlLibPath,
+            sdl3LibPath = sdl3LibFile?.absolutePath,
             surfaceWidth = surfaceW,
             surfaceHeight = surfaceH,
             manifestJvmArgs = manifestJvmArgs,
@@ -207,7 +217,7 @@ class AndroidGameLauncher(
 
         val envVars = buildMap {
             put("HOME", profileDir.absolutePath)
-            put("TMPDIR", context.cacheDir.absolutePath)
+            put("TMPDIR", nativeTempDirs.tmpDir.absolutePath)
             put("JAVA_HOME", jreRoot.absolutePath)
             put("LD_LIBRARY_PATH", javaLibPath)
             put("MODDY_NATIVE_LIB_DIR", nativeLibDir)
@@ -258,6 +268,7 @@ class AndroidGameLauncher(
         var sessionRef: ActiveGameSession? = null
         var remoteControlMessenger: Messenger? = null
         val hsErrAlreadyReported = java.util.concurrent.atomic.AtomicBoolean(false)
+        val mcCrashAlreadyReported = java.util.concurrent.atomic.AtomicBoolean(false)
         val process = AndroidGameSessionProcess(
             spec = launchSpec,
             onRequestStop = {
@@ -284,6 +295,7 @@ class AndroidGameLauncher(
                         val line = msg.data?.getString(GameProcessIpc.KEY_LINE).orEmpty()
                         if (line.isNotEmpty()) {
                             if (line.contains("[HS-ERR]")) hsErrAlreadyReported.set(true)
+                            if (line.contains("[MC-CRASH]")) mcCrashAlreadyReported.set(true)
                             session.log(line)
                         }
                     }
@@ -292,6 +304,7 @@ class AndroidGameLauncher(
                         val line = msg.data?.getString(GameProcessIpc.KEY_LINE).orEmpty()
                         if (line.isNotEmpty()) {
                             if (line.contains("[HS-ERR]")) hsErrAlreadyReported.set(true)
+                            if (line.contains("[MC-CRASH]")) mcCrashAlreadyReported.set(true)
                             session.logError(line)
                         }
                     }
@@ -301,6 +314,15 @@ class AndroidGameLauncher(
                         if (code != 0 && hsErrAlreadyReported.compareAndSet(false, true)) {
                             emitLatestHsErrReport(profileDir, launchStartedMs) { errLine ->
                                 session.logError(errLine)
+                            }
+                        }
+                        if (mcCrashAlreadyReported.compareAndSet(false, true)) {
+                            MinecraftCrashReportHelper.emitLatestCrashReport(
+                                profileDir = profileDir,
+                                launchStartedMs = launchStartedMs,
+                                mcVersion = version.id,
+                            ) { crashLine ->
+                                session.logError(crashLine)
                             }
                         }
                         runCatching { specFile.delete() }
@@ -321,6 +343,15 @@ class AndroidGameLauncher(
                                                     session.logError(errLine)
                                                 }
                                             }
+                                            if (mcCrashAlreadyReported.compareAndSet(false, true)) {
+                                                MinecraftCrashReportHelper.emitLatestCrashReport(
+                                                    profileDir = profileDir,
+                                                    launchStartedMs = launchStartedMs,
+                                                    mcVersion = version.id,
+                                                ) { crashLine ->
+                                                    session.logError(crashLine)
+                                                }
+                                            }
                                             runCatching { specFile.delete() }
                                             session.finish(-1)
                                         }
@@ -337,6 +368,12 @@ class AndroidGameLauncher(
 
         output("[ANDROID-LAUNCH] Instance: ${instance.instanceName} (MC ${version.id} • ${instance.clientFilter})")
         output("[ANDROID-LAUNCH] Renderer: ${rendererProfile.displayName} (${rendererLibFile?.name ?: rendererProfile.lwjglGlLibName}) | Heap: ${allocatedRamMb} MiB | Target: ${surfaceW}x${surfaceH}")
+        if (AndroidRuntimeRegistry.requiresSdl3Backend(version.id) && sdl3LibFile == null) {
+            output(
+                "[BRIDGE-DIAGNOSTIC] Note: Minecraft ${version.id} switched from GLFW to SDL3 (libSDL3.so) in LWJGL 3.4.3. " +
+                    "Only libglfw.so (for MC <= 26.2) is bundled right now; window creation on ${version.id} will fail unless an Android arm64-v8a libSDL3.so is installed.",
+            )
+        }
         output("[ANDROID-LAUNCH] Opening isolated Android GameActivity (:game process)...")
 
         val intent = Intent(context, GameActivity::class.java).apply {
@@ -518,8 +555,12 @@ class AndroidGameLauncher(
         allocatedRamMb: Int,
         jreMajor: Int,
         javaLibPath: String,
+        jnaBootLibPath: String,
+        hasJnaDispatch: Boolean,
+        nativeTempDirs: AndroidNativeTempDirs,
         profileDir: File,
         glLibName: String,
+        sdl3LibPath: String?,
         surfaceWidth: Int,
         surfaceHeight: Int,
         manifestJvmArgs: List<String>,
@@ -568,14 +609,26 @@ class AndroidGameLauncher(
             add("-XX:MaxGCPauseMillis=50")
             add("-XX:ErrorFile=${profileDir.absolutePath}/hs_err_pid%p.log")
             add("-Djava.awt.headless=true")
-            add("-Djava.io.tmpdir=${context.cacheDir.absolutePath}")
+            add("-Djava.io.tmpdir=${nativeTempDirs.tmpDir.absolutePath}")
+            add("-Djna.tmpdir=${nativeTempDirs.jnaTmpDir.absolutePath}")
+            add("-Djna.library.path=$javaLibPath")
+            add("-Djna.boot.library.path=$jnaBootLibPath")
+            add("-Djna.nosys=false")
+            if (hasJnaDispatch) {
+                // Prevent JNA from extracting desktop glibc linux-aarch64/libjnidispatch.so out of the JAR
+                add("-Djna.nounpack=true")
+            }
+            add("-Dio.netty.native.workdir=${nativeTempDirs.nettyWorkDir.absolutePath}")
             add("-Duser.home=${profileDir.absolutePath}")
             add("-Djava.library.path=$javaLibPath")
             add("-Dorg.lwjgl.librarypath=$javaLibPath")
             add("-Dorg.lwjgl.glfw.libname=libglfw.so")
             add("-Dorg.lwjgl.opengl.libname=$glLibName")
             add("-Dorg.lwjgl.openal.libname=libopenal.so")
-            add("-Dorg.lwjgl.system.SharedLibraryExtractPath=${context.cacheDir.absolutePath}")
+            if (!sdl3LibPath.isNullOrBlank()) {
+                add("-Dorg.lwjgl.sdl.libname=$sdl3LibPath")
+            }
+            add("-Dorg.lwjgl.system.SharedLibraryExtractPath=${nativeTempDirs.lwjglExtractDir.absolutePath}")
             add("-Dglfwstub.windowWidth=$surfaceWidth")
             add("-Dglfwstub.windowHeight=$surfaceHeight")
             add("-Dfml.earlyprogresswindow=false")

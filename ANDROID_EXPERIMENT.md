@@ -86,6 +86,10 @@ Bundled `arm64-v8a` native libraries inside APK: `lib/arm64-v8a/libc++_shared.so
 ---
 
 ## 3. Runtime Notes & Offline Overrides
-- On first launch of an instance on an `arm64-v8a` Android device with internet access, `AndroidRuntimeManager` automatically downloads and extracts the matching OpenJDK (`8`, `17`, `21`, or `25`) and `libgl4es_114.so` + `liblwjgl*.so` + `libopenal.so` into app-internal storage (`filesDir/.ModdyLauncher/`).
+- On first launch of an instance on an `arm64-v8a` Android device with internet access, `AndroidRuntimeManager` automatically downloads and extracts the matching OpenJDK (`8`, `17`, `21`, or `25`) and `libgl4es_114.so` + `liblwjgl*.so` + `libopenal.so` + `libjnidispatch.so` into app-internal storage (`filesDir/.ModdyLauncher/`).
+- Native extraction/temp directories (`cacheDir/{tmp,jna,lwjgl,netty}`) are pre-created before `JNI_CreateJavaVM` and passed via `-Djava.io.tmpdir`, `-Djna.tmpdir`, `-Dorg.lwjgl.system.SharedLibraryExtractPath`, and `-Dio.netty.native.workdir` alongside `-Djna.boot.library.path` / `-Djna.nounpack=true`.
+- **Windowing Backend (GLFW vs. SDL3):**
+  - **Minecraft `<= 26.2` (e.g. `1.21.11`, `26.1`, `26.2`):** Uses **GLFW (`libglfw.so`)**, which is compiled and bundled directly inside the APK (`moddy_glfw_android.cpp`).
+  - **Minecraft `26.3+` (and mods like Controlify's `sdl-backend-ffm`):** Mojang switched Minecraft `26.3` (starting in `26.3-snapshot-4`) from GLFW to **SDL3 (`libSDL3.so`)** via LWJGL `3.4.3` and removed the GLFW backend. ModdyLauncher detects `26.3+` / `libSDL3.so` crashes in the console and automatically wires `-Dorg.lwjgl.sdl.libname` if an Android `arm64-v8a` `libSDL3.so` is placed in `filesDir/.ModdyLauncher/android_runtime_libs/arm64-v8a/`.
 - To use custom mirrors or offline archives, place a JSON array of `AndroidJreArtifactSpec` entries in `filesDir/.ModdyLauncher/jre/runtime_sources.json`, or place custom renderer `.so` files (e.g. `libEGL_angle.so`, `libmobileglues.so`) into `filesDir/.ModdyLauncher/android_runtime_libs/arm64-v8a/`.
 - **Isolated Game Process (`android:process=":game"`):** `GameActivity` runs in its own `:game` process so OpenJDK (`JNI_CreateJavaVM`) and `libgl4es_114.so` never share a HWUI `RenderThread` or address space with `MainActivity`, and every subsequent game launch starts with a fresh OS process.

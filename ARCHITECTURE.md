@@ -4,18 +4,19 @@ ModdyLauncher is a **Kotlin Multiplatform + Compose Multiplatform** desktop laun
 
 ## Module Structure
 
-- **`gradle.properties`** — Single source of truth for `appVersion`, propagated to `desktopApp/build.gradle.kts` (`nativeDistributions`) and generated into `moddy-version.txt` by `:shared:generateVersionResource` for `AppConfig.APP_VERSION`.
-- **`desktopApp/`** — JVM desktop entrypoint (`MainKt`), cross-platform JVM GC/memory tuning (`jvmArgs`), and Compose `nativeDistributions` packaging for Windows (`.msi`), Linux (`.deb`), and macOS (`.dmg`).
+- **`gradle.properties`** — Single source of truth for `appVersion`, propagated to `desktopApp/build.gradle.kts` (`nativeDistributions` & `packagePortableForCurrentOS`) and generated into `moddy-version.txt` by `:shared:generateVersionResource` for `AppConfig.APP_VERSION`.
+- **`desktopApp/`** — JVM desktop entrypoint (`MainKt`, centered startup + 2-state Windowed/Maximized geometry restore), cross-platform JVM GC/memory tuning (`jvmArgs`), and Compose `nativeDistributions` + versioned portable archive packaging for Windows, Linux, and macOS.
+- **`shared/build.gradle.kts`** — Also registers `:shared:generateSkinsIndex` (auto-indexes `resources/skins/*.png`) and `:shared:generateBuildSecrets` (injects `CURSEFORGE_API_KEY` at build time from env, Gradle property, or untracked `local.properties`).
 - **`shared/src/commonMain/kotlin/com/moddy/moddylauncher/`**
-  - `core/` — Config (`AppConfig`, `LauncherPaths`), icon/skin managers (`SkinLibraryManager`), logging (`LauncherActivityLogger`), native file picker, and process/sandbox management (`InstanceProcessManager`, `SandboxLaunchWrapper`).
+  - `core/` — Config (`AppConfig`, `LauncherPaths`), icon/skin managers (`SkinLibraryManager`, `LocalSkinInjector`), logging (`LauncherActivityLogger`), native file picker, and process/sandbox management (`InstanceProcessManager`, `SandboxLaunchWrapper`).
   - `data/` — Local repositories (SQLDelight DB, settings, accounts, Adoptium JRE, Minecraft launcher) and remote APIs (Mojang, Modrinth, CurseForge, Microsoft OAuth + Minecraft Services skin upload, GitHub updater).
   - `di/` — Koin modules (`DatabaseModule`, `NetworkModule`, `RepositoryModule`, `UseCaseModule`, `ViewModelModule`).
-  - `domain/` — Models (including `InstalledResourceMetadata` / `InstalledResourceMatcher`), repository interfaces, and use cases.
-  - `presentation/` — Compose UI screens, reusable components (`RemoteImage`, `L4DHtmlWebView`, `InstanceIconPicker`, `TrackingSkinHead` with `LocalPointerPositionState`), and ViewModels.
+  - `domain/` — Models (including `InstalledResourceMetadata` / `InstalledResourceMatcher`, `LauncherSettings` with max-3 FIFO `recentAccentColors`), repository interfaces, and use cases.
+  - `presentation/` — Compose UI screens, reusable components (`RemoteImage`, `L4DHtmlWebView`, `InstanceIconPicker`, `CircularColorPicker`, `TrackingSkinHead` with `LocalPointerPositionState`), and ViewModels.
 - **`shared/src/commonMain/resources/`**
   - `i18n/` — XML translation catalogs (`strings_en.xml`, `strings_es.xml`).
-  - `skins/` — Bundled 64×64 default skins indexed by `skins_index.txt`.
-- **`.github/workflows/release.yml`** — CI build matrix for Linux (`x64`), Windows (`x64`), and macOS (`arm64` & `x64`).
+  - `skins/` — Bundled 64×64 default skins (auto-indexed at build time).
+- **`.github/workflows/release.yml`** — CI build matrix for Linux (`x64`), Windows (`x64`), and macOS (`arm64` & `x64`), outputting versioned `ModdyLauncher-<version>-<os>-<arch>.<ext>` assets.
 
 ## Image Loading & Caching
 

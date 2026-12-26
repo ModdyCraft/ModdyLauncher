@@ -2,6 +2,15 @@
 
 All notable changes to ModdyLauncher are documented in this file.
 
+## [1.2.0] - 2026-12-25
+
+### Release Highlights (since `1.1.0`)
+- **Cross-Platform RAM Optimizations & macOS Support:** Byte-bounded 24 MiB `BitmapLruCache`, Skia downscaling, 64 MiB disk cache, tuned cross-platform `jvmArgs`, Linux JRE downloader fix, and full macOS packaging (`arm64` + `x64` `.dmg` & portable `.tar.gz`).
+- **Versioned Artifact Filenames:** Added `:desktopApp:packagePortableForCurrentOS` and updated `.github/workflows/release.yml` so every Windows, Linux, and macOS installer and portable archive includes `appVersion` (`ModdyLauncher-<version>-<os>-<arch>.<ext>`).
+- **Built-In CurseForge Support:** Build-time `CURSEFORGE_API_KEY` secret injection (`:shared:generateBuildSecrets` + GitHub Actions secrets) with graceful Settings/`local.properties` fallback.
+- **3D Skin Library Overhaul:** Local/offline & official-priority skin injection (`LocalSkinInjector`), fixed Mojang multipart skin uploads, inline skin renaming, **Default Skin** reset button, and auto-indexed `shared/src/commonMain/resources/skins/`.
+- **`#FF7719` Orange Theme, Color Wheel & Window/Console Polish:** Exact `#FF7719` default accent, interactive HSV `CircularColorPicker` modal + persisted max-3 FIFO recent colors, centered 2-state Windowed/Maximized toggle with bounds restore, cursor-tracking `TrackingSkinHead`, and non-blocking 2-row Console with Full Window & Export.
+
 ## [1.1.9] - 2026-12-25
 
 ### Added

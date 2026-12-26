@@ -1,4 +1,6 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 plugins {
     alias(libs.plugins.kotlinJvm)
@@ -98,6 +100,63 @@ compose.desktop {
                     )
                 }
             }
+        }
+    }
+}
+
+val desktopAppVersionProvider = providers.gradleProperty("appVersion")
+val normalizedOsName: String = System.getProperty("os.name").lowercase().let { os ->
+    when {
+        os.contains("win") -> "windows"
+        os.contains("mac") || os.contains("darwin") -> "macos"
+        else -> "linux"
+    }
+}
+val normalizedOsArch: String = System.getProperty("os.arch").lowercase().let { arch ->
+    when {
+        arch.contains("aarch64") || arch.contains("arm64") -> "arm64"
+        else -> "x64"
+    }
+}
+
+val packagePortableForCurrentOS by tasks.registering {
+    group = "compose desktop"
+    description = "Packages createDistributable into a versioned portable archive (ModdyLauncher-<version>-<os>-<arch>)."
+    dependsOn("createDistributable")
+
+    val versionProvider = desktopAppVersionProvider
+    val osName = normalizedOsName
+    val osArch = normalizedOsArch
+    val appDir = layout.buildDirectory.dir("compose/binaries/main/app")
+    val outDir = layout.buildDirectory.dir("compose/binaries/main/portable")
+
+    inputs.property("appVersion", versionProvider)
+    inputs.property("osName", osName)
+    inputs.property("osArch", osArch)
+    outputs.dir(outDir)
+
+    doLast {
+        val ver = versionProvider.get().trim()
+        val sourceRoot = appDir.get().asFile
+        val destDir = outDir.get().asFile.apply { mkdirs() }
+        if (osName == "windows") {
+            val zipTarget = destDir.resolve("ModdyLauncher-$ver-$osName-$osArch.zip")
+            val baseDir = sourceRoot.resolve("ModdyLauncher")
+            ZipOutputStream(zipTarget.outputStream().buffered()).use { zos ->
+                baseDir.walkTopDown().filter { it.isFile }.forEach { file ->
+                    val entryName = file.relativeTo(baseDir).path.replace('\\', '/')
+                    zos.putNextEntry(ZipEntry(entryName))
+                    file.inputStream().use { it.copyTo(zos) }
+                    zos.closeEntry()
+                }
+            }
+        } else {
+            val tarTarget = destDir.resolve("ModdyLauncher-$ver-$osName-$osArch.tar.gz")
+            val entryName = if (osName == "macos") "ModdyLauncher.app" else "ModdyLauncher"
+            val proc = ProcessBuilder("tar", "-czf", tarTarget.absolutePath, "-C", sourceRoot.absolutePath, entryName)
+                .inheritIO()
+                .start()
+            check(proc.waitFor() == 0) { "Failed to create versioned portable archive: ${tarTarget.name}" }
         }
     }
 }

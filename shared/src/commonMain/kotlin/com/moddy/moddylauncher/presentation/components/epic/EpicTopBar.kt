@@ -485,12 +485,11 @@ fun EpicTopBar(
             }
         }
 
-        // Integrated Desktop Window Controls (Minimize, 3-state Windowed/Maximized/Fullscreen, Close)
+        // Integrated Desktop Window Controls (Minimize, Maximize/Restore, Close)
         if (chrome.isCustomChrome) {
             val (modeIcon, modeDescription) = when (chrome.displayMode) {
                 WindowDisplayMode.WINDOWED -> L4DIcons.Maximize to "Maximize"
-                WindowDisplayMode.MAXIMIZED -> L4DIcons.Fullscreen to "Fullscreen"
-                WindowDisplayMode.FULLSCREEN -> L4DIcons.RestoreWindow to "Windowed"
+                WindowDisplayMode.MAXIMIZED -> L4DIcons.RestoreWindow to "Restore"
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,

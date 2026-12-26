@@ -16,10 +16,10 @@ data class AccentColorPreset(
     val hex: String,
 ) {
     companion object {
-        const val DEFAULT_HEX = "#F97316"
+        const val DEFAULT_HEX = "#FF7719"
 
         val Presets: List<AccentColorPreset> = listOf(
-            AccentColorPreset("orange", "Orange", "#F97316"),
+            AccentColorPreset("orange", "Orange", "#FF7719"),
             AccentColorPreset("epic_blue", "Blue", "#0074E4"),
             AccentColorPreset("emerald", "Emerald", "#10B981"),
             AccentColorPreset("violet", "Violet", "#8B5CF6"),

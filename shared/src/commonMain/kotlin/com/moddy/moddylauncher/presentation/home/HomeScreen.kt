@@ -133,7 +133,7 @@ fun HomeScreen(
     HomeScreenContent(
         uiState = uiState,
         isConsoleActive = isConsoleActive,
-        isConsoleFullWindow = consoleFullWindow && isConsoleActive,
+        isConsoleFullWindow = consoleFullWindow && uiState.activePanel is MenuPanel.InstanceDetail,
         onOpenPlay = { viewModel.openPanel(MenuPanel.Play) },
         onOpenResources = { viewModel.openPanel(MenuPanel.Resources(null)) },
         onOpenSkins = { viewModel.openPanel(MenuPanel.Skins) },
@@ -201,7 +201,6 @@ fun HomeScreen(
                 isConsoleFullWindow = consoleFullWindow,
                 onConsoleActiveChanged = { active ->
                     isConsoleActive = active
-                    if (!active) consoleFullWindow = false
                 },
                 onToggleConsoleFullWindow = { consoleFullWindow = !consoleFullWindow },
                 onPlay = { id -> viewModel.launchInstance(id, sandboxOverride = null) },
@@ -352,33 +351,48 @@ fun HomeScreenContent(
                     .onPointerEvent(PointerEventType.Exit) { pointerState.positionInRoot = null },
             ) {
                 Row(modifier = Modifier.fillMaxSize()) {
-                if (!isConsoleFullWindow) {
-                    // Fixed-width Persistent Epic Sidebar
-                    EpicSidebar(
-                        activeSection = activeSection,
-                        instanceCount = uiState.instances.size,
-                        downloadState = uiState.downloadState,
-                        activeDownloadCount = uiState.activeDownloadCount,
-                        activeAccount = activeAccount,
-                        fallbackUsername = uiState.username,
-                        onSelectDiscover = onClosePanel,
-                        onSelectLibrary = onOpenPlay,
-                        onSelectBrowse = onOpenResources,
-                        onSelectSkins = onOpenSkins,
-                        onSelectStatistics = onOpenStatistics,
-                        onSelectDownloads = onOpenDownloads,
-                        onSelectSettings = onOpenSettings,
-                        onSelectAbout = onOpenAbout,
-                        onSelectAccounts = onOpenProfile,
-                        navigationLocked = isConsoleActive,
-                    )
+                val style = com.moddy.moddylauncher.presentation.theme.L4DTheme.style
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = !isConsoleFullWindow,
+                    enter = androidx.compose.animation.fadeIn(
+                        androidx.compose.animation.core.tween(style.animMs(160), easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                    ) + androidx.compose.animation.expandHorizontally(
+                        androidx.compose.animation.core.tween(style.animMs(180), easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                    ),
+                    exit = androidx.compose.animation.fadeOut(
+                        androidx.compose.animation.core.tween(style.animMs(120), easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                    ) + androidx.compose.animation.shrinkHorizontally(
+                        androidx.compose.animation.core.tween(style.animMs(160), easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                    ),
+                ) {
+                    Row(modifier = Modifier.fillMaxHeight()) {
+                        // Fixed-width Persistent Epic Sidebar
+                        EpicSidebar(
+                            activeSection = activeSection,
+                            instanceCount = uiState.instances.size,
+                            downloadState = uiState.downloadState,
+                            activeDownloadCount = uiState.activeDownloadCount,
+                            activeAccount = activeAccount,
+                            fallbackUsername = uiState.username,
+                            onSelectDiscover = onClosePanel,
+                            onSelectLibrary = onOpenPlay,
+                            onSelectBrowse = onOpenResources,
+                            onSelectSkins = onOpenSkins,
+                            onSelectStatistics = onOpenStatistics,
+                            onSelectDownloads = onOpenDownloads,
+                            onSelectSettings = onOpenSettings,
+                            onSelectAbout = onOpenAbout,
+                            onSelectAccounts = onOpenProfile,
+                            navigationLocked = isConsoleActive,
+                        )
 
-                    Box(
-                        modifier = Modifier
-                            .width(1.dp)
-                            .fillMaxHeight()
-                            .background(L4DColors.Border),
-                    )
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .fillMaxHeight()
+                                .background(L4DColors.Border),
+                        )
+                    }
                 }
 
                 // Right Column: Custom Slim Top Bar + Full-Bleed Screen Stage
@@ -415,7 +429,19 @@ fun HomeScreenContent(
                     ) {
                         AnimatedContent(
                             targetState = uiState.activePanel,
-                            transitionSpec = { fadeIn() togetherWith fadeOut() },
+                            transitionSpec = {
+                                fadeIn(
+                                    animationSpec = androidx.compose.animation.core.tween(
+                                        durationMillis = style.animMs(160),
+                                        easing = androidx.compose.animation.core.FastOutSlowInEasing,
+                                    ),
+                                ) togetherWith fadeOut(
+                                    animationSpec = androidx.compose.animation.core.tween(
+                                        durationMillis = style.animMs(110),
+                                        easing = androidx.compose.animation.core.FastOutSlowInEasing,
+                                    ),
+                                )
+                            },
                             label = "epic_stage_transition",
                             modifier = Modifier.fillMaxSize(),
                         ) { panel ->

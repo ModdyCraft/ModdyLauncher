@@ -684,7 +684,7 @@ class SharedLogicDesktopTest {
             val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; isLenient = true }
             val defaults = LauncherSettings()
             val defaultPalette = com.moddy.moddylauncher.presentation.theme.resolvePersonalizedPalette(defaults)
-            assertEquals("#F97316", ColorHexUtil.toHex(defaultPalette.accent))
+            assertEquals("#FF7719", ColorHexUtil.toHex(defaultPalette.accent))
             assertEquals("#121212", ColorHexUtil.toHex(defaultPalette.background))
             assertEquals(
                 androidx.compose.ui.graphics.Color.White,
@@ -715,7 +715,7 @@ class SharedLogicDesktopTest {
 
             // Reset personalization restores visual defaults while preserving non-visual settings
             val restored = custom.copy(defaultRamGb = 8, sandboxDefaultEnabled = true).resetPersonalization()
-            assertEquals("#F97316", restored.accentColorHex)
+            assertEquals("#FF7719", restored.accentColorHex)
             assertFalse(restored.pureBlackOled)
             assertFalse(restored.compactMode)
             assertEquals(8, restored.defaultRamGb)
@@ -1633,24 +1633,38 @@ class SharedLogicDesktopTest {
             assertEquals("My Hero Skin", renamedSkin.name)
             assertTrue(File(renamedSkin.filePath!!).exists())
             val skinProfileDir = File(tempDir, "skin-profile").apply { mkdirs() }
+            val fakeAssetsDir = File(tempDir, "skin-assets").apply { mkdirs() }
+            val fakeHash = "abcdef1234567890abcdef1234567890"
+            val officialSkinAcc = MinecraftAccount(
+                id = "00000000-0000-0000-0000-000000000001",
+                username = "OfficialTester",
+                type = AccountType.MICROSOFT,
+                skinUrl = "http://textures.minecraft.net/texture/$fakeHash",
+            )
             val injected = com.moddy.moddylauncher.core.skin.LocalSkinInjector.syncForLaunch(
                 profileDir = skinProfileDir,
                 settings = LauncherSettings(selectedSkinId = renamedSkin.id, selectedSkinModel = "CLASSIC"),
                 mcVersion = "1.21.4",
                 localSkinsDir = skinsDir,
+                activeAccount = officialSkinAcc,
+                assetsDir = fakeAssetsDir,
             )
             assertTrue(injected)
             assertTrue(File(skinProfileDir, "resourcepacks/${com.moddy.moddylauncher.core.skin.LocalSkinInjector.PACK_FILE_NAME}").exists())
             assertTrue(File(skinProfileDir, "options.txt").readText().contains(com.moddy.moddylauncher.core.skin.LocalSkinInjector.PACK_FILE_NAME))
-            // Switching back to blank/account skin cleans up the injected pack
+            assertTrue(File(fakeAssetsDir, "skins/ab/$fakeHash").exists(), "Local skin must override official account skin cache")
+            // Resetting to Default Skin (empty selectedSkinId) cleans up both the pack and the official skin cache override
             val cleaned = com.moddy.moddylauncher.core.skin.LocalSkinInjector.syncForLaunch(
                 profileDir = skinProfileDir,
-                settings = LauncherSettings(selectedSkinId = "account_test"),
+                settings = LauncherSettings(selectedSkinId = ""),
                 mcVersion = "1.21.4",
                 localSkinsDir = skinsDir,
+                activeAccount = officialSkinAcc,
+                assetsDir = fakeAssetsDir,
             )
             assertFalse(cleaned)
             assertFalse(File(skinProfileDir, "resourcepacks/${com.moddy.moddylauncher.core.skin.LocalSkinInjector.PACK_FILE_NAME}").exists())
+            assertFalse(File(fakeAssetsDir, "skins/ab/$fakeHash").exists(), "Default Skin must clear official skin cache override")
 
             // 5b. InstalledResourceMatcher duplicate detection (projectId, slug, filename)
             val installedList = listOf(

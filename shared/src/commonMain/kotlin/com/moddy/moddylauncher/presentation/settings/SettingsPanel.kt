@@ -615,7 +615,7 @@ private fun PersonalizationSection(
         )
     }
 
-    // Card 1: Accent Color (compact swatches + inline custom hex)
+    // Card 1: Accent Color (Circular Color Wheel + Presets + Custom Hex)
     SettingsCard {
         Text(
             text = tr("personalization.accent_title"),
@@ -625,74 +625,92 @@ private fun PersonalizationSection(
         )
 
         Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            AccentColorPreset.Presets.forEach { preset ->
-                val swatch = ColorHexUtil.parseHexColor(preset.hex) ?: L4DColors.Accent
-                val selected = settings.accentColorHex.equals(preset.hex, ignoreCase = true)
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier
-                        .clickable { onSelectAccentPreset(preset.hex) }
-                        .pointerHoverIcon(PointerIcon.Hand),
+            com.moddy.moddylauncher.presentation.components.CircularColorPicker(
+                selectedHex = settings.accentColorHex,
+                onColorSelected = onSelectAccentPreset,
+                wheelSize = 148.dp,
+                modifier = Modifier.width(156.dp),
+            )
+
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(CircleShape)
-                            .background(swatch)
-                            .border(
-                                width = if (selected) 2.5.dp else 1.dp,
-                                color = if (selected) L4DColors.TextPrimary else L4DColors.BorderStrong,
-                                shape = CircleShape,
-                            ),
-                    ) {
-                        if (selected) {
-                            Icon(
-                                imageVector = L4DIcons.Check,
-                                contentDescription = preset.label,
-                                tint = contrastOn(swatch),
-                                modifier = Modifier.size(15.dp),
+                    AccentColorPreset.Presets.forEach { preset ->
+                        val swatch = ColorHexUtil.parseHexColor(preset.hex) ?: L4DColors.Accent
+                        val selected = settings.accentColorHex.equals(preset.hex, ignoreCase = true)
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier
+                                .clickable { onSelectAccentPreset(preset.hex) }
+                                .pointerHoverIcon(PointerIcon.Hand),
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(CircleShape)
+                                    .background(swatch)
+                                    .border(
+                                        width = if (selected) 2.5.dp else 1.dp,
+                                        color = if (selected) L4DColors.TextPrimary else L4DColors.BorderStrong,
+                                        shape = CircleShape,
+                                    ),
+                            ) {
+                                if (selected) {
+                                    Icon(
+                                        imageVector = L4DIcons.Check,
+                                        contentDescription = preset.label,
+                                        tint = contrastOn(swatch),
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                }
+                            }
+                            Text(
+                                text = preset.label,
+                                color = if (selected) L4DColors.TextPrimary else L4DColors.TextDim,
+                                fontSize = 10.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                             )
                         }
                     }
-                    Text(
-                        text = preset.label,
-                        color = if (selected) L4DColors.TextPrimary else L4DColors.TextDim,
-                        fontSize = 10.sp,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                }
+
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    val previewColor = ColorHexUtil.parseHexColor(uiState.customAccentInput) ?: L4DColors.Accent
+                    Box(
+                        modifier = Modifier
+                            .padding(bottom = if (uiState.customAccentError) 20.dp else 2.dp)
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(style.buttonCornerRadiusDp.dp))
+                            .background(previewColor)
+                            .border(1.dp, L4DColors.BorderStrong, RoundedCornerShape(style.buttonCornerRadiusDp.dp)),
+                    )
+                    L4DTextField(
+                        value = uiState.customAccentInput,
+                        onValueChange = onCustomAccentChange,
+                        label = tr("personalization.accent_custom_label"),
+                        placeholder = "#FF7719",
+                        monospace = true,
+                        errorText = if (uiState.customAccentError) tr("personalization.accent_invalid_hex") else null,
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
-        }
-
-        Row(
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            val previewColor = ColorHexUtil.parseHexColor(uiState.customAccentInput) ?: L4DColors.Accent
-            Box(
-                modifier = Modifier
-                    .padding(bottom = if (uiState.customAccentError) 20.dp else 2.dp)
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(style.buttonCornerRadiusDp.dp))
-                    .background(previewColor)
-                    .border(1.dp, L4DColors.BorderStrong, RoundedCornerShape(style.buttonCornerRadiusDp.dp)),
-            )
-            L4DTextField(
-                value = uiState.customAccentInput,
-                onValueChange = onCustomAccentChange,
-                label = tr("personalization.accent_custom_label"),
-                placeholder = "#F97316",
-                monospace = true,
-                errorText = if (uiState.customAccentError) tr("personalization.accent_invalid_hex") else null,
-                modifier = Modifier.weight(1f),
-            )
         }
     }
 

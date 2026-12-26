@@ -116,8 +116,7 @@ fun AuthScreenContent(
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         val modeIcon = when (chrome.displayMode) {
                             com.moddy.moddylauncher.presentation.components.epic.WindowDisplayMode.WINDOWED -> L4DIcons.Maximize
-                            com.moddy.moddylauncher.presentation.components.epic.WindowDisplayMode.MAXIMIZED -> L4DIcons.Fullscreen
-                            com.moddy.moddylauncher.presentation.components.epic.WindowDisplayMode.FULLSCREEN -> L4DIcons.RestoreWindow
+                            com.moddy.moddylauncher.presentation.components.epic.WindowDisplayMode.MAXIMIZED -> L4DIcons.RestoreWindow
                         }
                         listOf(
                             L4DIcons.Minimize to chrome.onMinimize,

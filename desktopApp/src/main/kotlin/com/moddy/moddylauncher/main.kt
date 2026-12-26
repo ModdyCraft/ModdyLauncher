@@ -2,10 +2,15 @@ package com.moddy.moddylauncher
 
 import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPlacement
@@ -18,7 +23,10 @@ import com.moddy.moddylauncher.di.initKoin
 import com.moddy.moddylauncher.presentation.components.epic.WindowDisplayMode
 import com.moddy.moddylauncher.presentation.components.epic.WindowFrameController
 import java.awt.Dimension
+import java.awt.GraphicsEnvironment
+import java.awt.Rectangle
 import javax.imageio.ImageIO
+import javax.swing.SwingUtilities
 
 private fun loadWindowIcon(): Painter? = runCatching {
     val stream = Thread.currentThread().contextClassLoader?.getResourceAsStream("icon.png")
@@ -35,9 +43,9 @@ fun main() = application {
     )
     initKoin()
 
+    val defaultSize = DpSize(1260.dp, 780.dp)
     val windowState = rememberWindowState(
-        width = 1260.dp,
-        height = 780.dp,
+        size = defaultSize,
         position = WindowPosition.Aligned(Alignment.Center),
     )
 
@@ -50,26 +58,77 @@ fun main() = application {
         icon = loadWindowIcon(),
     ) {
         window.minimumSize = Dimension(980, 620)
-        // Ensure the undecorated frame is centered across Linux/Windows/macOS window managers
+
+        var isMaximizedCustom by remember { mutableStateOf(false) }
+        var savedBounds by remember { mutableStateOf<Rectangle?>(null) }
+        var savedSize by remember { mutableStateOf(defaultSize) }
+        var savedPosition by remember { mutableStateOf<WindowPosition>(WindowPosition.Aligned(Alignment.Center)) }
+
+        // Ensure the initial undecorated window opens centered on the primary screen
         LaunchedEffect(Unit) {
-            if (windowState.placement == WindowPlacement.Floating) {
-                window.setLocationRelativeTo(null)
+            SwingUtilities.invokeLater {
+                if (!isMaximizedCustom) {
+                    window.setLocationRelativeTo(null)
+                    savedBounds = Rectangle(window.bounds)
+                }
             }
         }
-        val currentDisplayMode = when (windowState.placement) {
-            WindowPlacement.Floating -> WindowDisplayMode.WINDOWED
-            WindowPlacement.Maximized -> WindowDisplayMode.MAXIMIZED
-            WindowPlacement.Fullscreen -> WindowDisplayMode.FULLSCREEN
+
+        val currentDisplayMode = if (isMaximizedCustom || windowState.placement == WindowPlacement.Maximized) {
+            WindowDisplayMode.MAXIMIZED
+        } else {
+            WindowDisplayMode.WINDOWED
         }
+
         val chrome = WindowFrameController(
             isCustomChrome = true,
             displayMode = currentDisplayMode,
             onMinimize = { windowState.isMinimized = true },
             onCycleDisplayMode = {
-                windowState.placement = when (windowState.placement) {
-                    WindowPlacement.Floating -> WindowPlacement.Maximized
-                    WindowPlacement.Maximized -> WindowPlacement.Fullscreen
-                    WindowPlacement.Fullscreen -> WindowPlacement.Floating
+                if (currentDisplayMode == WindowDisplayMode.WINDOWED) {
+                    // Save current floating bounds before maximizing so restore never jumps or clips
+                    savedBounds = Rectangle(window.bounds)
+                    savedSize = windowState.size
+                    savedPosition = windowState.position
+
+                    // Maximize to OS usable screen bounds (respects taskbar/dock even when undecorated)
+                    val maxBounds = runCatching {
+                        val gc = window.graphicsConfiguration
+                        val screenBounds = gc.bounds
+                        val insets = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(gc)
+                        Rectangle(
+                            screenBounds.x + insets.left,
+                            screenBounds.y + insets.top,
+                            (screenBounds.width - insets.left - insets.right).coerceAtLeast(980),
+                            (screenBounds.height - insets.top - insets.bottom).coerceAtLeast(620),
+                        )
+                    }.getOrElse {
+                        GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
+                    }
+
+                    isMaximizedCustom = true
+                    windowState.placement = WindowPlacement.Floating
+                    SwingUtilities.invokeLater {
+                        window.bounds = maxBounds
+                    }
+                } else {
+                    isMaximizedCustom = false
+                    windowState.placement = WindowPlacement.Floating
+                    val targetBounds = savedBounds
+                    if (targetBounds != null && targetBounds.width >= 980 && targetBounds.height >= 620) {
+                        windowState.size = savedSize
+                        windowState.position = savedPosition
+                        SwingUtilities.invokeLater {
+                            window.bounds = targetBounds
+                        }
+                    } else {
+                        windowState.size = defaultSize
+                        windowState.position = WindowPosition.Aligned(Alignment.Center)
+                        SwingUtilities.invokeLater {
+                            window.setSize(1260, 780)
+                            window.setLocationRelativeTo(null)
+                        }
+                    }
                 }
             },
             onClose = ::exitApplication,

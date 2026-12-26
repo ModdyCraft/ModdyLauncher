@@ -63,13 +63,14 @@ class MinecraftLauncherImpl(
         val profileDir = LauncherPaths.newProfile(instance.id.toString()).root.apply { mkdirs() }
         val resolvedProfileName = profileVersionName.ifBlank { version.id }
 
-        // Apply selected local/bundled skin into the instance without requiring an online Mojang upload
+        // Apply selected local/bundled skin into the instance (prioritized over official account skin)
         settingsRepository?.getSettings()?.let { currentSettings ->
             com.moddy.moddylauncher.core.skin.LocalSkinInjector.syncForLaunch(
                 profileDir = profileDir,
                 settings = currentSettings,
                 mcVersion = version.id,
                 output = output,
+                activeAccount = account,
             )
         }
 

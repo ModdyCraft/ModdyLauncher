@@ -2,6 +2,18 @@
 
 All notable changes to ModdyLauncher are documented in this file.
 
+## [1.1.7] - 2026-12-25
+
+### Added
+- **Interactive Circular Color Picker:** Added `CircularColorPicker` (HSV color wheel + brightness slider) inside Personalization for real-time accent selection.
+- **Default Skin Button:** Added a **Default Skin** button in `SkinEditorPanel` that resets to Minecraft Steve/Alex (offline) or the official Microsoft account skin (online).
+
+### Changed
+- **Exact `#FF7719` Primary Orange Theme:** Updated default primary accent across `LauncherSettings`, `ModernPalette`, and personalization reset to `#FF7719`.
+- **Reliable 2-State Window Controls:** Removed True Fullscreen; window toggle now cleanly switches between **Windowed** and **Maximized** (respecting OS taskbar insets and saving/restoring windowed bounds while opening centered on startup).
+- **Non-Blocking Console & UX Polish:** Only locks navigation when the game is actively running on the Console tab; redesigned `EmbeddedInstanceConsole` with a clean 2-row responsive toolbar and smoother animations across panels and tabs.
+- **Local Skin Priority for Official Accounts:** `LocalSkinInjector` now also overrides Minecraft's local `assets/skins/<2>/<hash>` cache when an official account selects a local/bundled skin, and cleanly clears the override when reset to Default Skin.
+
 ## [1.1.6] - 2026-12-25
 
 ### Added

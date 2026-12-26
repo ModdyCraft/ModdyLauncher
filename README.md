@@ -1,4 +1,4 @@
-# ModdyLauncher `v1.1.6`
+# ModdyLauncher `v1.1.7`
 
 An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin Multiplatform** and **Compose Multiplatform** for **Windows**, **Linux**, and **macOS** — featuring an **Epic Games Launcher-inspired** interface, deep personalization, modern modloader tooling, optional sandboxed launches, and a Modrinth-inspired 3D skin library.
 
@@ -10,15 +10,18 @@ An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin M
 
 ---
 
-## What's New in `v1.1.6`
+## What's New in `v1.1.7`
+
+### Window Controls, Console Polish, `#FF7719` Theme + Color Wheel & Skin Priority (`v1.1.7`)
+- **Reliable 2-State Window Controls:** Removed borderless True Fullscreen; the window button cleanly toggles **Windowed ↔ Maximized** while preserving your windowed size and position (and opening centered on startup).
+- **Non-Blocking Console & 2-Row Toolbar:** Navigation only locks while the game is actively running on the Console tab; polished into a clean 2-row responsive control bar with smooth animations.
+- **`#FF7719` Orange Theme & Circular Color Picker:** Updated default primary accent to exact `#FF7719`, added an interactive **HSV Circular Color Picker** with brightness slider in Personalization, and refined UI animations across panels and tabs.
+- **Local Skin Priority & Default Skin Button:** Selected local/bundled skins are prioritized in-game even for official Microsoft accounts, and the new **Default Skin** button resets cleanly to Steve/Alex (offline) or your official Microsoft account skin (online).
 
 ### Local/Offline Skins, Upload Fix, Renaming & Console/Window Upgrades (`v1.1.6`)
 - **Offline & Local Skin Injection:** Selected local or bundled skins are automatically applied in-game on launch via an auto-managed resource pack (`ModdyLauncher_LocalSkin.zip`) without needing an online Mojang upload.
 - **Fixed Mojang Skin Upload:** Fixed the duplicate Ktor multipart `Content-Disposition` header that caused HTTP 400 errors when uploading skins to official Minecraft accounts, and added actionable error logging.
 - **Skin Renaming & Auto-Indexed Default Skins:** Rename manually added skins directly in the Skins screen; drop any 64×64 `.png` skin into `shared/src/commonMain/resources/skins/` and Gradle auto-indexes it.
-- **Instance Console Lock & Full-Window Mode:** Viewing an instance's console locks launcher navigation until you click **Exit Console**, and adds **Full Window** expansion and **Export** log controls.
-- **Centered Startup & 3-State Window Mode:** Launcher opens centered on screen and the window display button cycles cleanly between **Windowed → Maximized → Fullscreen**.
-- **Orange Primary Theme & Cleaner Personalization:** Orange (`#F97316`) is now the default accent color, with a streamlined 2-card Personalization settings view.
 
 ### Stability & Audit Fixes (`v1.1.5`)
 - **Locale-Independent Byte Formatting:** Pinned `ByteFormatter.format()` to `Locale.US` so size formatting and tests behave consistently across non-US OS locales.
@@ -33,7 +36,7 @@ An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin M
 ### Simplified Skins Library & Resource Deduplication (`v1.1.3`)
 - Clean, Modrinth-inspired skin selector with live 3D preview and bundled default skins in `shared/src/commonMain/resources/skins/` (removed the legacy skin editor/coloring and PNG export).
 - Fixed duplicate resource installs across **Mods**, **Shaders**, **Resource Packs**, and **Datapacks** with persistent per-instance metadata (`.moddy_resources.json`), a **Hide installed** toggle, and browser-style installed resource cards.
-- Centralized versioning as a single source of truth in `gradle.properties` (`appVersion=1.1.6`), automatically propagated to `nativeDistributions` and `AppConfig.APP_VERSION` via generated `moddy-version.txt`.
+- Centralized versioning as a single source of truth in `gradle.properties` (`appVersion=1.1.7`), automatically propagated to `nativeDistributions` and `AppConfig.APP_VERSION` via generated `moddy-version.txt`.
 
 ### Cross-Platform RAM Optimizations, Linux JRE Fix & macOS Support (`v1.1.1`–`v1.1.2`)
 - **Linux JRE Downloader Fix:** Made Adoptium `Binary.installer` nullable so Linux JRE tar.gz releases without installer metadata deserialize cleanly.

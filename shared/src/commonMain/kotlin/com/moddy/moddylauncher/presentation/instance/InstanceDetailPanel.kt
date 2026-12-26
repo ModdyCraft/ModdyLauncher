@@ -107,9 +107,10 @@ fun InstanceDetailPanel(
     }
 
     val uiState by viewModel.uiState.collectAsState()
+    val effectiveRunning = isRunning || uiState.consoleSession?.isRunning == true
 
-    LaunchedEffect(uiState.activeTab) {
-        onConsoleActiveChanged(uiState.activeTab == InstanceDetailTab.CONSOLE)
+    LaunchedEffect(uiState.activeTab, effectiveRunning) {
+        onConsoleActiveChanged(uiState.activeTab == InstanceDetailTab.CONSOLE && effectiveRunning)
     }
 
     androidx.compose.runtime.DisposableEffect(Unit) {
@@ -123,7 +124,7 @@ fun InstanceDetailPanel(
         uiState = uiState,
         isReady = isReady,
         isDownloading = isDownloading,
-        isRunning = isRunning || uiState.consoleSession?.isRunning == true,
+        isRunning = effectiveRunning,
         sandboxDefaultEnabled = sandboxDefaultEnabled,
         isConsoleFullWindow = isConsoleFullWindow,
         onToggleConsoleFullWindow = onToggleConsoleFullWindow,
@@ -268,9 +269,10 @@ fun InstanceDetailPanelContent(
         uiState.clientFilter.displayName
     }
     var scopedBrowserType by remember(instance?.id) { mutableStateOf<ResourceType?>(null) }
-    val consoleLocked = uiState.activeTab == InstanceDetailTab.CONSOLE
+    val isConsoleTab = uiState.activeTab == InstanceDetailTab.CONSOLE
+    val consoleLocked = isConsoleTab && isRunning
 
-    if (isConsoleFullWindow && consoleLocked) {
+    if (isConsoleFullWindow && isConsoleTab) {
         Box(
             modifier = modifier
                 .fillMaxSize()
@@ -465,21 +467,30 @@ fun InstanceDetailPanelContent(
                 val interaction = remember { MutableInteractionSource() }
                 val hovered by interaction.collectIsHoveredAsState()
 
+                val tabBg by androidx.compose.animation.animateColorAsState(
+                    targetValue = when {
+                        active -> L4DColors.Accent.copy(alpha = 0.18f)
+                        hovered && !consoleLocked -> L4DColors.SurfaceHover
+                        else -> Color.Transparent
+                    },
+                    animationSpec = androidx.compose.animation.core.tween(style.animMs(130)),
+                    label = "instance_tab_bg",
+                )
+                val tabBorder by androidx.compose.animation.animateColorAsState(
+                    targetValue = if (active) L4DColors.Accent else if (hovered && !consoleLocked) L4DColors.Border else Color.Transparent,
+                    animationSpec = androidx.compose.animation.core.tween(style.animMs(130)),
+                    label = "instance_tab_border",
+                )
+
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(7.dp),
                     modifier = Modifier
                         .clip(tabShape)
-                        .background(
-                            when {
-                                active -> L4DColors.Accent.copy(alpha = 0.18f)
-                                hovered -> L4DColors.SurfaceHover
-                                else -> Color.Transparent
-                            },
-                        )
+                        .background(tabBg)
                         .border(
                             width = 1.dp,
-                            color = if (active) L4DColors.Accent else if (hovered) L4DColors.Border else Color.Transparent,
+                            color = tabBorder,
                             shape = tabShape,
                         )
                         .hoverable(interaction)

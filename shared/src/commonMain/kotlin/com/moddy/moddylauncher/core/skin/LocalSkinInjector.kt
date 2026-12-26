@@ -33,12 +33,18 @@ object LocalSkinInjector {
         "zuri",
     )
 
+    private const val OVERRIDE_MARKER_FILE = ".moddy_skin_override"
+
     /**
-     * Synchronizes the instance's local skin resource pack right before launching Minecraft.
+     * Synchronizes the instance's local skin right before launching Minecraft.
      * - If a local or bundled skin is selected in [settings], writes [PACK_FILE_NAME] and
-     *   enables it in `<profile>/options.txt`.
-     * - If no local skin is selected (or the player selected their official Mojang account skin),
-     *   cleans up any previously injected pack so the default/Mojang skin renders untouched.
+     *   enables it in `<profile>/options.txt` (works for offline mode & default skins).
+     *   Additionally, if [activeAccount] is an official Microsoft account with a Mojang skin URL,
+     *   writes the selected local skin into Minecraft's local skin cache (`<assetsDir>/skins/<2>/<hash>`)
+     *   so Minecraft prioritizes and renders the selected local skin over the official Mojang skin.
+     * - If Default Skin (`selectedSkinId == ""`) or the official account skin (`account_*`) is selected,
+     *   cleans up both [PACK_FILE_NAME] and any cached Mojang skin override so offline mode uses
+     *   default Steve/Alex and official mode uses the player's real Microsoft account skin.
      */
     fun syncForLaunch(
         profileDir: File,
@@ -46,6 +52,8 @@ object LocalSkinInjector {
         mcVersion: String,
         output: (String) -> Unit = {},
         localSkinsDir: File = com.moddy.moddylauncher.core.config.LauncherPaths.skinsDir,
+        activeAccount: com.moddy.moddylauncher.domain.model.MinecraftAccount? = null,
+        assetsDir: File = com.moddy.moddylauncher.core.config.LauncherPaths.assets,
     ): Boolean {
         val resourcePacksDir = File(profileDir, "resourcepacks")
         val packFile = File(resourcePacksDir, PACK_FILE_NAME)
@@ -54,6 +62,7 @@ object LocalSkinInjector {
         val selected = SkinLibraryManager.resolveSkinById(settings.selectedSkinId, localSkinsDir)
         if (selected == null) {
             cleanupInjectedPack(packFile, optionsFile)
+            cleanupOfficialSkinCacheOverride(assetsDir, activeAccount?.skinUrl)
             return false
         }
 
@@ -61,16 +70,68 @@ object LocalSkinInjector {
             val pngBytes = SkinLibraryManager.encodeSkinPngBytes(selected.pixels64x64)
             writeSkinResourcePack(packFile, pngBytes, mcVersion, selected.name)
             ensurePackEnabledInOptions(optionsFile)
-            output("[SKIN] Applied local skin '${selected.name}' (${settings.selectedSkinModel}) via $PACK_FILE_NAME")
+
+            // Prioritize selected local skin over official Mojang account skin when online
+            val overriddenOnline = if (activeAccount?.isOfficial == true) {
+                applyOfficialSkinCacheOverride(assetsDir, activeAccount.skinUrl, pngBytes)
+            } else {
+                false
+            }
+
+            val suffix = if (overriddenOnline) " (prioritized over official account skin)" else ""
+            output("[SKIN] Applied local skin '${selected.name}' (${settings.selectedSkinModel}) via $PACK_FILE_NAME$suffix")
             LauncherActivityLogger.info(
                 "SKIN",
-                "Injected local skin '${selected.name}' (${selected.id}) into '${profileDir.name}'",
+                "Injected local skin '${selected.name}' (${selected.id}) into '${profileDir.name}'$suffix",
             )
             true
         }.getOrElse { err ->
             LauncherActivityLogger.warn("SKIN", "Failed to inject local skin '${selected.name}': ${err.message}")
             output("[WARN] Could not apply local skin '${selected.name}': ${err.message}")
             false
+        }
+    }
+
+    internal fun extractMojangTextureHash(skinUrl: String?): String? {
+        if (skinUrl.isNullOrBlank()) return null
+        val candidate = skinUrl.trim().substringBefore('?').substringAfterLast('/')
+        return candidate.takeIf { it.length >= 16 && it.all { ch -> ch.isLetterOrDigit() } }
+    }
+
+    private fun applyOfficialSkinCacheOverride(
+        assetsDir: File,
+        skinUrl: String?,
+        pngBytes: ByteArray,
+    ): Boolean {
+        val hash = extractMojangTextureHash(skinUrl) ?: return false
+        return runCatching {
+            val skinsRoot = File(assetsDir, "skins")
+            val subDir = File(skinsRoot, hash.take(2))
+            subDir.mkdirs()
+            File(subDir, hash).writeBytes(pngBytes)
+            File(skinsRoot, OVERRIDE_MARKER_FILE).writeText(hash, Charsets.UTF_8)
+            true
+        }.getOrDefault(false)
+    }
+
+    private fun cleanupOfficialSkinCacheOverride(
+        assetsDir: File,
+        currentSkinUrl: String?,
+    ) {
+        runCatching {
+            val skinsRoot = File(assetsDir, "skins")
+            val marker = File(skinsRoot, OVERRIDE_MARKER_FILE)
+            val recordedHash = marker.takeIf { it.exists() }?.readText(Charsets.UTF_8)?.trim()
+            val hashesToClear = listOfNotNull(recordedHash, extractMojangTextureHash(currentSkinUrl))
+                .filter { it.length >= 2 }
+                .distinct()
+            if (marker.exists()) {
+                for (h in hashesToClear) {
+                    val cached = File(File(skinsRoot, h.take(2)), h)
+                    if (cached.exists()) cached.delete()
+                }
+                marker.delete()
+            }
         }
     }
 

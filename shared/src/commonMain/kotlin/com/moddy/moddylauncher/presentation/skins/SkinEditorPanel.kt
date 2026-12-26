@@ -177,32 +177,59 @@ fun SkinEditorPanel(
                 )
             }
 
-            L4DButton(
-                text = tr("skins.import_png"),
-                icon = L4DIcons.Upload,
-                variant = L4DButtonVariant.Primary,
-                onClick = {
-                    scope.launch {
-                        val chosen = FilePickerController.pick(
-                            mode = FilePickerMode.OPEN_FILE,
-                            title = "Add Minecraft Skin (.png)",
-                            filters = listOf(FilePickerFilter("Minecraft Skin (*.png)", listOf("png"))),
-                        ) ?: return@launch
-                        val res = withContext(Dispatchers.IO) { SkinLibraryManager.importSkinFile(chosen) }
-                        res.onSuccess { entry ->
-                            localSkins = SkinLibraryManager.loadLocalSkins()
-                            selectedSkin = entry
-                            modelType = entry.modelType
-                            onPersistSelection(entry.id, modelType)
-                            statusMessage = "Imported: ${entry.name}"
-                            isError = false
-                        }.onFailure { err ->
-                            statusMessage = err.message ?: "Invalid skin PNG."
-                            isError = true
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                L4DButton(
+                    text = "Default Skin",
+                    icon = L4DIcons.Refresh,
+                    variant = L4DButtonVariant.Secondary,
+                    onClick = {
+                        val defaultPreview = if (activeAccount?.isOfficial == true && accountSkin != null) {
+                            accountSkin!!
+                        } else {
+                            fallbackSkin
                         }
-                    }
-                },
-            )
+                        selectedSkin = defaultPreview
+                        modelType = defaultPreview.modelType
+                        onPersistSelection("", SkinModelType.CLASSIC)
+                        statusMessage = if (activeAccount?.isOfficial == true) {
+                            "Reset to default skin (using official Microsoft account skin)."
+                        } else {
+                            "Reset to default skin (Minecraft Steve/Alex)."
+                        }
+                        isError = false
+                    },
+                )
+
+                L4DButton(
+                    text = tr("skins.import_png"),
+                    icon = L4DIcons.Upload,
+                    variant = L4DButtonVariant.Primary,
+                    onClick = {
+                        scope.launch {
+                            val chosen = FilePickerController.pick(
+                                mode = FilePickerMode.OPEN_FILE,
+                                title = "Add Minecraft Skin (.png)",
+                                filters = listOf(FilePickerFilter("Minecraft Skin (*.png)", listOf("png"))),
+                            ) ?: return@launch
+                            val res = withContext(Dispatchers.IO) { SkinLibraryManager.importSkinFile(chosen) }
+                            res.onSuccess { entry ->
+                                localSkins = SkinLibraryManager.loadLocalSkins()
+                                selectedSkin = entry
+                                modelType = entry.modelType
+                                onPersistSelection(entry.id, modelType)
+                                statusMessage = "Imported: ${entry.name}"
+                                isError = false
+                            }.onFailure { err ->
+                                statusMessage = err.message ?: "Invalid skin PNG."
+                                isError = true
+                            }
+                        }
+                    },
+                )
+            }
         }
 
         if (!statusMessage.isNullOrBlank()) {

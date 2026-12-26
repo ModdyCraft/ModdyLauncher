@@ -384,7 +384,7 @@
     <string name="personalization.accent_title">Color de acento</string>
     <string name="personalization.accent_desc">Actualiza botones principales, indicadores activos, barras de progreso y bordes de enfoque.</string>
     <string name="personalization.accent_custom_label">Color hexadecimal personalizado (#RRGGBB)</string>
-    <string name="personalization.accent_invalid_hex">Introduce un color hex válido de 6 dígitos (ej. #F97316).</string>
+    <string name="personalization.accent_invalid_hex">Introduce un color hex válido de 6 dígitos (ej. #FF7719).</string>
     <string name="personalization.surfaces_title">Bordes y esquinas</string>
     <string name="personalization.corner_radius_label">Radio de esquinas</string>
     <string name="personalization.radius_sharp">Afilado</string>

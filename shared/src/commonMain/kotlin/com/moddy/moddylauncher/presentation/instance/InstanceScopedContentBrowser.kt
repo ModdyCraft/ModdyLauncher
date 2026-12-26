@@ -583,7 +583,7 @@ fun InstanceScopedContentBrowser(
                         val pageItems = buildScopedPageItems(page + 1, totalPages)
                         pageItems.forEach { item ->
                             if (item == -1) {
-                                Text("?", color = L4DColors.TextDim, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
+                                Text("…", color = L4DColors.TextDim, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
                             } else {
                                 val target = item - 1
                                 val active = target == page
@@ -609,7 +609,7 @@ fun InstanceScopedContentBrowser(
                         }
                     }
                     Text(
-                        text = "${page + 1}/$totalPages ? $totalHits",
+                        text = "${page + 1}/$totalPages · $totalHits",
                         color = L4DColors.TextDim,
                         fontSize = 10.5.sp,
                         fontFamily = FontFamily.Monospace,

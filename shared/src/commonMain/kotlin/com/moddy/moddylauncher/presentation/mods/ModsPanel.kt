@@ -755,7 +755,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.BrowseResultsFeed(
                     pageItems.forEach { item ->
                         if (item == -1) {
                             Text(
-                                text = "?",
+                                text = "…",
                                 color = L4DColors.TextDim,
                                 fontSize = 12.sp,
                                 modifier = Modifier.padding(horizontal = 4.dp),
@@ -786,7 +786,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.BrowseResultsFeed(
                 }
 
                 Text(
-                    text = "${uiState.page + 1}/${uiState.totalPages} ? ${uiState.totalHits}",
+                    text = "${uiState.page + 1}/${uiState.totalPages} · ${uiState.totalHits}",
                     color = L4DColors.TextSecondary,
                     fontSize = 10.5.sp,
                     fontFamily = FontFamily.Monospace,

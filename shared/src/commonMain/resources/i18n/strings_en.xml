@@ -570,8 +570,8 @@
     <string name="instance_io.import_sandbox_notice_body">"%1$s" was imported with Sandbox Mode enabled automatically to protect your PC from untrusted mods or configs. You can adjust this anytime in the instance's Config tab.</string>
 
     <!-- 3D Skin Editor / Viewer -->
-    <string name="skins.title">3D Skin Viewer &amp; Editor</string>
-    <string name="skins.subtitle">Interactive 3D player model that tracks your cursor. Import, customize, and export 64x64 skins.</string>
+    <string name="skins.title">3D Skin Library</string>
+    <string name="skins.subtitle">Interactive 3D player model that tracks your cursor. Preview, import, and apply 64x64 skins to your Minecraft account.</string>
     <string name="skins.import_png">Import Skin (.png)</string>
     <string name="skins.export_png">Export Skin (.png)</string>
     <string name="skins.viewport_hint">Move cursor to guide gaze • Drag to orbit 360°</string>

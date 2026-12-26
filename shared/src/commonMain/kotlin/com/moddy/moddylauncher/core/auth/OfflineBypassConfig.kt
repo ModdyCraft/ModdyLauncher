@@ -52,6 +52,11 @@ object OfflineBypassConfig {
         file: File = LauncherPaths.offlineBypassFile,
     ): File {
         file.parentFile?.mkdirs()
+        if (LauncherPaths.isWindows && file.exists()) {
+            runCatching {
+                Files.setAttribute(file.toPath(), "dos:hidden", false)
+            }
+        }
         file.writeText("# ModdyLauncher hidden offline bypass config\nenabled=$enabled\n", Charsets.UTF_8)
         applyHiddenAttribute(file)
         return file

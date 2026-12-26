@@ -1,17 +1,20 @@
- # Architecture Overview
+# Architecture Overview
 
 ModdyLauncher is a **Kotlin Multiplatform + Compose Multiplatform** desktop launcher targeting **Windows**, **Linux**, and **macOS**.
 
 ## Module Structure
 
+- **`gradle.properties`** — Single source of truth for `appVersion`, propagated to `desktopApp/build.gradle.kts` (`nativeDistributions`) and generated into `moddy-version.txt` by `:shared:generateVersionResource` for `AppConfig.APP_VERSION`.
 - **`desktopApp/`** — JVM desktop entrypoint (`MainKt`), cross-platform JVM GC/memory tuning (`jvmArgs`), and Compose `nativeDistributions` packaging for Windows (`.msi`), Linux (`.deb`), and macOS (`.dmg`).
 - **`shared/src/commonMain/kotlin/com/moddy/moddylauncher/`**
-  - `core/` — Config (`AppConfig`, `LauncherPaths`), icon/skin managers, logging (`LauncherActivityLogger`), native file picker, and process/sandbox management (`InstanceProcessManager`, `SandboxLaunchWrapper`).
-  - `data/` — Local repositories (SQLDelight DB, settings, accounts, Adoptium JRE, Minecraft launcher) and remote APIs (Mojang, Modrinth, CurseForge, Microsoft OAuth, GitHub updater).
+  - `core/` — Config (`AppConfig`, `LauncherPaths`), icon/skin managers (`SkinLibraryManager`), logging (`LauncherActivityLogger`), native file picker, and process/sandbox management (`InstanceProcessManager`, `SandboxLaunchWrapper`).
+  - `data/` — Local repositories (SQLDelight DB, settings, accounts, Adoptium JRE, Minecraft launcher) and remote APIs (Mojang, Modrinth, CurseForge, Microsoft OAuth + Minecraft Services skin upload, GitHub updater).
   - `di/` — Koin modules (`DatabaseModule`, `NetworkModule`, `RepositoryModule`, `UseCaseModule`, `ViewModelModule`).
-  - `domain/` — Models, repository interfaces, and use cases.
-  - `presentation/` — Compose UI screens, reusable components (`RemoteImage`, `L4DHtmlWebView`, `InstanceIconPicker`), and ViewModels.
-- **`shared/src/commonMain/resources/i18n/`** — XML translation catalogs (`strings_en.xml`, `strings_es.xml`).
+  - `domain/` — Models (including `InstalledResourceMetadata` / `InstalledResourceMatcher`), repository interfaces, and use cases.
+  - `presentation/` — Compose UI screens, reusable components (`RemoteImage`, `L4DHtmlWebView`, `InstanceIconPicker`, `TrackingSkinHead` with `LocalPointerPositionState`), and ViewModels.
+- **`shared/src/commonMain/resources/`**
+  - `i18n/` — XML translation catalogs (`strings_en.xml`, `strings_es.xml`).
+  - `skins/` — Bundled 64×64 default skins indexed by `skins_index.txt`.
 - **`.github/workflows/release.yml`** — CI build matrix for Linux (`x64`), Windows (`x64`), and macOS (`arm64` & `x64`).
 
 ## Image Loading & Caching
@@ -20,7 +23,7 @@ ModdyLauncher is a **Kotlin Multiplatform + Compose Multiplatform** desktop laun
   - `BitmapLruCache`: Byte-bounded in-memory LRU cache (`MAX_BYTES = 24 MiB`, `MAX_ENTRIES = 96`) storing downscaled `ImageBitmap` instances. Exposes `trimToHalf()` and `clear()`.
   - `ImageDiskCache`: SHA-256 keyed disk cache under `LauncherPaths.imageCacheDir` (`<launcher>/cache/images`) with `MAX_CACHE_BYTES = 64 MiB` (prunes oldest-first down to 75% when exceeded) and `MAX_SINGLE_FILE_BYTES = 4 MiB`.
   - `decodeAndDownscale()`: Uses Skia `Surface` + `SamplingMode.LINEAR` (defaults: `128px` for `RemoteResourceLogo`, `256px` for `LocalFileBitmap`) and closes intermediate Skia handles via `.use {}`.
-- **Bundled icons:** `shared/src/commonMain/composeResources/drawable/` — built-in instance icons are 256×256 PNGs (~0.25 MiB raw RGBA each).
+- **Bundled icons:** `shared/src/commonMain/composeResources/drawable/` — built-in instance icons are 256×256 PNGs (~0.25 MiB raw RGBA each), plus `skin.png` (64×64) used by `TrackingSkinHead`.
 
 ## In-Memory State, Logs & JVM Tuning
 

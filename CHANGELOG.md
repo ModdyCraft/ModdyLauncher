@@ -2,6 +2,24 @@
 
 All notable changes to ModdyLauncher are documented in this file.
 
+## [1.1.5] - 2026-12-25
+
+### Fixed
+- **Locale-Independent Byte Formatting:** Pinned `ByteFormatter.format()` to `Locale.US` so decimal separators are consistent across non-US OS locales.
+- **Windows `.offline_bypass` Overwrite:** Cleared `dos:hidden` before overwriting an existing `.offline_bypass` file on Windows to prevent `AccessDeniedException`.
+- **Pagination Unicode Glitches:** Restored proper ellipsis (`…`) and separator (`·`) characters in `ModsPanel` and `InstanceScopedContentBrowser`.
+- **Outdated Skin Labels & Docs:** Updated EN/ES skin library labels, `desktopApp` description, `README.md`, and `ARCHITECTURE.md`.
+
+### Added
+- **Project-Local Skill:** Added `.agents/skills/auto-version-release/SKILL.md` for automated PATCH version bumps and explicit MINOR PR/release workflows.
+
+## [1.1.4] - 2026-12-22
+
+### Added
+- **Official Minecraft Skin Upload:** Added `MicrosoftAuthRepository.applySkinToProfile()` (`POST https://api.minecraftservices.com/minecraft/profile/skins`) and "Apply to Minecraft account" actions in `SkinEditorPanel`, with persisted `selectedSkinId` and `selectedSkinModel` in `LauncherSettings`.
+- **Animated Cursor-Tracking Sidebar Head:** Replaced the static sidebar launcher icon with `TrackingSkinHead` backed by window-wide `LocalPointerPositionState` in `HomeScreen`.
+- **Numbered Pagination & Auto-Scroll:** Added direct page-number navigation and automatic scroll-to-top in `ModsPanel` and `InstanceScopedContentBrowser`.
+
 ## [1.1.3] - 2026-12-22
 
 ### Changed

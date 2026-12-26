@@ -1,6 +1,6 @@
-# ModdyLauncher `v1.1.4`
+# ModdyLauncher `v1.1.5`
 
-An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin Multiplatform** and **Compose Multiplatform** for **Windows**, **Linux**, and **macOS** — featuring an **Epic Games Launcher-inspired** interface, deep personalization, modern modloader tooling, optional sandboxed launches, and an interactive 3D skin viewer/editor.
+An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin Multiplatform** and **Compose Multiplatform** for **Windows**, **Linux**, and **macOS** — featuring an **Epic Games Launcher-inspired** interface, deep personalization, modern modloader tooling, optional sandboxed launches, and a Modrinth-inspired 3D skin library.
 
 > **Heads-up:** ModdyLauncher is a hobby project built by its creator alongside an AI coding agent. Feedback, ideas, and contributions are always welcome!
 
@@ -10,43 +10,37 @@ An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin M
 
 ---
 
-## What's New in `v1.1.4`
+## What's New in `v1.1.5`
 
-### Simplified Skins Library (Modrinth-Inspired)
-- Clean, focused skin selector with live 3D preview (removed skin editor/coloring and PNG export).
-- Ships with bundled default skins in `shared/src/commonMain/resources/skins/` loaded automatically alongside your account skin and imported PNGs.
+### Stability & Audit Fixes (`v1.1.5`)
+- **Locale-Independent Byte Formatting:** Pinned `ByteFormatter.format()` to `Locale.US` so size formatting and tests behave consistently across non-US OS locales.
+- **Windows `.offline_bypass` Overwrite Fix:** Cleared `dos:hidden` before overwriting an existing `.offline_bypass` file on Windows to prevent `AccessDeniedException`.
+- **Pagination Unicode & UI Copy Polish:** Restored proper ellipsis (`…`) and separator (`·`) glyphs in global/scoped catalog pagination and updated EN/ES skin library labels.
 
-### Improved Instance Resource Management
-- Fixed duplicate resource installs across **Mods**, **Shaders**, **Resource Packs**, and **Datapacks** with persistent metadata (`.moddy_resources.json`) and project ID / slug / filename matching.
-- Added a **Hide installed** toggle in the in-instance browser for Mods, Shaders, Resource Packs, and Datapacks.
-- Upgraded installed item rows to match source browser cards (icon, title, author, version/platform badge, summary, with clean fallback for local files).
+### Official Skin Uploads, Persisted Selection & Animated Sidebar Head (`v1.1.4`)
+- **Apply Skins to Minecraft Account:** Upload your selected skin directly to your official Minecraft profile (`CLASSIC` or `SLIM`) via Minecraft Services from the Skins screen, with selection persisted across restarts.
+- **Cursor-Tracking Sidebar Head:** Replaced the static sidebar launcher icon with an animated Minecraft head (`TrackingSkinHead`) that smoothly tracks your cursor across the entire launcher window via lightweight shared pointer state.
+- **Numbered Pagination & Auto-Scroll:** Added direct page-number navigation and automatic scroll-to-top in both the global **Browse** catalog and the in-instance content browser.
 
-### Single Source of Truth Versioning
-- Project version is now defined once in `gradle.properties` (`appVersion=1.1.3`) and propagated automatically to desktop packaging (`nativeDistributions`) and `AppConfig.APP_VERSION`.
+### Simplified Skins Library & Resource Deduplication (`v1.1.3`)
+- Clean, Modrinth-inspired skin selector with live 3D preview and bundled default skins in `shared/src/commonMain/resources/skins/` (removed the legacy skin editor/coloring and PNG export).
+- Fixed duplicate resource installs across **Mods**, **Shaders**, **Resource Packs**, and **Datapacks** with persistent per-instance metadata (`.moddy_resources.json`), a **Hide installed** toggle, and browser-style installed resource cards.
+- Centralized versioning as a single source of truth in `gradle.properties` (`appVersion=1.1.5`), automatically propagated to `nativeDistributions` and `AppConfig.APP_VERSION` via generated `moddy-version.txt`.
 
-### Cross-Platform RAM & Performance Optimizations (from `v1.1.2`)
-Tuned across **Linux**, **Windows**, and **macOS** to keep launcher memory usage low while Minecraft runs in its own JVM:
-- **Byte-Bounded Image Cache & Downscaling:** Replaced the entry-only bitmap cache with a **24 MiB / 96-entry LRU cache**, added **Skia downscaling** (128px logos, 256px local icons), deterministic `.use {}` cleanup of native Skia handles, and a **64 MiB SHA-256 disk cache** under `<launcher>/cache/images`.
-- **Optimized Default Icon:** Resized bundled `INSTANCE_DEFAULT.png` from 1254×1254 (6 MB decoded RGBA) to **256×256** (0.25 MB decoded — ~24× less RAM).
-- **Removed Unbounded HTTP Cache:** Eliminated Ktor's default in-memory `HttpCache` (`CacheStorage.Unlimited()`) and disabled `prettyPrint` on the global `Json` serializer.
-- **Capped Console Log Buffers:** Lowered active console retention to **1,000 lines**, trimmed stopped sessions to **250 lines**, capped line length at **2,000 characters**, and reduced per-line list allocations.
-- **Transient ViewModel Cleanup:** Added `DisposableEffect` cleanup hooks on `InstanceDetailPanel`, `ModsPanel`, and `ModDetailDialog` to release lists, logs, screenshots, and README HTML when closing panels/dialogs.
-- **Tuned JVM Arguments:** Added shared `jvmArgs` in `desktopApp/build.gradle.kts` (`-Xms32m`, `-Xmx256m`, G1GC with `-XX:MaxGCPauseMillis=50`, `-XX:+UseStringDeduplication`, `-XX:MinHeapFreeRatio=15`, `-XX:MaxHeapFreeRatio=35`, periodic concurrent GC, and aggressive `SoftReference` cleanup).
-
-### macOS Support & Packaging
-- Added `macOS` packaging configuration to `nativeDistributions` (`bundleID`, `dockName`, `packageVersion`, HiDPI `infoPlist`, optional `icon.icns`, and `TargetFormat.Dmg`).
-- Verified macOS paths (`~/Library/Application Support`), Adoptium JRE detection (`mac` / `aarch64` / `x64`), `sandbox-exec` wrapper, `osascript` native file picker, and `.dmg` updater handling.
-- Added a `build-macos` GitHub Actions matrix job (`macos-latest` for **Apple Silicon `arm64`** and `macos-15-intel` for **Intel `x64`**) to [release.yml](.github/workflows/release.yml).
+### Cross-Platform RAM Optimizations, Linux JRE Fix & macOS Support (`v1.1.1`–`v1.1.2`)
+- **Linux JRE Downloader Fix:** Made Adoptium `Binary.installer` nullable so Linux JRE tar.gz releases without installer metadata deserialize cleanly.
+- **RAM & Performance Optimizations:** Byte-bounded **24 MiB / 96-entry** `BitmapLruCache`, Skia downscaling (`128px` logos / `256px` local icons), **64 MiB** SHA-256 disk cache (`<launcher>/cache/images`), 256×256 bundled default icon, removed unbounded Ktor `HttpCache`, capped console buffers (**1,000** active / **250** stopped lines), `DisposableEffect` ViewModel cleanup hooks, and tuned cross-platform `jvmArgs` (`-Xms32m`, `-Xmx256m`, G1GC).
+- **macOS Support & Packaging:** Added `macOS` configuration in `desktopApp/build.gradle.kts` (`bundleID`, `dockName`, HiDPI `infoPlist`, optional `icon.icns`, `TargetFormat.Dmg`) and a `build-macos` GitHub Actions matrix (`macos-latest` `arm64` + `macos-15-intel` `x64`) in [release.yml](.github/workflows/release.yml).
 
 ---
 
 ## Core Features
 
-- **Modern Shell & Personalization:** Collapsible sidebar, unified global search, Discover hero hub, Library (Grid/List views), Accent color picker, OLED Black mode, Compact mode, UI scaling, Reduce Motion, and Factory Reset.
+- **Modern Shell & Personalization:** Collapsible sidebar with cursor-tracking head, unified global search, Discover hero hub, Library (Grid/List views), Accent color picker, OLED Black mode, Compact mode, UI scaling, Reduce Motion, and Factory Reset.
 - **Multi-Loader Instance Manager:** **Vanilla**, **Fabric**, **Forge**, **NeoForge**, and **Quilt** (including 1.20+, 26.1+, Java 25 detection, and beta builds), Repair Instance, one-click Update Loader + resource update checks, and an **embedded selectable Console** tab.
-- **Content Discovery:** Browse Modrinth & CurseForge for **Modpacks**, **Mods**, **Shaders**, **Resource Packs**, and **Datapacks**, with scoped in-instance browsing and modpack version selection.
+- **Content Discovery:** Browse Modrinth & CurseForge for **Modpacks**, **Mods**, **Shaders**, **Resource Packs**, and **Datapacks**, with numbered pagination, scoped in-instance browsing, duplicate-install prevention, and modpack version selection.
 - **Security & Sandbox Mode:** Optional OS-level isolation (Linux `bwrap` / `firejail`, Windows Win32 Job Object + isolated profile paths, macOS `sandbox-exec`), instance export/import (`.moddyinst`, `.zip`, `.mrpack`), and official Microsoft OAuth2 sign-in.
-- **3D Skins, Stats & Diagnostics:** Interactive 3D skin viewer/editor, playtime statistics, daily rotating exportable logs (`.zip`/`.log`), native OS file pickers, downloads queue, EN/ES XML i18n, and GitHub auto-updater.
+- **3D Skin Library, Stats & Diagnostics:** Interactive 3D skin viewer with Mojang profile uploads, playtime statistics, daily rotating exportable logs (`.zip`/`.log`), native OS file pickers, downloads queue, EN/ES XML i18n, and GitHub auto-updater.
 
 ---
 

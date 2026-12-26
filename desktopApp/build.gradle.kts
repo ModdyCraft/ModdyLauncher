@@ -40,7 +40,7 @@ compose.desktop {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "ModdyLauncher"
             packageVersion = appVersion
-            description = "Open-source Minecraft launcher with modern Epic-inspired UI, Personalization, 3D mouse-tracking Skin Viewer/Editor, Statistics, About hub, Activity Logs export, Instance Export/Import with Sandbox safety, Forge/NeoForge 1.20+ & 26.1+ support, and EN/ES XML i18n."
+            description = "Open-source Minecraft launcher with modern Epic-inspired UI, Personalization, 3D Skin Library, Statistics, About hub, Activity Logs export, Instance Export/Import with Sandbox safety, Forge/NeoForge 1.20+ & 26.1+ support, and EN/ES XML i18n."
             vendor = "ModdyCraft"
 
             modules(

@@ -554,8 +554,8 @@
     <string name="instance_io.import_sandbox_notice_body">"%1$s" se importó con el Modo Sandbox activado automáticamente para proteger tu PC frente a mods o configuraciones desconocidas. Puedes cambiarlo cuando quieras en la pestaña Configuración de la instancia.</string>
 
     <!-- Editor / Visor de Skins 3D -->
-    <string name="skins.title">Visor y editor de Skins 3D</string>
-    <string name="skins.subtitle">Modelo 3D interactivo que sigue tu cursor. Importa, personaliza y exporta skins 64x64.</string>
+    <string name="skins.title">Biblioteca de Skins 3D</string>
+    <string name="skins.subtitle">Modelo 3D interactivo que sigue tu cursor. Previsualiza, importa y aplica skins 64x64 a tu cuenta de Minecraft.</string>
     <string name="skins.import_png">Importar skin (.png)</string>
     <string name="skins.export_png">Exportar skin (.png)</string>
     <string name="skins.viewport_hint">Mueve el cursor para guiar la mirada • Arrastra para rotar 360°</string>

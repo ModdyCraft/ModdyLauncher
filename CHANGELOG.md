@@ -2,6 +2,15 @@
 
 All notable changes to ModdyLauncher are documented in this file.
 
+## [1.1.8] - 2026-12-25
+
+### Fixed
+- **Strictly 2-State Window Toggle:** Eliminated competing AWT/Compose `WindowPlacement` state races in `desktopApp/main.kt` so the maximize/restore button strictly toggles between **Windowed** and **Maximized** and accurately restores the saved `(x, y, width, height)` windowed geometry.
+- **Circular Color Picker Visibility:** Added a prominent **`+` ("Add color")** button right beside the accent presets in Personalization that opens a centered **Circular Color Picker** dialog.
+
+### Added
+- **Persisted Recent Colors (Max 3 FIFO):** Confirmed custom colors from the circular color picker are stored in `LauncherSettings.recentAccentColors` (separate from presets, persisted across restarts) with a hard limit of 3 entries (adding a 4th evicts the oldest).
+
 ## [1.1.7] - 2026-12-25
 
 ### Added

@@ -59,22 +59,27 @@ fun main() = application {
     ) {
         window.minimumSize = Dimension(980, 620)
 
-        var isMaximizedCustom by remember { mutableStateOf(false) }
-        var savedBounds by remember { mutableStateOf<Rectangle?>(null) }
-        var savedSize by remember { mutableStateOf(defaultSize) }
-        var savedPosition by remember { mutableStateOf<WindowPosition>(WindowPosition.Aligned(Alignment.Center)) }
+        var isMaximized by remember { mutableStateOf(false) }
+        var savedWindowedBounds by remember { mutableStateOf<Rectangle?>(null) }
 
-        // Ensure the initial undecorated window opens centered on the primary screen
+        // Ensure initial launch opens centered and record initial windowed bounds
         LaunchedEffect(Unit) {
             SwingUtilities.invokeLater {
-                if (!isMaximizedCustom) {
+                if (!isMaximized) {
                     window.setLocationRelativeTo(null)
-                    savedBounds = Rectangle(window.bounds)
+                    savedWindowedBounds = Rectangle(window.x, window.y, window.width, window.height)
                 }
             }
         }
 
-        val currentDisplayMode = if (isMaximizedCustom || windowState.placement == WindowPlacement.Maximized) {
+        // Prevent OS-level WindowPlacement.Maximized / Fullscreen from creating a third state
+        LaunchedEffect(windowState.placement) {
+            if (windowState.placement != WindowPlacement.Floating) {
+                windowState.placement = WindowPlacement.Floating
+            }
+        }
+
+        val currentDisplayMode = if (isMaximized) {
             WindowDisplayMode.MAXIMIZED
         } else {
             WindowDisplayMode.WINDOWED
@@ -85,13 +90,11 @@ fun main() = application {
             displayMode = currentDisplayMode,
             onMinimize = { windowState.isMinimized = true },
             onCycleDisplayMode = {
-                if (currentDisplayMode == WindowDisplayMode.WINDOWED) {
-                    // Save current floating bounds before maximizing so restore never jumps or clips
-                    savedBounds = Rectangle(window.bounds)
-                    savedSize = windowState.size
-                    savedPosition = windowState.position
+                if (!isMaximized) {
+                    // Save exact current windowed geometry (x, y, width, height) before maximizing
+                    savedWindowedBounds = Rectangle(window.x, window.y, window.width, window.height)
 
-                    // Maximize to OS usable screen bounds (respects taskbar/dock even when undecorated)
+                    // Compute usable screen bounds (respecting OS taskbar/dock)
                     val maxBounds = runCatching {
                         val gc = window.graphicsConfiguration
                         val screenBounds = gc.bounds
@@ -106,28 +109,21 @@ fun main() = application {
                         GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
                     }
 
-                    isMaximizedCustom = true
+                    isMaximized = true
                     windowState.placement = WindowPlacement.Floating
-                    SwingUtilities.invokeLater {
-                        window.bounds = maxBounds
-                    }
+                    windowState.position = WindowPosition.Absolute(maxBounds.x.dp, maxBounds.y.dp)
+                    windowState.size = DpSize(maxBounds.width.dp, maxBounds.height.dp)
                 } else {
-                    isMaximizedCustom = false
+                    // Restore exact saved windowed width, height, and (x, y) position
+                    isMaximized = false
                     windowState.placement = WindowPlacement.Floating
-                    val targetBounds = savedBounds
-                    if (targetBounds != null && targetBounds.width >= 980 && targetBounds.height >= 620) {
-                        windowState.size = savedSize
-                        windowState.position = savedPosition
-                        SwingUtilities.invokeLater {
-                            window.bounds = targetBounds
-                        }
+                    val target = savedWindowedBounds
+                    if (target != null && target.width >= 980 && target.height >= 620) {
+                        windowState.position = WindowPosition.Absolute(target.x.dp, target.y.dp)
+                        windowState.size = DpSize(target.width.dp, target.height.dp)
                     } else {
                         windowState.size = defaultSize
                         windowState.position = WindowPosition.Aligned(Alignment.Center)
-                        SwingUtilities.invokeLater {
-                            window.setSize(1260, 780)
-                            window.setLocationRelativeTo(null)
-                        }
                     }
                 }
             },

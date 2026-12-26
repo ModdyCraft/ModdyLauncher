@@ -1,4 +1,4 @@
-# ModdyLauncher `v1.1.7`
+# ModdyLauncher `v1.1.8`
 
 An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin Multiplatform** and **Compose Multiplatform** for **Windows**, **Linux**, and **macOS** — featuring an **Epic Games Launcher-inspired** interface, deep personalization, modern modloader tooling, optional sandboxed launches, and a Modrinth-inspired 3D skin library.
 
@@ -10,13 +10,17 @@ An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin M
 
 ---
 
-## What's New in `v1.1.7`
+## What's New in `v1.1.8`
 
-### Window Controls, Console Polish, `#FF7719` Theme + Color Wheel & Skin Priority (`v1.1.7`)
-- **Reliable 2-State Window Controls:** Removed borderless True Fullscreen; the window button cleanly toggles **Windowed ↔ Maximized** while preserving your windowed size and position (and opening centered on startup).
+### Strict 2-State Window Toggle & Color Picker Modal + Recent Colors (`v1.1.8`)
+- **Strictly 2-State Window Toggle:** Removed competing OS/AWT window states so the window control reliably alternates between **Windowed** and **Maximized** while saving and restoring your exact windowed `(x, y, width, height)` geometry.
+- **Visible `+ Add color` Button & Circular Color Picker Dialog:** Added a prominent **`+` ("Add color")** button right beside the accent presets in Personalization that opens the interactive HSV **Circular Color Picker** dialog.
+- **Persisted Recent Colors (Max 3 FIFO):** Confirmed custom colors are saved in a separate **Recent Colors** row (persisted across restarts) with a strict limit of 3 entries — adding a 4th automatically removes the oldest.
+
+### Window Controls, Console Polish, `#FF7719` Theme & Skin Priority (`v1.1.7`)
 - **Non-Blocking Console & 2-Row Toolbar:** Navigation only locks while the game is actively running on the Console tab; polished into a clean 2-row responsive control bar with smooth animations.
-- **`#FF7719` Orange Theme & Circular Color Picker:** Updated default primary accent to exact `#FF7719`, added an interactive **HSV Circular Color Picker** with brightness slider in Personalization, and refined UI animations across panels and tabs.
-- **Local Skin Priority & Default Skin Button:** Selected local/bundled skins are prioritized in-game even for official Microsoft accounts, and the new **Default Skin** button resets cleanly to Steve/Alex (offline) or your official Microsoft account skin (online).
+- **`#FF7719` Orange Theme:** Updated default primary accent to exact `#FF7719` and refined UI animations across panels and tabs.
+- **Local Skin Priority & Default Skin Button:** Selected local/bundled skins are prioritized in-game even for official Microsoft accounts, and the **Default Skin** button resets cleanly to Steve/Alex (offline) or your official Microsoft account skin (online).
 
 ### Local/Offline Skins, Upload Fix, Renaming & Console/Window Upgrades (`v1.1.6`)
 - **Offline & Local Skin Injection:** Selected local or bundled skins are automatically applied in-game on launch via an auto-managed resource pack (`ModdyLauncher_LocalSkin.zip`) without needing an online Mojang upload.
@@ -36,7 +40,7 @@ An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin M
 ### Simplified Skins Library & Resource Deduplication (`v1.1.3`)
 - Clean, Modrinth-inspired skin selector with live 3D preview and bundled default skins in `shared/src/commonMain/resources/skins/` (removed the legacy skin editor/coloring and PNG export).
 - Fixed duplicate resource installs across **Mods**, **Shaders**, **Resource Packs**, and **Datapacks** with persistent per-instance metadata (`.moddy_resources.json`), a **Hide installed** toggle, and browser-style installed resource cards.
-- Centralized versioning as a single source of truth in `gradle.properties` (`appVersion=1.1.7`), automatically propagated to `nativeDistributions` and `AppConfig.APP_VERSION` via generated `moddy-version.txt`.
+- Centralized versioning as a single source of truth in `gradle.properties` (`appVersion=1.1.8`), automatically propagated to `nativeDistributions` and `AppConfig.APP_VERSION` via generated `moddy-version.txt`.
 
 ### Cross-Platform RAM Optimizations, Linux JRE Fix & macOS Support (`v1.1.1`–`v1.1.2`)
 - **Linux JRE Downloader Fix:** Made Adoptium `Binary.installer` nullable so Linux JRE tar.gz releases without installer metadata deserialize cleanly.

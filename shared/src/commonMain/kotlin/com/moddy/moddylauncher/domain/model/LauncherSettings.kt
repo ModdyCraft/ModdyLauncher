@@ -61,6 +61,7 @@ data class LauncherVisualStyle(
 data class LauncherSettings(
     // Personalization (Modern Epic Games-inspired design system)
     val accentColorHex: String = AccentColorPreset.DEFAULT_HEX,
+    val recentAccentColors: List<String> = emptyList(),
     val cornerRadiusPreset: CornerRadiusPreset = CornerRadiusPreset.BALANCED,
     val borderIntensity: BorderIntensity = BorderIntensity.SUBTLE,
     val pureBlackOled: Boolean = false,
@@ -103,8 +104,32 @@ data class LauncherSettings(
         sidebarStyle = sidebarStyle,
     )
 
+    /**
+     * Applies a confirmed custom accent color and records it in [recentAccentColors]
+     * with a hard FIFO cap of [maxRecent] (3 by default) — adding a 4th drops the oldest.
+     * Built-in preset hexes are applied without duplicating into [recentAccentColors].
+     */
+    fun withCustomAccentColor(
+        hex: String,
+        maxRecent: Int = MAX_RECENT_ACCENT_COLORS,
+    ): LauncherSettings {
+        val normalized = hex.trim().uppercase().let { if (it.startsWith("#")) it else "#$it" }
+        val isBuiltInPreset = AccentColorPreset.Presets.any { it.hex.equals(normalized, ignoreCase = true) }
+        val updatedRecents = if (isBuiltInPreset) {
+            recentAccentColors.takeLast(maxRecent)
+        } else {
+            (recentAccentColors.filterNot { it.equals(normalized, ignoreCase = true) } + normalized)
+                .takeLast(maxRecent)
+        }
+        return copy(
+            accentColorHex = normalized,
+            recentAccentColors = updatedRecents,
+        )
+    }
+
     fun resetPersonalization(): LauncherSettings = copy(
         accentColorHex = AccentColorPreset.DEFAULT_HEX,
+        recentAccentColors = emptyList(),
         cornerRadiusPreset = CornerRadiusPreset.BALANCED,
         borderIntensity = BorderIntensity.SUBTLE,
         pureBlackOled = false,
@@ -113,6 +138,10 @@ data class LauncherSettings(
         reduceMotion = false,
         sidebarStyle = SidebarStyle.STANDARD,
     )
+
+    companion object {
+        const val MAX_RECENT_ACCENT_COLORS = 3
+    }
 }
 
 data class JavaRequirementInfo(

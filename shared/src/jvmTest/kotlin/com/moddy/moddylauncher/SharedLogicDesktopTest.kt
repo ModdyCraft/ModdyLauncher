@@ -713,9 +713,19 @@ class SharedLogicDesktopTest {
             assertEquals(0, customStyle.animMs(180))
             assertTrue(customStyle.sidebarIconsOnly)
 
+            // Custom accent FIFO recent colors list (hard cap of 3; 4th drops oldest)
+            val withRecents = defaults
+                .withCustomAccentColor("#AA1122")
+                .withCustomAccentColor("#22BB33")
+                .withCustomAccentColor("#3344CC")
+                .withCustomAccentColor("#DD88FF")
+            assertEquals(listOf("#22BB33", "#3344CC", "#DD88FF"), withRecents.recentAccentColors)
+            assertEquals("#DD88FF", withRecents.accentColorHex)
+
             // Reset personalization restores visual defaults while preserving non-visual settings
-            val restored = custom.copy(defaultRamGb = 8, sandboxDefaultEnabled = true).resetPersonalization()
+            val restored = withRecents.copy(defaultRamGb = 8, sandboxDefaultEnabled = true, pureBlackOled = true, compactMode = true).resetPersonalization()
             assertEquals("#FF7719", restored.accentColorHex)
+            assertTrue(restored.recentAccentColors.isEmpty())
             assertFalse(restored.pureBlackOled)
             assertFalse(restored.compactMode)
             assertEquals(8, restored.defaultRamGb)

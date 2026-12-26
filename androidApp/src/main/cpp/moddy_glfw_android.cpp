@@ -153,7 +153,23 @@ struct GLFWwindow {
 
 namespace {
 
-std::mutex g_glfw_mutex;
+// Immortal heap-allocated synchronization primitives so process teardown can never destroy
+// a mutex while RenderThread or Minecraft's render thread holds it.
+std::mutex& glfw_mutex() {
+    static auto* m = new std::mutex();
+    return *m;
+}
+
+std::mutex& renderer_load_mutex() {
+    static auto* m = new std::mutex();
+    return *m;
+}
+
+std::string& clipboard_storage() {
+    static auto* s = new std::string();
+    return *s;
+}
+
 bool g_initialized = false;
 GLFWmonitor g_primary_monitor = {"ModdyAndroidDisplay", {1280, 720, 8, 8, 8, 60}};
 GLFWmonitor* g_monitor_list[1] = {&g_primary_monitor};
@@ -162,10 +178,69 @@ thread_local GLFWwindow* t_current_context = nullptr;
 GLFWerrorfun g_error_cb = nullptr;
 GLFWmonitorfun g_monitor_cb = nullptr;
 GLFWjoystickfun g_joystick_cb = nullptr;
-std::string g_clipboard_text;
 uint64_t g_timer_origin_ns = 0;
 int g_hint_context_major = 3;
 int g_hint_context_minor = 2;
+
+using GlProcLookupFn = void* (*)(const char*);
+using GlGetStringFn = const GLubyte* (*)(GLenum);
+
+bool g_renderer_load_attempted = false;
+void* g_renderer_local_handle = nullptr;
+GlProcLookupFn g_renderer_get_proc_address = nullptr;
+GlGetStringFn g_renderer_gl_get_string = nullptr;
+
+/**
+ * Lazily opens libgl4es_114.so (or configured OpenGL ES translator) with RTLD_LOCAL | RTLD_NOW
+ * strictly on Minecraft's GLFW render thread after the game's EGL context is current and
+ * LIBGL_ES / LIBGL_GL env vars are configured. Never uses RTLD_GLOBAL, preventing any symbol
+ * collision with Android Compose/Skia HWUI RenderThread.
+ */
+void ensure_renderer_loaded_on_render_thread() {
+    std::lock_guard<std::mutex> lock(renderer_load_mutex());
+    if (g_renderer_load_attempted) return;
+    g_renderer_load_attempted = true;
+
+    const char* path = moddy_bridge_get_renderer_path();
+    if (path == nullptr || path[0] == '\0') {
+        GLOGW("No deferred renderer library path registered; using raw EGL/GLES");
+        return;
+    }
+
+    GLOGI("Loading OpenGL ES renderer lazily on game render thread (RTLD_LOCAL): %s", path);
+    g_renderer_local_handle = dlopen(path, RTLD_LOCAL | RTLD_NOW);
+    if (g_renderer_local_handle == nullptr) {
+        const char* err = dlerror();
+        GLOGE("dlopen(%s, RTLD_LOCAL) failed on render thread: %s", path, err ? err : "unknown");
+        std::string msg = std::string("[GLFW-ANDROID] Failed to load renderer on render thread: ") + (err ? err : "unknown");
+        moddy_bridge_emit_log(msg.c_str());
+        return;
+    }
+
+    g_renderer_get_proc_address = reinterpret_cast<GlProcLookupFn>(
+        dlsym(g_renderer_local_handle, "gl4es_GetProcAddress")
+    );
+    if (g_renderer_get_proc_address == nullptr) {
+        g_renderer_get_proc_address = reinterpret_cast<GlProcLookupFn>(
+            dlsym(g_renderer_local_handle, "gl4es_glXGetProcAddress")
+        );
+    }
+    if (g_renderer_get_proc_address == nullptr) {
+        g_renderer_get_proc_address = reinterpret_cast<GlProcLookupFn>(
+            dlsym(g_renderer_local_handle, "glXGetProcAddress")
+        );
+    }
+    g_renderer_gl_get_string = reinterpret_cast<GlGetStringFn>(
+        dlsym(g_renderer_local_handle, "glGetString")
+    );
+
+    GLOGI(
+        "Renderer loaded on render thread (handle=%p, getProc=%p)",
+        g_renderer_local_handle,
+        reinterpret_cast<void*>(g_renderer_get_proc_address)
+    );
+    moddy_bridge_emit_log("[GLFW-ANDROID] OpenGL ES renderer initialized on game render thread (RTLD_LOCAL)");
+}
 
 uint64_t monotonic_ns() {
     struct timespec ts;
@@ -183,7 +258,14 @@ void update_monitor_dimensions() {
 }
 
 bool create_egl_for_window(GLFWwindow* win) {
-    auto* nativeWin = static_cast<ANativeWindow*>(moddy_bridge_get_native_window());
+    // Acquire a refcounted ANativeWindow so surfaceDestroyed cannot free it mid-EGL creation.
+    ANativeWindow* nativeWin = nullptr;
+    for (int attempt = 0; attempt < 100; ++attempt) {
+        nativeWin = static_cast<ANativeWindow*>(moddy_bridge_acquire_native_window());
+        if (nativeWin != nullptr) break;
+        struct timespec ts{0, 20 * 1000 * 1000}; // 20 ms
+        nanosleep(&ts, nullptr);
+    }
     if (nativeWin == nullptr) {
         GLOGE("create_egl_for_window: ANativeWindow is null (SurfaceView not attached yet)");
         return false;
@@ -192,11 +274,13 @@ bool create_egl_for_window(GLFWwindow* win) {
     EGLDisplay display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
     if (display == EGL_NO_DISPLAY) {
         GLOGE("eglGetDisplay failed");
+        moddy_bridge_release_native_window(nativeWin);
         return false;
     }
     EGLint major = 0, minor = 0;
     if (!eglInitialize(display, &major, &minor)) {
         GLOGE("eglInitialize failed: 0x%x", eglGetError());
+        moddy_bridge_release_native_window(nativeWin);
         return false;
     }
     GLOGI("EGL initialized %d.%d", major, minor);
@@ -215,7 +299,6 @@ bool create_egl_for_window(GLFWwindow* win) {
     EGLConfig config = nullptr;
     EGLint numConfigs = 0;
     if (!eglChooseConfig(display, configAttribs, &config, 1, &numConfigs) || numConfigs == 0) {
-        // Fallback to 16-bit depth if 24-bit is unavailable
         const EGLint fallbackAttribs[] = {
             EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
             EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT,
@@ -227,6 +310,7 @@ bool create_egl_for_window(GLFWwindow* win) {
         };
         if (!eglChooseConfig(display, fallbackAttribs, &config, 1, &numConfigs) || numConfigs == 0) {
             GLOGE("eglChooseConfig failed: 0x%x", eglGetError());
+            moddy_bridge_release_native_window(nativeWin);
             return false;
         }
     }
@@ -237,17 +321,25 @@ bool create_egl_for_window(GLFWwindow* win) {
     }
 
     EGLSurface surface = eglCreateWindowSurface(display, config, nativeWin, nullptr);
+    // EGL retains its own reference to nativeWin inside eglCreateWindowSurface; release ours now.
+    moddy_bridge_release_native_window(nativeWin);
     if (surface == EGL_NO_SURFACE) {
         GLOGE("eglCreateWindowSurface failed: 0x%x", eglGetError());
         return false;
     }
 
-    // Prefer OpenGL ES 3.0 context; fall back to 2.0 for maximum GL4ES compatibility
-    const EGLint ctxAttribs3[] = {EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE};
+    // Match EGL_CONTEXT_CLIENT_VERSION to LIBGL_ES (GL4ES uses LIBGL_ES=2 by default).
+    const char* libglEsEnv = getenv("LIBGL_ES");
+    const bool preferEs2 = (libglEsEnv != nullptr && strcmp(libglEsEnv, "2") == 0);
     const EGLint ctxAttribs2[] = {EGL_CONTEXT_CLIENT_VERSION, 2, EGL_NONE};
-    EGLContext ctx = eglCreateContext(display, config, EGL_NO_CONTEXT, ctxAttribs3);
+    const EGLint ctxAttribs3[] = {EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE};
+    EGLContext ctx = preferEs2
+        ? eglCreateContext(display, config, EGL_NO_CONTEXT, ctxAttribs2)
+        : eglCreateContext(display, config, EGL_NO_CONTEXT, ctxAttribs3);
     if (ctx == EGL_NO_CONTEXT) {
-        ctx = eglCreateContext(display, config, EGL_NO_CONTEXT, ctxAttribs2);
+        ctx = preferEs2
+            ? eglCreateContext(display, config, EGL_NO_CONTEXT, ctxAttribs3)
+            : eglCreateContext(display, config, EGL_NO_CONTEXT, ctxAttribs2);
     }
     if (ctx == EGL_NO_CONTEXT) {
         GLOGE("eglCreateContext failed: 0x%x", eglGetError());
@@ -267,13 +359,13 @@ bool create_egl_for_window(GLFWwindow* win) {
         win->width = surfW;
         win->height = surfH;
     }
-    GLOGI("Created EGL WindowSurface & Context (%dx%d)", win->width, win->height);
+    GLOGI("Created EGL WindowSurface & Context (%dx%d, preferEs2=%d)", win->width, win->height, preferEs2 ? 1 : 0);
     return true;
 }
 
 void recreate_egl_surface_if_needed(GLFWwindow* win) {
     if (win == nullptr || win->eglDisplay == EGL_NO_DISPLAY || win->eglConfig == nullptr) return;
-    auto* nativeWin = static_cast<ANativeWindow*>(moddy_bridge_get_native_window());
+    auto* nativeWin = static_cast<ANativeWindow*>(moddy_bridge_acquire_native_window());
     if (nativeWin == nullptr) return;
 
     eglMakeCurrent(win->eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
@@ -281,7 +373,12 @@ void recreate_egl_surface_if_needed(GLFWwindow* win) {
         eglDestroySurface(win->eglDisplay, win->eglSurface);
         win->eglSurface = EGL_NO_SURFACE;
     }
+    EGLint format = 0;
+    if (eglGetConfigAttrib(win->eglDisplay, win->eglConfig, EGL_NATIVE_VISUAL_ID, &format)) {
+        ANativeWindow_setBuffersGeometry(nativeWin, 0, 0, format);
+    }
     win->eglSurface = eglCreateWindowSurface(win->eglDisplay, win->eglConfig, nativeWin, nullptr);
+    moddy_bridge_release_native_window(nativeWin);
     if (win->eglSurface != EGL_NO_SURFACE && win->eglContext != EGL_NO_CONTEXT) {
         eglMakeCurrent(win->eglDisplay, win->eglSurface, win->eglSurface, win->eglContext);
     }
@@ -290,7 +387,7 @@ void recreate_egl_surface_if_needed(GLFWwindow* win) {
 } // namespace
 
 int glfwInit(void) {
-    std::lock_guard<std::mutex> lock(g_glfw_mutex);
+    std::lock_guard<std::mutex> lock(glfw_mutex());
     g_initialized = true;
     g_timer_origin_ns = monotonic_ns();
     update_monitor_dimensions();
@@ -299,7 +396,7 @@ int glfwInit(void) {
 }
 
 void glfwTerminate(void) {
-    std::lock_guard<std::mutex> lock(g_glfw_mutex);
+    std::lock_guard<std::mutex> lock(glfw_mutex());
     g_initialized = false;
     g_active_window = nullptr;
     t_current_context = nullptr;
@@ -400,7 +497,7 @@ void glfwWindowHint(int hint, int value) {
 void glfwWindowHintString(int /* hint */, const char* /* value */) {}
 
 GLFWwindow* glfwCreateWindow(int width, int height, const char* title, GLFWmonitor* /* monitor */, GLFWwindow* /* share */) {
-    std::lock_guard<std::mutex> lock(g_glfw_mutex);
+    std::lock_guard<std::mutex> lock(glfw_mutex());
     update_monitor_dimensions();
     auto* win = new GLFWwindow();
     const int32_t surfW = moddy_bridge_get_surface_width();
@@ -426,7 +523,7 @@ GLFWwindow* glfwCreateWindow(int width, int height, const char* title, GLFWmonit
 
 void glfwDestroyWindow(GLFWwindow* window) {
     if (!window) return;
-    std::lock_guard<std::mutex> lock(g_glfw_mutex);
+    std::lock_guard<std::mutex> lock(glfw_mutex());
     if (window->eglDisplay != EGL_NO_DISPLAY) {
         eglMakeCurrent(window->eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
         if (window->eglSurface != EGL_NO_SURFACE) eglDestroySurface(window->eglDisplay, window->eglSurface);
@@ -510,6 +607,15 @@ void glfwMakeContextCurrent(GLFWwindow* window) {
     if (window && window->eglDisplay != EGL_NO_DISPLAY && window->eglSurface != EGL_NO_SURFACE && window->eglContext != EGL_NO_CONTEXT) {
         if (!eglMakeCurrent(window->eglDisplay, window->eglSurface, window->eglSurface, window->eglContext)) {
             GLOGW("eglMakeCurrent failed: 0x%x", eglGetError());
+        } else {
+            // Load libgl4es_114.so strictly on the game render thread with RTLD_LOCAL now that
+            // our game EGL context is current and LIBGL_ES / LIBGL_GL env vars are active.
+            ensure_renderer_loaded_on_render_thread();
+        }
+    } else if (window == nullptr) {
+        GLFWwindow* active = g_active_window;
+        if (active && active->eglDisplay != EGL_NO_DISPLAY) {
+            eglMakeCurrent(active->eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
         }
     }
 }
@@ -521,6 +627,7 @@ void glfwSwapBuffers(GLFWwindow* window) {
     if (!eglSwapBuffers(window->eglDisplay, window->eglSurface)) {
         EGLint err = eglGetError();
         if (err == EGL_BAD_SURFACE || err == EGL_CONTEXT_LOST) {
+            std::lock_guard<std::mutex> lock(glfw_mutex());
             recreate_egl_surface_if_needed(window);
         }
     }
@@ -535,16 +642,24 @@ void glfwSwapInterval(int interval) {
 
 int glfwExtensionSupported(const char* extension) {
     if (!extension) return GLFW_FALSE;
-    const char* exts = reinterpret_cast<const char*>(glGetString(GL_EXTENSIONS));
+    ensure_renderer_loaded_on_render_thread();
+    const GLubyte* rawExts = g_renderer_gl_get_string
+        ? g_renderer_gl_get_string(GL_EXTENSIONS)
+        : glGetString(GL_EXTENSIONS);
+    const char* exts = reinterpret_cast<const char*>(rawExts);
     if (!exts) return GLFW_FALSE;
     return strstr(exts, extension) != nullptr ? GLFW_TRUE : GLFW_FALSE;
 }
 
 GLFWglproc glfwGetProcAddress(const char* procname) {
     if (!procname || procname[0] == '\0') return nullptr;
-    void* rendererHandle = moddy_bridge_get_renderer_handle();
-    if (rendererHandle != nullptr) {
-        void* sym = dlsym(rendererHandle, procname);
+    ensure_renderer_loaded_on_render_thread();
+    if (g_renderer_get_proc_address != nullptr) {
+        void* sym = g_renderer_get_proc_address(procname);
+        if (sym != nullptr) return reinterpret_cast<GLFWglproc>(sym);
+    }
+    if (g_renderer_local_handle != nullptr) {
+        void* sym = dlsym(g_renderer_local_handle, procname);
         if (sym != nullptr) return reinterpret_cast<GLFWglproc>(sym);
     }
     auto eglSym = eglGetProcAddress(procname);
@@ -606,7 +721,10 @@ void glfwPollEvents(void) {
                 break;
             }
             case MODDY_EVENT_SURFACE_RECREATED: {
-                recreate_egl_surface_if_needed(win);
+                {
+                    std::lock_guard<std::mutex> lock(glfw_mutex());
+                    recreate_egl_surface_if_needed(win);
+                }
                 [[fallthrough]];
             }
             case MODDY_EVENT_SURFACE_RESIZE: {
@@ -688,11 +806,11 @@ void glfwDestroyCursor(GLFWcursor* cursor) { delete cursor; }
 void glfwSetCursor(GLFWwindow* /* window */, GLFWcursor* /* cursor */) {}
 
 void glfwSetClipboardString(GLFWwindow* /* window */, const char* string) {
-    g_clipboard_text = string ? string : "";
+    clipboard_storage() = string ? string : "";
 }
 
 const char* glfwGetClipboardString(GLFWwindow* /* window */) {
-    return g_clipboard_text.c_str();
+    return clipboard_storage().c_str();
 }
 
 double glfwGetTime(void) {

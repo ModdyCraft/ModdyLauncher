@@ -43,6 +43,7 @@ data class AndroidRuntimeDiagnostics(
     val nativeBridgeLoadError: String?,
     val jreMajorVersion: Int,
     val jreRootDir: File,
+    val libJvmFile: File?,
     val libJliFile: File?,
     val rendererProfile: AndroidRendererProfile,
     val rendererLibFile: File?,
@@ -54,7 +55,7 @@ data class AndroidRuntimeDiagnostics(
     val isReadyForFullJvmExecution: Boolean
         get() = isArm64 &&
             isNativeBridgeLoaded &&
-            libJliFile != null &&
+            libJvmFile != null &&
             rendererLibFile != null &&
             hasLwjglNatives &&
             hasGlfwBridge
@@ -133,6 +134,16 @@ object AndroidRuntimeRegistry {
     fun androidRuntimeLibsDir(): File =
         File(LauncherPaths.launcher, "android_runtime_libs/arm64-v8a")
 
+    fun resolveLibJvm(jreRoot: File): File? {
+        val candidates = listOf(
+            File(jreRoot, "lib/server/libjvm.so"),
+            File(jreRoot, "lib/aarch64/server/libjvm.so"),
+            File(jreRoot, "lib/client/libjvm.so"),
+            File(jreRoot, "lib/aarch64/client/libjvm.so"),
+        )
+        return candidates.firstOrNull { it.exists() && it.isFile && it.length() > 0L }
+    }
+
     fun resolveLibJli(jreRoot: File): File? {
         val candidates = listOf(
             File(jreRoot, "lib/jli/libjli.so"),
@@ -166,6 +177,7 @@ object AndroidRuntimeRegistry {
         val isArm64 = supportedAbis.any { it.equals("arm64-v8a", ignoreCase = true) }
 
         val jreRoot = jreDirFor(jreMajorVersion)
+        val libJvm = resolveLibJvm(jreRoot)
         val libJli = resolveLibJli(jreRoot)
         val rendererLib = resolveRendererLib(context, rendererProfile)
         val nativeLibDir = File(context.applicationInfo.nativeLibraryDir)
@@ -186,8 +198,8 @@ object AndroidRuntimeRegistry {
             if (!hasGlfw) {
                 add("libglfw.so Android EGL bridge (not found in APK nativeLibraryDir)")
             }
-            if (libJli == null) {
-                add("Android OpenJDK $jreMajorVersion arm64-v8a runtime (tap DOWNLOAD RUNTIME to install)")
+            if (libJvm == null) {
+                add("Android OpenJDK $jreMajorVersion arm64-v8a libjvm.so (tap DOWNLOAD RUNTIME to install)")
             }
             if (rendererLib == null) {
                 add("OpenGL ES renderer ${rendererProfile.libraryFileName} (tap DOWNLOAD RUNTIME to install)")
@@ -204,6 +216,7 @@ object AndroidRuntimeRegistry {
             nativeBridgeLoadError = NativeGameBridge.loadErrorMessage,
             jreMajorVersion = jreMajorVersion,
             jreRootDir = jreRoot,
+            libJvmFile = libJvm,
             libJliFile = libJli,
             rendererProfile = rendererProfile,
             rendererLibFile = rendererLib,

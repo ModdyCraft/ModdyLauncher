@@ -199,10 +199,9 @@ class AndroidRuntimeManager(
         )
         onProgress(RuntimeProvisionProgress("Loading native bridge...", "Verifying arm64-v8a libraries", 0.97f))
         NativeGameBridge.ensureLoaded(context)
-        val rendererLib = AndroidRuntimeRegistry.resolveRendererLib(context, rendererProfile)
-        val preloaded = NativeGameBridge.preloadRuntimeLibraries(libsDir, rendererLib)
+        val preloaded = NativeGameBridge.preloadRuntimeLibraries(libsDir)
         if (preloaded.isNotEmpty()) {
-            output("[ANDROID-LIBS] Preloaded ${preloaded.size} native libraries: ${preloaded.joinToString(", ")}")
+            output("[ANDROID-LIBS] Preloaded ${preloaded.size} non-GL native libraries: ${preloaded.joinToString(", ")}")
         }
         onProgress(RuntimeProvisionProgress("Android runtime ready", jreEntry.name, 1f))
         jreEntry
@@ -378,6 +377,7 @@ class AndroidRuntimeManager(
 
     private fun resolveReadyRuntimeEntry(jreRoot: File): File? {
         if (!jreRoot.exists() || !jreRoot.isDirectory) return null
+        AndroidRuntimeRegistry.resolveLibJvm(jreRoot)?.let { return it }
         AndroidRuntimeRegistry.resolveLibJli(jreRoot)?.let { return it }
         val javaBin = File(jreRoot, "bin/java")
         if (javaBin.exists() && javaBin.isFile) return javaBin

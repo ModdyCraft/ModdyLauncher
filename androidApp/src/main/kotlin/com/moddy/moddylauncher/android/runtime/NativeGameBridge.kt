@@ -121,32 +121,27 @@ object NativeGameBridge {
     }
 
     /**
-     * Preloads downloaded arm64-v8a renderer & LWJGL shared libraries via `System.load`
-     * so they are available in Android's linker namespace before `JLI_Launch`.
+     * Preloads non-GL arm64-v8a LWJGL 3 + OpenAL shared libraries via `System.load`
+     * so they are available in Android's linker namespace before `JNI_CreateJavaVM`.
+     *
+     * IMPORTANT: Never preload `libgl4es_114.so` or any OpenGL ES renderer here!
+     * The renderer is loaded lazily with `RTLD_LOCAL` strictly on Minecraft's GLFW render thread
+     * so it cannot collide with Android Compose/Skia's HWUI `RenderThread`.
      */
-    fun preloadRuntimeLibraries(
-        runtimeLibsDir: File,
-        rendererLib: File?,
-    ): List<String> {
+    fun preloadRuntimeLibraries(runtimeLibsDir: File): List<String> {
         val loaded = mutableListOf<String>()
-        val ordered = buildList {
-            if (rendererLib != null && rendererLib.exists()) add(rendererLib)
-            listOf(
-                "libfreetype.so",
-                "libopenal.so",
-                "liblwjgl.so",
-                "liblwjgl_opengl.so",
-                "liblwjgl_stb.so",
-                "liblwjgl_tinyfd.so",
-                "liblwjgl_nanovg.so",
-                "libjnidispatch.so",
-            ).forEach { name ->
-                val f = File(runtimeLibsDir, name)
-                if (f.exists() && f.length() > 0L && f.absolutePath != rendererLib?.absolutePath) {
-                    add(f)
-                }
-            }
-        }
+        val ordered = listOf(
+            "libfreetype.so",
+            "libopenal.so",
+            "liblwjgl.so",
+            "liblwjgl_opengl.so",
+            "liblwjgl_stb.so",
+            "liblwjgl_tinyfd.so",
+            "liblwjgl_nanovg.so",
+            "libjnidispatch.so",
+        ).map { File(runtimeLibsDir, it) }
+            .filter { it.exists() && it.length() > 0L }
+
         ordered.forEach { lib ->
             runCatching {
                 System.load(lib.absolutePath)
@@ -165,14 +160,27 @@ object NativeGameBridge {
     @Volatile
     private var logListener: ((String) -> Unit)? = null
 
+    @Volatile
+    private var jvmExitListener: ((Int) -> Unit)? = null
+
     fun setLogListener(listener: ((String) -> Unit)?) {
         logListener = listener
+    }
+
+    fun setJvmExitListener(listener: ((Int) -> Unit)?) {
+        jvmExitListener = listener
     }
 
     /** Invoked from C++ (`moddy_bridge.cpp`) for every captured JVM stdout/stderr line. */
     @JvmStatic
     fun onNativeLogLine(line: String) {
         logListener?.invoke(line)
+    }
+
+    /** Invoked from C++ (`moddy_bridge.cpp`) when OpenJDK's exit/abort hook fires. */
+    @JvmStatic
+    fun onNativeJvmExit(exitCode: Int) {
+        jvmExitListener?.invoke(exitCode)
     }
 
     /** Invoked from C++ (`moddy_glfw_android.cpp`) when Minecraft changes GLFW_CURSOR mode. */
@@ -316,17 +324,29 @@ object NativeGameBridge {
     }
 
     fun launchJvm(
-        libJliPath: String,
+        libJvmPath: String,
         workDir: String,
-        jvmArgs: Array<String>,
+        mainClass: String,
+        jvmOptions: Array<String>,
+        gameArgs: Array<String>,
         envVars: Map<String, String>,
+        terminateOnExitHook: Boolean = true,
     ): Int {
         if (!isNativeLoaded) {
             return -100
         }
         val keys = envVars.keys.toTypedArray()
         val values = keys.map { envVars[it].orEmpty() }.toTypedArray()
-        return nativeLaunchJvm(libJliPath, workDir, jvmArgs, keys, values)
+        return nativeLaunchJvm(
+            libJvmPath = libJvmPath,
+            workDir = workDir,
+            mainClass = mainClass,
+            jvmOptions = jvmOptions,
+            gameArgs = gameArgs,
+            envKeys = keys,
+            envValues = values,
+            terminateOnExitHook = terminateOnExitHook,
+        )
     }
 
     fun resetTelemetry() {
@@ -345,10 +365,13 @@ object NativeGameBridge {
     private external fun nativeSendCursorDelta(dx: Double, dy: Double)
     private external fun nativeSendScroll(xOffset: Double, yOffset: Double)
     private external fun nativeLaunchJvm(
-        libJliPath: String,
+        libJvmPath: String,
         workDir: String,
-        jvmArgs: Array<String>,
+        mainClass: String,
+        jvmOptions: Array<String>,
+        gameArgs: Array<String>,
         envKeys: Array<String>,
         envValues: Array<String>,
+        terminateOnExitHook: Boolean,
     ): Int
 }

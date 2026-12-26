@@ -2,6 +2,15 @@
 
 All notable changes to ModdyLauncher are documented in this file.
 
+## [1.2.6] - 2026-12-26
+
+### Fixed (Android `feat/android-experimental`)
+- **Fixed `FORTIFY: pthread_mutex_lock called on a destroyed mutex` (`SIGABRT` on `RenderThread`):**
+  - Replaced `JLI_Launch` (which called `CreateExecutionEnvironment` → `execve(".../bin/java")` causing SELinux `avc: denied { execute_no_trans }` and C `exit()` tearing down live `RenderThread` mutexes) with direct in-process **`JNI_CreateJavaVM`** from `libjvm.so` across both `GameActivity` and `ModdyApplication.headlessJarRunner`, plus POSIX `_exit` HotSpot exit/abort hooks inside `:game`.
+  - Removed eager `System.load` and `RTLD_GLOBAL` preloading of `libgl4es_114.so`; `moddy_glfw_android.cpp` now loads `libgl4es_114.so` lazily with **`RTLD_LOCAL | RTLD_NOW`** strictly on Minecraft's GLFW render thread after `LIBGL_ES=2` / `LIBGL_GL=21` env vars and `eglMakeCurrent` succeed, preventing any EGL/GL symbol collision with Compose/Skia's HWUI `RenderThread`.
+  - Replaced static C++ `std::mutex` globals with immortal heap-allocated mutexes and guarded `ANativeWindow` lifetimes with `ANativeWindow_acquire` / `ANativeWindow_release` refcounting.
+- **Isolated `GameActivity` in `android:process=":game"`:** Added `android:process=":game"` to `GameActivity` with a bidirectional Binder `Messenger` (`GameProcessIpc`) streaming live logs, exit codes, remote Stop commands, and `DeathRecipient` crash detection back to the main launcher process, plus cache-file launch spec handoff to prevent `TransactionTooLargeException` on large modpacks.
+
 ## [1.2.5] - 2026-12-26
 
 ### Fixed (Android `feat/android-experimental`)

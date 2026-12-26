@@ -27,17 +27,33 @@ data class GameLaunchSpec(
     val mainClass: String,
     val gameDir: String,
     val jreRoot: String,
-    val libJliPath: String,
+    val libJvmPath: String = "",
+    val libJliPath: String = "",
     val jreMajorVersion: Int,
     val classpath: String,
-    val jvmArgs: List<String>,
-    val gameArgs: List<String>,
+    val jvmOptions: List<String> = emptyList(),
+    val jvmArgs: List<String> = emptyList(),
+    val gameArgs: List<String> = emptyList(),
     val envVars: Map<String, String>,
     val rendererProfile: AndroidRendererProfile,
     val allocatedRamMb: Int,
     val requestedWidth: Int,
     val requestedHeight: Int,
 )
+
+/**
+ * Cross-process Binder [android.os.Messenger] protocol between the main launcher process
+ * and the isolated `android:process=":game"` hosting [GameActivity].
+ */
+object GameProcessIpc {
+    const val MSG_LOG = 1
+    const val MSG_ERROR = 2
+    const val MSG_EXITED = 3
+    const val MSG_ATTACH_CONTROL = 4
+    const val MSG_STOP_GAME = 5
+
+    const val KEY_LINE = "line"
+}
 
 /**
  * In-process [Process] adapter representing an active Android `GameActivity` session.

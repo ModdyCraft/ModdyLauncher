@@ -3,12 +3,17 @@ package com.moddy.moddylauncher.android.runtime
 import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
-import com.moddy.moddylauncher.android.controls.AndroidRendererProfile
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.os.Message
+import android.os.Messenger
 import com.moddy.moddylauncher.android.controls.TouchControlsPreferences
 import com.moddy.moddylauncher.android.game.ActiveGameSession
 import com.moddy.moddylauncher.android.game.AndroidGameSessionProcess
 import com.moddy.moddylauncher.android.game.GameActivity
 import com.moddy.moddylauncher.android.game.GameLaunchSpec
+import com.moddy.moddylauncher.android.game.GameProcessIpc
 import com.moddy.moddylauncher.android.game.GameSessionRegistry
 import com.moddy.moddylauncher.core.auth.OfflineBypassConfig
 import com.moddy.moddylauncher.core.config.AppConfig
@@ -40,9 +45,12 @@ import java.util.UUID
  *
  * 1. Verifies active Microsoft/offline account & syncs local skins.
  * 2. Automatically provisions Android `arm64-v8a` OpenGL ES + LWJGL 3 native shared libraries.
- * 3. Resolves Vanilla, Fabric, Forge, NeoForge, and Quilt classpaths & modular JVM arguments
- *    (filtering out incompatible desktop native JARs so Android's `libglfw.so` + `liblwjgl*.so` bind cleanly).
- * 4. Applies mobile-safe heap capping, GLES translation env vars, and starts [GameActivity].
+ * 3. Resolves Vanilla, Fabric, Forge, NeoForge, and Quilt classpaths & `JNI_CreateJavaVM`-safe
+ *    JVM options (filtering out incompatible desktop native JARs so Android's `libglfw.so` +
+ *    `liblwjgl*.so` bind cleanly without invoking `bin/java`).
+ * 4. Applies mobile-safe heap capping, GLES translation env vars (`LIBGL_ES=2`, `LIBGL_GL=21`),
+ *    and starts [GameActivity] inside its isolated `android:process=":game"` with a bidirectional
+ *    Binder [Messenger] for live console streaming, remote stop, and crash detection.
  */
 class AndroidGameLauncher(
     private val context: Context,
@@ -123,6 +131,7 @@ class AndroidGameLauncher(
 
         val jreRoot = inferJreRoot(jre)
         val jreMajor = inferJreMajor(jreRoot, version)
+        val libJvmFile = AndroidRuntimeRegistry.resolveLibJvm(jreRoot)
         val libJliFile = AndroidRuntimeRegistry.resolveLibJli(jreRoot)
 
         // 5. Build Android classpath (filtering out incompatible desktop natives JARs) & args
@@ -176,20 +185,21 @@ class AndroidGameLauncher(
         )
 
         val rendererLibFile = AndroidRuntimeRegistry.resolveRendererLib(context, rendererProfile)
-        val effectiveGlLibName = rendererLibFile?.name ?: rendererProfile.lwjglGlLibName
+        // Use canonical absolute path so LWJGL 3 opens the exact same RTLD_LOCAL soinfo handle as libglfw.so
+        val effectiveGlLibPath = rendererLibFile?.absolutePath ?: rendererProfile.lwjglGlLibName
 
-        val jvmArgs = buildAndroidJvmArgs(
+        val jvmOptions = buildAndroidJniVmOptions(
             allocatedRamMb = allocatedRamMb,
+            jreMajor = jreMajor,
             javaLibPath = javaLibPath,
             profileDir = profileDir,
-            glLibName = effectiveGlLibName,
+            glLibName = effectiveGlLibPath,
             surfaceWidth = surfaceW,
             surfaceHeight = surfaceH,
             manifestJvmArgs = manifestJvmArgs,
             userRawArgs = instance.jvmArgs,
             classPath = classPath,
             mainClass = version.mainClass,
-            gameArgs = gameArgs,
         )
 
         val envVars = buildMap {
@@ -201,15 +211,16 @@ class AndroidGameLauncher(
             put("MODDY_RUNTIME_LIBS_DIR", androidRuntimeLibsDir.absolutePath)
             put("MODDY_ANDROID_GAME_DIR", profileDir.absolutePath)
             put("MODDY_RENDERER_PROFILE", rendererProfile.id)
+            put("LIBGL_ES", "2")
+            put("LIBGL_GL", "21")
             put("LIBGL_MIPMAP", "3")
             put("LIBGL_NORMALIZE", "1")
             put("LIBGL_NOINTOVLHACK", "1")
             put("LIBGL_NOERROR", "1")
-            put("LIBGL_GL", "21")
             putAll(rendererProfile.defaultEnv)
         }
 
-        // 6. Register live session and start dedicated GameActivity
+        // 6. Register live session + bidirectional cross-process Messenger and start isolated GameActivity (:game)
         val sessionId = UUID.randomUUID().toString()
         val launchSpec = GameLaunchSpec(
             sessionId = sessionId,
@@ -221,10 +232,12 @@ class AndroidGameLauncher(
             mainClass = version.mainClass,
             gameDir = profileDir.absolutePath,
             jreRoot = jreRoot.absolutePath,
+            libJvmPath = libJvmFile?.absolutePath.orEmpty(),
             libJliPath = libJliFile?.absolutePath.orEmpty(),
             jreMajorVersion = jreMajor,
             classpath = classPath,
-            jvmArgs = jvmArgs,
+            jvmOptions = jvmOptions,
+            jvmArgs = jvmOptions + version.mainClass + gameArgs,
             gameArgs = gameArgs,
             envVars = envVars,
             rendererProfile = rendererProfile,
@@ -233,11 +246,22 @@ class AndroidGameLauncher(
             requestedHeight = surfaceH,
         )
 
+        // Persist launchSpec to cache file to avoid Binder TransactionTooLargeException on large modpacks
+        val sessionsDir = File(context.cacheDir, "game_sessions").apply { mkdirs() }
+        val specFile = File(sessionsDir, "$sessionId.json")
+        specFile.writeText(json.encodeToString(launchSpec))
+
         var sessionRef: ActiveGameSession? = null
+        var remoteControlMessenger: Messenger? = null
         val process = AndroidGameSessionProcess(
             spec = launchSpec,
             onRequestStop = {
-                sessionRef?.finishActivityCallback?.invoke()
+                val ctrl = remoteControlMessenger
+                if (ctrl != null) {
+                    runCatching { ctrl.send(Message.obtain(null, GameProcessIpc.MSG_STOP_GAME)) }
+                } else {
+                    sessionRef?.finishActivityCallback?.invoke()
+                }
             },
         )
         val session = ActiveGameSession(
@@ -248,14 +272,57 @@ class AndroidGameLauncher(
         sessionRef = session
         GameSessionRegistry.register(session)
 
+        val mainProcessMessenger = Messenger(
+            Handler(Looper.getMainLooper()) { msg ->
+                when (msg.what) {
+                    GameProcessIpc.MSG_LOG -> {
+                        val line = msg.data?.getString(GameProcessIpc.KEY_LINE).orEmpty()
+                        if (line.isNotEmpty()) session.log(line)
+                    }
+
+                    GameProcessIpc.MSG_ERROR -> {
+                        val line = msg.data?.getString(GameProcessIpc.KEY_LINE).orEmpty()
+                        if (line.isNotEmpty()) session.logError(line)
+                    }
+
+                    GameProcessIpc.MSG_EXITED -> {
+                        val code = msg.arg1
+                        runCatching { specFile.delete() }
+                        session.finish(code)
+                    }
+
+                    GameProcessIpc.MSG_ATTACH_CONTROL -> {
+                        val reply = msg.replyTo
+                        if (reply != null) {
+                            remoteControlMessenger = reply
+                            runCatching {
+                                reply.binder.linkToDeath(
+                                    IBinder.DeathRecipient {
+                                        if (process.isAlive) {
+                                            session.log("[GAME-PROCESS] Isolated :game process terminated.")
+                                            runCatching { specFile.delete() }
+                                            session.finish(-1)
+                                        }
+                                    },
+                                    0,
+                                )
+                            }
+                        }
+                    }
+                }
+                true
+            },
+        )
+
         output("[ANDROID-LAUNCH] Instance: ${instance.instanceName} (MC ${version.id} • ${instance.clientFilter})")
-        output("[ANDROID-LAUNCH] Renderer: ${rendererProfile.displayName} ($effectiveGlLibName) | Heap: ${allocatedRamMb} MiB | Target: ${surfaceW}x${surfaceH}")
-        output("[ANDROID-LAUNCH] Opening Android GameActivity...")
+        output("[ANDROID-LAUNCH] Renderer: ${rendererProfile.displayName} (${rendererLibFile?.name ?: rendererProfile.lwjglGlLibName}) | Heap: ${allocatedRamMb} MiB | Target: ${surfaceW}x${surfaceH}")
+        output("[ANDROID-LAUNCH] Opening isolated Android GameActivity (:game process)...")
 
         val intent = Intent(context, GameActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             putExtra(GameActivity.EXTRA_SESSION_ID, sessionId)
-            putExtra(GameActivity.EXTRA_LAUNCH_SPEC_JSON, json.encodeToString(launchSpec))
+            putExtra(GameActivity.EXTRA_LAUNCH_SPEC_PATH, specFile.absolutePath)
+            putExtra(GameActivity.EXTRA_SESSION_MESSENGER, mainProcessMessenger)
         }
         context.startActivity(intent)
 
@@ -418,8 +485,13 @@ class AndroidGameLauncher(
         }
     }
 
-    private fun buildAndroidJvmArgs(
+    /**
+     * Produces single-token `JavaVMOption` strings directly accepted by HotSpot's
+     * `JNI_CreateJavaVM` (no `java` launcher CLI / `libjli.so` argument translation needed).
+     */
+    private fun buildAndroidJniVmOptions(
         allocatedRamMb: Int,
+        jreMajor: Int,
         javaLibPath: String,
         profileDir: File,
         glLibName: String,
@@ -429,7 +501,6 @@ class AndroidGameLauncher(
         userRawArgs: String,
         classPath: String,
         mainClass: String,
-        gameArgs: List<String>,
     ): List<String> {
         val minRamMb = (allocatedRamMb / 2).coerceAtLeast(384)
         val sanitizedUserFlags = userRawArgs
@@ -442,7 +513,7 @@ class AndroidGameLauncher(
                     !token.equals("-XstartOnFirstThread", ignoreCase = true)
             }
 
-        return buildList {
+        val rawCombined = buildList {
             add("-Xms${minRamMb}M")
             add("-Xmx${allocatedRamMb}M")
             add("-XX:+UseG1GC")
@@ -461,13 +532,69 @@ class AndroidGameLauncher(
             add("-Dfml.earlyprogresswindow=false")
             add("-Dminecraft.launcher.brand=${AppConfig.APP_NAME}-Android")
             add("-Dminecraft.launcher.version=${AppConfig.APP_VERSION}")
+            add("-Dsun.java.command=$mainClass")
+            if (jreMajor >= 21) {
+                add("--enable-native-access=ALL-UNNAMED")
+            }
             addAll(manifestJvmArgs)
             addAll(sanitizedUserFlags)
-            add("-cp")
-            add(classPath)
-            add(mainClass)
-            addAll(gameArgs)
         }
+
+        return normalizeForJniCreateJavaVm(rawCombined, classPath)
+    }
+
+    private fun normalizeForJniCreateJavaVm(
+        rawTokens: List<String>,
+        classPath: String,
+    ): List<String> {
+        val out = mutableListOf<String>()
+        var hasClasspath = false
+        var i = 0
+        while (i < rawTokens.size) {
+            val token = rawTokens[i]
+            val next = rawTokens.getOrNull(i + 1)
+            when (token) {
+                "-cp", "-classpath" -> {
+                    if (next != null) {
+                        out.add("-Djava.class.path=$next")
+                        hasClasspath = true
+                        i += 2
+                        continue
+                    }
+                }
+                "-p", "--module-path" -> {
+                    if (next != null) {
+                        out.add("--module-path=$next")
+                        i += 2
+                        continue
+                    }
+                }
+                "--add-opens",
+                "--add-exports",
+                "--add-modules",
+                "--add-reads",
+                "--patch-module",
+                "--limit-modules",
+                "--upgrade-module-path",
+                "--enable-native-access",
+                -> {
+                    if (next != null) {
+                        out.add("$token=$next")
+                        i += 2
+                        continue
+                    }
+                }
+            }
+            if (token.startsWith("-Djava.class.path=")) {
+                hasClasspath = true
+            }
+            out.add(token)
+            i++
+        }
+        if (!hasClasspath && classPath.isNotBlank()) {
+            out.add("-Djava.class.path=$classPath")
+        }
+        return out
     }
 
     private fun inferJreRoot(jre: File): File {

@@ -1,6 +1,13 @@
 package com.moddy.moddylauncher.android.game
 
+import android.app.Application
+import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.Message
+import android.os.Messenger
+import android.os.Process as AndroidProcess
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -16,7 +23,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -44,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.IntentCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -56,17 +63,26 @@ import com.moddy.moddylauncher.android.runtime.AndroidRuntimeManager
 import com.moddy.moddylauncher.android.runtime.AndroidRuntimeRegistry
 import com.moddy.moddylauncher.android.runtime.NativeGameBridge
 import com.moddy.moddylauncher.android.runtime.RuntimeProvisionProgress
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import org.koin.core.context.GlobalContext
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
 /**
- * Dedicated full-screen landscape Activity hosting Minecraft's native `SurfaceView`,
- * live JVM stdout/stderr forwarding, real DOWNLOAD RUNTIME provisioning with progress,
- * and customizable Compose [TouchControlsOverlay].
+ * Dedicated full-screen landscape Activity running inside an isolated `android:process=":game"`.
+ *
+ * Process isolation guarantees:
+ * 1. OpenJDK (`JNI_CreateJavaVM`), `libglfw.so`, and lazy render-thread `libgl4es_114.so`
+ *    cannot collide with the main launcher process's Compose/Skia HWUI `RenderThread`.
+ * 2. Every game launch starts with a fresh OS process so HotSpot's single-JVM-per-process rule
+ *    never blocks subsequent launches.
+ * 3. Live console output, exit codes, and remote Stop requests cross process boundaries cleanly
+ *    over a bidirectional Binder [Messenger].
  */
 class GameActivity : ComponentActivity() {
 
@@ -74,7 +90,12 @@ class GameActivity : ComponentActivity() {
     private lateinit var touchPrefs: TouchControlsPreferences
     private var activeSession: ActiveGameSession? = null
     private var launchSpec: GameLaunchSpec? = null
+    private var mainProcessMessenger: Messenger? = null
+    private var gameControlMessenger: Messenger? = null
+    private val localLogs = MutableStateFlow<List<String>>(emptyList())
     private val jvmStarted = AtomicBoolean(false)
+    private val exitReported = AtomicBoolean(false)
+    private val lastExitCode = AtomicInteger(0)
 
     @Volatile
     private var currentSurface: Surface? = null
@@ -92,8 +113,30 @@ class GameActivity : ComponentActivity() {
         touchPrefs = TouchControlsPreferences(this)
         val sessionId = intent.getStringExtra(EXTRA_SESSION_ID)
         activeSession = GameSessionRegistry.get(sessionId)
-        launchSpec = activeSession?.spec ?: intent.getStringExtra(EXTRA_LAUNCH_SPEC_JSON)?.let { raw ->
-            runCatching { json.decodeFromString<GameLaunchSpec>(raw) }.getOrNull()
+        launchSpec = loadLaunchSpec()
+        mainProcessMessenger = IntentCompat.getParcelableExtra(
+            intent,
+            EXTRA_SESSION_MESSENGER,
+            Messenger::class.java,
+        )
+
+        // Attach reverse control Messenger so the main launcher Stop button can end this :game Activity
+        gameControlMessenger = Messenger(
+            Handler(Looper.getMainLooper()) { msg ->
+                if (msg.what == GameProcessIpc.MSG_STOP_GAME) {
+                    emitSessionLog("[GAME-ACTIVITY] Stop requested from launcher.")
+                    finishGameSession(exitCode = 0)
+                }
+                true
+            },
+        )
+        mainProcessMessenger?.let { main ->
+            runCatching {
+                val attachMsg = Message.obtain(null, GameProcessIpc.MSG_ATTACH_CONTROL).apply {
+                    replyTo = gameControlMessenger
+                }
+                main.send(attachMsg)
+            }
         }
 
         activeSession?.finishActivityCallback = {
@@ -104,7 +147,10 @@ class GameActivity : ComponentActivity() {
 
         NativeGameBridge.ensureLoaded(this)
         NativeGameBridge.setLogListener { line ->
-            activeSession?.log(line)
+            emitSessionLog(line)
+        }
+        NativeGameBridge.setJvmExitListener { code ->
+            notifySessionExited(code)
         }
 
         val initialSpec = launchSpec
@@ -128,8 +174,7 @@ class GameActivity : ComponentActivity() {
 
             val telemetry by NativeGameBridge.telemetry.collectAsState()
             val cursorGrabbed by NativeGameBridge.cursorGrabbed.collectAsState()
-            val sessionLogs by (activeSession?.logs ?: remember { kotlinx.coroutines.flow.MutableStateFlow(emptyList()) })
-                .collectAsState()
+            val sessionLogs by localLogs.collectAsState()
 
             // Auto-switch between virtual cursor (menus) and camera drag (in-game) when Minecraft toggles cursor grab
             LaunchedEffect(cursorGrabbed) {
@@ -212,7 +257,7 @@ class GameActivity : ComponentActivity() {
                                         jreMajorVersion = major,
                                         rendererProfile = profile,
                                         onProgress = { progress -> provisioningProgress = progress },
-                                        output = { msg -> activeSession?.log(msg) },
+                                        output = { msg -> emitSessionLog(msg) },
                                     )
                                 }
 
@@ -239,7 +284,9 @@ class GameActivity : ComponentActivity() {
                                     // Refresh launchSpec paths with freshly extracted JRE & runtime libs
                                     val updatedSpec = launchSpec?.let { spec ->
                                         val freshJreRoot = refreshed.jreRootDir
+                                        val freshLibJvm = refreshed.libJvmFile?.absolutePath ?: spec.libJvmPath
                                         val freshLibJli = refreshed.libJliFile?.absolutePath ?: spec.libJliPath
+                                        val freshRendererPath = refreshed.rendererLibFile?.absolutePath
                                         val freshEnv = spec.envVars.toMutableMap().apply {
                                             put("JAVA_HOME", freshJreRoot.absolutePath)
                                             put("MODDY_NATIVE_LIB_DIR", applicationInfo.nativeLibraryDir)
@@ -251,12 +298,22 @@ class GameActivity : ComponentActivity() {
                                                 File(freshJreRoot, "lib/jli").absolutePath,
                                                 File(freshJreRoot, "lib/server").absolutePath,
                                                 File(freshJreRoot, "lib/aarch64").absolutePath,
+                                                File(freshJreRoot, "lib/aarch64/server").absolutePath,
                                             ).distinct().joinToString(":")
                                             put("LD_LIBRARY_PATH", mergedLd)
                                         }
+                                        val refreshedOptions = spec.jvmOptions.map { opt ->
+                                            if (freshRendererPath != null && opt.startsWith("-Dorg.lwjgl.opengl.libname=")) {
+                                                "-Dorg.lwjgl.opengl.libname=$freshRendererPath"
+                                            } else {
+                                                opt
+                                            }
+                                        }
                                         spec.copy(
                                             jreRoot = freshJreRoot.absolutePath,
+                                            libJvmPath = freshLibJvm,
                                             libJliPath = freshLibJli,
+                                            jvmOptions = refreshedOptions,
                                             envVars = freshEnv,
                                         )
                                     }
@@ -362,8 +419,89 @@ class GameActivity : ComponentActivity() {
         super.onDestroy()
         currentSurface = null
         NativeGameBridge.setLogListener(null)
+        NativeGameBridge.setJvmExitListener(null)
         NativeGameBridge.detachSurface()
-        activeSession?.finish(0)
+        notifySessionExited(lastExitCode.get())
+
+        // HotSpot only permits one JNI_CreateJavaVM per OS process. Once this isolated :game
+        // Activity finishes after launching a JVM, cleanly reap :game (via killProcess, never C exit)
+        // so the next Minecraft launch starts with a fresh :game process and zero mutex teardown races.
+        if (jvmStarted.get() && isRunningInIsolatedGameProcess()) {
+            Handler(Looper.getMainLooper()).postDelayed(
+                { AndroidProcess.killProcess(AndroidProcess.myPid()) },
+                180L,
+            )
+        }
+    }
+
+    private fun loadLaunchSpec(): GameLaunchSpec? {
+        activeSession?.spec?.let { return it }
+        intent.getStringExtra(EXTRA_LAUNCH_SPEC_PATH)?.let { path ->
+            val file = File(path)
+            if (file.exists() && file.isFile) {
+                runCatching { json.decodeFromString<GameLaunchSpec>(file.readText()) }
+                    .getOrNull()
+                    ?.let { return it }
+            }
+        }
+        intent.getStringExtra(EXTRA_LAUNCH_SPEC_JSON)?.let { raw ->
+            runCatching { json.decodeFromString<GameLaunchSpec>(raw) }
+                .getOrNull()
+                ?.let { return it }
+        }
+        return null
+    }
+
+    private fun isRunningInIsolatedGameProcess(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            Application.getProcessName().endsWith(":game")
+        } else {
+            true
+        }
+    }
+
+    private fun emitSessionLog(line: String) {
+        activeSession?.log(line)
+        localLogs.update { prev ->
+            val next = prev + line
+            if (next.size > 400) next.takeLast(400) else next
+        }
+        mainProcessMessenger?.let { main ->
+            runCatching {
+                val msg = Message.obtain(null, GameProcessIpc.MSG_LOG).apply {
+                    data = Bundle().apply { putString(GameProcessIpc.KEY_LINE, line) }
+                }
+                main.send(msg)
+            }
+        }
+    }
+
+    private fun emitSessionError(line: String) {
+        activeSession?.logError(line)
+        localLogs.update { prev ->
+            val next = prev + "[ERROR] $line"
+            if (next.size > 400) next.takeLast(400) else next
+        }
+        mainProcessMessenger?.let { main ->
+            runCatching {
+                val msg = Message.obtain(null, GameProcessIpc.MSG_ERROR).apply {
+                    data = Bundle().apply { putString(GameProcessIpc.KEY_LINE, line) }
+                }
+                main.send(msg)
+            }
+        }
+    }
+
+    private fun notifySessionExited(exitCode: Int) {
+        lastExitCode.set(exitCode)
+        if (!exitReported.compareAndSet(false, true)) return
+        activeSession?.finish(exitCode)
+        mainProcessMessenger?.let { main ->
+            runCatching {
+                val msg = Message.obtain(null, GameProcessIpc.MSG_EXITED, exitCode, 0)
+                main.send(msg)
+            }
+        }
     }
 
     private fun enterImmersiveMode() {
@@ -374,20 +512,22 @@ class GameActivity : ComponentActivity() {
     }
 
     private fun emitInitialDiagnostics(spec: GameLaunchSpec?, diagnostics: AndroidRuntimeDiagnostics) {
-        val session = activeSession ?: return
-        session.log("[GAME-ACTIVITY] Surface host initialized (ABI=${diagnostics.deviceAbi}, bridge=${diagnostics.isNativeBridgeLoaded}, glfw=${diagnostics.hasGlfwBridge})")
+        emitSessionLog(
+            "[GAME-ACTIVITY] Isolated :game surface host initialized " +
+                "(ABI=${diagnostics.deviceAbi}, bridge=${diagnostics.isNativeBridgeLoaded}, glfw=${diagnostics.hasGlfwBridge})",
+        )
         if (spec != null) {
-            session.log("[GAME-ACTIVITY] Target: ${spec.instanceName} • MC ${spec.mcVersion} (${spec.loaderName})")
-            session.log("[GAME-ACTIVITY] MainClass: ${spec.mainClass}")
-            session.log("[GAME-ACTIVITY] Renderer: ${spec.rendererProfile.displayName} | RAM: ${spec.allocatedRamMb} MiB")
+            emitSessionLog("[GAME-ACTIVITY] Target: ${spec.instanceName} • MC ${spec.mcVersion} (${spec.loaderName})")
+            emitSessionLog("[GAME-ACTIVITY] MainClass: ${spec.mainClass}")
+            emitSessionLog("[GAME-ACTIVITY] Renderer: ${spec.rendererProfile.displayName} (deferred render-thread RTLD_LOCAL) | RAM: ${spec.allocatedRamMb} MiB")
         }
         if (diagnostics.missingArtifacts.isNotEmpty()) {
-            session.log("[BRIDGE-DIAGNOSTIC] Missing runtime components:")
+            emitSessionLog("[BRIDGE-DIAGNOSTIC] Missing runtime components:")
             diagnostics.missingArtifacts.forEach { item ->
-                session.log("[BRIDGE-DIAGNOSTIC]   • $item")
+                emitSessionLog("[BRIDGE-DIAGNOSTIC]   • $item")
             }
         } else {
-            session.log("[GAME-ACTIVITY] All arm64-v8a runtime components verified and ready.")
+            emitSessionLog("[GAME-ACTIVITY] All arm64-v8a runtime components verified and ready.")
         }
     }
 
@@ -397,34 +537,40 @@ class GameActivity : ComponentActivity() {
 
         val rendererPath = diagnostics.rendererLibFile?.absolutePath.orEmpty()
         val nativeLibDir = applicationInfo.nativeLibraryDir
-        val libJliPath = diagnostics.libJliFile?.absolutePath ?: spec.libJliPath
+        val libJvmPath = diagnostics.libJvmFile?.absolutePath ?: spec.libJvmPath
+        val vmOptions = spec.jvmOptions.ifEmpty {
+            listOf("-Djava.class.path=${spec.classpath}")
+        }
 
         thread(isDaemon = true, name = "moddy-android-jvm") {
             NativeGameBridge.ensureLoaded(this)
+            // Only preload non-GL native libs (LWJGL/OpenAL). NEVER preload libgl4es_114.so here!
             val preloaded = NativeGameBridge.preloadRuntimeLibraries(
                 runtimeLibsDir = diagnostics.lwjglNativeDir,
-                rendererLib = diagnostics.rendererLibFile,
             )
             if (preloaded.isNotEmpty()) {
-                activeSession?.log("[BRIDGE] Preloaded native libs: ${preloaded.joinToString(", ")}")
+                emitSessionLog("[BRIDGE] Preloaded non-GL native libs: ${preloaded.joinToString(", ")}")
             }
 
-            activeSession?.log("[BRIDGE] Initializing native renderer: $rendererPath")
+            emitSessionLog("[BRIDGE] Registering deferred render-thread renderer: $rendererPath")
             val bridgeOk = NativeGameBridge.initBridge(rendererPath, nativeLibDir)
             if (!bridgeOk) {
-                activeSession?.logError("Failed to initialize OpenGL ES renderer library: $rendererPath")
+                emitSessionError("Failed to register OpenGL ES renderer library: $rendererPath")
                 jvmStarted.set(false)
                 return@thread
             }
 
-            activeSession?.log("[BRIDGE] Launching arm64-v8a JVM via JLI_Launch ($libJliPath)...")
+            emitSessionLog("[BRIDGE] Launching arm64-v8a JVM purely in-process via JNI_CreateJavaVM ($libJvmPath)...")
             val exitCode = NativeGameBridge.launchJvm(
-                libJliPath = libJliPath,
+                libJvmPath = libJvmPath,
                 workDir = spec.gameDir,
-                jvmArgs = spec.jvmArgs.toTypedArray(),
+                mainClass = spec.mainClass,
+                jvmOptions = vmOptions.toTypedArray(),
+                gameArgs = spec.gameArgs.toTypedArray(),
                 envVars = spec.envVars,
+                terminateOnExitHook = isRunningInIsolatedGameProcess(),
             )
-            activeSession?.log("[BRIDGE] JVM exited with code $exitCode")
+            emitSessionLog("[BRIDGE] JVM exited with code $exitCode")
             runOnUiThread {
                 finishGameSession(exitCode)
             }
@@ -432,7 +578,7 @@ class GameActivity : ComponentActivity() {
     }
 
     private fun finishGameSession(exitCode: Int) {
-        activeSession?.finish(exitCode)
+        notifySessionExited(exitCode)
         if (!isFinishing) {
             finish()
         }
@@ -441,6 +587,8 @@ class GameActivity : ComponentActivity() {
     companion object {
         const val EXTRA_SESSION_ID = "moddy_session_id"
         const val EXTRA_LAUNCH_SPEC_JSON = "moddy_launch_spec_json"
+        const val EXTRA_LAUNCH_SPEC_PATH = "moddy_launch_spec_path"
+        const val EXTRA_SESSION_MESSENGER = "moddy_session_messenger"
     }
 }
 

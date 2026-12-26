@@ -29,9 +29,12 @@ typedef struct ModdyInputEvent {
 
 // C ABI consumed by Android libglfw.so / LWJGL 3
 void* moddy_bridge_get_native_window(void);
+void* moddy_bridge_acquire_native_window(void);
+void moddy_bridge_release_native_window(void* window);
 int32_t moddy_bridge_get_surface_width(void);
 int32_t moddy_bridge_get_surface_height(void);
 void* moddy_bridge_get_renderer_handle(void);
+const char* moddy_bridge_get_renderer_path(void);
 int32_t moddy_bridge_poll_event(ModdyInputEvent* out_event);
 void moddy_bridge_set_cursor_grabbed(int32_t grabbed);
 void moddy_bridge_emit_log(const char* line);

@@ -1031,7 +1031,9 @@ class ModCatalogRepositoryImpl(
     private fun resolveCurseForgeKey(): String {
         val configured = settingsRepository.getSettings().curseForgeApiKey.trim()
         if (configured.isNotBlank()) return configured
-        return System.getenv("CURSEFORGE_API_KEY")?.trim().orEmpty()
+        val envKey = System.getenv("CURSEFORGE_API_KEY")?.trim().orEmpty()
+        if (envKey.isNotBlank()) return envKey
+        return com.moddy.moddylauncher.core.config.AppConfig.BUILT_IN_CURSEFORGE_API_KEY
     }
 
     private fun computeSha1(file: File): String {

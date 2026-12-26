@@ -2,6 +2,12 @@
 
 All notable changes to ModdyLauncher are documented in this file.
 
+## [1.1.9] - 2026-12-25
+
+### Added
+- **Build-Time CurseForge API Key Injection:** Added `:shared:generateBuildSecrets` in `shared/build.gradle.kts` to inject `CURSEFORGE_API_KEY` from environment variables, Gradle properties, or untracked `local.properties` at compile time, and wired `${{ secrets.CURSEFORGE_API_KEY }}` into all OS build jobs in `.github/workflows/release.yml`.
+- **Simplified CurseForge Settings UI:** When a built-in CurseForge key is present, users can browse/download CurseForge content without configuration and the manual input is collapsed behind an optional developer override toggle; local/fork builds without a key fall back cleanly to the Settings field.
+
 ## [1.1.8] - 2026-12-25
 
 ### Fixed

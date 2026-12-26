@@ -1,4 +1,4 @@
-# ModdyLauncher `v1.1.8`
+# ModdyLauncher `v1.1.9`
 
 An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin Multiplatform** and **Compose Multiplatform** for **Windows**, **Linux**, and **macOS** — featuring an **Epic Games Launcher-inspired** interface, deep personalization, modern modloader tooling, optional sandboxed launches, and a Modrinth-inspired 3D skin library.
 
@@ -10,7 +10,11 @@ An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin M
 
 ---
 
-## What's New in `v1.1.8`
+## What's New in `v1.1.9`
+
+### Built-In CurseForge Support (Build-Time Secret Injection) (`v1.1.9`)
+- **Zero-Config CurseForge in Official Builds:** Official CI builds inject `CURSEFORGE_API_KEY` at compile time so users can browse and download CurseForge mods/modpacks out of the box without configuring a token.
+- **Graceful Fallback for Forks & Developers:** Source builds without `CURSEFORGE_API_KEY` fall back cleanly to the optional CurseForge API key field in **Settings → General** (or can supply `CURSEFORGE_API_KEY` via environment variable or untracked `local.properties`).
 
 ### Strict 2-State Window Toggle & Color Picker Modal + Recent Colors (`v1.1.8`)
 - **Strictly 2-State Window Toggle:** Removed competing OS/AWT window states so the window control reliably alternates between **Windowed** and **Maximized** while saving and restoring your exact windowed `(x, y, width, height)` geometry.
@@ -40,7 +44,7 @@ An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin M
 ### Simplified Skins Library & Resource Deduplication (`v1.1.3`)
 - Clean, Modrinth-inspired skin selector with live 3D preview and bundled default skins in `shared/src/commonMain/resources/skins/` (removed the legacy skin editor/coloring and PNG export).
 - Fixed duplicate resource installs across **Mods**, **Shaders**, **Resource Packs**, and **Datapacks** with persistent per-instance metadata (`.moddy_resources.json`), a **Hide installed** toggle, and browser-style installed resource cards.
-- Centralized versioning as a single source of truth in `gradle.properties` (`appVersion=1.1.8`), automatically propagated to `nativeDistributions` and `AppConfig.APP_VERSION` via generated `moddy-version.txt`.
+- Centralized versioning as a single source of truth in `gradle.properties` (`appVersion=1.1.9`), automatically propagated to `nativeDistributions` and `AppConfig.APP_VERSION` via generated `moddy-version.txt`.
 
 ### Cross-Platform RAM Optimizations, Linux JRE Fix & macOS Support (`v1.1.1`–`v1.1.2`)
 - **Linux JRE Downloader Fix:** Made Adoptium `Binary.installer` nullable so Linux JRE tar.gz releases without installer metadata deserialize cleanly.
@@ -73,7 +77,7 @@ Prebuilt installers and portable archives are available on **[GitHub Releases](h
 
 > **Optional API Keys (*Settings → General*):**
 > - **Modrinth** works out of the box.
-> - **CurseForge** requires a free API key from [console.curseforge.com](https://console.curseforge.com).
+> - **CurseForge** works out of the box in official release builds; local/fork builds can set `CURSEFORGE_API_KEY` via environment variable, untracked `local.properties`, or in **Settings → General**.
 > - **Microsoft sign-in** ships with a default public Client ID (or supply your own Azure Entra ID App Client ID).
 
 ---

@@ -34,6 +34,8 @@ jobs:
         run: bash ./gradlew :shared:jvmTest --no-daemon
 
       - name: Build Linux .deb and portable .tar.gz
+        env:
+          CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
         run: |
           bash ./gradlew :desktopApp:packageDeb :desktopApp:createDistributable --no-daemon
           mkdir -p release-assets
@@ -61,6 +63,8 @@ jobs:
 
       - name: Build Windows .msi and portable .zip
         shell: pwsh
+        env:
+          CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
         run: |
           ./gradlew.bat :desktopApp:packageMsi :desktopApp:createDistributable --no-daemon
           New-Item -ItemType Directory -Force -Path release-assets | Out-Null
@@ -95,6 +99,8 @@ jobs:
           java-version: '21'
 
       - name: Build macOS .dmg and portable .tar.gz (${{ matrix.arch }})
+        env:
+          CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
         run: |
           bash ./gradlew :desktopApp:packageDmg :desktopApp:createDistributable --no-daemon
           mkdir -p release-assets

@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.composeMultiplatform)
@@ -8,7 +10,24 @@ plugins {
 
 val generatedVersionDir = layout.buildDirectory.dir("generated/moddyVersion")
 val generatedSkinsIndexDir = layout.buildDirectory.dir("generated/moddySkinsIndex")
+val generatedSecretsDir = layout.buildDirectory.dir("generated/moddySecrets")
 val appVersionProvider = providers.gradleProperty("appVersion")
+
+val curseForgeApiKeyProvider: Provider<String> = providers
+    .environmentVariable("CURSEFORGE_API_KEY")
+    .orElse(providers.gradleProperty("CURSEFORGE_API_KEY"))
+    .orElse(
+        providers.provider {
+            val localPropsFile = rootProject.file("local.properties")
+            if (localPropsFile.exists() && localPropsFile.isFile) {
+                val props = Properties()
+                localPropsFile.inputStream().use { props.load(it) }
+                props.getProperty("CURSEFORGE_API_KEY")?.trim().orEmpty()
+            } else {
+                ""
+            }
+        }
+    )
 
 val generateVersionResource by tasks.registering {
     val version = appVersionProvider
@@ -19,6 +38,19 @@ val generateVersionResource by tasks.registering {
         val dir = outDir.get().asFile
         dir.mkdirs()
         dir.resolve("moddy-version.txt").writeText(version.get().trim())
+    }
+}
+
+val generateBuildSecrets by tasks.registering {
+    val apiKey = curseForgeApiKeyProvider
+    val outDir = generatedSecretsDir
+    inputs.property("hasCurseForgeApiKey", apiKey.map { it.isNotBlank() })
+    inputs.property("curseForgeApiKeyHash", apiKey.map { it.hashCode() })
+    outputs.dir(outDir)
+    doLast {
+        val dir = outDir.get().asFile
+        dir.mkdirs()
+        dir.resolve("moddy-curseforge-key.txt").writeText(apiKey.get().trim(), Charsets.UTF_8)
     }
 }
 
@@ -47,6 +79,7 @@ kotlin {
     sourceSets {
         val commonMain by getting {
             resources.srcDir(generateVersionResource.map { generatedVersionDir.get() })
+            resources.srcDir(generateBuildSecrets.map { generatedSecretsDir.get() })
             resources.srcDir(generateSkinsIndex.map { generatedSkinsIndexDir.get() })
         }
 

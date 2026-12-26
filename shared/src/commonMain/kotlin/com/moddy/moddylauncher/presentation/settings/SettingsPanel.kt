@@ -558,13 +558,50 @@ private fun GeneralSettingsSection(
 
     SectionHeader(title = tr("settings.integrations"))
 
-    L4DTextField(
-        value = uiState.settings.curseForgeApiKey,
-        onValueChange = onCurseForgeApiKeyChange,
-        label = tr("settings.curseforge_key"),
-        placeholder = "x-api-key (console.curseforge.com)",
-        monospace = true,
-    )
+    val hasBuiltInCurseForge = AppConfig.HAS_BUILT_IN_CURSEFORGE_KEY
+    var showCurseForgeOverride by remember(hasBuiltInCurseForge) {
+        mutableStateOf(!hasBuiltInCurseForge || uiState.settings.curseForgeApiKey.isNotBlank())
+    }
+
+    if (hasBuiltInCurseForge) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp))
+                .background(L4DColors.PanelBg)
+                .border(1.dp, L4DColors.Border, RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp))
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                L4DBadge(text = "CURSEFORGE", accentColor = L4DColors.StatusReady)
+                Text(
+                    text = "Built-in API access enabled",
+                    color = L4DColors.TextSecondary,
+                    fontSize = 12.sp,
+                )
+            }
+            L4DButton(
+                text = if (showCurseForgeOverride) "Hide override" else "Custom key",
+                variant = L4DButtonVariant.Ghost,
+                onClick = { showCurseForgeOverride = !showCurseForgeOverride },
+            )
+        }
+    }
+
+    if (showCurseForgeOverride) {
+        L4DTextField(
+            value = uiState.settings.curseForgeApiKey,
+            onValueChange = onCurseForgeApiKeyChange,
+            label = tr("settings.curseforge_key"),
+            placeholder = if (hasBuiltInCurseForge) "Optional override key" else "x-api-key (console.curseforge.com)",
+            monospace = true,
+        )
+    }
 
     L4DTextField(
         value = uiState.settings.microsoftClientId,

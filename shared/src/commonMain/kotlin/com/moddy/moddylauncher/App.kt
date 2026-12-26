@@ -9,6 +9,7 @@ import com.moddy.moddylauncher.presentation.components.epic.LocalWindowFrameCont
 import com.moddy.moddylauncher.presentation.components.epic.WindowFrameController
 import com.moddy.moddylauncher.presentation.navigation.NavGraph
 import com.moddy.moddylauncher.presentation.theme.ModdyActiveTheme
+import com.moddy.moddylauncher.presentation.theme.ProvideWindowLayout
 
 @Composable
 @Preview
@@ -18,9 +19,11 @@ fun App(
 ) {
     CompositionLocalProvider(LocalWindowFrameController provides windowFrameController) {
         ModdyActiveTheme {
-            Surface(color = MaterialTheme.colorScheme.background) {
-                NavGraph(onExitApp = onExitApp)
-                com.moddy.moddylauncher.presentation.components.FilePickerHost()
+            ProvideWindowLayout {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    NavGraph(onExitApp = onExitApp)
+                    com.moddy.moddylauncher.presentation.components.FilePickerHost()
+                }
             }
         }
     }

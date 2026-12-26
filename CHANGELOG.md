@@ -2,6 +2,13 @@
 
 All notable changes to ModdyLauncher are documented in this file.
 
+## [1.2.1] - 2026-12-26
+
+### Added
+- **Discord Rich Presence (Pure Kotlin/JVM IPC):** Implemented a lightweight pure Kotlin/JVM Discord IPC v1 client (`DiscordIpcClient`, `DiscordPresenceFormatter`, `DiscordRpcManager`) using JDK Unix domain sockets on Linux/macOS (including Flatpak and Snap paths) and Windows Named Pipes (`\\.\pipe\discord-ipc-0..9`) with zero native binaries.
+- **Dynamic Launcher & Gameplay Presence:** Displays `"In the launcher"` while idle and automatically switches to `"Playing <Instance Name>"` / `"Minecraft <Version> (<ModLoader>)"` with loader art assets (`vanilla`, `fabric`, `forge`, `neoforge`, `quilt`), per-session timers, and a ModdyLauncher website button; reverts automatically when Minecraft exits and shuts down cleanly on launcher exit.
+- **Settings Toggle & EN/ES Localization:** Added a persisted **Discord Rich Presence** toggle (enabled by default) in **Settings → Personalization** with English and Spanish XML translations.
+
 ## [1.2.0] - 2026-12-25
 
 ### Release Highlights (since `1.1.0`)

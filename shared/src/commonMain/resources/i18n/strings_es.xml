@@ -597,4 +597,11 @@
     <string name="filepicker.open">Abrir</string>
     <string name="filepicker.save">Guardar</string>
     <string name="filepicker.select_folder">Elegir carpeta</string>
+
+    <!-- Discord Rich Presence -->
+    <string name="personalization.discord_section_title">Integración con Discord</string>
+    <string name="personalization.discord_rpc_title">Discord Rich Presence</string>
+    <string name="personalization.discord_rpc_desc">Muestra ModdyLauncher y tu instancia activa de Minecraft en tu perfil de Discord.</string>
+    <string name="discord.presence_in_launcher">En el launcher</string>
+    <string name="discord.presence_playing">Jugando %1$s</string>
 </resources>

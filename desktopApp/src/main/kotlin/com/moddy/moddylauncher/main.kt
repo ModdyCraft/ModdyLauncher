@@ -20,6 +20,8 @@ import androidx.compose.ui.window.rememberWindowState
 import com.moddy.moddylauncher.core.config.AppConfig
 import com.moddy.moddylauncher.core.config.LauncherPaths
 import com.moddy.moddylauncher.di.initKoin
+import com.moddy.moddylauncher.di.shutdownDiscordRpc
+import com.moddy.moddylauncher.di.startDiscordRpc
 import com.moddy.moddylauncher.presentation.components.epic.WindowDisplayMode
 import com.moddy.moddylauncher.presentation.components.epic.WindowFrameController
 import java.awt.Dimension
@@ -35,28 +37,43 @@ private fun loadWindowIcon(): Painter? = runCatching {
     stream.use { ImageIO.read(it)?.toComposeImageBitmap()?.let(::BitmapPainter) }
 }.getOrNull()
 
-fun main() = application {
+fun main() {
     LauncherPaths.initBaseStructure()
     com.moddy.moddylauncher.core.logging.LauncherActivityLogger.info(
         "STARTUP",
         "ModdyLauncher v${AppConfig.APP_VERSION} started on ${System.getProperty("os.name")} (Java ${System.getProperty("java.version")})",
     )
     initKoin()
-
-    val defaultSize = DpSize(1260.dp, 780.dp)
-    val windowState = rememberWindowState(
-        size = defaultSize,
-        position = WindowPosition.Aligned(Alignment.Center),
+    startDiscordRpc()
+    Runtime.getRuntime().addShutdownHook(
+        Thread(
+            {
+                shutdownDiscordRpc()
+            },
+            "ModdyLauncher-ShutdownHook",
+        ),
     )
 
-    Window(
-        onCloseRequest = ::exitApplication,
-        title = AppConfig.APP_NAME,
-        state = windowState,
-        undecorated = true,
-        resizable = true,
-        icon = loadWindowIcon(),
-    ) {
+    application {
+        val shutdownAndExit: () -> Unit = {
+            shutdownDiscordRpc()
+            exitApplication()
+        }
+
+        val defaultSize = DpSize(1260.dp, 780.dp)
+        val windowState = rememberWindowState(
+            size = defaultSize,
+            position = WindowPosition.Aligned(Alignment.Center),
+        )
+
+        Window(
+            onCloseRequest = shutdownAndExit,
+            title = AppConfig.APP_NAME,
+            state = windowState,
+            undecorated = true,
+            resizable = true,
+            icon = loadWindowIcon(),
+        ) {
         window.minimumSize = Dimension(980, 620)
 
         var isMaximized by remember { mutableStateOf(false) }
@@ -127,7 +144,7 @@ fun main() = application {
                     }
                 }
             },
-            onClose = ::exitApplication,
+            onClose = shutdownAndExit,
             draggableArea = { content ->
                 WindowDraggableArea {
                     content()
@@ -136,7 +153,8 @@ fun main() = application {
         )
         App(
             windowFrameController = chrome,
-            onExitApp = ::exitApplication,
+            onExitApp = shutdownAndExit,
         )
+        }
     }
 }

@@ -31,6 +31,14 @@ data class EmbeddedConsoleLine(
     val level: ConsoleLogLevel,
 )
 
+data class PlayingInstanceInfo(
+    val instanceId: Int,
+    val instanceName: String,
+    val version: String,
+    val clientFilter: String,
+    val startedAtEpochSeconds: Long,
+)
+
 data class InstanceConsoleSession(
     val instanceId: Int,
     val instanceName: String = "",
@@ -54,6 +62,7 @@ class InstanceProcessManager(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val processes = ConcurrentHashMap<Int, Process>()
     private val launchJobs = ConcurrentHashMap<Int, Job>()
+    private val playingInstances = ConcurrentHashMap<Int, PlayingInstanceInfo>()
     private val nextLineId = AtomicLong(0L)
 
     private val _sessions = MutableStateFlow<Map<Int, InstanceConsoleSession>>(emptyMap())
@@ -61,6 +70,9 @@ class InstanceProcessManager(
 
     private val _runningInstanceId = MutableStateFlow<Int?>(null)
     val runningInstanceId: StateFlow<Int?> = _runningInstanceId.asStateFlow()
+
+    private val _activePlayingInstance = MutableStateFlow<PlayingInstanceInfo?>(null)
+    val activePlayingInstance: StateFlow<PlayingInstanceInfo?> = _activePlayingInstance.asStateFlow()
 
     fun isRunning(instanceId: Int): Boolean =
         _sessions.value[instanceId]?.isRunning == true
@@ -122,6 +134,15 @@ class InstanceProcessManager(
                 launched = true
                 processes[instanceId] = proc
                 val pid = runCatching { proc.pid() }.getOrNull()
+                val playingInfo = PlayingInstanceInfo(
+                    instanceId = instance.id,
+                    instanceName = instance.instanceName,
+                    version = instance.version,
+                    clientFilter = instance.clientFilter,
+                    startedAtEpochSeconds = System.currentTimeMillis() / 1000L,
+                )
+                playingInstances[instanceId] = playingInfo
+                _activePlayingInstance.value = playingInfo
                 _sessions.update { map ->
                     val cur = map[instanceId] ?: InstanceConsoleSession(instanceId)
                     map + (instanceId to cur.copy(pid = pid))
@@ -187,6 +208,8 @@ class InstanceProcessManager(
     fun stopAll() {
         val ids = (processes.keys + launchJobs.keys).toSet()
         ids.forEach { stopInstance(it) }
+        playingInstances.clear()
+        _activePlayingInstance.value = null
         _sessions.value = emptyMap()
         _runningInstanceId.value = null
     }
@@ -231,6 +254,10 @@ class InstanceProcessManager(
 
     /** Marks a session stopped and trims retained log lines to [MAX_STOPPED_LOG_LINES]. */
     private fun markStopped(instanceId: Int, exitCode: Int?) {
+        playingInstances.remove(instanceId)
+        if (_activePlayingInstance.value?.instanceId == instanceId) {
+            _activePlayingInstance.value = playingInstances.values.maxByOrNull { it.startedAtEpochSeconds }
+        }
         _sessions.update { map ->
             val cur = map[instanceId] ?: return@update map
             val trimmed = if (cur.lines.size > MAX_STOPPED_LOG_LINES) {

@@ -100,6 +100,7 @@ fun SettingsPanel(
         onSelectUiScale = viewModel::setUiScale,
         onToggleReduceMotion = viewModel::toggleReduceMotion,
         onSelectSidebarStyle = viewModel::setSidebarStyle,
+        onToggleDiscordRichPresence = viewModel::toggleDiscordRichPresence,
         onResetPersonalization = viewModel::resetPersonalization,
         onToggleSandboxDefault = viewModel::toggleSandboxDefault,
         onToggleSandboxReadOnlyShared = viewModel::toggleSandboxReadOnlyShared,
@@ -148,6 +149,7 @@ fun SettingsPanelContent(
     onSelectUiScale: (UiScalePreset) -> Unit = {},
     onToggleReduceMotion: (Boolean) -> Unit = {},
     onSelectSidebarStyle: (SidebarStyle) -> Unit = {},
+    onToggleDiscordRichPresence: (Boolean) -> Unit = {},
     onResetPersonalization: () -> Unit = {},
     onToggleSandboxDefault: (Boolean) -> Unit = {},
     onToggleSandboxReadOnlyShared: (Boolean) -> Unit = {},
@@ -349,6 +351,7 @@ fun SettingsPanelContent(
                         onSelectUiScale = onSelectUiScale,
                         onToggleReduceMotion = onToggleReduceMotion,
                         onSelectSidebarStyle = onSelectSidebarStyle,
+                        onToggleDiscordRichPresence = onToggleDiscordRichPresence,
                         onResetPersonalization = onResetPersonalization,
                     )
 
@@ -629,6 +632,7 @@ private fun PersonalizationSection(
     onSelectUiScale: (UiScalePreset) -> Unit,
     onToggleReduceMotion: (Boolean) -> Unit,
     onSelectSidebarStyle: (SidebarStyle) -> Unit,
+    onToggleDiscordRichPresence: (Boolean) -> Unit,
     onResetPersonalization: () -> Unit,
 ) {
     val settings = uiState.settings
@@ -968,6 +972,23 @@ private fun PersonalizationSection(
             ),
             selectedKey = settings.sidebarStyle.name,
             onSelect = { key -> onSelectSidebarStyle(SidebarStyle.valueOf(key)) },
+        )
+    }
+
+    // Card 3: Discord Rich Presence
+    SettingsCard {
+        Text(
+            text = tr("personalization.discord_section_title"),
+            color = L4DColors.TextPrimary,
+            fontSize = (13.5f * style.fontScale).sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+
+        SettingsToggleRow(
+            title = tr("personalization.discord_rpc_title"),
+            subtitle = tr("personalization.discord_rpc_desc"),
+            checked = settings.discordRichPresenceEnabled,
+            onCheckedChange = onToggleDiscordRichPresence,
         )
     }
 }

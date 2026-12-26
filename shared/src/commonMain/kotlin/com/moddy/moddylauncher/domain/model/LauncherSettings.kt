@@ -69,6 +69,7 @@ data class LauncherSettings(
     val uiScale: UiScalePreset = UiScalePreset.NORMAL,
     val reduceMotion: Boolean = false,
     val sidebarStyle: SidebarStyle = SidebarStyle.STANDARD,
+    val discordRichPresenceEnabled: Boolean = true,
     // Localization
     val language: String = "en",
     // Default instance settings
@@ -137,6 +138,7 @@ data class LauncherSettings(
         uiScale = UiScalePreset.NORMAL,
         reduceMotion = false,
         sidebarStyle = SidebarStyle.STANDARD,
+        discordRichPresenceEnabled = true,
     )
 
     companion object {

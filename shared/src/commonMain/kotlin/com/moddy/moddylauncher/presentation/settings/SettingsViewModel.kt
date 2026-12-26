@@ -238,6 +238,11 @@ class SettingsViewModel(
         _uiState.update { it.copy(personalizationFeedback = null) }
     }
 
+    fun toggleDiscordRichPresence(enabled: Boolean) {
+        updateSettings { it.copy(discordRichPresenceEnabled = enabled) }
+        _uiState.update { it.copy(personalizationFeedback = null) }
+    }
+
     fun resetPersonalization() {
         val updated = updateSettings { it.resetPersonalization() }
         _uiState.update {

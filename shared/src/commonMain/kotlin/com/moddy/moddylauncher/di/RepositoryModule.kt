@@ -54,4 +54,5 @@ val RepositoryModule = module {
         com.moddy.moddylauncher.data.remote.GitHubAboutRepositoryImpl(get())
     }
     single { com.moddy.moddylauncher.core.process.InstanceProcessManager(get(), get(), get()) }
+    single { com.moddy.moddylauncher.core.discord.DiscordRpcManager(get(), get(), get()) }
 }

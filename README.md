@@ -1,6 +1,6 @@
-# ModdyLauncher `v1.2.0`
+# ModdyLauncher `v1.2.1`
 
-An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin Multiplatform** and **Compose Multiplatform** for **Windows**, **Linux**, and **macOS** — featuring an **Epic Games Launcher-inspired** interface, `#FF7719` orange theme with circular color picker, modern modloader tooling, optional sandboxed launches, and a Modrinth-inspired 3D skin library.
+An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin Multiplatform** and **Compose Multiplatform** for **Windows**, **Linux**, and **macOS** — featuring an **Epic Games Launcher-inspired** interface, `#FF7719` orange theme with circular color picker, modern modloader tooling, optional sandboxed launches, Discord Rich Presence, and a Modrinth-inspired 3D skin library.
 
 > **Heads-up:** ModdyLauncher is a hobby project built by its creator alongside an AI coding agent. Feedback, ideas, and contributions are always welcome!
 
@@ -10,24 +10,18 @@ An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin M
 
 ---
 
-## What's New in `v1.2.0`
+## What's New in `v1.2.1`
 
-### Built-In CurseForge & Improved Content Discovery
+### Discord Rich Presence (Pure Kotlin/JVM IPC)
+- **Cross-Platform Discord IPC Without Native Binaries:** Added a pure Kotlin/JVM Discord IPC v1 client (`DiscordIpcClient` & `DiscordRpcManager`) using JDK `UnixDomainSocketAddress` on Linux/macOS (including Flatpak and Snap socket paths) and Windows Named Pipes (`\\.\pipe\discord-ipc-0..9`), with silent background reconnection and clean shutdown.
+- **Dynamic Presence & Modloader Badges:** Displays `"In the launcher"` when browsing and automatically switches to `"Playing <Instance Name>"` / `"Minecraft <Version> (<ModLoader>)"` with loader art assets (`vanilla`, `fabric`, `forge`, `neoforge`, `quilt`) and a ModdyLauncher website button.
+- **Settings Toggle & EN/ES i18n:** Added a persisted **Discord Rich Presence** toggle (enabled by default) in **Settings → Personalization** with full English and Spanish localization.
+
+### Highlights from `v1.2.0`
 - **Zero-Config CurseForge in Official Releases:** Official CI builds inject `CURSEFORGE_API_KEY` at compile time so users can browse and download CurseForge mods/modpacks out of the box (with a graceful Settings / `local.properties` fallback for forks and source builds).
 - **Duplicate Install Prevention & Hide Installed:** Persisted per-instance resource metadata (`.moddy_resources.json`), project/slug/filename matching across Mods, Shaders, Resource Packs, and Datapacks, a **Hide installed** toggle, browser-style installed resource cards, and numbered pagination with auto-scroll.
-
-### 3D Skin Library, Offline/Local Injection & Mojang Uploads
-- **Play with Selected Skin Offline & Online:** Selected local or bundled skins are applied in-game automatically via `LocalSkinInjector` (auto-managed resource pack + official-account cache priority override) without needing an online upload.
-- **Official Account Uploads & Default Skin Reset:** Fixed Mojang multipart skin uploads, added persisted skin selection, inline renaming for saved skins, a **Default Skin** reset button (Steve/Alex offline; official Microsoft skin online), and automatic Gradle indexing of any `.png` dropped into `shared/src/commonMain/resources/skins/`.
-
-### `#FF7719` Theme, Circular Color Picker, Window & Console Polish
-- **Orange Theme & Circular Color Picker:** Set `#FF7719` as the default primary accent, streamlined Personalization into two compact cards, added a **`+ Add color`** button opening an interactive HSV **Circular Color Picker** dialog, and persisted up to **3 Recent Colors** (FIFO).
-- **Centered Startup & Strict 2-State Window Toggle:** Launcher opens centered on screen and cleanly toggles **Windowed ↔ Maximized** while restoring exact `(x, y, width, height)` geometry.
-- **Animated Sidebar Head & Non-Blocking Console:** Replaced the static sidebar icon with the cursor-tracking `TrackingSkinHead`; redesigned the embedded Console with a responsive 2-row control bar, **Full Window** mode, **Export Log**, and running-only navigation lock.
-
-### Cross-Platform RAM Optimizations & macOS Packaging
-- **Lower Memory Footprint (Linux, Windows, macOS):** Byte-bounded **24 MiB / 96-entry** `BitmapLruCache`, Skia downscaling (`128px` / `256px`), **64 MiB** SHA-256 disk cache (`<launcher>/cache/images`), removed unbounded Ktor `HttpCache`, capped console buffers (**1,000** active / **250** stopped lines), `DisposableEffect` ViewModel cleanup, and tuned cross-platform `jvmArgs` (`-Xms32m`, `-Xmx256m`, G1GC).
-- **macOS Support & Versioned Release Artifacts:** Added `macOS` packaging (`bundleID`, `dockName`, HiDPI `infoPlist`, `.dmg` + portable `.tar.gz` for **Apple Silicon `arm64`** and **Intel `x64`**), Linux JRE downloader fix, single-source-of-truth versioning (`appVersion=1.2.0` in `gradle.properties`), and versioned artifact filenames (`ModdyLauncher-<version>-<os>-<arch>.<ext>`) across all platforms.
+- **3D Skin Library & Offline/Local Injection:** Selected local or bundled skins are applied in-game automatically via `LocalSkinInjector`, with Mojang multipart uploads, inline renaming, and Default Skin reset.
+- **`#FF7719` Theme, Circular Color Picker & Cross-Platform Optimizations:** `#FF7719` default accent, interactive HSV Circular Color Picker + max-3 FIFO recent colors, centered 2-state Windowed/Maximized toggle, cursor-tracking `TrackingSkinHead`, memory-bounded image caches, and macOS/Linux/Windows versioned packaging (`appVersion=1.2.1`).
 
 ---
 

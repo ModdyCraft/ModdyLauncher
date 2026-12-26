@@ -41,3 +41,16 @@ sealed interface PlatformFilePickResult {
     data object Cancelled : PlatformFilePickResult
     data object Unavailable : PlatformFilePickResult
 }
+
+/**
+ * Optional platform hook to execute a headless Java JAR installer (e.g. Forge / NeoForge)
+ * in-process on Android (avoiding SELinux W^X `execve` restrictions in `filesDir`).
+ * Returns `true` if handled by the platform, or `false` to fall back to `ProcessBuilder`.
+ */
+expect suspend fun platformRunHeadlessJar(
+    jre: File,
+    installerJar: File,
+    workDir: File,
+    args: List<String>,
+    output: (String) -> Unit,
+): Boolean

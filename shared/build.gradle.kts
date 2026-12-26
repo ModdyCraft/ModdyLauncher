@@ -144,6 +144,7 @@ kotlin {
             implementation(libs.sqldelight.android.driver)
             implementation(libs.kotlinx.coroutinesAndroid)
             implementation(libs.androidx.core.ktx)
+            implementation(libs.androidx.activity.compose)
         }
     }
 }

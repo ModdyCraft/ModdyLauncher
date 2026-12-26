@@ -35,6 +35,17 @@ expect fun Modifier.onDesktopPointerMove(onMove: (Offset) -> Unit): Modifier
 
 expect fun Modifier.onDesktopPointerExit(onExit: () -> Unit): Modifier
 
+/**
+ * Multiplatform back gesture / hardware back button handler:
+ * - Android (`androidMain`): delegates to `androidx.activity.compose.BackHandler`
+ * - Desktop (`jvmMain`): no-op
+ */
+@Composable
+expect fun PlatformBackHandler(
+    enabled: Boolean = true,
+    onBack: () -> Unit,
+)
+
 fun openUrlInSystemBrowser(url: String) {
     platformOpenUrl(url)
 }

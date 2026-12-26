@@ -92,64 +92,124 @@ fun AboutPanel(
 
     LaunchedEffect(Unit) { loadAbout() }
 
+    val windowLayout = com.moddy.moddylauncher.presentation.theme.LocalWindowLayout.current
+    val isNarrow = windowLayout.isNarrow
+
     Column(
         verticalArrangement = Arrangement.spacedBy((16f * style.spacingScale).dp),
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(scroll)
-            .padding(horizontal = (28f * style.spacingScale).dp, vertical = (20f * style.spacingScale).dp),
+            .padding(
+                horizontal = if (isNarrow) 14.dp else (28f * style.spacingScale).dp,
+                vertical = if (isNarrow) 12.dp else (20f * style.spacingScale).dp,
+            ),
     ) {
         // 1. Hero App Identity Banner
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(cardShape)
-                .background(L4DColors.PanelBg)
-                .border(1.dp, L4DColors.Border, cardShape)
-                .padding(20.dp),
-        ) {
+        if (isNarrow) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(cardShape)
+                    .background(L4DColors.PanelBg)
+                    .border(1.dp, L4DColors.Border, cardShape)
+                    .padding(14.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Image(
+                        painter = painterResource(Res.drawable.INSTANCE_DEFAULT),
+                        contentDescription = AppConfig.APP_NAME,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .border(1.dp, L4DColors.BorderStrong, RoundedCornerShape(10.dp)),
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = AppConfig.APP_NAME,
+                                color = L4DColors.TextPrimary,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Black,
+                            )
+                            L4DBadge(text = "v${AppConfig.APP_VERSION}", accentColor = L4DColors.AccentBright)
+                        }
+                        Text(
+                            text = tr("about.subtitle"),
+                            color = L4DColors.TextSecondary,
+                            fontSize = 12.sp,
+                        )
+                    }
+                }
+                L4DButton(
+                    text = tr("common.refresh"),
+                    icon = L4DIcons.Refresh,
+                    variant = L4DButtonVariant.Secondary,
+                    enabled = !loading,
+                    onClick = ::loadAbout,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        } else {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(cardShape)
+                    .background(L4DColors.PanelBg)
+                    .border(1.dp, L4DColors.Border, cardShape)
+                    .padding(20.dp),
             ) {
-                Image(
-                    painter = painterResource(Res.drawable.INSTANCE_DEFAULT),
-                    contentDescription = AppConfig.APP_NAME,
-                    modifier = Modifier
-                        .size(56.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .border(1.dp, L4DColors.BorderStrong, RoundedCornerShape(10.dp)),
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            text = AppConfig.APP_NAME,
-                            color = L4DColors.TextPrimary,
-                            fontSize = (22f * style.fontScale).sp,
-                            fontWeight = FontWeight.Black,
-                        )
-                        L4DBadge(text = "v${AppConfig.APP_VERSION}", accentColor = L4DColors.AccentBright)
-                    }
-                    Text(
-                        text = tr("about.subtitle"),
-                        color = L4DColors.TextSecondary,
-                        fontSize = (12.5f * style.fontScale).sp,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Image(
+                        painter = painterResource(Res.drawable.INSTANCE_DEFAULT),
+                        contentDescription = AppConfig.APP_NAME,
+                        modifier = Modifier
+                            .size(56.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .border(1.dp, L4DColors.BorderStrong, RoundedCornerShape(10.dp)),
                     )
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = AppConfig.APP_NAME,
+                                color = L4DColors.TextPrimary,
+                                fontSize = (22f * style.fontScale).sp,
+                                fontWeight = FontWeight.Black,
+                            )
+                            L4DBadge(text = "v${AppConfig.APP_VERSION}", accentColor = L4DColors.AccentBright)
+                        }
+                        Text(
+                            text = tr("about.subtitle"),
+                            color = L4DColors.TextSecondary,
+                            fontSize = (12.5f * style.fontScale).sp,
+                        )
+                    }
                 }
+                L4DButton(
+                    text = tr("common.refresh"),
+                    icon = L4DIcons.Refresh,
+                    variant = L4DButtonVariant.Secondary,
+                    enabled = !loading,
+                    onClick = ::loadAbout,
+                )
             }
-            L4DButton(
-                text = tr("common.refresh"),
-                icon = L4DIcons.Refresh,
-                variant = L4DButtonVariant.Secondary,
-                enabled = !loading,
-                onClick = ::loadAbout,
-            )
         }
 
         if (loading) {
@@ -196,13 +256,9 @@ fun AboutPanel(
             }
         }
 
-        // 3. Two-Column Section: Latest Release Summary + About the Author (strictly from GitHub)
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            // Latest Release Summary
-            AboutCard(modifier = Modifier.weight(1.25f)) {
+        // 3. Release Summary + About the Author (stacked on mobile, 2-column on desktop)
+        val releaseCard: @Composable (Modifier) -> Unit = { cardMod ->
+            AboutCard(modifier = cardMod) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -269,9 +325,10 @@ fun AboutPanel(
                     )
                 }
             }
+        }
 
-            // About the Author (strictly from GitHub profile/repo metadata)
-            AboutCard(modifier = Modifier.weight(1f)) {
+        val authorCard: @Composable (Modifier) -> Unit = { cardMod ->
+            AboutCard(modifier = cardMod) {
                 Text(
                     text = tr("about.author_title"),
                     color = L4DColors.TextPrimary,
@@ -375,12 +432,22 @@ fun AboutPanel(
             }
         }
 
+        if (isNarrow) {
+            releaseCard(Modifier.fillMaxWidth())
+            authorCard(Modifier.fillMaxWidth())
+        } else {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                releaseCard(Modifier.weight(1.25f))
+                authorCard(Modifier.weight(1f))
+            }
+        }
+
         // 4. Community & Official Links
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            AboutCard(modifier = Modifier.weight(1f)) {
+        val discordCard: @Composable (Modifier) -> Unit = { cardMod ->
+            AboutCard(modifier = cardMod) {
                 Text(
                     text = tr("about.discord_title"),
                     color = L4DColors.TextPrimary,
@@ -406,8 +473,10 @@ fun AboutPanel(
                     onClick = { openUrlInSystemBrowser(DISCORD_INVITE_URL) },
                 )
             }
+        }
 
-            AboutCard(modifier = Modifier.weight(1f)) {
+        val websiteCard: @Composable (Modifier) -> Unit = { cardMod ->
+            AboutCard(modifier = cardMod) {
                 Text(
                     text = tr("about.website_title"),
                     color = L4DColors.TextPrimary,
@@ -432,6 +501,19 @@ fun AboutPanel(
                     variant = L4DButtonVariant.Secondary,
                     onClick = { openUrlInSystemBrowser(OFFICIAL_WEBSITE_URL) },
                 )
+            }
+        }
+
+        if (isNarrow) {
+            discordCard(Modifier.fillMaxWidth())
+            websiteCard(Modifier.fillMaxWidth())
+        } else {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                discordCard(Modifier.weight(1f))
+                websiteCard(Modifier.weight(1f))
             }
         }
 

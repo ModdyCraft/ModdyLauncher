@@ -620,4 +620,18 @@
     <string name="personalization.discord_rpc_desc">Show ModdyLauncher and your active Minecraft instance on your Discord profile.</string>
     <string name="discord.presence_in_launcher">In the launcher</string>
     <string name="discord.presence_playing">Playing %1$s</string>
+
+    <!-- Mobile & Android Navigation / Runtime -->
+    <string name="mobile.nav_more">More</string>
+    <string name="mobile.menu">Menu</string>
+    <string name="mobile.filters">Filters</string>
+    <string name="mobile.hide_filters">Hide Filters</string>
+    <string name="mobile.navigation_section">Navigation</string>
+    <string name="mobile.tools_section">Tools &amp; Preferences</string>
+    <string name="mobile.select_log_file">Log file</string>
+    <string name="mobile.android_runtime_ready">Android Runtime Ready</string>
+    <string name="mobile.android_runtime_provisioning">Downloading Android Runtime…</string>
+    <string name="mobile.android_runtime_retry">Retry Setup</string>
+    <string name="mobile.android_controls_title">Touch Controls &amp; Renderer</string>
+    <string name="catalog.empty">No matching results found.</string>
 </resources>

@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Process as AndroidProcess
+import android.webkit.MimeTypeMap
+import androidx.core.content.FileProvider
 import com.moddy.moddylauncher.core.files.FilePickerFilter
 import com.moddy.moddylauncher.core.files.FilePickerMode
 import java.io.File
@@ -26,6 +28,22 @@ object AndroidPlatformHost {
             defaultFileName: String?,
             filters: List<FilePickerFilter>,
         ) -> PlatformFilePickResult
+    )? = null
+
+    /**
+     * Optional in-process JVM runner registered by `:androidApp` so headless modloader
+     * installers (Forge/NeoForge) can execute via `libjli.so` on Android 10+ where
+     * SELinux blocks `execve()` from `filesDir`.
+     */
+    @Volatile
+    var headlessJarRunner: (
+        suspend (
+            jre: File,
+            installerJar: File,
+            workDir: File,
+            args: List<String>,
+            output: (String) -> Unit,
+        ) -> Unit
     )? = null
 
     fun init(context: Context) {
@@ -74,8 +92,35 @@ actual fun platformOpenUrl(url: String): Boolean {
 }
 
 actual fun platformOpenFileOrDirectory(file: File): Boolean {
-    // Android enforces scoped storage / FileProvider for external viewers;
-    // copy the path to clipboard as a safe fallback and report false so callers can notify.
+    val ctx = AndroidPlatformHost.getContextOrNull() ?: return false
+    if (file.exists() && file.isFile) {
+        val opened = runCatching {
+            val authority = "${ctx.packageName}.fileprovider"
+            val contentUri = FileProvider.getUriForFile(ctx, authority, file)
+            val ext = file.extension.lowercase()
+            val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
+                ?: when (ext) {
+                    "log", "txt", "json", "xml", "properties" -> "text/plain"
+                    "png" -> "image/png"
+                    "jpg", "jpeg" -> "image/jpeg"
+                    "zip", "mrpack", "moddyinst" -> "application/zip"
+                    else -> "*/*"
+                }
+            val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(contentUri, mime)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            val chooser = Intent.createChooser(viewIntent, file.name).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            ctx.startActivity(chooser)
+            true
+        }.getOrDefault(false)
+        if (opened) return true
+    }
+
+    // For directories (or if no external viewer is installed), copy the path to clipboard safely.
     platformCopyToClipboard(file.absolutePath)
     return false
 }
@@ -83,7 +128,6 @@ actual fun platformOpenFileOrDirectory(file: File): Boolean {
 actual fun platformCurrentProcessId(): Long = AndroidProcess.myPid().toLong()
 
 actual fun platformProcessPid(process: Process): Long? = runCatching {
-    // Process.pid() was added in Android API 34; reflect safely on older API levels.
     val method = process.javaClass.getMethod("pid")
     (method.invoke(process) as? Number)?.toLong()
 }.getOrNull()
@@ -99,4 +143,16 @@ actual suspend fun platformPickFile(
     return runCatching {
         delegate(mode, title, defaultFileName, filters)
     }.getOrDefault(PlatformFilePickResult.Unavailable)
+}
+
+actual suspend fun platformRunHeadlessJar(
+    jre: File,
+    installerJar: File,
+    workDir: File,
+    args: List<String>,
+    output: (String) -> Unit,
+): Boolean {
+    val runner = AndroidPlatformHost.headlessJarRunner ?: return false
+    runner(jre, installerJar, workDir, args, output)
+    return true
 }

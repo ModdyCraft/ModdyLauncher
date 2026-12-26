@@ -2,6 +2,13 @@
 
 All notable changes to ModdyLauncher are documented in this file.
 
+## [1.2.3] - 2026-12-26
+
+### Fixed & Improved (Android `feat/android-experimental`)
+- **Fixed Broken EN/ES Translations on Android:** Replaced `javax.xml.parsers.DocumentBuilderFactory` in `TranslationXmlCodec` (which threw `ParserConfigurationException` / `UnsupportedOperationException` on Android's Harmony/Expat parser) with a pure-Kotlin XXE-proof XML parser, added `BundledResourceReader`, and switched `LocalStrings` to `compositionLocalOf` for immediate EN/ES recomposition.
+- **Real Android Minecraft Java Execution (`arm64-v8a`):** Built both `libmoddy_bridge.so` (JNI + `JLI_Launch` on an 8 MiB pthread stack + live stdout/stderr pipe + cursor-grab events) and `libglfw.so` (`moddy_glfw_android.cpp`, full Android EGL + `ANativeWindow` GLFW 3.3 bridge) directly into the APK using Android NDK 27 + CMake 3.22.1; replaced shell `tar` with pure-Java Apache Commons Compress + Tukaani XZ extraction; wired verified automatic downloading for Android OpenJDK 8/17/21/25 and GL4ES/LWJGL 3/OpenAL shared libraries; added Forge/NeoForge/Quilt manifest JVM arg resolution, desktop native JAR filtering, and in-process Forge/NeoForge headless installer execution.
+- **Restructured Mobile Tabs & Android Compatibility:** Redesigned mobile navigation (`Discover`, `Library`, `Browse`, `Skins`, `More`), `InstanceDetailPanel` (stacked mobile hero, scrollable tab strip, top Config pills, scrollable Resources categories, stacked Logs), `InstanceEditorPanel` (3-tab top pill bar replacing the 220dp rail), `EmbeddedInstanceConsole`, `ModsPanel` (mobile cards & paginator), `DownloadsPanel`, and `AboutPanel`; added `FileProvider` sharing, `WAKE_LOCK`, and native Android `PlatformBackHandler`.
+
 ## [1.2.2] - 2026-12-26
 
 ### Added

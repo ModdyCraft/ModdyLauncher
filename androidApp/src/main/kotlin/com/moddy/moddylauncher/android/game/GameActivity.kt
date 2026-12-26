@@ -24,12 +24,15 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,27 +48,22 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.moddy.moddylauncher.android.controls.AndroidRendererProfile
 import com.moddy.moddylauncher.android.controls.GlfwKeyCodes
-import com.moddy.moddylauncher.android.controls.TouchControlsConfig
 import com.moddy.moddylauncher.android.controls.TouchControlsOverlay
 import com.moddy.moddylauncher.android.controls.TouchControlsPreferences
 import com.moddy.moddylauncher.android.runtime.AndroidRuntimeDiagnostics
+import com.moddy.moddylauncher.android.runtime.AndroidRuntimeManager
 import com.moddy.moddylauncher.android.runtime.AndroidRuntimeRegistry
 import com.moddy.moddylauncher.android.runtime.NativeGameBridge
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
+import org.koin.core.context.GlobalContext
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
 /**
- * Dedicated full-screen landscape Activity hosting Minecraft's native `SurfaceView`
- * and ModdyLauncher's customizable Compose [TouchControlsOverlay].
- *
- * Lifecycle:
- * 1. Enters sticky-immersive mode (hides status & navigation bars).
- * 2. Binds `SurfaceHolder.Callback` to [NativeGameBridge] (`ANativeWindow_fromSurface`).
- * 3. Runs [AndroidRuntimeRegistry.inspectDiagnostics] and either launches the arm64-v8a JVM
- *    via `NativeGameBridge.launchJvm` or displays an accurate diagnostic banner listing the
- *    exact native runtime artifacts required (while keeping touch controls & input forwarding active).
- * 4. Forwards physical keyboard & mouse events from Android directly into GLFW event codes.
+ * Dedicated full-screen landscape Activity hosting Minecraft's native `SurfaceView`,
+ * live JVM stdout/stderr forwarding, automatic runtime provisioning retry, and
+ * customizable Compose [TouchControlsOverlay].
  */
 class GameActivity : ComponentActivity() {
 
@@ -92,23 +90,40 @@ class GameActivity : ComponentActivity() {
             }
         }
 
+        NativeGameBridge.setLogListener { line ->
+            activeSession?.log(line)
+        }
+
         val spec = launchSpec
-        val diagnostics = AndroidRuntimeRegistry.inspectDiagnostics(
+        val initialDiagnostics = AndroidRuntimeRegistry.inspectDiagnostics(
             context = this,
             jreMajorVersion = spec?.jreMajorVersion ?: 21,
             rendererProfile = spec?.rendererProfile ?: AndroidRendererProfile.GL4ES,
         )
 
-        emitInitialDiagnostics(spec, diagnostics)
+        emitInitialDiagnostics(spec, initialDiagnostics)
 
         setContent {
+            val scope = rememberCoroutineScope()
             var controlsConfig by remember { mutableStateOf(touchPrefs.load()) }
             var showLogsDrawer by remember { mutableStateOf(false) }
-            var showDiagnosticsBanner by remember { mutableStateOf(!diagnostics.isReadyForFullJvmExecution) }
+            var diagnostics by remember { mutableStateOf(initialDiagnostics) }
+            var showDiagnosticsBanner by remember { mutableStateOf(!initialDiagnostics.isReadyForFullJvmExecution) }
+            var provisioningBusy by remember { mutableStateOf(false) }
+            var provisioningStatus by remember { mutableStateOf<String?>(null) }
 
             val telemetry by NativeGameBridge.telemetry.collectAsState()
+            val cursorGrabbed by NativeGameBridge.cursorGrabbed.collectAsState()
             val sessionLogs by (activeSession?.logs ?: remember { kotlinx.coroutines.flow.MutableStateFlow(emptyList()) })
                 .collectAsState()
+
+            // Auto-switch between virtual cursor (menus) and camera drag (in-game) when Minecraft toggles cursor grab
+            LaunchedEffect(cursorGrabbed) {
+                val desiredVirtualCursor = !cursorGrabbed
+                if (controlsConfig.virtualMouseMode != desiredVirtualCursor && jvmStarted.get()) {
+                    controlsConfig = controlsConfig.copy(virtualMouseMode = desiredVirtualCursor)
+                }
+            }
 
             Box(
                 modifier = Modifier
@@ -151,12 +166,49 @@ class GameActivity : ComponentActivity() {
                     },
                 )
 
-                // 2. Transparent Runtime Diagnostics Banner (only shown when external native binaries are missing)
+                // 2. Runtime Diagnostics & One-Tap Auto-Provisioning Banner (only when missing runtime components)
                 if (showDiagnosticsBanner) {
                     RuntimeDiagnosticsOverlayCard(
                         spec = spec,
                         diagnostics = diagnostics,
+                        provisioningBusy = provisioningBusy,
+                        provisioningStatus = provisioningStatus,
                         telemetrySummary = "${telemetry.lastEventSummary} (${telemetry.totalEventsForwarded} events)",
+                        onProvisionRuntime = {
+                            if (provisioningBusy) return@RuntimeDiagnosticsOverlayCard
+                            provisioningBusy = true
+                            provisioningStatus = "Provisioning arm64-v8a runtime..."
+                            scope.launch {
+                                val result = runCatching {
+                                    val runtimeManager = GlobalContext.get().get<AndroidRuntimeManager>()
+                                    val major = spec?.jreMajorVersion ?: 21
+                                    val profile = spec?.rendererProfile ?: AndroidRendererProfile.GL4ES
+                                    runtimeManager.downloadAdoptium(major.toString()) { msg ->
+                                        provisioningStatus = msg
+                                        activeSession?.log(msg)
+                                    }
+                                    runtimeManager.ensureNativeRuntimeLibraries(profile) { msg ->
+                                        provisioningStatus = msg
+                                        activeSession?.log(msg)
+                                    }
+                                }
+                                val refreshed = AndroidRuntimeRegistry.inspectDiagnostics(
+                                    context = this@GameActivity,
+                                    jreMajorVersion = spec?.jreMajorVersion ?: 21,
+                                    rendererProfile = spec?.rendererProfile ?: AndroidRendererProfile.GL4ES,
+                                )
+                                diagnostics = refreshed
+                                provisioningBusy = false
+                                if (result.isSuccess && refreshed.isReadyForFullJvmExecution) {
+                                    provisioningStatus = "Runtime ready! Launching Minecraft..."
+                                    showDiagnosticsBanner = false
+                                    maybeStartNativeJvm(spec, refreshed)
+                                } else {
+                                    provisioningStatus = result.exceptionOrNull()?.message
+                                        ?: "Some native components are still missing."
+                                }
+                            }
+                        },
                         onDismiss = { showDiagnosticsBanner = false },
                         modifier = Modifier
                             .align(Alignment.Center)
@@ -240,6 +292,7 @@ class GameActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        NativeGameBridge.setLogListener(null)
         NativeGameBridge.detachSurface()
         activeSession?.finish(0)
     }
@@ -253,18 +306,19 @@ class GameActivity : ComponentActivity() {
 
     private fun emitInitialDiagnostics(spec: GameLaunchSpec?, diagnostics: AndroidRuntimeDiagnostics) {
         val session = activeSession ?: return
-        session.log("[GAME-ACTIVITY] Surface host initialized (ABI=${diagnostics.deviceAbi})")
+        session.log("[GAME-ACTIVITY] Surface host initialized (ABI=${diagnostics.deviceAbi}, bridge=${diagnostics.isNativeBridgeLoaded}, glfw=${diagnostics.hasGlfwBridge})")
         if (spec != null) {
             session.log("[GAME-ACTIVITY] Target: ${spec.instanceName} • MC ${spec.mcVersion} (${spec.loaderName})")
             session.log("[GAME-ACTIVITY] MainClass: ${spec.mainClass}")
             session.log("[GAME-ACTIVITY] Renderer: ${spec.rendererProfile.displayName} | RAM: ${spec.allocatedRamMb} MiB")
         }
         if (diagnostics.missingArtifacts.isNotEmpty()) {
-            session.log("[BRIDGE-DIAGNOSTIC] Native runtime artifacts missing for full JVM gameplay:")
+            session.log("[BRIDGE-DIAGNOSTIC] Native runtime artifacts missing:")
             diagnostics.missingArtifacts.forEach { item ->
                 session.log("[BRIDGE-DIAGNOSTIC]   • $item")
             }
-            session.log("[BRIDGE-DIAGNOSTIC] See ANDROID_EXPERIMENT.md for arm64-v8a JRE/GL4ES/LWJGL setup instructions.")
+        } else {
+            session.log("[GAME-ACTIVITY] All arm64-v8a runtime components verified and ready.")
         }
     }
 
@@ -281,12 +335,14 @@ class GameActivity : ComponentActivity() {
             val bridgeOk = NativeGameBridge.initBridge(rendererPath, nativeLibDir)
             if (!bridgeOk) {
                 activeSession?.logError("Failed to initialize OpenGL ES renderer library: $rendererPath")
+                jvmStarted.set(false)
                 return@thread
             }
 
             activeSession?.log("[BRIDGE] Launching arm64-v8a JVM via JLI_Launch ($libJliPath)...")
             val exitCode = NativeGameBridge.launchJvm(
                 libJliPath = libJliPath,
+                workDir = spec.gameDir,
                 jvmArgs = spec.jvmArgs.toTypedArray(),
                 envVars = spec.envVars,
             )
@@ -314,7 +370,10 @@ class GameActivity : ComponentActivity() {
 private fun RuntimeDiagnosticsOverlayCard(
     spec: GameLaunchSpec?,
     diagnostics: AndroidRuntimeDiagnostics,
+    provisioningBusy: Boolean,
+    provisioningStatus: String?,
     telemetrySummary: String,
+    onProvisionRuntime: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -324,7 +383,7 @@ private fun RuntimeDiagnosticsOverlayCard(
         modifier = modifier
             .widthIn(max = 560.dp)
             .clip(shape)
-            .background(Color(0xE610131A))
+            .background(Color(0xEB10131A))
             .border(1.dp, Color(0xFF33415C), shape)
             .padding(16.dp),
     ) {
@@ -353,7 +412,7 @@ private fun RuntimeDiagnosticsOverlayCard(
         }
 
         Text(
-            text = "Native runtime bridge is scaffolded & touch controls are live, but external arm64-v8a runtime binaries are required before Minecraft's JVM can render frames:",
+            text = "Some Android arm64-v8a runtime files are missing before Minecraft can render:",
             color = Color(0xFF9AA7BD),
             fontSize = 11.5.sp,
             lineHeight = 16.sp,
@@ -369,13 +428,50 @@ private fun RuntimeDiagnosticsOverlayCard(
             )
         }
 
-        Spacer(Modifier.height(2.dp))
-        Text(
-            text = "Live Input Telemetry: $telemetrySummary",
-            color = Color(0xFF6EE7B7),
-            fontSize = 11.sp,
-            fontFamily = FontFamily.Monospace,
-        )
+        if (provisioningBusy) {
+            LinearProgressIndicator(
+                color = Color(0xFFFF7719),
+                trackColor = Color(0xFF1F2736),
+                modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
+            )
+        }
+
+        if (!provisioningStatus.isNullOrBlank()) {
+            Text(
+                text = provisioningStatus,
+                color = Color(0xFFD5DFEE),
+                fontSize = 11.sp,
+                fontFamily = FontFamily.Monospace,
+            )
+        }
+
+        Row(
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                text = "Input: $telemetrySummary",
+                color = Color(0xFF6EE7B7),
+                fontSize = 10.5.sp,
+                fontFamily = FontFamily.Monospace,
+                modifier = Modifier.weight(1f),
+            )
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (provisioningBusy) Color(0xFF3A4458) else Color(0xFFFF7719))
+                    .clickable(enabled = !provisioningBusy, onClick = onProvisionRuntime)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            ) {
+                Text(
+                    text = if (provisioningBusy) "DOWNLOADING..." else "DOWNLOAD RUNTIME",
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
     }
 }
 
@@ -426,7 +522,7 @@ private fun LiveGameLogsPanel(
                     text = line,
                     color = when {
                         line.contains("[ERROR]") || line.contains("[STDERR]") -> Color(0xFFFF8A8A)
-                        line.contains("[BRIDGE") -> Color(0xFFFFD166)
+                        line.contains("[BRIDGE") || line.contains("[GLFW") -> Color(0xFFFFD166)
                         else -> Color(0xFFD5DFEE)
                     },
                     fontSize = 10.5.sp,

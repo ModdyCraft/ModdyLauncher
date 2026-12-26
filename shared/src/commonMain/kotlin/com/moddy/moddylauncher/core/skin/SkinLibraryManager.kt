@@ -52,18 +52,16 @@ object SkinLibraryManager {
      * Uses `skins_index.txt` so discovery works identically in dev runs and packaged JARs.
      */
     fun loadBundledSkins(): List<SkinEntry> {
-        val loader = SkinLibraryManager::class.java.classLoader
-        val indexText = loader?.getResourceAsStream(BUNDLED_SKINS_INDEX)
-            ?.bufferedReader(Charsets.UTF_8)
-            ?.use { it.readText() }
+        val indexText = com.moddy.moddylauncher.core.platform.BundledResourceReader
+            .readText(BUNDLED_SKINS_INDEX)
             .orEmpty()
 
         return indexText.lineSequence()
             .map { it.trim().removePrefix("\uFEFF") }
             .filter { it.isNotBlank() && it.endsWith(".png", ignoreCase = true) }
             .mapNotNull { fileName ->
-                val bytes = loader?.getResourceAsStream("$BUNDLED_SKINS_RESOURCE_DIR/$fileName")
-                    ?.use { it.readBytes() }
+                val bytes = com.moddy.moddylauncher.core.platform.BundledResourceReader
+                    .readBytes("$BUNDLED_SKINS_RESOURCE_DIR/$fileName")
                     ?: return@mapNotNull null
                 val pixels = runCatching { decodeSkinBytes(bytes) }.getOrNull() ?: return@mapNotNull null
                 val baseName = fileName.substringBeforeLast('.')

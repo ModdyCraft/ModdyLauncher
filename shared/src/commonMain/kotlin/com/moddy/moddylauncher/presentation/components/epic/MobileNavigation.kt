@@ -294,8 +294,8 @@ fun MobileBottomNavigationBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .height(62.dp)
-                .padding(horizontal = 4.dp),
+                .height(66.dp)
+                .padding(horizontal = 6.dp, vertical = 4.dp),
         ) {
             MobileBottomNavItem(
                 label = tr("epic.nav_discover"),
@@ -331,7 +331,7 @@ fun MobileBottomNavigationBar(
                 modifier = Modifier.weight(1f),
             )
             MobileBottomNavItem(
-                label = tr("menu.settings"),
+                label = tr("mobile.nav_more"),
                 icon = L4DIcons.Menu,
                 selected = moreActive,
                 enabled = !navigationLocked,
@@ -356,8 +356,8 @@ private fun MobileBottomNavItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
         modifier = modifier
-            .heightIn(min = 52.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .heightIn(min = 56.dp)
+            .clip(RoundedCornerShape(12.dp))
             .clickable(enabled = enabled, onClick = onClick)
             .padding(vertical = 4.dp, horizontal = 2.dp),
     ) {
@@ -365,15 +365,15 @@ private fun MobileBottomNavItem(
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(if (selected) L4DColors.Accent.copy(alpha = 0.22f) else Color.Transparent)
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(if (selected) L4DColors.Accent.copy(alpha = 0.24f) else Color.Transparent)
+                    .padding(horizontal = 14.dp, vertical = 5.dp),
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = label,
                     tint = if (selected) L4DColors.AccentBright else L4DColors.TextSecondary,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(21.dp),
                 )
             }
             if (badgeCount != null) {
@@ -385,20 +385,23 @@ private fun MobileBottomNavItem(
                         .padding(horizontal = 4.dp, vertical = 1.dp),
                 ) {
                     Text(
-                        text = badgeCount.toString(),
+                        text = if (badgeCount > 99) "99+" else badgeCount.toString(),
                         color = contrastOn(L4DColors.Accent),
                         fontSize = 8.5.sp,
                         fontWeight = FontWeight.Bold,
+                        softWrap = false,
+                        maxLines = 1,
                     )
                 }
             }
         }
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(3.dp))
         Text(
             text = label,
             color = if (selected) L4DColors.TextPrimary else L4DColors.TextSecondary,
-            fontSize = 10.sp,
+            fontSize = 10.5.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            softWrap = false,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -519,6 +522,14 @@ fun MobileDrawerSheetContent(
         HorizontalDivider(color = L4DColors.Border)
         Spacer(Modifier.height(10.dp))
 
+        Text(
+            text = tr("mobile.navigation_section").uppercase(),
+            color = L4DColors.TextDim,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.2.sp,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+        )
         MobileDrawerNavItem(tr("epic.nav_discover"), L4DIcons.Home, activeSection == EpicNavSection.DISCOVER, onClick = onSelectDiscover)
         MobileDrawerNavItem(
             tr("epic.nav_library"),
@@ -535,6 +546,14 @@ fun MobileDrawerSheetContent(
         HorizontalDivider(color = L4DColors.Border)
         Spacer(Modifier.height(10.dp))
 
+        Text(
+            text = tr("mobile.tools_section").uppercase(),
+            color = L4DColors.TextDim,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.2.sp,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+        )
         val dlBadge = when {
             downloadState.isActive -> "${(downloadState.progress * 100).toInt()}%"
             activeDownloadCount > 0 -> activeDownloadCount.toString()
@@ -577,6 +596,9 @@ private fun MobileDrawerNavItem(
             color = if (selected) L4DColors.TextPrimary else L4DColors.TextSecondary,
             fontSize = 14.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            softWrap = false,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         if (!trailing.isNullOrBlank()) {
@@ -601,5 +623,5 @@ private fun sectionTitle(section: EpicNavSection): String = when (section) {
     EpicNavSection.DOWNLOADS -> tr("menu.downloads")
     EpicNavSection.SETTINGS -> tr("menu.settings")
     EpicNavSection.ABOUT -> tr("menu.about")
-    EpicNavSection.ACCOUNTS -> tr("common.official")
+    EpicNavSection.ACCOUNTS -> tr("accounts.title")
 }

@@ -65,3 +65,11 @@ actual suspend fun platformPickFile(
     defaultFileName: String?,
     filters: List<FilePickerFilter>,
 ): PlatformFilePickResult = PlatformFilePickResult.Unavailable
+
+actual suspend fun platformRunHeadlessJar(
+    jre: File,
+    installerJar: File,
+    workDir: File,
+    args: List<String>,
+    output: (String) -> Unit,
+): Boolean = false

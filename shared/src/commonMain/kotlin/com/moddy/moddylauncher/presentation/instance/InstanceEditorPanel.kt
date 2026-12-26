@@ -166,6 +166,9 @@ fun InstanceEditorPanelContent(
         uiState.version.isNotBlank() &&
         (!uiState.needsLoaderVersion || uiState.loaderVersion.isNotBlank())
 
+    val windowLayout = com.moddy.moddylauncher.presentation.theme.LocalWindowLayout.current
+    val isNarrow = windowLayout.isNarrow
+
     Column(
         modifier = modifier
             .widthIn(max = 940.dp)
@@ -181,11 +184,11 @@ fun InstanceEditorPanelContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(L4DColors.SurfaceElevated)
-                .padding(horizontal = 22.dp, vertical = 16.dp),
+                .padding(horizontal = if (isNarrow) 14.dp else 22.dp, vertical = if (isNarrow) 12.dp else 16.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (isNarrow) 10.dp else 14.dp),
                 modifier = Modifier.weight(1f),
             ) {
                 val iconShape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
@@ -193,26 +196,31 @@ fun InstanceEditorPanelContent(
                     iconKey = uiState.iconKey,
                     contentDescription = effectiveName,
                     modifier = Modifier
-                        .size(46.dp)
+                        .size(if (isNarrow) 40.dp else 46.dp)
                         .clip(iconShape)
                         .border(1.dp, L4DColors.BorderStrong, iconShape),
                 )
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.weight(1f)) {
                     Text(
                         text = if (uiState.isEditing) tr("editor.edit_title") else tr("editor.new_title"),
                         color = L4DColors.TextPrimary,
-                        fontSize = 18.sp,
+                        fontSize = if (isNarrow) 16.sp else 18.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.then(
+                            if (isNarrow) Modifier.fillMaxWidth() else Modifier,
+                        ),
                     ) {
                         L4DBadge(text = "MC $versionSummary", accentColor = L4DColors.Accent)
                         L4DBadge(text = loaderSummary, accentColor = loaderAccent)
-                        L4DBadge(text = "${uiState.ramGb} GB", accentColor = L4DColors.Info)
+                        if (!isNarrow) {
+                            L4DBadge(text = "${uiState.ramGb} GB", accentColor = L4DColors.Info)
+                        }
                     }
                 }
             }
@@ -221,7 +229,7 @@ fun InstanceEditorPanelContent(
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(32.dp)
+                    .size(if (isNarrow) 40.dp else 32.dp)
                     .clip(closeShape)
                     .background(L4DColors.PanelBg)
                     .border(1.dp, L4DColors.Border, closeShape)
@@ -247,10 +255,75 @@ fun InstanceEditorPanelContent(
             HorizontalDivider(thickness = 1.dp, color = L4DColors.Border)
         }
 
-        // 2. Main Body: Two-Column Rail
-        run {
+        // 2. Main Body: Top Pill Tabs on Mobile vs Two-Column Rail on Desktop
+        if (isNarrow) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(L4DColors.Background.copy(alpha = 0.45f))
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+            ) {
+                val pillShape = RoundedCornerShape(10.dp)
+                InstanceEditorSection.entries.forEach { section ->
+                    val active = section == activeSection
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(pillShape)
+                            .background(if (active) L4DColors.Accent else L4DColors.PanelBg)
+                            .border(1.dp, if (active) L4DColors.Accent else L4DColors.Border, pillShape)
+                            .clickable { activeSection = section }
+                            .padding(horizontal = 8.dp, vertical = 10.dp),
+                    ) {
+                        Text(
+                            text = tr(section.titleKey),
+                            color = if (active) com.moddy.moddylauncher.presentation.theme.contrastOn(L4DColors.Accent) else L4DColors.TextSecondary,
+                            fontSize = 12.sp,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                            softWrap = false,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+            HorizontalDivider(thickness = 1.dp, color = L4DColors.Border)
+
+            Column(
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(14.dp),
+            ) {
+                if (!uiState.error.isNullOrBlank()) {
+                    EditorInlineErrorBanner(uiState.error)
+                }
+                EditorSectionContent(
+                    section = activeSection,
+                    uiState = uiState,
+                    onNameChange = onNameChange,
+                    onIconSelect = onIconSelect,
+                    onClientFilterChange = onClientFilterChange,
+                    onLoaderVersionChange = onLoaderVersionChange,
+                    onToggleUnstableLoaders = onToggleUnstableLoaders,
+                    onVersionFilterChange = onVersionFilterChange,
+                    onVersionChange = onVersionChange,
+                    onRamChange = onRamChange,
+                    onJavaChange = onJavaChange,
+                    onJvmArgsChange = onJvmArgsChange,
+                    onWidthChange = onWidthChange,
+                    onHeightChange = onHeightChange,
+                    onToggleFullWindow = onToggleFullWindow,
+                )
+            }
+        } else {
             Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                // Left Section Rail
+                // Left Section Rail (Desktop unchanged)
                 Column(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier
@@ -375,45 +448,19 @@ fun InstanceEditorPanelContent(
 
         // 3. Sticky Action Footer (Validation Hint + Cancel / Save)
         HorizontalDivider(thickness = 1.dp, color = L4DColors.Border)
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(L4DColors.SurfaceElevated)
-                .padding(horizontal = 22.dp, vertical = 14.dp),
-        ) {
+        if (isNarrow) {
             Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(L4DColors.SurfaceElevated)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(if (canSave) L4DColors.StatusReady else L4DColors.Accent),
-                )
-                Text(
-                    text = when {
-                        uiState.loading || uiState.loadingLoaderVersions -> tr("common.loading")
-                        !canSave -> tr("editor.validation_incomplete")
-                        else -> "$effectiveName • MC $versionSummary • $loaderSummary"
-                    },
-                    color = L4DColors.TextSecondary,
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-
-            Spacer(Modifier.width(12.dp))
-
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 L4DButton(
                     text = tr("common.cancel"),
                     variant = L4DButtonVariant.Secondary,
                     onClick = onCancel,
+                    modifier = Modifier.weight(1f),
                 )
                 L4DButton(
                     text = if (uiState.isEditing) tr("common.save_changes") else tr("editor.create_button"),
@@ -421,7 +468,58 @@ fun InstanceEditorPanelContent(
                     variant = L4DButtonVariant.Primary,
                     enabled = canSave,
                     onClick = onSave,
+                    modifier = Modifier.weight(1.3f),
                 )
+            }
+        } else {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(L4DColors.SurfaceElevated)
+                    .padding(horizontal = 22.dp, vertical = 14.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(if (canSave) L4DColors.StatusReady else L4DColors.Accent),
+                    )
+                    Text(
+                        text = when {
+                            uiState.loading || uiState.loadingLoaderVersions -> tr("common.loading")
+                            !canSave -> tr("editor.validation_incomplete")
+                            else -> "$effectiveName • MC $versionSummary • $loaderSummary"
+                        },
+                        color = L4DColors.TextSecondary,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                Spacer(Modifier.width(12.dp))
+
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    L4DButton(
+                        text = tr("common.cancel"),
+                        variant = L4DButtonVariant.Secondary,
+                        onClick = onCancel,
+                    )
+                    L4DButton(
+                        text = if (uiState.isEditing) tr("common.save_changes") else tr("editor.create_button"),
+                        icon = L4DIcons.Check,
+                        variant = L4DButtonVariant.Primary,
+                        enabled = canSave,
+                        onClick = onSave,
+                    )
+                }
             }
         }
     }

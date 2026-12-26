@@ -1,11 +1,6 @@
 package com.moddy.moddylauncher.core.i18n
 
 import com.moddy.moddylauncher.domain.repository.TranslationEntry
-import org.w3c.dom.Element
-import org.xml.sax.InputSource
-import java.io.StringReader
-import javax.xml.XMLConstants
-import javax.xml.parsers.DocumentBuilderFactory
 
 data class ParsedTranslationDocument(
     val languageCode: String,
@@ -14,36 +9,56 @@ data class ParsedTranslationDocument(
 )
 
 /**
- * Secure XML parser & serializer for ModdyLauncher translation files (`strings_<lang>.xml`),
- * supporting Android-style `translatable="false"` entries for brand/technical strings.
+ * Secure, dependency-free pure-Kotlin XML parser & serializer for ModdyLauncher
+ * translation files (`strings_<lang>.xml`), supporting Android-style `translatable="false"`
+ * entries for brand/technical strings.
+ *
+ * Avoids `javax.xml.parsers.DocumentBuilderFactory`, whose Harmony/Expat implementation on
+ * Android throws `ParserConfigurationException` / `UnsupportedOperationException` on
+ * `FEATURE_SECURE_PROCESSING` and `isXIncludeAware`. Because this parser never evaluates
+ * DTDs, DOCTYPE declarations, or external entities, it is XXE-proof across every JVM and
+ * Android API level.
  */
 object TranslationXmlCodec {
 
+    private val resourcesOpenTagRegex = Regex("""<resources\b([^>]*)>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+    private val stringElementRegex = Regex(
+        """<string\b([^/>]*)(?:/>|>(.*?)</string\s*>)""",
+        setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL),
+    )
+    private val attributeRegex = Regex("""([A-Za-z_:][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')""")
+    private val commentRegex = Regex("""<!--.*?-->""", RegexOption.DOT_MATCHES_ALL)
+    private val numericEntityRegex = Regex("""&#(?:x([0-9A-Fa-f]+)|(\d+));""")
+
     fun parse(xmlContent: String, fallbackLangCode: String = "en"): ParsedTranslationDocument {
-        val factory = DocumentBuilderFactory.newInstance().apply {
-            setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
-            runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
-            runCatching { setFeature("http://xml.org/sax/features/external-general-entities", false) }
-            runCatching { setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
-            isXIncludeAware = false
-            isExpandEntityReferences = false
+        val cleaned = xmlContent
+            .removePrefix("\uFEFF")
+            .replace(commentRegex, "")
+
+        require(!cleaned.contains("<!DOCTYPE", ignoreCase = true) && !cleaned.contains("<!ENTITY", ignoreCase = true)) {
+            "DOCTYPE / ENTITY declarations are disallowed in translation XML"
         }
-        val builder = factory.newDocumentBuilder()
-        val doc = builder.parse(InputSource(StringReader(xmlContent)))
-        val root = doc.documentElement
 
-        val langCode = root.getAttribute("lang").trim().lowercase().ifBlank { fallbackLangCode.lowercase() }
-        val langName = root.getAttribute("name").trim().ifBlank { langCode.uppercase() }
+        val resourcesMatch = resourcesOpenTagRegex.find(cleaned)
+            ?: error("Missing <resources> root element in translation XML")
+        val rootAttrs = parseAttributes(resourcesMatch.groupValues[1])
 
-        val nodes = root.getElementsByTagName("string")
+        val langCode = rootAttrs["lang"]?.trim()?.lowercase()?.ifBlank { null } ?: fallbackLangCode.lowercase()
+        val langName = rootAttrs["name"]?.trim()?.ifBlank { null } ?: langCode.uppercase()
+
         val entries = mutableListOf<TranslationEntry>()
-        for (i in 0 until nodes.length) {
-            val element = nodes.item(i) as? Element ?: continue
-            val key = element.getAttribute("name").trim()
-            if (key.isEmpty()) continue
-            val translatableAttr = element.getAttribute("translatable").trim()
+        stringElementRegex.findAll(cleaned).forEach { match ->
+            val attrs = parseAttributes(match.groupValues[1])
+            val key = attrs["name"]?.trim().orEmpty()
+            if (key.isEmpty()) return@forEach
+
+            val translatableAttr = attrs["translatable"]?.trim().orEmpty()
             val translatable = !translatableAttr.equals("false", ignoreCase = true)
-            val value = unescapeXmlText(element.textContent ?: "")
+
+            val rawBody = match.groupValues[2]
+            val decoded = decodeXmlEntities(stripCdata(rawBody))
+            val value = unescapeXmlText(decoded)
+
             entries.add(
                 TranslationEntry(
                     key = key,
@@ -82,6 +97,46 @@ object TranslationXmlCodec {
 
         sb.appendLine("</resources>")
         return sb.toString()
+    }
+
+    private fun parseAttributes(rawAttrs: String): Map<String, String> {
+        if (rawAttrs.isBlank()) return emptyMap()
+        val map = linkedMapOf<String, String>()
+        attributeRegex.findAll(rawAttrs).forEach { m ->
+            val attrName = m.groupValues[1].lowercase()
+            val rawVal = if (m.groups[2] != null) m.groupValues[2] else m.groupValues[3]
+            map[attrName] = decodeXmlEntities(rawVal)
+        }
+        return map
+    }
+
+    private fun stripCdata(raw: String): String {
+        val trimmed = raw.trim()
+        return if (trimmed.startsWith("<![CDATA[") && trimmed.endsWith("]]>")) {
+            trimmed.removePrefix("<![CDATA[").removeSuffix("]]>")
+        } else {
+            raw
+        }
+    }
+
+    private fun decodeXmlEntities(raw: String): String {
+        if (!raw.contains('&')) return raw
+        val withNumeric = numericEntityRegex.replace(raw) { m ->
+            val hex = m.groupValues[1]
+            val dec = m.groupValues[2]
+            val codePoint = if (hex.isNotEmpty()) hex.toIntOrNull(16) else dec.toIntOrNull(10)
+            if (codePoint != null && Character.isValidCodePoint(codePoint)) {
+                String(Character.toChars(codePoint))
+            } else {
+                m.value
+            }
+        }
+        return withNumeric
+            .replace("&quot;", "\"")
+            .replace("&apos;", "'")
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&amp;", "&")
     }
 
     private fun escapeAttr(raw: String): String = raw

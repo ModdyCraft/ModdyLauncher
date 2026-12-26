@@ -229,6 +229,14 @@ private class ScaledImageView(
     }
 }
 
+@Composable
+actual fun PlatformBackHandler(
+    enabled: Boolean,
+    onBack: () -> Unit,
+) {
+    // No-op on Desktop JVM
+}
+
 private fun Color.toHexRgb(): String {
     val rgb = toArgb() and 0xFFFFFF
     return String.format("#%06X", rgb)

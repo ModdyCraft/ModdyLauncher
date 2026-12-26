@@ -21,11 +21,8 @@ data class BridgeInputSnapshot(
 
 /**
  * Kotlin-to-JNI bridge connecting Android's `GameActivity` (`SurfaceView`, touch controls,
- * physical keyboard/mouse) to `libmoddy_bridge.so` (`androidApp/src/main/cpp/moddy_bridge.cpp`).
- *
- * When `libmoddy_bridge.so` is not bundled (e.g. builds compiled without Android NDK),
- * [isNativeLoaded] stays `false` and [loadErrorMessage] reports the exact linkage reason
- * instead of silently pretending to execute native code.
+ * physical keyboard/mouse) to `libmoddy_bridge.so` (`moddy_bridge.cpp`) and `libglfw.so`
+ * (`moddy_glfw_android.cpp`).
  */
 object NativeGameBridge {
 
@@ -37,6 +34,8 @@ object NativeGameBridge {
         var err: String? = null
         try {
             System.loadLibrary("moddy_bridge")
+            // Also preload Android EGL/GLFW 3 implementation when compiled with NDK
+            runCatching { System.loadLibrary("glfw") }
             loaded = true
         } catch (t: UnsatisfiedLinkError) {
             err = t.message ?: "libmoddy_bridge.so not packaged in APK (build with Android NDK + CMake)"
@@ -47,6 +46,28 @@ object NativeGameBridge {
 
     private val _telemetry = MutableStateFlow(BridgeInputSnapshot())
     val telemetry: StateFlow<BridgeInputSnapshot> = _telemetry.asStateFlow()
+
+    private val _cursorGrabbed = MutableStateFlow(false)
+    val cursorGrabbed: StateFlow<Boolean> = _cursorGrabbed.asStateFlow()
+
+    @Volatile
+    private var logListener: ((String) -> Unit)? = null
+
+    fun setLogListener(listener: ((String) -> Unit)?) {
+        logListener = listener
+    }
+
+    /** Invoked from C++ (`moddy_bridge.cpp`) for every captured JVM stdout/stderr line. */
+    @JvmStatic
+    fun onNativeLogLine(line: String) {
+        logListener?.invoke(line)
+    }
+
+    /** Invoked from C++ (`moddy_glfw_android.cpp`) when Minecraft changes GLFW_CURSOR mode. */
+    @JvmStatic
+    fun onCursorGrabChanged(grabbed: Boolean) {
+        _cursorGrabbed.value = grabbed
+    }
 
     fun initBridge(rendererLibPath: String, nativeLibDir: String): Boolean {
         if (!isNativeLoaded) return false
@@ -184,6 +205,7 @@ object NativeGameBridge {
 
     fun launchJvm(
         libJliPath: String,
+        workDir: String,
         jvmArgs: Array<String>,
         envVars: Map<String, String>,
     ): Int {
@@ -192,11 +214,12 @@ object NativeGameBridge {
         }
         val keys = envVars.keys.toTypedArray()
         val values = keys.map { envVars[it].orEmpty() }.toTypedArray()
-        return nativeLaunchJvm(libJliPath, jvmArgs, keys, values)
+        return nativeLaunchJvm(libJliPath, workDir, jvmArgs, keys, values)
     }
 
     fun resetTelemetry() {
         _telemetry.value = BridgeInputSnapshot()
+        _cursorGrabbed.value = false
     }
 
     private external fun nativeInitBridge(rendererLibPath: String, nativeLibDir: String): Boolean
@@ -211,6 +234,7 @@ object NativeGameBridge {
     private external fun nativeSendScroll(xOffset: Double, yOffset: Double)
     private external fun nativeLaunchJvm(
         libJliPath: String,
+        workDir: String,
         jvmArgs: Array<String>,
         envKeys: Array<String>,
         envValues: Array<String>,

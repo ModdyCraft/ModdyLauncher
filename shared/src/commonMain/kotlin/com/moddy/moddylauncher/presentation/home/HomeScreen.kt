@@ -514,6 +514,18 @@ fun HomeScreenContent(
                         action()
                     }
 
+                    com.moddy.moddylauncher.presentation.components.PlatformBackHandler(
+                        enabled = drawerState.isOpen || uiState.activePanel != MenuPanel.Overview,
+                    ) {
+                        when {
+                            drawerState.isOpen -> drawerScope.launch { drawerState.close() }
+                            isConsoleActive -> Unit
+                            uiState.activePanel is MenuPanel.InstanceDetail ||
+                                uiState.activePanel is MenuPanel.CreateInstance -> onOpenPlay()
+                            uiState.activePanel != MenuPanel.Overview -> onClosePanel()
+                        }
+                    }
+
                     androidx.compose.material3.ModalNavigationDrawer(
                         drawerState = drawerState,
                         gesturesEnabled = !isConsoleActive,

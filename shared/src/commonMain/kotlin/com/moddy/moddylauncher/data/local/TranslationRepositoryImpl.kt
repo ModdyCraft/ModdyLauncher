@@ -185,9 +185,9 @@ class TranslationRepositoryImpl(
             languagesDir.mkdirs()
             listOf("en", "es").forEach { code ->
                 val target = File(languagesDir, "strings_$code.xml")
-                if (!target.exists()) {
+                if (!target.exists() || target.length() < 128L) {
                     readBundledResourceText("i18n/strings_$code.xml")?.let { xml ->
-                        target.writeText(xml)
+                        target.writeText(xml, Charsets.UTF_8)
                     }
                 }
             }
@@ -201,10 +201,6 @@ class TranslationRepositoryImpl(
         }.getOrNull()
     }
 
-    private fun readBundledResourceText(path: String): String? {
-        val stream = javaClass.classLoader?.getResourceAsStream(path)
-            ?: Thread.currentThread().contextClassLoader?.getResourceAsStream(path)
-            ?: return null
-        return stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-    }
+    private fun readBundledResourceText(path: String): String? =
+        com.moddy.moddylauncher.core.platform.BundledResourceReader.readText(path)
 }

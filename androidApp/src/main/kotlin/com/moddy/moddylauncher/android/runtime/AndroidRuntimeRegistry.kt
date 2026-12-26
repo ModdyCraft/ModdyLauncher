@@ -9,10 +9,12 @@ import java.io.File
 /**
  * Metadata describing an Android arm64-v8a bionic-compiled OpenJDK/JRE runtime artifact.
  *
- * Desktop Adoptium builds target glibc/musl Linux and cannot be dynamically linked against
- * Android's bionic libc. This registry maps Java major versions (8, 17, 21) to open-source
- * Android-built OpenJDK tarballs (PojavLauncher / AngelAura compatible) and supports user
- * overrides via `<filesDir>/.ModdyLauncher/jre/runtime_sources.json` or local tarball import.
+ * Supports either:
+ * - Split OpenJDK bundles (`universal.tar.xz` + `bin-arm64.tar.xz`, e.g. ZalithLauncher/PojavLauncher)
+ * - Single-archive tarballs (`.tar.xz`, `.tar.gz`, or `.zip`)
+ *
+ * Users can override URLs via `<filesDir>/.ModdyLauncher/jre/runtime_sources.json` or import
+ * a local tarball via [AndroidRuntimeManager.importLocalRuntimeArchive].
  */
 @Serializable
 data class AndroidJreArtifactSpec(
@@ -20,8 +22,18 @@ data class AndroidJreArtifactSpec(
     val abi: String = "arm64-v8a",
     val downloadUrl: String,
     val archiveFileName: String,
+    val secondaryDownloadUrl: String = "",
+    val secondaryArchiveFileName: String = "",
+    val fallbackDownloadUrl: String = "",
+    val fallbackArchiveFileName: String = "",
     val sha256: String = "",
     val notes: String = "",
+)
+
+data class NativeSharedLibArtifact(
+    val fileName: String,
+    val downloadUrl: String,
+    val required: Boolean = true,
 )
 
 data class AndroidRuntimeDiagnostics(
@@ -36,38 +48,83 @@ data class AndroidRuntimeDiagnostics(
     val rendererLibFile: File?,
     val lwjglNativeDir: File,
     val hasLwjglNatives: Boolean,
+    val hasGlfwBridge: Boolean,
     val missingArtifacts: List<String>,
 ) {
     val isReadyForFullJvmExecution: Boolean
-        get() = isArm64 && isNativeBridgeLoaded && libJliFile != null && rendererLibFile != null && hasLwjglNatives
+        get() = isArm64 &&
+            isNativeBridgeLoaded &&
+            libJliFile != null &&
+            rendererLibFile != null &&
+            hasLwjglNatives &&
+            hasGlfwBridge
 }
 
 object AndroidRuntimeRegistry {
 
+    private const val ZALITH_RAW =
+        "https://raw.githubusercontent.com/ZalithLauncher/ZalithLauncher/main/ZalithLauncher/src/main/assets/components"
+    private const val POJAV_JNILIBS_ARM64 =
+        "https://raw.githubusercontent.com/PojavLauncherTeam/PojavLauncher/v3_openjdk/app_pojavlauncher/src/main/jniLibs/arm64-v8a"
+
     /**
-     * Default open-source Android arm64-v8a JRE download endpoints (PojavLauncher Team
-     * android-openjdk-build-multiarch releases). Users can override these URLs or import
-     * local tarballs into `filesDir/.ModdyLauncher/jre/<major>-jre`.
+     * Verified open-source Android arm64-v8a bionic OpenJDK download endpoints.
+     * Uses ZalithLauncher's split universal + arm64 bundles (Java 8, 17, 21, 25) with
+     * PojavLauncher `android-openjdk-build-multiarch` release fallbacks for Java 8 & 17.
      */
     val defaultJreSpecs: Map<Int, AndroidJreArtifactSpec> = mapOf(
         8 to AndroidJreArtifactSpec(
             majorVersion = 8,
-            downloadUrl = "https://github.com/PojavLauncherTeam/android-openjdk-build-multiarch/releases/download/jre8-pojav/jre8-arm64-20240615-release.tar.xz",
-            archiveFileName = "jre8-arm64.tar.xz",
+            downloadUrl = "$ZALITH_RAW/jre-8/universal.tar.xz",
+            archiveFileName = "jre8-universal.tar.xz",
+            secondaryDownloadUrl = "$ZALITH_RAW/jre-8/bin-arm64.tar.xz",
+            secondaryArchiveFileName = "jre8-bin-arm64.tar.xz",
+            fallbackDownloadUrl = "https://github.com/PojavLauncherTeam/android-openjdk-build-multiarch/releases/download/jre8-40df388/jre8-arm64-20220811-release.tar.xz",
+            fallbackArchiveFileName = "jre8-arm64-release.tar.xz",
             notes = "Android bionic OpenJDK 8 (arm64-v8a) for Minecraft <= 1.16.5",
         ),
         17 to AndroidJreArtifactSpec(
             majorVersion = 17,
-            downloadUrl = "https://github.com/PojavLauncherTeam/android-openjdk-build-multiarch/releases/download/jre17-pojav/jre17-arm64-20240615-release.tar.xz",
-            archiveFileName = "jre17-arm64.tar.xz",
+            downloadUrl = "$ZALITH_RAW/jre-17/universal.tar.xz",
+            archiveFileName = "jre17-universal.tar.xz",
+            secondaryDownloadUrl = "$ZALITH_RAW/jre-17/bin-arm64.tar.xz",
+            secondaryArchiveFileName = "jre17-bin-arm64.tar.xz",
+            fallbackDownloadUrl = "https://github.com/PojavLauncherTeam/android-openjdk-build-multiarch/releases/download/jre17-ca01427/jre17-arm64-20220817-release.tar.xz",
+            fallbackArchiveFileName = "jre17-arm64-release.tar.xz",
             notes = "Android bionic OpenJDK 17 (arm64-v8a) for Minecraft 1.17 - 1.20.4",
         ),
         21 to AndroidJreArtifactSpec(
             majorVersion = 21,
-            downloadUrl = "https://github.com/PojavLauncherTeam/android-openjdk-build-multiarch/releases/download/jre21-pojav/jre21-arm64-20240615-release.tar.xz",
-            archiveFileName = "jre21-arm64.tar.xz",
+            downloadUrl = "$ZALITH_RAW/jre-21/universal.tar.xz",
+            archiveFileName = "jre21-universal.tar.xz",
+            secondaryDownloadUrl = "$ZALITH_RAW/jre-21/bin-arm64.tar.xz",
+            secondaryArchiveFileName = "jre21-bin-arm64.tar.xz",
             notes = "Android bionic OpenJDK 21 (arm64-v8a) for Minecraft 1.20.5+",
         ),
+        25 to AndroidJreArtifactSpec(
+            majorVersion = 25,
+            downloadUrl = "$ZALITH_RAW/jre-25/universal.tar.xz",
+            archiveFileName = "jre25-universal.tar.xz",
+            secondaryDownloadUrl = "$ZALITH_RAW/jre-25/bin-arm64.tar.xz",
+            secondaryArchiveFileName = "jre25-bin-arm64.tar.xz",
+            notes = "Android bionic OpenJDK 25 (arm64-v8a) for Minecraft 26.1+",
+        ),
+    )
+
+    /**
+     * Verified open-source Android arm64-v8a LWJGL 3 + OpenAL + GL4ES native shared libraries
+     * automatically downloaded on-demand into app-internal storage (`android_runtime_libs/arm64-v8a`).
+     */
+    val defaultNativeLibs: List<NativeSharedLibArtifact> = listOf(
+        NativeSharedLibArtifact("libgl4es_114.so", "$POJAV_JNILIBS_ARM64/libgl4es_114.so", required = true),
+        NativeSharedLibArtifact("liblwjgl.so", "$POJAV_JNILIBS_ARM64/liblwjgl.so", required = true),
+        NativeSharedLibArtifact("liblwjgl_opengl.so", "$POJAV_JNILIBS_ARM64/liblwjgl_opengl.so", required = true),
+        NativeSharedLibArtifact("liblwjgl_stb.so", "$POJAV_JNILIBS_ARM64/liblwjgl_stb.so", required = true),
+        NativeSharedLibArtifact("liblwjgl_tinyfd.so", "$POJAV_JNILIBS_ARM64/liblwjgl_tinyfd.so", required = false),
+        NativeSharedLibArtifact("liblwjgl_nanovg.so", "$POJAV_JNILIBS_ARM64/liblwjgl_nanovg.so", required = false),
+        NativeSharedLibArtifact("libopenal.so", "$POJAV_JNILIBS_ARM64/libopenal.so", required = true),
+        NativeSharedLibArtifact("libfreetype.so", "$POJAV_JNILIBS_ARM64/libfreetype.so", required = false),
+        NativeSharedLibArtifact("libjnidispatch.so", "$POJAV_JNILIBS_ARM64/libjnidispatch.so", required = false),
     )
 
     fun jreDirFor(majorVersion: Int): File =
@@ -91,8 +148,11 @@ object AndroidRuntimeRegistry {
             File(nativeLibDir, profile.libraryFileName),
             File(androidRuntimeLibsDir(), profile.libraryFileName),
             File(LauncherPaths.nativeDirectory, profile.libraryFileName),
+            // Graceful fallback to GL4ES when ANGLE/MobileGLues isn't installed yet
+            File(androidRuntimeLibsDir(), AndroidRendererProfile.GL4ES.libraryFileName),
+            File(nativeLibDir, AndroidRendererProfile.GL4ES.libraryFileName),
         )
-        return candidates.firstOrNull { it.exists() && it.isFile }
+        return candidates.firstOrNull { it.exists() && it.isFile && it.length() > 0L }
     }
 
     fun inspectDiagnostics(
@@ -109,25 +169,30 @@ object AndroidRuntimeRegistry {
         val rendererLib = resolveRendererLib(context, rendererProfile)
         val nativeLibDir = File(context.applicationInfo.nativeLibraryDir)
         val runtimeLibsDir = androidRuntimeLibsDir()
-        val lwjglPresent = listOf(nativeLibDir, runtimeLibsDir, LauncherPaths.nativeDirectory).any { dir ->
-            File(dir, "liblwjgl.so").exists() || File(dir, "liblwjgl_opengl.so").exists() || File(dir, "libglfw.so").exists()
-        }
+        val searchDirs = listOf(nativeLibDir, runtimeLibsDir, LauncherPaths.nativeDirectory)
+
+        val hasLwjgl = searchDirs.any { File(it, "liblwjgl.so").exists() } &&
+            searchDirs.any { File(it, "liblwjgl_opengl.so").exists() }
+        val hasGlfw = searchDirs.any { File(it, "libglfw.so").exists() }
 
         val missing = buildList {
             if (!isArm64) {
                 add("arm64-v8a ABI required (detected: $primaryAbi)")
             }
             if (!NativeGameBridge.isNativeLoaded) {
-                add("libmoddy_bridge.so (compile with Android NDK + CMake via -PenableNativeBridge=true)")
+                add("libmoddy_bridge.so (${NativeGameBridge.loadErrorMessage ?: "compile with NDK + CMake"})")
+            }
+            if (!hasGlfw) {
+                add("libglfw.so Android EGL bridge (compiled with Android NDK + CMake)")
             }
             if (libJli == null) {
-                add("Android OpenJDK $jreMajorVersion arm64-v8a runtime (expected ${jreRoot.absolutePath}/lib/jli/libjli.so)")
+                add("Android OpenJDK $jreMajorVersion arm64-v8a runtime (auto-downloaded on launch)")
             }
             if (rendererLib == null) {
-                add("OpenGL ES translation library ${rendererProfile.libraryFileName} (place in androidApp/src/main/jniLibs/arm64-v8a/ or ${runtimeLibsDir.absolutePath}/)")
+                add("OpenGL ES renderer ${rendererProfile.libraryFileName} (auto-downloaded on launch)")
             }
-            if (!lwjglPresent) {
-                add("Android LWJGL 3 + GLFW stub native libraries (liblwjgl.so, liblwjgl_opengl.so, libglfw.so for arm64-v8a)")
+            if (!hasLwjgl) {
+                add("Android LWJGL 3 arm64-v8a native libraries (liblwjgl.so, liblwjgl_opengl.so)")
             }
         }
 
@@ -142,7 +207,8 @@ object AndroidRuntimeRegistry {
             rendererProfile = rendererProfile,
             rendererLibFile = rendererLib,
             lwjglNativeDir = runtimeLibsDir,
-            hasLwjglNatives = lwjglPresent,
+            hasLwjglNatives = hasLwjgl,
+            hasGlfwBridge = hasGlfw,
             missingArtifacts = missing,
         )
     }

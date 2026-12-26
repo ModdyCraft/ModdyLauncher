@@ -101,6 +101,14 @@ actual fun Modifier.onDesktopPointerMove(onMove: (Offset) -> Unit): Modifier = t
 
 actual fun Modifier.onDesktopPointerExit(onExit: () -> Unit): Modifier = this
 
+@Composable
+actual fun PlatformBackHandler(
+    enabled: Boolean,
+    onBack: () -> Unit,
+) {
+    androidx.activity.compose.BackHandler(enabled = enabled, onBack = onBack)
+}
+
 private fun Color.toHexRgb(): String {
     val rgb = toArgb() and 0xFFFFFF
     return String.format("#%06X", rgb)

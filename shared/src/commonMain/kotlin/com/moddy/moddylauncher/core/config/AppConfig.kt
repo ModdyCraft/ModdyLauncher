@@ -4,10 +4,9 @@ object AppConfig {
     const val APP_NAME = "ModdyLauncher"
 
     /** Single source of truth generated from `gradle.properties` (`appVersion`). */
-    val APP_VERSION: String = AppConfig::class.java.classLoader
-        ?.getResourceAsStream("moddy-version.txt")
-        ?.bufferedReader(Charsets.UTF_8)
-        ?.use { it.readText().trim() }
+    val APP_VERSION: String = com.moddy.moddylauncher.core.platform.BundledResourceReader
+        .readText("moddy-version.txt")
+        ?.trim()
         ?.takeIf { it.isNotBlank() }
         ?: "0.0.0-dev"
 
@@ -22,10 +21,9 @@ object AppConfig {
      * Gradle property, or untracked `local.properties` at compile time).
      * Remains empty on local/fork builds without a key, falling back to Settings.
      */
-    val BUILT_IN_CURSEFORGE_API_KEY: String = AppConfig::class.java.classLoader
-        ?.getResourceAsStream("moddy-curseforge-key.txt")
-        ?.bufferedReader(Charsets.UTF_8)
-        ?.use { it.readText().trim() }
+    val BUILT_IN_CURSEFORGE_API_KEY: String = com.moddy.moddylauncher.core.platform.BundledResourceReader
+        .readText("moddy-curseforge-key.txt")
+        ?.trim()
         .orEmpty()
 
     val HAS_BUILT_IN_CURSEFORGE_KEY: Boolean

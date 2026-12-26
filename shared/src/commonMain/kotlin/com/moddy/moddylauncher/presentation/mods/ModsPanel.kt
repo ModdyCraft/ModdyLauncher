@@ -743,11 +743,11 @@ private fun androidx.compose.foundation.layout.ColumnScope.BrowseResultsFeed(
         if (uiState.results.isEmpty() && !uiState.searching) {
             Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f).fillMaxWidth()) {
                 Text(
-                    text = "SIN RESULTADOS PARA ${uiState.resourceType.displayName.uppercase()}",
+                    text = tr("catalog.empty"),
                     color = L4DColors.TextDim,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     fontFamily = FontFamily.Monospace,
-                    letterSpacing = 1.2.sp,
+                    letterSpacing = 0.8.sp,
                 )
             }
         } else {
@@ -781,72 +781,104 @@ private fun androidx.compose.foundation.layout.ColumnScope.BrowseResultsFeed(
             HorizontalDivider(thickness = 1.dp, color = L4DColors.Border)
             Spacer(Modifier.height(8.dp))
 
-            // Paginator Bar (responsive: prev/next + direct page numbers + jump)
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                L4DButton(
-                    text = tr("common.previous"),
-                    variant = L4DButtonVariant.Secondary,
-                    enabled = uiState.hasPreviousPage && !uiState.searching,
-                    onClick = onPreviousPage,
-                )
-
+            // Paginator Bar (clean compact mobile bar vs full numbered bar on Desktop)
+            val isCompactPaginator = com.moddy.moddylauncher.presentation.theme.LocalWindowLayout.current.isCompact
+            if (isCompactPaginator) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    val pageItems = buildPageItems(uiState.page + 1, uiState.totalPages)
-                    pageItems.forEach { item ->
-                        if (item == -1) {
-                            Text(
-                                text = "…",
-                                color = L4DColors.TextDim,
-                                fontSize = 12.sp,
-                                modifier = Modifier.padding(horizontal = 4.dp),
-                            )
-                        } else {
-                            val pageIndex = item - 1
-                            val active = pageIndex == uiState.page
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .height(30.dp)
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(if (active) L4DColors.Accent.copy(alpha = 0.22f) else L4DColors.PanelBg)
-                                    .border(1.dp, if (active) L4DColors.Accent else L4DColors.Border, RoundedCornerShape(6.dp))
-                                    .clickable(enabled = !active && !uiState.searching) { onGoToPage(pageIndex) }
-                                    .pointerHoverIcon(if (!active && !uiState.searching) PointerIcon.Hand else PointerIcon.Default)
-                                    .padding(horizontal = 9.dp),
-                            ) {
+                    L4DButton(
+                        text = tr("common.previous"),
+                        variant = L4DButtonVariant.Secondary,
+                        enabled = uiState.hasPreviousPage && !uiState.searching,
+                        onClick = onPreviousPage,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = "${uiState.page + 1} / ${uiState.totalPages}",
+                        color = L4DColors.TextSecondary,
+                        fontSize = 12.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                    )
+                    L4DButton(
+                        text = tr("common.next"),
+                        variant = L4DButtonVariant.Secondary,
+                        enabled = uiState.hasNextPage && !uiState.searching,
+                        onClick = onNextPage,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            } else {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    L4DButton(
+                        text = tr("common.previous"),
+                        variant = L4DButtonVariant.Secondary,
+                        enabled = uiState.hasPreviousPage && !uiState.searching,
+                        onClick = onPreviousPage,
+                    )
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        val pageItems = buildPageItems(uiState.page + 1, uiState.totalPages)
+                        pageItems.forEach { item ->
+                            if (item == -1) {
                                 Text(
-                                    text = item.toString(),
-                                    color = if (active) L4DColors.AccentBright else L4DColors.TextSecondary,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                    text = "…",
+                                    color = L4DColors.TextDim,
+                                    fontSize = 12.sp,
+                                    modifier = Modifier.padding(horizontal = 4.dp),
                                 )
+                            } else {
+                                val pageIndex = item - 1
+                                val active = pageIndex == uiState.page
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .height(30.dp)
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(if (active) L4DColors.Accent.copy(alpha = 0.22f) else L4DColors.PanelBg)
+                                        .border(1.dp, if (active) L4DColors.Accent else L4DColors.Border, RoundedCornerShape(6.dp))
+                                        .clickable(enabled = !active && !uiState.searching) { onGoToPage(pageIndex) }
+                                        .pointerHoverIcon(if (!active && !uiState.searching) PointerIcon.Hand else PointerIcon.Default)
+                                        .padding(horizontal = 9.dp),
+                                ) {
+                                    Text(
+                                        text = item.toString(),
+                                        color = if (active) L4DColors.AccentBright else L4DColors.TextSecondary,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                    )
+                                }
                             }
                         }
                     }
+
+                    Text(
+                        text = "${uiState.page + 1}/${uiState.totalPages} · ${uiState.totalHits}",
+                        color = L4DColors.TextSecondary,
+                        fontSize = 10.5.sp,
+                        fontFamily = FontFamily.Monospace,
+                        maxLines = 1,
+                    )
+
+                    L4DButton(
+                        text = tr("common.next"),
+                        variant = L4DButtonVariant.Secondary,
+                        enabled = uiState.hasNextPage && !uiState.searching,
+                        onClick = onNextPage,
+                    )
                 }
-
-                Text(
-                    text = "${uiState.page + 1}/${uiState.totalPages} · ${uiState.totalHits}",
-                    color = L4DColors.TextSecondary,
-                    fontSize = 10.5.sp,
-                    fontFamily = FontFamily.Monospace,
-                    maxLines = 1,
-                )
-
-                L4DButton(
-                    text = tr("common.next"),
-                    variant = L4DButtonVariant.Secondary,
-                    enabled = uiState.hasNextPage && !uiState.searching,
-                    onClick = onNextPage,
-                )
             }
         }
     }
@@ -861,6 +893,101 @@ private fun ResourceResultRow(
     onInstall: () -> Unit,
 ) {
     val rowShape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
+    val isCompact = com.moddy.moddylauncher.presentation.theme.LocalWindowLayout.current.isCompact
+
+    if (isCompact) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(rowShape)
+                .background(L4DColors.InputBg.copy(alpha = 0.88f))
+                .border(1.dp, L4DColors.Border, rowShape)
+                .clickable(onClick = onInspect)
+                .padding(12.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                RemoteResourceLogo(
+                    url = item.iconUrl,
+                    fallbackLetter = item.title,
+                    modifier = Modifier.size(48.dp),
+                )
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = item.title,
+                        color = L4DColors.TextPrimary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        if (item.author.isNotBlank()) {
+                            Text(
+                                text = tr("catalog.by_author", item.author),
+                                color = L4DColors.AccentBright.copy(alpha = 0.85f),
+                                fontSize = 10.5.sp,
+                                fontFamily = FontFamily.Monospace,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                        }
+                        Text(
+                            text = formatCompactDownloads(item.downloads),
+                            color = L4DColors.TextDim,
+                            fontSize = 10.5.sp,
+                            fontFamily = FontFamily.Monospace,
+                        )
+                    }
+                }
+            }
+
+            if (item.description.isNotBlank()) {
+                Text(
+                    text = item.description,
+                    color = L4DColors.TextSecondary,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                L4DButton(
+                    text = tr("common.info"),
+                    variant = L4DButtonVariant.Secondary,
+                    onClick = onInspect,
+                    modifier = Modifier.weight(1f),
+                )
+                L4DButton(
+                    text = when {
+                        isInstalling -> tr("common.installing")
+                        isInstalled -> "${tr("common.install")} +"
+                        else -> tr("common.install")
+                    },
+                    icon = if (isInstalled) L4DIcons.Check else L4DIcons.Download,
+                    variant = L4DButtonVariant.Primary,
+                    enabled = !anyInstalling,
+                    onClick = onInstall,
+                    modifier = Modifier.weight(1.4f),
+                )
+            }
+        }
+        return
+    }
+
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,

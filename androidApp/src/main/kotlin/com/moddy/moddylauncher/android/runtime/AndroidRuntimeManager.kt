@@ -1,30 +1,29 @@
 package com.moddy.moddylauncher.android.runtime
 
 import android.content.Context
+import android.system.Os
+import com.moddy.moddylauncher.android.controls.AndroidRendererProfile
 import com.moddy.moddylauncher.core.config.LauncherPaths
 import com.moddy.moddylauncher.domain.repository.AdoptiumRepository
 import com.moddy.moddylauncher.domain.repository.DownloadRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import org.apache.commons.compress.archivers.tar.TarArchiveEntry
+import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
+import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream
+import org.apache.commons.compress.compressors.xz.XZCompressorInputStream
+import java.io.BufferedInputStream
 import java.io.File
 import java.security.MessageDigest
 import java.util.zip.ZipInputStream
 
 /**
- * Android arm64-v8a JRE/OpenJDK runtime manager implementing [AdoptiumRepository].
+ * Android arm64-v8a JRE/OpenJDK & native library runtime manager implementing [AdoptiumRepository].
  *
- * Manages bionic-compiled OpenJDK runtimes inside Android app-internal storage
- * (`context.filesDir/.ModdyLauncher/jre/<major>-jre`) because Android's `/data/data/<pkg>/files`
- * allows native shared library loading (`dlopen` on `libjli.so`) whereas external storage does not.
- *
- * Supports:
- * 1. Reusing an already-extracted JRE under `filesDir/.ModdyLauncher/jre/<major>-jre`.
- * 2. Downloading arm64-v8a runtime archives from [AndroidRuntimeRegistry] (or user-defined
- *    `filesDir/.ModdyLauncher/jre/runtime_sources.json` overrides).
- * 3. Extracting `.zip`, `.tar.gz`, and `.tar.xz` archives safely with zip-slip protection
- *    and executable permission restoration.
- * 4. Importing an offline local archive via [importLocalRuntimeArchive].
+ * Uses pure-Java Apache Commons Compress + Tukaani XZ decompression so `.tar.xz`, `.tar.gz`,
+ * and `.zip` archives extract reliably on every Android API 26+ device without relying on
+ * OEM `toybox tar` binaries. Preserves symlinks (`Os.symlink`) and executable bits.
  */
 class AndroidRuntimeManager(
     private val context: Context,
@@ -34,7 +33,7 @@ class AndroidRuntimeManager(
 
     override suspend fun downloadAdoptium(version: String, output: (String) -> Unit): File =
         withContext(Dispatchers.IO) {
-            val major = version.trim().toIntOrNull() ?: 17
+            val major = version.trim().toIntOrNull() ?: 21
             val destination = AndroidRuntimeRegistry.jreDirFor(major)
             val existing = resolveReadyRuntimeEntry(destination)
             if (existing != null) {
@@ -45,51 +44,95 @@ class AndroidRuntimeManager(
             val spec = resolveArtifactSpec(major)
                 ?: error(
                     "No Android arm64-v8a OpenJDK $major runtime spec configured. " +
-                        "Provide a local arm64 JRE archive in ${LauncherPaths.javaJRE.absolutePath}/runtime_sources.json " +
-                        "or extract an Android OpenJDK $major tarball into ${destination.absolutePath}.",
+                        "Configure a mirror in ${customSourcesFile().absolutePath} or import a local tarball.",
                 )
 
             LauncherPaths.javaJRE.mkdirs()
-            val archiveFile = File(LauncherPaths.javaJRE, spec.archiveFileName)
+            if (destination.exists()) {
+                destination.deleteRecursively()
+            }
+            destination.mkdirs()
 
-            output("[ANDROID-JRE] Downloading Android arm64-v8a OpenJDK $major from ${spec.downloadUrl}...")
-            try {
-                downloader.downloadFile(
-                    url = spec.downloadUrl,
-                    destination = archiveFile,
-                    output = output,
-                )
-            } catch (e: Exception) {
-                error(
-                    "Failed to download Android OpenJDK $major (${e.message}). " +
-                        "You can manually place an Android arm64-v8a OpenJDK tarball at ${destination.absolutePath} " +
-                        "or configure a mirror in ${customSourcesFile().absolutePath}.",
-                )
+            val downloadedPrimary = downloadAndExtractPrimaryOrFallback(major, spec, destination, output)
+            if (!downloadedPrimary) {
+                error("Failed to download and extract Android OpenJDK $major into ${destination.absolutePath}.")
             }
 
-            if (spec.sha256.isNotBlank()) {
-                val actualHash = sha256Hex(archiveFile)
-                if (!actualHash.equals(spec.sha256, ignoreCase = true)) {
-                    archiveFile.delete()
-                    error("SHA-256 mismatch for ${archiveFile.name}: expected ${spec.sha256}, got $actualHash")
-                }
-            }
-
-            try {
-                extractRuntimeArchive(archiveFile, destination, output)
-            } finally {
-                archiveFile.delete()
-            }
+            flattenSingleRootDirectoryIfNeeded(destination)
+            markBinariesAndSharedLibsExecutable(destination)
 
             val resolved = resolveReadyRuntimeEntry(destination)
                 ?: error(
                     "Extracted runtime into ${destination.absolutePath}, but neither libjli.so nor bin/java was found. " +
-                        "Ensure the archive is an Android arm64-v8a bionic OpenJDK build (not desktop glibc Linux).",
+                        "Ensure the archive is an Android arm64-v8a bionic OpenJDK build.",
                 )
 
-            output("[ANDROID-JRE] Java $major runtime extracted and ready (${resolved.absolutePath})")
+            output("[ANDROID-JRE] Java $major arm64-v8a runtime ready (${resolved.absolutePath})")
             resolved
         }
+
+    /**
+     * Automatically downloads and verifies required Android arm64-v8a native shared libraries
+     * (`libgl4es_114.so`, `liblwjgl.so`, `liblwjgl_opengl.so`, `liblwjgl_stb.so`, `libopenal.so`, etc.)
+     * into `filesDir/.ModdyLauncher/android_runtime_libs/arm64-v8a/`.
+     */
+    suspend fun ensureNativeRuntimeLibraries(
+        rendererProfile: AndroidRendererProfile,
+        output: (String) -> Unit,
+    ): File = withContext(Dispatchers.IO) {
+        val targetDir = AndroidRuntimeRegistry.androidRuntimeLibsDir().apply { mkdirs() }
+        val nativeLibDir = File(context.applicationInfo.nativeLibraryDir)
+
+        val libsToFetch = AndroidRuntimeRegistry.defaultNativeLibs.filter { artifact ->
+            val inApk = File(nativeLibDir, artifact.fileName).let { it.exists() && it.length() > 0L }
+            val inCache = File(targetDir, artifact.fileName).let { it.exists() && it.length() > 0L }
+            !inApk && !inCache
+        }
+
+        if (libsToFetch.isEmpty()) {
+            output("[ANDROID-LIBS] Native LWJGL 3 + ${rendererProfile.displayName} arm64-v8a libraries ready.")
+            return@withContext targetDir
+        }
+
+        output("[ANDROID-LIBS] Provisioning ${libsToFetch.size} Android arm64-v8a native runtime libraries...")
+        for ((index, artifact) in libsToFetch.withIndex()) {
+            val dest = File(targetDir, artifact.fileName)
+            val tmp = File(targetDir, "${artifact.fileName}.part")
+            output("[ANDROID-LIBS] (${index + 1}/${libsToFetch.size}) Downloading ${artifact.fileName}...")
+            val result = runCatching {
+                downloader.downloadFile(
+                    url = artifact.downloadUrl,
+                    destination = tmp,
+                    output = output,
+                )
+                require(tmp.exists() && tmp.length() > 1024L) {
+                    "Downloaded ${artifact.fileName} is unexpectedly empty (${tmp.length()} bytes)"
+                }
+                if (dest.exists()) dest.delete()
+                if (!tmp.renameTo(dest)) {
+                    tmp.copyTo(dest, overwrite = true)
+                    tmp.delete()
+                }
+                runCatching { dest.setExecutable(true, false) }
+            }
+            if (result.isFailure) {
+                tmp.delete()
+                val errMsg = result.exceptionOrNull()?.message ?: "unknown error"
+                if (artifact.required) {
+                    output("[ERROR] Failed to download required native library ${artifact.fileName}: $errMsg")
+                    throw IllegalStateException(
+                        "Failed to download required Android native library ${artifact.fileName}: $errMsg",
+                        result.exceptionOrNull(),
+                    )
+                } else {
+                    output("[WARN] Optional native library ${artifact.fileName} skipped: $errMsg")
+                }
+            }
+        }
+
+        output("[ANDROID-LIBS] Android arm64-v8a native runtime libraries provisioned in ${targetDir.absolutePath}")
+        targetDir
+    }
 
     /**
      * Imports a user-provided local `.zip` / `.tar.gz` / `.tar.xz` Android arm64-v8a OpenJDK archive.
@@ -103,9 +146,75 @@ class AndroidRuntimeManager(
             "Runtime archive not found: ${archiveFile.absolutePath}"
         }
         val destination = AndroidRuntimeRegistry.jreDirFor(majorVersion)
-        extractRuntimeArchive(archiveFile, destination, output)
+        if (destination.exists()) destination.deleteRecursively()
+        destination.mkdirs()
+        extractArchiveInto(archiveFile, destination, output)
+        flattenSingleRootDirectoryIfNeeded(destination)
+        markBinariesAndSharedLibsExecutable(destination)
         resolveReadyRuntimeEntry(destination)
             ?: error("Imported archive does not contain libjli.so or bin/java under ${destination.absolutePath}")
+    }
+
+    private suspend fun downloadAndExtractPrimaryOrFallback(
+        major: Int,
+        spec: AndroidJreArtifactSpec,
+        destination: File,
+        output: (String) -> Unit,
+    ): Boolean {
+        val primaryResult = runCatching {
+            val primaryArchive = File(LauncherPaths.javaJRE, spec.archiveFileName)
+            try {
+                output("[ANDROID-JRE] Downloading OpenJDK $major (${spec.archiveFileName})...")
+                downloader.downloadFile(spec.downloadUrl, primaryArchive, output)
+                if (spec.sha256.isNotBlank()) {
+                    verifySha256(primaryArchive, spec.sha256)
+                }
+                extractArchiveInto(primaryArchive, destination, output)
+            } finally {
+                primaryArchive.delete()
+            }
+
+            if (spec.secondaryDownloadUrl.isNotBlank() && spec.secondaryArchiveFileName.isNotBlank()) {
+                val secondaryArchive = File(LauncherPaths.javaJRE, spec.secondaryArchiveFileName)
+                try {
+                    output("[ANDROID-JRE] Downloading OpenJDK $major arm64 binaries (${spec.secondaryArchiveFileName})...")
+                    downloader.downloadFile(spec.secondaryDownloadUrl, secondaryArchive, output)
+                    extractArchiveInto(secondaryArchive, destination, output)
+                } finally {
+                    secondaryArchive.delete()
+                }
+            }
+        }
+
+        if (primaryResult.isSuccess) return true
+
+        val primaryErr = primaryResult.exceptionOrNull()?.message ?: "unknown error"
+        output("[WARN] Primary OpenJDK $major source failed ($primaryErr).")
+
+        if (spec.fallbackDownloadUrl.isNotBlank() && spec.fallbackArchiveFileName.isNotBlank()) {
+            output("[ANDROID-JRE] Trying fallback OpenJDK $major source...")
+            destination.deleteRecursively()
+            destination.mkdirs()
+            val fallbackArchive = File(LauncherPaths.javaJRE, spec.fallbackArchiveFileName)
+            try {
+                downloader.downloadFile(spec.fallbackDownloadUrl, fallbackArchive, output)
+                extractArchiveInto(fallbackArchive, destination, output)
+                return true
+            } catch (e: Exception) {
+                throw IllegalStateException(
+                    "Failed to download Android OpenJDK $major from both primary ($primaryErr) and fallback (${e.message}).",
+                    e,
+                )
+            } finally {
+                fallbackArchive.delete()
+            }
+        }
+
+        throw IllegalStateException(
+            "Failed to download Android OpenJDK $major ($primaryErr). " +
+                "Check your internet connection or configure a custom mirror in ${customSourcesFile().absolutePath}.",
+            primaryResult.exceptionOrNull(),
+        )
     }
 
     private fun resolveReadyRuntimeEntry(jreRoot: File): File? {
@@ -127,32 +236,94 @@ class AndroidRuntimeManager(
             overrides.firstOrNull { it.majorVersion == major }?.let { return it }
         }
         return AndroidRuntimeRegistry.defaultJreSpecs[major]
-            ?: AndroidRuntimeRegistry.defaultJreSpecs[21]
-            ?: AndroidRuntimeRegistry.defaultJreSpecs[17]
+            ?: when {
+                major >= 25 -> AndroidRuntimeRegistry.defaultJreSpecs[25]
+                major >= 21 -> AndroidRuntimeRegistry.defaultJreSpecs[21]
+                major >= 17 -> AndroidRuntimeRegistry.defaultJreSpecs[17]
+                else -> AndroidRuntimeRegistry.defaultJreSpecs[8]
+            }
     }
 
-    private fun extractRuntimeArchive(
+    private fun extractArchiveInto(
         archiveFile: File,
         destination: File,
         output: (String) -> Unit,
     ) {
-        output("[ANDROID-JRE] Extracting ${archiveFile.name} into ${destination.absolutePath}...")
-        if (destination.exists()) {
-            destination.deleteRecursively()
-        }
-        destination.mkdirs()
-
+        output("[ANDROID-JRE] Extracting ${archiveFile.name}...")
         val lower = archiveFile.name.lowercase()
         when {
             lower.endsWith(".zip") -> extractZipSafely(archiveFile, destination)
-            lower.endsWith(".tar.gz") || lower.endsWith(".tgz") -> extractViaSystemTar(archiveFile, destination, "-xzf")
-            lower.endsWith(".tar.xz") || lower.endsWith(".txz") -> extractViaSystemTar(archiveFile, destination, "-xJf")
-            else -> error("Unsupported Android runtime archive format: ${archiveFile.name} (expected .zip, .tar.gz, or .tar.xz)")
-        }
+            lower.endsWith(".tar.xz") || lower.endsWith(".txz") -> {
+                BufferedInputStream(archiveFile.inputStream()).use { raw ->
+                    XZCompressorInputStream(raw).use { xz ->
+                        TarArchiveInputStream(xz).use { tar ->
+                            extractTarStreamSafely(tar, destination)
+                        }
+                    }
+                }
+            }
 
-        // Flatten single top-level directory if archive wrapped its contents in e.g. `jre17-arm64/`
-        flattenSingleRootDirectoryIfNeeded(destination)
-        markBinariesAndSharedLibsExecutable(destination)
+            lower.endsWith(".tar.gz") || lower.endsWith(".tgz") -> {
+                BufferedInputStream(archiveFile.inputStream()).use { raw ->
+                    GzipCompressorInputStream(raw).use { gz ->
+                        TarArchiveInputStream(gz).use { tar ->
+                            extractTarStreamSafely(tar, destination)
+                        }
+                    }
+                }
+            }
+
+            lower.endsWith(".tar") -> {
+                BufferedInputStream(archiveFile.inputStream()).use { raw ->
+                    TarArchiveInputStream(raw).use { tar ->
+                        extractTarStreamSafely(tar, destination)
+                    }
+                }
+            }
+
+            else -> error("Unsupported Android runtime archive format: ${archiveFile.name}")
+        }
+    }
+
+    private fun extractTarStreamSafely(tar: TarArchiveInputStream, destination: File) {
+        val root = destination.canonicalFile
+        val buffer = ByteArray(32 * 1024)
+        var entry: TarArchiveEntry? = tar.nextEntry
+        while (entry != null) {
+            val cleanName = entry.name.trimStart('/').removePrefix("./")
+            if (cleanName.isNotEmpty()) {
+                val target = File(root, cleanName)
+                val targetCanonical = target.canonicalFile
+                require(targetCanonical.path.startsWith(root.path + File.separator) || targetCanonical == root) {
+                    "Blocked unsafe TAR path traversal: ${entry.name}"
+                }
+
+                when {
+                    entry.isDirectory -> target.mkdirs()
+                    entry.isSymbolicLink -> {
+                        target.parentFile?.mkdirs()
+                        if (target.exists()) target.delete()
+                        runCatching { Os.symlink(entry.linkName, target.absolutePath) }
+                    }
+
+                    entry.isFile -> {
+                        target.parentFile?.mkdirs()
+                        if (target.exists()) target.delete()
+                        target.outputStream().buffered().use { out ->
+                            while (true) {
+                                val read = tar.read(buffer)
+                                if (read <= 0) break
+                                out.write(buffer, 0, read)
+                            }
+                        }
+                        if ((entry.mode and 0b001001001) != 0) {
+                            runCatching { target.setExecutable(true, false) }
+                        }
+                    }
+                }
+            }
+            entry = tar.nextEntry
+        }
     }
 
     private fun extractZipSafely(zipFile: File, destination: File) {
@@ -172,28 +343,6 @@ class AndroidRuntimeManager(
                 }
                 zip.closeEntry()
             }
-        }
-    }
-
-    private fun extractViaSystemTar(archiveFile: File, destination: File, tarFlags: String) {
-        // Android toybox/busybox tar supports -xzf and (on newer builds) -xJf.
-        val proc = runCatching {
-            ProcessBuilder("tar", tarFlags, archiveFile.absolutePath, "-C", destination.absolutePath)
-                .redirectErrorStream(true)
-                .start()
-        }.getOrElse { err ->
-            error(
-                "System `tar` command unavailable on this Android device (${err.message}). " +
-                    "Use a .zip runtime bundle or extract via ADB into ${destination.absolutePath}.",
-            )
-        }
-        val tarOutput = proc.inputStream.bufferedReader().readText()
-        val exitCode = proc.waitFor()
-        if (exitCode != 0) {
-            error(
-                "Failed to extract ${archiveFile.name} with `tar $tarFlags` (exit $exitCode): ${tarOutput.take(300)}. " +
-                    "On devices without xz support in toybox tar, convert the tarball to .zip or .tar.gz.",
-            )
         }
     }
 
@@ -223,7 +372,7 @@ class AndroidRuntimeManager(
         }
     }
 
-    private fun sha256Hex(file: File): String {
+    private fun verifySha256(file: File, expected: String) {
         val digest = MessageDigest.getInstance("SHA-256")
         file.inputStream().buffered().use { input ->
             val buf = ByteArray(16 * 1024)
@@ -233,6 +382,10 @@ class AndroidRuntimeManager(
                 digest.update(buf, 0, read)
             }
         }
-        return digest.digest().joinToString("") { "%02x".format(it) }
+        val actualHash = digest.digest().joinToString("") { "%02x".format(it) }
+        if (!actualHash.equals(expected, ignoreCase = true)) {
+            file.delete()
+            error("SHA-256 mismatch for ${file.name}: expected $expected, got $actualHash")
+        }
     }
 }

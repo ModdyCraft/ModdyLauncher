@@ -1,4 +1,4 @@
-# ModdyLauncher `v1.2.2`
+# ModdyLauncher `v1.2.3`
 
 An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin Multiplatform** and **Compose Multiplatform** for **Windows**, **Linux**, and **macOS** (plus an experimental **Android** target on `feat/android-experimental`) — featuring an **Epic Games Launcher-inspired** interface, `#FF7719` orange theme with circular color picker, modern modloader tooling, optional sandboxed launches, Discord Rich Presence, and a Modrinth-inspired 3D skin library.
 
@@ -10,16 +10,12 @@ An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin M
 
 ---
 
-## What's New in `v1.2.2`
+## What's New in `v1.2.3`
 
-### Android Experimental Prototype (`feat/android-experimental`)
-- **KMP Android Target & `:androidApp` Module:** Added AGP 9 `com.android.kotlin.multiplatform.library` support in `:shared`, isolated OS-dependent desktop APIs behind `expect`/`actual` platform bridges, and added `:androidApp` (`arm64-v8a`) with zero regressions to Desktop builds. See [`ANDROID_EXPERIMENT.md`](ANDROID_EXPERIMENT.md).
-- **Responsive Mobile UI:** Added `WindowWidthSizeClass` breakpoints (`Compact` / `Medium` / `Expanded`) with mobile bottom navigation, collapsible drawer, and touch-friendly layouts on narrow screens while keeping Desktop (`Expanded`) identical.
-- **Android Minecraft Execution & Touch Controls:** Added `AndroidRuntimeManager`, `AndroidGameLauncher`, NDK/CMake JNI bridge scaffolding (`moddy_bridge.cpp`), dedicated landscape `GameActivity`, and customizable on-screen `TouchControlsOverlay` (D-Pad/Thumbstick, Sprint/Sneak/Jump, Attack/Use, Hotbar 1–9, Camera & Virtual Mouse Cursor, and persisted HUD customization).
-
-### Highlights from `v1.2.1`
-- **Discord Rich Presence (Pure Kotlin/JVM IPC):** Cross-platform Discord IPC v1 client (`DiscordIpcClient` & `DiscordRpcManager`) using JDK `UnixDomainSocketAddress` on Linux/macOS and Windows Named Pipes (`\\.\pipe\discord-ipc-0..9`) with dynamic launcher/gameplay presence and EN/ES settings toggle.
-- **Built-In CurseForge, 3D Skin Library & `#FF7719` Theme (`v1.2.0`):** Compile-time CurseForge API key injection, duplicate install prevention, local/offline skin injection (`LocalSkinInjector`), HSV Circular Color Picker, memory-bounded image caches, and macOS/Linux/Windows versioned packaging (`appVersion=1.2.2`).
+### Android Full Compatibility, Fixed i18n, Native Execution & Mobile UI (`feat/android-experimental`)
+- **Fixed EN/ES Localization on Android:** Replaced Android-incompatible `DocumentBuilderFactory` XML parsing in `TranslationXmlCodec` with a pure-Kotlin XXE-proof parser and `BundledResourceReader`, fixing broken translations on Android with live EN/ES switching.
+- **Native Android Execution (`arm64-v8a`):** Compiled both `libmoddy_bridge.so` (JNI + `JLI_Launch` on 8 MiB pthread stack + live stdout/stderr pipe) and `libglfw.so` (Android EGL + `ANativeWindow` GLFW 3.3 bridge) directly into the APK via NDK/CMake, with pure-Java `.tar.xz` extraction (`commons-compress` + `xz`), automatic OpenJDK 8/17/21/25 & GL4ES/LWJGL 3 provisioning, and Forge/NeoForge/Quilt/Fabric/Vanilla support. See [`ANDROID_EXPERIMENT.md`](ANDROID_EXPERIMENT.md).
+- **Restructured Mobile Tabs & Android Hardening:** Redesigned mobile navigation, `InstanceDetailPanel`, `InstanceEditorPanel`, `EmbeddedInstanceConsole`, `ModsPanel`, `DownloadsPanel`, and `AboutPanel` for phone screens, plus `FileProvider` sharing and native `BackHandler` navigation — keeping Desktop (`Expanded`) layouts identical (`appVersion=1.2.3`).
 
 ---
 

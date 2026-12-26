@@ -100,40 +100,71 @@ private fun EpicDownloadsManagerScreen(
         historyTasks.count { it.status == DownloadTaskStatus.COMPLETED || it.status == DownloadTaskStatus.CANCELLED }
     }
 
+    val windowLayout = com.moddy.moddylauncher.presentation.theme.LocalWindowLayout.current
+    val isCompact = windowLayout.isCompact
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 28.dp, vertical = 20.dp),
+            .padding(
+                horizontal = if (isCompact) 14.dp else 28.dp,
+                vertical = if (isCompact) 12.dp else 20.dp,
+            ),
     ) {
         // Header Row
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column {
-                Text(
-                    text = tr("downloads.title"),
-                    color = L4DColors.TextPrimary,
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    text = tr("downloads.subtitle"),
-                    color = L4DColors.TextSecondary,
-                    fontSize = 12.5.sp,
-                )
+        if (isCompact) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                Column {
+                    Text(
+                        text = tr("downloads.title"),
+                        color = L4DColors.TextPrimary,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = tr("downloads.subtitle"),
+                        color = L4DColors.TextSecondary,
+                        fontSize = 12.sp,
+                    )
+                }
+                if (clearableCount > 0) {
+                    L4DButton(
+                        text = tr("downloads.clear_completed"),
+                        variant = L4DButtonVariant.Secondary,
+                        onClick = onClearCompleted,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
-            if (clearableCount > 0) {
-                L4DButton(
-                    text = tr("downloads.clear_completed"),
-                    variant = L4DButtonVariant.Secondary,
-                    onClick = onClearCompleted,
-                )
+        } else {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column {
+                    Text(
+                        text = tr("downloads.title"),
+                        color = L4DColors.TextPrimary,
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = tr("downloads.subtitle"),
+                        color = L4DColors.TextSecondary,
+                        fontSize = 12.5.sp,
+                    )
+                }
+                if (clearableCount > 0) {
+                    L4DButton(
+                        text = tr("downloads.clear_completed"),
+                        variant = L4DButtonVariant.Secondary,
+                        onClick = onClearCompleted,
+                    )
+                }
             }
         }
 
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(if (isCompact) 12.dp else 18.dp))
 
         if (tasks.isEmpty()) {
             EmptyDownloadsCard(modifier = Modifier.fillMaxWidth().weight(1f))

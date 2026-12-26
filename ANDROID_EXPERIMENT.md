@@ -9,55 +9,47 @@
 ## 1. What Is Implemented
 
 ### A. Kotlin Multiplatform & AGP 9 Module Architecture
-ModdyLauncher's KMP project now targets both **Desktop JVM** (`:desktopApp`) and **Android** (`:androidApp`) sharing `:shared` via the modern AGP 9 `com.android.kotlin.multiplatform.library` plugin:
+ModdyLauncher's KMP project targets both **Desktop JVM** (`:desktopApp`) and **Android** (`:androidApp`) sharing `:shared` via the AGP 9 `com.android.kotlin.multiplatform.library` plugin:
 
 | Module | Plugin(s) | Purpose |
 |---|---|---|
-| `:shared` | `kotlinMultiplatform` + `androidMultiplatformLibrary` + `composeMultiplatform` + `sqldelight` | Shared domain, Mojang/Modrinth/CurseForge/Microsoft Auth APIs, SQLDelight schema, ViewModels, Compose UI, and `expect`/`actual` platform bridges |
+| `:shared` | `kotlinMultiplatform` + `androidMultiplatformLibrary` + `composeMultiplatform` + `sqldelight` | Shared domain, Mojang/Modrinth/CurseForge/Microsoft Auth APIs, SQLDelight schema, pure-Kotlin EN/ES i18n, ViewModels, responsive Compose UI, and `expect`/`actual` platform bridges |
 | `:desktopApp` | `kotlinJvm` + `composeMultiplatform` | Unchanged Windows / Linux / macOS desktop entrypoint & native distribution packaging |
-| `:androidApp` | `androidApplication` (AGP 9 built-in Kotlin) + `composeMultiplatform` | Android app entrypoint (`ModdyApplication`, `MainActivity`), `AndroidRuntimeManager`, `AndroidGameLauncher`, dedicated `GameActivity`, customizable `TouchControlsOverlay`, and NDK/CMake JNI bridge (`src/main/cpp/`) |
+| `:androidApp` | `androidApplication` (AGP 9 built-in Kotlin) + `composeMultiplatform` | Android entrypoint (`ModdyApplication`, `MainActivity`), `FileProvider`, `AndroidRuntimeManager`, `AndroidGameLauncher`, dedicated `GameActivity`, customizable `TouchControlsOverlay`, and compiled NDK/CMake native libraries (`libmoddy_bridge.so` + `libglfw.so`) |
 
-### B. Platform Abstraction (`expect` / `actual` & Koin DI Separation)
-All desktop-only APIs (`java.awt.*`, `javax.swing.*`, `javax.imageio.*`, `org.jetbrains.skia.*`, `DialogWindow`, `onPointerEvent`, JDK 16 `UnixDomainSocketAddress`, `JdbcSqliteDriver`) were cleanly isolated behind platform abstractions without altering Desktop behavior:
+### B. Fixed Translations (EN / ES) on Android & Desktop
+- **Root Cause Fixed:** Android's built-in Harmony/Expat `DocumentBuilderFactoryImpl` throws `ParserConfigurationException` / `UnsupportedOperationException` on `XMLConstants.FEATURE_SECURE_PROCESSING` and `isXIncludeAware = false`, causing every `strings_en.xml` / `strings_es.xml` parse to fail silently on Android and render raw keys (`epic.nav_discover`, etc.).
+- **Solution:**
+  - Replaced DOM parsing in `TranslationXmlCodec` with a self-contained, XXE-proof pure-Kotlin XML parser (disallows `<!DOCTYPE` / `<!ENTITY`, decodes XML entities + escapes identically on Android API 26–36 and Desktop JVM).
+  - Added `BundledResourceReader` for reliable classpath resource reading (`i18n/strings_*.xml`, `moddy-version.txt`, `skins/skins_index.txt`, bundled PNG skins) across Android `PathClassLoader` and Desktop JVM.
+  - Switched `LocalStrings` to `compositionLocalOf` so switching between **English** and **Español** in Settings immediately recomposes every screen and tab, and automatically recovers empty/corrupt exported XML files on disk.
 
-| Concern | `commonMain` Contract | `jvmMain` (Desktop) | `androidMain` / `:androidApp` (Android) |
-|---|---|---|---|
-| **Data Paths** | `platformLauncherBaseDir()`, `LauncherPaths` | `%APPDATA%` / `~/Library/Application Support` / `~/.config` | `Context.filesDir/.ModdyLauncher` (app-internal storage) |
-| **Database Driver** | `createPlatformSqlDriver()` | `JdbcSqliteDriver` (`db.db`) | `AndroidSqliteDriver` (`moddylauncher.db`) |
-| **Clipboard & Links** | `platformCopyToClipboard`, `platformOpenUrl`, `platformOpenFileOrDirectory` | `java.awt.Toolkit` & `java.awt.Desktop` | `ClipboardManager` & `Intent.ACTION_VIEW` |
-| **Image Decoding / Icons / Skins** | `PlatformImageCodec` (`platformDecodeAndDownscaleBitmap`, `platformDecodeToArgb`, `platformEncodeArgbToPng`, `platformCenterCropAndResizeToPng`) | Skia + `ImageIO` / `BufferedImage` | Android `BitmapFactory` & `Bitmap` |
-| **Embedded HTML Viewer** | `expect fun L4DHtmlWebView(...)` | Swing `JEditorPane` inside `SwingPanel` | Android `WebView` inside `AndroidView` |
-| **Mod Detail Window** | `expect fun PlatformModDetailWindow(...)` | Resizable `DialogWindow` (880×640) | Adaptive near-fullscreen `Dialog` |
-| **Hover Tracking** | `Modifier.onDesktopPointerMove` / `Exit` | `onPointerEvent(Move/Exit)` | No-op on touch screens |
-| **File Picker** | `FilePickerController` + `platformPickFile` | PowerShell / `zenity` / `kdialog` / `osascript` + in-app fallback | Android SAF (`ActivityResultContracts.OpenDocument`) + in-app fallback |
-| **Discord Rich Presence** | `createDefaultDiscordIpcTransportFactory()` | Unix domain sockets & Windows Named Pipes | No-op (desktop-only IPC) |
-| **JRE & Game Launch** | `AdoptiumRepository`, `MinecraftLauncher` (Koin DI) | `AdoptiumRepositoryImpl` + `MinecraftLauncherImpl` | `AndroidRuntimeManager` + `AndroidGameLauncher` |
+### C. Android Compatibility, Permissions, `FileProvider` & Lifecycle
+- **`FileProvider`:** Registered `androidx.core.content.FileProvider` (`res/xml/file_paths.xml`) in `AndroidManifest.xml` so opening/sharing logs, screenshots, and exported archives uses content URIs (`FLAG_GRANT_READ_URI_PERMISSION`) without `FileUriExposedException`.
+- **Permissions & Storage:** Configured `INTERNET`, `ACCESS_NETWORK_STATE`, `WAKE_LOCK`, `usesCleartextTraffic="false"`, app-internal `Context.filesDir/.ModdyLauncher` storage (required for `dlopen`), and SAF `OpenDocument` import copying.
+- **Lifecycle & Back Gesture:** Added `PlatformBackHandler` (`androidx.activity.compose.BackHandler` on Android, no-op on Desktop) wired in `HomeScreen` so the Android back button/gesture cleanly closes the navigation drawer, exits `InstanceDetail`/`CreateInstance` back to Library, and returns from tabs back to Discover.
+- **In-Process Modloader Installer Hook:** Registered `AndroidPlatformHost.headlessJarRunner` so Forge & NeoForge headless installers execute in-process via `libjli.so` on Android 10–15 (`targetSdk = 35`), avoiding SELinux W^X `execve` denials in `filesDir`.
 
-### C. Responsive Compose Multiplatform UI
-- Introduced `WindowWidthSizeClass` (`COMPACT < 600.dp`, `MEDIUM 600–839.dp`, `EXPANDED >= 840.dp`) provided via `LocalWindowLayout` in `shared/.../presentation/theme/ResponsiveLayout.kt`.
-- Because `:desktopApp` enforces a minimum window width of `980.dp`, Desktop is **always** `EXPANDED` and keeps the exact original `EpicSidebar`, `EpicTopBar`, grids, split panes, and dialogs untouched.
-- On `COMPACT` / `MEDIUM` (Android phones & small tablets):
-  - Replaces the wide persistent sidebar with `MobileTopBar` (status-bar safe-area padding, drawer button, expandable search, downloads badge, account avatar), `MobileBottomNavigationBar` (navigation-bar safe-area padding, 48dp+ touch targets), and `ModalNavigationDrawer` (`MobileDrawerSheetContent`).
-  - Adapts `HeroCarousel` (stacked banner + horizontal slide pills), `EpicLibraryScreen` (2-column `152.dp` adaptive grid + horizontally scrollable filter bar), `SettingsPanel` (top horizontal category pills), `ModsPanel` (collapsible inline filter drawer + scrollable category pills), `SkinEditorPanel` (vertical 3D viewport + library stack), `StatisticsPanel` (2×2 metric cards), `AuthScreen`, `SplashScreen`, and modal dialogs.
+### D. Real Android Minecraft Java Execution (`arm64-v8a`)
+- **Compiled Native Bridge + EGL/GLFW 3 Library (`androidApp/src/main/cpp/`):**
+  - **`libmoddy_bridge.so` (`moddy_bridge.cpp`):** Manages `ANativeWindow` lifecycle, mutex-guarded GLFW input event ring buffer, live `stdout`/`stderr` POSIX pipe streaming into the UI console (`NativeGameBridge.onNativeLogLine`), cursor-grab notifications (`NativeGameBridge.onCursorGrabChanged`), `chdir(gameDir)`, and `JLI_Launch` on a dedicated **8 MiB** pthread stack.
+  - **`libglfw.so` (`moddy_glfw_android.cpp`):** Full Android EGL + `ANativeWindow` GLFW 3.3 C ABI implementation compiled directly into `lib/arm64-v8a/libglfw.so` inside the APK. Creates an EGL RGBA8888 + Depth24/16 + OpenGL ES 3.0/2.0 context, resolves OpenGL symbols via `dlsym(rendererHandle)` / `eglGetProcAddress`, drains `moddy_bridge_poll_event()` in `glfwPollEvents()`, and syncs `GLFW_CURSOR_DISABLED` with `TouchControlsOverlay`.
+- **Automatic Pure-Java Runtime Provisioning (`AndroidRuntimeManager.kt` & `AndroidRuntimeRegistry.kt`):**
+  - Uses **Apache Commons Compress** + **Tukaani XZ** (`org.tukaani:xz`) for pure-Java `.tar.xz`, `.tar.gz`, and `.zip` extraction (preserving symlinks via `Os.symlink` and `+x` bits) — no dependency on OEM `toybox tar`.
+  - Automatically downloads verified open-source Android bionic `arm64-v8a` **OpenJDK 8, 17, 21, and 25** split archives (`universal.tar.xz` + `bin-arm64.tar.xz` from ZalithLauncher, with PojavLauncher `android-openjdk-build-multiarch` release fallbacks for Java 8 & 17).
+  - Automatically downloads verified `arm64-v8a` OpenGL ES + LWJGL 3 shared libraries (`libgl4es_114.so`, `liblwjgl.so`, `liblwjgl_opengl.so`, `liblwjgl_stb.so`, `liblwjgl_tinyfd.so`, `liblwjgl_nanovg.so`, `libopenal.so`, `libfreetype.so`, `libjnidispatch.so`) into `filesDir/.ModdyLauncher/android_runtime_libs/arm64-v8a/`.
+- **Launch Pipeline (`AndroidGameLauncher.kt` & `GameActivity.kt`):**
+  - Supports **Vanilla, Fabric, Forge, NeoForge, and Quilt** by filtering out incompatible desktop `natives-linux/windows/macos` JARs, resolving manifest `arguments.jvm` (`-p`, `--add-modules`, `--add-opens`, `--add-exports`, `-DlibraryDirectory`) with Android paths, capping JVM heap safely via `ActivityManager.MemoryInfo` (~42% of physical RAM, 512–3072 MiB), and wiring `-Dorg.lwjgl.glfw.libname=libglfw.so`, `-Dorg.lwjgl.opengl.libname=libgl4es_114.so`, `-Dorg.lwjgl.openal.libname=libopenal.so`, and GL4ES env vars.
+  - Dedicated landscape sticky-immersive `GameActivity` with live JVM stdout/stderr console drawer, automatic cursor-grab sync between in-game touch-drag look and GUI virtual mouse cursor, and a one-tap **Download Runtime** retry card if any download was interrupted offline.
 
-### D. Android Minecraft Java Execution Architecture
-- **`AndroidRuntimeManager`** (`androidApp/.../runtime/AndroidRuntimeManager.kt`):
-  - Manages Android bionic-compiled `arm64-v8a` OpenJDK runtimes (Java 8, 17, 21) in `context.filesDir/.ModdyLauncher/jre/<major>-jre`.
-  - Supports downloading configured `arm64-v8a` runtime tarballs (`.zip`, `.tar.gz`, `.tar.xz`), SHA-256 verification, zip-slip safe extraction, executable permission restoration, custom mirrors via `filesDir/.ModdyLauncher/jre/runtime_sources.json`, and offline local archive import (`importLocalRuntimeArchive`).
-- **`AndroidGameLauncher`** (`androidApp/.../runtime/AndroidGameLauncher.kt`):
-  - Reuses shared Mojang, Fabric, Forge, and NeoForge manifest/library/classpath resolution, Microsoft auth verification, and local skin injection.
-  - Builds Android-safe JVM flags: mobile heap capping via `ActivityManager.MemoryInfo` (capped at ~42% of physical RAM, 512–3072 MiB), `-XX:+UseG1GC`, `-Djava.awt.headless=true`, `-Dfml.earlyprogresswindow=false`, `-Dorg.lwjgl.opengl.libname=...`, and `-Dglfwstub.windowWidth/Height`.
-  - Configures OpenGL ES translation environment variables (`GL4ES`, `ANGLE`, `MobileGL/Zink`) and returns an `AndroidGameSessionProcess` (`Process` adapter) so shared `InstanceProcessManager` streams live logs, tracks playtime, and supports clean game termination.
-- **`GameActivity` & JNI Bridge** (`androidApp/.../game/GameActivity.kt`, `runtime/NativeGameBridge.kt`, `src/main/cpp/moddy_bridge.cpp`):
-  - Dedicated landscape, sticky-immersive `ComponentActivity` hosting a native `SurfaceView` (`ANativeWindow_fromSurface`) and forwarding touch, virtual cursor, physical keyboard (`KeyEvent` → GLFW 3), and hardware mouse/scroll events into `NativeGameBridge`.
-  - `moddy_bridge.cpp` implements the JNI event ring buffer, C ABI exports (`moddy_bridge_get_native_window`, `moddy_bridge_poll_event`), `dlopen` renderer loading, and `dlopen("libjli.so")` → `JLI_Launch` JVM invocation scaffold.
-  - **Honest diagnostics (no fake stubs):** When native binaries (`libmoddy_bridge.so`, `libjli.so`, GL4ES/ANGLE, LWJGL ARM64 `.so`) are not yet provisioned, `GameActivity` explicitly lists the exact missing artifacts in a dismissible diagnostic banner and logs while keeping the `SurfaceView`, input telemetry, and touch controls live and testable.
-
-### E. Customizable On-Screen Touch Controls (`TouchControlsOverlay.kt`)
-- **Movement:** Switchable Virtual **D-Pad** (`W/A/S/D`) or analog-style **Thumbstick**, **Sprint** toggle (`Left Ctrl`), **Sneak** (`Left Shift`, configurable Toggle or Hold), **Jump** (`Space`).
-- **Actions:** Holdable **Attack/Break** (`LMB`), **Use/Place** (`RMB`), **Drop** (`Q`), **Inventory** (`E`), **Pause** (`Esc`), **Chat** (`T`), **F3 Debug**, **Perspective** (`F5`), and interactive **Hotbar (1–9)** strip.
-- **Camera & Virtual Mouse Cursor:** Background touch-drag look in-game (relative delta mode) + toggleable **Virtual Mouse Cursor** reticle mode (drag cursor + tap to left-click) for menus, inventories, and chests.
-- **Customization & Persistence:** In-game HUD settings dialog with **Opacity slider** (`20%–100%`), **Button Scale** (`Small / Medium / Large`), **Movement style**, **Camera/Cursor Sensitivity**, **Sneak Toggle/Hold**, **Hotbar visibility**, **Quick Hide/Show HUD** toggle, and **Renderer profile** selector — persisted automatically in Android `SharedPreferences` (`TouchControlsPreferences`).
+### E. Completely Restructured Mobile Tabs & Screens (`Compact` Width)
+Because `:desktopApp` enforces a minimum window width of `980.dp`, Desktop is **always** `WindowWidthSizeClass.EXPANDED` and keeps its exact original layout untouched. On `Compact` / `Narrow` Android screens:
+- **Bottom Navigation Bar & Drawer (`MobileNavigation.kt`):** Clean 5-tab bar (**Discover**, **Library**, **Browse**, **Skins**, **More**) with `66.dp` height + `navigationBarsPadding()`, single-line non-wrapping labels (`softWrap = false, maxLines = 1`), Material-3 active icon pills, and a full-height sectioned drawer with status/nav bar insets.
+- **Instance Detail (`InstanceDetailPanel.kt`):** Stacked mobile hero card (40dp Back button + icon + scrollable badges + full-width Play & Repair buttons), horizontally scrollable 5-tab strip (`Config`, `Resources`, `Console`, `Logs`, `Screenshots`), top 3-pill Config bar replacing the 220dp rail, horizontally scrollable Resource category pills, and stacked mobile Logs filter/selector layout.
+- **Instance Editor (`InstanceEditorPanel.kt`):** Replaced the 220dp left sidebar rail with a clean top 3-tab pill strip (`Identity`, `Version`, `Java`), full-width vertical form, and 2-button mobile footer.
+- **Embedded Console (`EmbeddedInstanceConsole.kt`):** 3-row non-overflowing mobile toolbar with horizontally scrollable action buttons and log-level filter pills.
+- **Modrinth / CurseForge Browser (`ModsPanel.kt`):** Stacked single-column mobile resource cards (icon + title + author/downloads, 2-line description, full-width Info + Install action row), horizontally scrollable category pills, collapsible inline filter panel, and clean `Previous | X / Y | Next` mobile paginator.
+- **Library, Discover, Skins, Settings, Downloads, Statistics, About:** Single-column mobile vertical cards, `14.dp` mobile padding, horizontally scrollable chip/category strips, and `>= 48dp` touch targets.
 
 ---
 
@@ -70,21 +62,20 @@ All desktop-only APIs (`java.awt.*`, `javax.swing.*`, `javax.imageio.*`, `org.je
 | **Gradle** | 9.1.0 (via bundled `./gradlew`) |
 | **Android Gradle Plugin (AGP)** | 9.0.1 |
 | **Android SDK** | `compileSdk = 35`, `minSdk = 26`, `targetSdk = 35`, Build-Tools `36.0.0` (AGP 9.0.1 default) |
-| **Android NDK + CMake** *(optional for APK UI build, required for `libmoddy_bridge.so`)* | NDK r26b+ (`26.1.10909125` or `27.x`), CMake `3.22.1` |
+| **Android NDK + CMake** | NDK `27.2.12479018` (or r26b+), CMake `3.22.1` |
 
-### Build the Android Debug APK
+### Build the Android Debug APK (with Native Bridge + EGL GLFW)
 ```bash
-# Ensure ANDROID_HOME points to your Android SDK (e.g. /opt/android-sdk or ~/Android/Sdk)
 export ANDROID_HOME=/path/to/android-sdk
 
-# Build debug APK (automatically compiles libmoddy_bridge.so if NDK + CMake are installed)
+# Build debug APK (automatically compiles libmoddy_bridge.so + libglfw.so when NDK + CMake are installed)
 ./gradlew :androidApp:assembleDebug --no-daemon
 
-# Force-enable native CMake JNI bridge compilation (fails fast if NDK/CMake are missing)
+# Force-require native CMake compilation (fails fast if NDK/CMake are missing)
 ./gradlew :androidApp:assembleDebug -PenableNativeBridge=true --no-daemon
 ```
-Output APK:
-`androidApp/build/outputs/apk/debug/androidApp-debug.apk`
+Output APK: `androidApp/build/outputs/apk/debug/androidApp-debug.apk`
+Bundled arm64-v8a native libraries inside APK: `lib/arm64-v8a/libmoddy_bridge.so`, `lib/arm64-v8a/libglfw.so`.
 
 ### Verify Desktop Build & Tests (Unchanged)
 ```bash
@@ -93,30 +84,7 @@ Output APK:
 
 ---
 
-## 3. External Native Runtime Dependencies Needed for End-to-End Gameplay
-
-This repository intentionally avoids committing large prebuilt `.so` binaries or 80+ MB OpenJDK tarballs directly into Git. To execute full Minecraft Java Edition rendering end-to-end on a physical `arm64-v8a` Android device, supply the following open-source native artifacts:
-
-1. **Compile `libmoddy_bridge.so` (Included C++ Source)**
-   - Install Android NDK (`ndk;27.x`) and `cmake;3.22.1` via `sdkmanager`, then build with `-PenableNativeBridge=true`.
-   - Produces `libmoddy_bridge.so` inside the APK's `lib/arm64-v8a/`.
-
-2. **Android Bionic OpenJDK (`arm64-v8a`) Runtime Tarballs**
-   - Desktop Adoptium builds link against `glibc` and will NOT load on Android (`bionic` libc).
-   - Provide bionic-built OpenJDK 8 / 17 / 21 tarballs (e.g., from [PojavLauncherTeam/android-openjdk-build-multiarch](https://github.com/PojavLauncherTeam/android-openjdk-build-multiarch/releases)) either:
-     - Automatically downloaded by `AndroidRuntimeManager` (or overridden in `filesDir/.ModdyLauncher/jre/runtime_sources.json`), or
-     - Extracted manually into `<app filesDir>/.ModdyLauncher/jre/<major>-jre/` so `lib/jli/libjli.so` exists.
-
-3. **OpenGL ES Translation Renderer (`arm64-v8a`)**
-   - Place one or more prebuilt renderer shared libraries in `androidApp/src/main/jniLibs/arm64-v8a/` (or `<app filesDir>/.ModdyLauncher/android_runtime_libs/arm64-v8a/`):
-     - **GL4ES:** `libgl4es_114.so` (from [PojavLauncherTeam/gl4es-114-extra](https://github.com/PojavLauncherTeam/gl4es-114-extra))
-     - **ANGLE:** `libEGL_angle.so` + `libGLESv2_angle.so`
-     - **MobileGL / Zink:** `libmobileglues.so` (or Mesa Zink + Turnip/Vulkan ICD)
-
-4. **Android LWJGL 3 + GLFW Bridge Native Libraries (`arm64-v8a`)**
-   - Place Android-compiled LWJGL 3 binaries (`liblwjgl.so`, `liblwjgl_opengl.so`, `liblwjgl_stb.so`, `libopenal.so`) and an Android `libglfw.so` stub wired to `moddy_bridge_get_native_window()` / `moddy_bridge_poll_event()` (exported in `moddy_bridge.h`) into `androidApp/src/main/jniLibs/arm64-v8a/` or `<app filesDir>/.ModdyLauncher/android_runtime_libs/arm64-v8a/`.
-   - Standard desktop LWJGL JAR natives target X11/Wayland and must be shadowed by the Android `arm64-v8a` LWJGL bridge.
-
-5. **Recommended Future Production Hardening**
-   - Isolate `GameActivity` in a dedicated `android:process=":game"` process with a `Binder`/`LocalSocket` console log stream so a native JVM/SIGSEGV crash inside Minecraft cannot terminate the main launcher UI process.
-   - Add pure-Kotlin/Java XZ decompressor (e.g., `org.tukaani:xz`) so `.tar.xz` runtimes extract uniformly even on older Android devices whose system `toybox tar` lacks `-J` support.
+## 3. Runtime Notes & Offline Overrides
+- On first launch of an instance on an `arm64-v8a` Android device with internet access, `AndroidRuntimeManager` automatically downloads and extracts the matching OpenJDK (`8`, `17`, `21`, or `25`) and `libgl4es_114.so` + `liblwjgl*.so` + `libopenal.so` into app-internal storage (`filesDir/.ModdyLauncher/`).
+- To use custom mirrors or offline archives, place a JSON array of `AndroidJreArtifactSpec` entries in `filesDir/.ModdyLauncher/jre/runtime_sources.json`, or place custom renderer `.so` files (e.g. `libEGL_angle.so`, `libmobileglues.so`) into `filesDir/.ModdyLauncher/android_runtime_libs/arm64-v8a/`.
+- **Future Production Hardening:** Running `GameActivity` in a dedicated `android:process=":game"` process with a `LocalSocket`/Binder log bridge will isolate native JVM/SIGSEGV crashes from the launcher UI process.

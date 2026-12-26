@@ -359,6 +359,18 @@ class ModLoaderRepositoryImpl(
         installerJar: File,
         output: (String) -> Unit,
     ) = withContext(Dispatchers.IO) {
+        val installerArgs = listOf("--installClient", LauncherPaths.meta.absolutePath)
+        if (com.moddy.moddylauncher.core.platform.platformRunHeadlessJar(
+                jre = jre,
+                installerJar = installerJar,
+                workDir = LauncherPaths.meta,
+                args = installerArgs,
+                output = output,
+            )
+        ) {
+            return@withContext
+        }
+
         val javaCmd = if (LauncherPaths.isWindows && jre.name.equals("javaw.exe", ignoreCase = true)) {
             File(jre.parentFile, "java.exe").takeIf { it.exists() } ?: jre
         } else {

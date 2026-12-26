@@ -2,13 +2,13 @@ package com.moddy.moddylauncher.presentation.theme
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.compositionLocalOf
 import com.moddy.moddylauncher.core.i18n.TranslationXmlCodec
+import com.moddy.moddylauncher.core.platform.BundledResourceReader
 import com.moddy.moddylauncher.domain.repository.TranslationCatalog
 
 private val DefaultEnglishCatalog: TranslationCatalog by lazy {
-    val stream = TranslationXmlCodec::class.java.classLoader?.getResourceAsStream("i18n/strings_en.xml")
-    val parsed = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }?.let {
+    val parsed = BundledResourceReader.readText("i18n/strings_en.xml")?.let {
         runCatching { TranslationXmlCodec.parse(it, "en") }.getOrNull()
     }
     if (parsed != null) {
@@ -25,7 +25,7 @@ private val DefaultEnglishCatalog: TranslationCatalog by lazy {
     }
 }
 
-val LocalStrings = staticCompositionLocalOf { DefaultEnglishCatalog }
+val LocalStrings = compositionLocalOf { DefaultEnglishCatalog }
 
 @Composable
 @ReadOnlyComposable

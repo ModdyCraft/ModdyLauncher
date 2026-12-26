@@ -28,18 +28,25 @@ import com.moddy.moddylauncher.domain.version.VersionManifest
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import java.util.UUID
 
 /**
- * Modular Android implementation of [MinecraftLauncher] targeting `arm64-v8a`.
+ * Full Android `arm64-v8a` implementation of [MinecraftLauncher].
  *
- * Reuses ModdyLauncher's shared Vanilla / Fabric / Forge / NeoForge argument & classpath
- * resolution while adapting JVM memory limits, headless/LWJGL/GLES environment variables,
- * and handoff to [GameActivity] for `SurfaceView` rendering and on-screen touch controls.
+ * 1. Verifies active Microsoft/offline account & syncs local skins.
+ * 2. Automatically provisions Android `arm64-v8a` OpenGL ES + LWJGL 3 native shared libraries.
+ * 3. Resolves Vanilla, Fabric, Forge, NeoForge, and Quilt classpaths & modular JVM arguments
+ *    (filtering out incompatible desktop native JARs so Android's `libglfw.so` + `liblwjgl*.so` bind cleanly).
+ * 4. Applies mobile-safe heap capping, GLES translation env vars, and starts [GameActivity].
  */
 class AndroidGameLauncher(
     private val context: Context,
+    private val runtimeManager: AndroidRuntimeManager,
     private val userRepository: UserRepository,
     private val accountRepository: AccountRepository? = null,
     private val settingsRepository: SettingsRepository? = null,
@@ -62,7 +69,7 @@ class AndroidGameLauncher(
         profileVersionName: String,
         sandboxConfig: SandboxLaunchConfig,
     ): Process {
-        // 1. Account verification (same rules as Desktop)
+        // 1. Account verification (identical rules to Desktop)
         val account = accountRepository?.let { repo ->
             output("[AUTH] Verifying active account session...")
             val allAccounts = repo.observeAccounts().value
@@ -98,18 +105,21 @@ class AndroidGameLauncher(
             )
         }
 
-        // 3. Display resolution & mobile-safe RAM calculation
+        // 3. Provision Android arm64-v8a GLES renderer & LWJGL 3 native libraries automatically
+        val rendererProfile = TouchControlsPreferences(context).load().rendererProfile
+        val androidRuntimeLibsDir = runtimeManager.ensureNativeRuntimeLibraries(rendererProfile, output)
+
+        // 4. Display resolution, mobile-safe RAM, and JRE paths
         val metrics = context.resources.displayMetrics
         val surfaceW = maxOf(metrics.widthPixels, metrics.heightPixels).coerceAtLeast(1280)
         val surfaceH = minOf(metrics.widthPixels, metrics.heightPixels).coerceAtLeast(720)
         val allocatedRamMb = computeAndroidSafeRamMb(instance)
 
-        val rendererProfile = TouchControlsPreferences(context).load().rendererProfile
         val jreRoot = inferJreRoot(jre)
         val jreMajor = inferJreMajor(jreRoot, version)
         val libJliFile = AndroidRuntimeRegistry.resolveLibJli(jreRoot)
 
-        // 4. Build classpath & Vanilla/Fabric/Forge/NeoForge game args
+        // 5. Build Android classpath (filtering out incompatible desktop natives JARs) & args
         output("[ANDROID-LAUNCH] Resolving classpath (${libraries.size} libraries, modular=$excludeVanillaClientJar)...")
         val classPath = buildAndroidClasspath(libraries, version.id, excludeVanillaClientJar)
 
@@ -139,24 +149,37 @@ class AndroidGameLauncher(
             else -> emptyList()
         }
 
-        // 5. Build Android-safe JVM flags & OpenGL ES translation environment
         val nativeLibDir = context.applicationInfo.nativeLibraryDir
-        val androidRuntimeLibsDir = AndroidRuntimeRegistry.androidRuntimeLibsDir().apply { mkdirs() }
         val javaLibPath = listOf(
             nativeLibDir,
             androidRuntimeLibsDir.absolutePath,
-            LauncherPaths.nativeDirectory.absolutePath,
             File(jreRoot, "lib").absolutePath,
+            File(jreRoot, "lib/jli").absolutePath,
+            File(jreRoot, "lib/server").absolutePath,
             File(jreRoot, "lib/aarch64").absolutePath,
+            File(jreRoot, "lib/aarch64/jli").absolutePath,
+            File(jreRoot, "lib/aarch64/server").absolutePath,
+            LauncherPaths.nativeDirectory.absolutePath,
         ).distinct().joinToString(":")
+
+        // Resolve manifest JVM arguments (essential for Forge, NeoForge, and Quilt module paths)
+        val manifestJvmArgs = resolveAndroidManifestJvmArgs(
+            rawJvmElements = parsedArguments?.jvm.orEmpty(),
+            javaLibPath = javaLibPath,
+            versionName = resolvedProfileName,
+        )
+
+        val rendererLibFile = AndroidRuntimeRegistry.resolveRendererLib(context, rendererProfile)
+        val effectiveGlLibName = rendererLibFile?.name ?: rendererProfile.lwjglGlLibName
 
         val jvmArgs = buildAndroidJvmArgs(
             allocatedRamMb = allocatedRamMb,
             javaLibPath = javaLibPath,
             profileDir = profileDir,
-            rendererProfile = rendererProfile,
+            glLibName = effectiveGlLibName,
             surfaceWidth = surfaceW,
             surfaceHeight = surfaceH,
+            manifestJvmArgs = manifestJvmArgs,
             userRawArgs = instance.jvmArgs,
             classPath = classPath,
             mainClass = version.mainClass,
@@ -165,10 +188,16 @@ class AndroidGameLauncher(
 
         val envVars = buildMap {
             put("HOME", profileDir.absolutePath)
+            put("TMPDIR", context.cacheDir.absolutePath)
             put("JAVA_HOME", jreRoot.absolutePath)
             put("LD_LIBRARY_PATH", javaLibPath)
             put("MODDY_ANDROID_GAME_DIR", profileDir.absolutePath)
             put("MODDY_RENDERER_PROFILE", rendererProfile.id)
+            put("LIBGL_MIPMAP", "3")
+            put("LIBGL_NORMALIZE", "1")
+            put("LIBGL_NOINTOVLHACK", "1")
+            put("LIBGL_NOERROR", "1")
+            put("LIBGL_GL", "21")
             putAll(rendererProfile.defaultEnv)
         }
 
@@ -212,7 +241,7 @@ class AndroidGameLauncher(
         GameSessionRegistry.register(session)
 
         output("[ANDROID-LAUNCH] Instance: ${instance.instanceName} (MC ${version.id} • ${instance.clientFilter})")
-        output("[ANDROID-LAUNCH] Renderer: ${rendererProfile.displayName} | Heap: ${allocatedRamMb} MiB | Target: ${surfaceW}x${surfaceH}")
+        output("[ANDROID-LAUNCH] Renderer: ${rendererProfile.displayName} ($effectiveGlLibName) | Heap: ${allocatedRamMb} MiB | Target: ${surfaceW}x${surfaceH}")
         output("[ANDROID-LAUNCH] Opening Android GameActivity...")
 
         val intent = Intent(context, GameActivity::class.java).apply {
@@ -261,12 +290,26 @@ class AndroidGameLauncher(
     override fun buildClasspath(libraries: List<Pair<String, File>>, versionId: String): String =
         sharedArgBuilder.buildClasspath(libraries, versionId)
 
+    /**
+     * Builds the Android classpath while filtering out desktop x86/glibc native JARs
+     * (`natives-linux`, `natives-windows`, `natives-macos`) so LWJGL 3 resolves our
+     * arm64-v8a `libglfw.so` / `liblwjgl*.so` / `libopenal.so` from `org.lwjgl.librarypath`.
+     */
     private fun buildAndroidClasspath(
         libraries: List<Pair<String, File>>,
         versionId: String,
         excludeVanillaClientJar: Boolean,
     ): String {
-        val entries = libraries.map { it.second.absolutePath }.toMutableList()
+        val entries = libraries
+            .filterNot { (name, file) ->
+                val lower = "${name.lowercase()}_${file.name.lowercase()}"
+                lower.contains("natives-windows") ||
+                    lower.contains("natives-macos") ||
+                    lower.contains("natives-osx") ||
+                    lower.contains("natives-linux")
+            }
+            .map { it.second.absolutePath }
+            .toMutableList()
         if (!excludeVanillaClientJar) {
             entries.add(File(LauncherPaths.versions, "$versionId.jar").absolutePath)
         }
@@ -274,10 +317,75 @@ class AndroidGameLauncher(
     }
 
     /**
-     * Computes an Android-safe max JVM heap size (in MiB) based on physical device RAM
-     * and the instance's configured JVM flags, preventing Android's LMKD (Low Memory Killer)
-     * from immediately terminating the process on 4–8 GB mobile devices.
+     * Resolves Mojang / Forge / NeoForge / Quilt manifest JVM arguments (`-p`, `--add-modules`,
+     * `--add-opens`, `--add-exports`, `-DlibraryDirectory=...`, `-DignoreList=...`) with
+     * Android-compatible placeholder expansion while filtering out `-cp`/`-Djava.library.path`
+     * (which we set explicitly) and macOS-only `-XstartOnFirstThread`.
      */
+    private fun resolveAndroidManifestJvmArgs(
+        rawJvmElements: List<JsonElement>,
+        javaLibPath: String,
+        versionName: String,
+    ): List<String> {
+        val tokens = mutableListOf<String>()
+        rawJvmElements.forEach { element ->
+            when (element) {
+                is JsonPrimitive -> tokens.add(element.content)
+                is JsonObject -> {
+                    val rules = element["rules"]?.jsonArray
+                    val allowed = rules == null || rules.all { ruleEl ->
+                        val ruleObj = ruleEl as? JsonObject ?: return@all true
+                        val action = ruleObj["action"]?.jsonPrimitive?.content ?: "allow"
+                        val osName = (ruleObj["os"] as? JsonObject)?.get("name")?.jsonPrimitive?.content
+                        val osArch = (ruleObj["os"] as? JsonObject)?.get("arch")?.jsonPrimitive?.content
+                        val features = ruleObj["features"] as? JsonObject
+                        if (features != null) return@all false
+                        val matches = (osName == null || osName == "linux") &&
+                            (osArch == null || osArch == "aarch64" || osArch == "arm64")
+                        if (action == "allow") matches else !matches
+                    }
+                    if (allowed) {
+                        when (val value = element["value"]) {
+                            is JsonPrimitive -> tokens.add(value.content)
+                            else -> value?.jsonArray?.forEach { item ->
+                                (item as? JsonPrimitive)?.content?.let(tokens::add)
+                            }
+                        }
+                    }
+                }
+                else -> Unit
+            }
+        }
+
+        val resolved = mutableListOf<String>()
+        var i = 0
+        while (i < tokens.size) {
+            val raw = tokens[i]
+                .replace("\${natives_directory}", javaLibPath)
+                .replace("\${launcher_name}", "${AppConfig.APP_NAME}-Android")
+                .replace("\${launcher_version}", AppConfig.APP_VERSION)
+                .replace("\${library_directory}", LauncherPaths.libraries.absolutePath)
+                .replace("\${classpath_separator}", ":")
+                .replace("\${version_name}", versionName)
+
+            if (raw == "-cp" || raw == "-classpath") {
+                i += 2
+                continue
+            }
+            if (raw.startsWith("-Djava.library.path=") ||
+                raw.equals("-XstartOnFirstThread", ignoreCase = true) ||
+                raw.startsWith("-XX:HeapDumpPath=") ||
+                raw == "\${classpath}"
+            ) {
+                i++
+                continue
+            }
+            resolved.add(raw)
+            i++
+        }
+        return resolved
+    }
+
     internal fun computeAndroidSafeRamMb(instance: InstanceData): Int {
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
         val memInfo = ActivityManager.MemoryInfo()
@@ -306,16 +414,16 @@ class AndroidGameLauncher(
         allocatedRamMb: Int,
         javaLibPath: String,
         profileDir: File,
-        rendererProfile: AndroidRendererProfile,
+        glLibName: String,
         surfaceWidth: Int,
         surfaceHeight: Int,
+        manifestJvmArgs: List<String>,
         userRawArgs: String,
         classPath: String,
         mainClass: String,
         gameArgs: List<String>,
     ): List<String> {
         val minRamMb = (allocatedRamMb / 2).coerceAtLeast(384)
-        // Strip desktop-only memory/GC flags from user args before applying mobile-safe flags
         val sanitizedUserFlags = userRawArgs
             .trim()
             .split(Regex("\\s+"))
@@ -336,12 +444,16 @@ class AndroidGameLauncher(
             add("-Duser.home=${profileDir.absolutePath}")
             add("-Djava.library.path=$javaLibPath")
             add("-Dorg.lwjgl.librarypath=$javaLibPath")
-            add("-Dorg.lwjgl.opengl.libname=${rendererProfile.lwjglGlLibName}")
+            add("-Dorg.lwjgl.glfw.libname=libglfw.so")
+            add("-Dorg.lwjgl.opengl.libname=$glLibName")
+            add("-Dorg.lwjgl.openal.libname=libopenal.so")
+            add("-Dorg.lwjgl.system.SharedLibraryExtractPath=${context.cacheDir.absolutePath}")
             add("-Dglfwstub.windowWidth=$surfaceWidth")
             add("-Dglfwstub.windowHeight=$surfaceHeight")
             add("-Dfml.earlyprogresswindow=false")
             add("-Dminecraft.launcher.brand=${AppConfig.APP_NAME}-Android")
             add("-Dminecraft.launcher.version=${AppConfig.APP_VERSION}")
+            addAll(manifestJvmArgs)
             addAll(sanitizedUserFlags)
             add("-cp")
             add(classPath)

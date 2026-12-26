@@ -13,6 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import com.moddy.moddylauncher.App
 import com.moddy.moddylauncher.core.files.FilePickerFilter
 import com.moddy.moddylauncher.core.files.FilePickerMode
+import com.moddy.moddylauncher.core.logging.LauncherActivityLogger
 import com.moddy.moddylauncher.core.platform.AndroidPlatformHost
 import com.moddy.moddylauncher.core.platform.PlatformFilePickResult
 import kotlinx.coroutines.CompletableDeferred
@@ -24,8 +25,8 @@ import java.io.File
  * Main launcher entrypoint on Android.
  *
  * Configures dark edge-to-edge system bars, registers Storage Access Framework (SAF)
- * pickers for importing `.mrpack`, skins, custom icons, and JRE archives, and renders
- * the shared Compose Multiplatform [App] UI.
+ * pickers for importing `.mrpack`, skins, custom icons, and JRE archives, wires
+ * lifecycle hooks, and renders the shared Compose Multiplatform [App] UI.
  */
 class MainActivity : ComponentActivity() {
 
@@ -54,8 +55,22 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        AndroidPlatformHost.safFilePickerDelegate = { mode, _, _, filters ->
+            handleSafPick(mode, filters)
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        LauncherActivityLogger.info("LIFECYCLE", "MainActivity paused")
+    }
+
     override fun onDestroy() {
         super.onDestroy()
+        pendingOpenDeferred?.complete(null)
+        pendingOpenDeferred = null
         if (isFinishing) {
             AndroidPlatformHost.safFilePickerDelegate = null
         }
@@ -66,11 +81,13 @@ class MainActivity : ComponentActivity() {
         filters: List<FilePickerFilter>,
     ): PlatformFilePickResult {
         if (mode != FilePickerMode.OPEN_FILE) {
-            // Fall back to ModdyLauncher's themed in-app browser for save/directory flows inside app storage
+            // Use ModdyLauncher's themed in-app browser inside app storage for save/folder selection;
+            // exported files can then be opened/shared via FileProvider.
             return PlatformFilePickResult.Unavailable
         }
 
         val deferred = CompletableDeferred<Uri?>()
+        pendingOpenDeferred?.complete(null)
         pendingOpenDeferred = deferred
         val mimeTypes = resolveMimeTypes(filters)
         withContext(Dispatchers.Main) {

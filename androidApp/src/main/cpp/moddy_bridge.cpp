@@ -407,37 +407,96 @@ Java_com_moddy_moddylauncher_android_runtime_NativeGameBridge_nativeLaunchJvm(
         }
     }
 
-    // Android bionic does not re-read LD_LIBRARY_PATH after process startup, so preload
-    // core OpenJDK and LWJGL shared libraries by absolute path into the global namespace.
+    // 1. Preload libc++_shared.so globally first (required by Android bionic OpenJDK 17/21/25 libs)
+    const char* nativeLibDirEnv = getenv("MODDY_NATIVE_LIB_DIR");
+    void* cppSharedHandle = nullptr;
+    if (nativeLibDirEnv != nullptr && nativeLibDirEnv[0] != '\0') {
+        std::string cppSharedPath = std::string(nativeLibDirEnv) + "/libc++_shared.so";
+        if (access(cppSharedPath.c_str(), R_OK) == 0) {
+            cppSharedHandle = dlopen(cppSharedPath.c_str(), RTLD_GLOBAL | RTLD_NOW);
+        }
+    }
+    if (cppSharedHandle == nullptr) {
+        cppSharedHandle = dlopen("libc++_shared.so", RTLD_GLOBAL | RTLD_NOW);
+    }
+    if (cppSharedHandle != nullptr) {
+        LOGI("Preloaded libc++_shared.so into global linker namespace");
+    } else {
+        const char* err = dlerror();
+        LOGW("libc++_shared.so preload warning: %s", err ? err : "unknown");
+    }
+
+    // 2. Preload JRE sibling libraries in strict topological dependency order so Android bionic
+    // resolves every DT_NEEDED symbol inside the app linker namespace without relying on post-startup LD_LIBRARY_PATH.
+    auto preloadIfExists = [](const std::string& fullPath) -> void* {
+        if (access(fullPath.c_str(), R_OK) != 0) return nullptr;
+        void* h = dlopen(fullPath.c_str(), RTLD_GLOBAL | RTLD_LAZY);
+        if (h == nullptr) {
+            const char* err = dlerror();
+            LOGW("Preload %s failed: %s", fullPath.c_str(), err ? err : "unknown");
+        }
+        return h;
+    };
+
     const char* javaHomeEnv = getenv("JAVA_HOME");
     if (javaHomeEnv != nullptr && javaHomeEnv[0] != '\0') {
         const std::string jh(javaHomeEnv);
-        const char* jreRelLibs[] = {
+        // Tier 1: Zero sibling JRE deps (only libc++_shared.so + system libs)
+        const char* jreTier1[] = {
+            "/lib/server/libjsig.so",
+            "/lib/libjsig.so",
+            "/lib/aarch64/libjsig.so",
             "/lib/server/libjvm.so",
             "/lib/aarch64/server/libjvm.so",
+            "/lib/libjli.so",
+            "/lib/jli/libjli.so",
+            "/lib/aarch64/jli/libjli.so",
+            "/lib/libfreetype.so",
+            "/lib/libmlib_image.so",
+            "/lib/libsleef.so",
+            "/lib/libsyslookup.so",
+        };
+        for (const char* rel : jreTier1) preloadIfExists(jh + rel);
+
+        // Tier 2: Depends on libjvm.so
+        const char* jreTier2[] = {
             "/lib/libverify.so",
             "/lib/aarch64/libverify.so",
             "/lib/libjava.so",
             "/lib/aarch64/libjava.so",
+            "/lib/libjimage.so",
+            "/lib/librmi.so",
+        };
+        for (const char* rel : jreTier2) preloadIfExists(jh + rel);
+
+        // Tier 3: Depends on libjava.so / libjvm.so / libjli.so / libnet.so / libawt.so
+        const char* jreTier3[] = {
             "/lib/libzip.so",
             "/lib/aarch64/libzip.so",
-            "/lib/libjimage.so",
             "/lib/libnet.so",
+            "/lib/aarch64/libnet.so",
+            "/lib/libextnet.so",
             "/lib/libnio.so",
+            "/lib/aarch64/libnio.so",
+            "/lib/libmanagement.so",
+            "/lib/libmanagement_ext.so",
+            "/lib/libmanagement_agent.so",
+            "/lib/libprefs.so",
+            "/lib/libinstrument.so",
             "/lib/libawt.so",
+            "/lib/aarch64/libawt.so",
             "/lib/libawt_headless.so",
+            "/lib/aarch64/libawt_headless.so",
+            "/lib/libawt_xawt.so",
+            "/lib/libfontmanager.so",
+            "/lib/liblcms.so",
+            "/lib/libjavajpeg.so",
+            "/lib/libjawt.so",
         };
-        for (const char* rel : jreRelLibs) {
-            std::string full = jh + rel;
-            if (access(full.c_str(), R_OK) == 0) {
-                void* h = dlopen(full.c_str(), RTLD_LAZY | RTLD_GLOBAL);
-                if (h == nullptr) {
-                    LOGW("Optional JRE preload %s skipped: %s", full.c_str(), dlerror());
-                }
-            }
-        }
+        for (const char* rel : jreTier3) preloadIfExists(jh + rel);
     }
 
+    // 3. Preload downloaded arm64-v8a LWJGL 3 + OpenAL runtime shared libraries
     const char* runtimeLibsDirEnv = getenv("MODDY_RUNTIME_LIBS_DIR");
     if (runtimeLibsDirEnv != nullptr && runtimeLibsDirEnv[0] != '\0') {
         const std::string rdir(runtimeLibsDirEnv);
@@ -451,18 +510,10 @@ Java_com_moddy_moddylauncher_android_runtime_NativeGameBridge_nativeLaunchJvm(
             "/liblwjgl_nanovg.so",
             "/libjnidispatch.so",
         };
-        for (const char* rel : rtLibs) {
-            std::string full = rdir + rel;
-            if (access(full.c_str(), R_OK) == 0) {
-                void* h = dlopen(full.c_str(), RTLD_LAZY | RTLD_GLOBAL);
-                if (h == nullptr) {
-                    LOGW("Optional runtime lib preload %s skipped: %s", full.c_str(), dlerror());
-                }
-            }
-        }
+        for (const char* rel : rtLibs) preloadIfExists(rdir + rel);
     }
 
-    void* jliHandle = dlopen(jliPath.c_str(), RTLD_LAZY | RTLD_GLOBAL);
+    void* jliHandle = dlopen(jliPath.c_str(), RTLD_NOW | RTLD_GLOBAL);
     if (jliHandle == nullptr) {
         const char* err = dlerror();
         std::string msg = std::string("[BRIDGE-ERROR] dlopen(libjli.so) failed: ") + (err ? err : "unknown");

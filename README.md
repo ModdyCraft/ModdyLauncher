@@ -1,4 +1,4 @@
-# ModdyLauncher `v1.2.4`
+# ModdyLauncher `v1.2.5`
 
 An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin Multiplatform** and **Compose Multiplatform** for **Windows**, **Linux**, and **macOS** (plus an experimental **Android** target on `feat/android-experimental`) — featuring an **Epic Games Launcher-inspired** interface, `#FF7719` orange theme with circular color picker, modern modloader tooling, optional sandboxed launches, Discord Rich Presence, and a Modrinth-inspired 3D skin library.
 
@@ -10,11 +10,11 @@ An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin M
 
 ---
 
-## What's New in `v1.2.4`
+## What's New in `v1.2.5`
 
-### Android Native Runtime Always Bundled + Live Runtime Downloader (`feat/android-experimental`)
-- **Unconditional NDK/CMake Packaging:** `androidApp/build.gradle.kts` now unconditionally compiles and packages `lib/arm64-v8a/libmoddy_bridge.so` and `lib/arm64-v8a/libglfw.so` into every APK (even when the SDK is configured via `local.properties` / Android Studio without `ANDROID_HOME`), and preloads OpenJDK/LWJGL `.so` libs by absolute path for Android bionic compatibility.
-- **Live `DOWNLOAD RUNTIME` Progress & Auto-Launch:** Wired byte-level download progress, ELF header validation, dynamic `NativeGameBridge.ensureLoaded()` / `preloadRuntimeLibraries()`, `SurfaceView` re-attachment, and automatic Minecraft JVM launch in `GameActivity` (`appVersion=1.2.4`). See [`ANDROID_EXPERIMENT.md`](ANDROID_EXPERIMENT.md).
+### Android `libc++_shared.so` Bundling & Ordered JRE Preloading (`feat/android-experimental`)
+- **Bundled `libc++_shared.so`:** Configured `-DANDROID_STL=c++_shared` in `androidApp/build.gradle.kts` so `lib/arm64-v8a/libc++_shared.so` is packaged directly alongside `libmoddy_bridge.so` and `libglfw.so` in every APK.
+- **Ordered JRE Sibling Preloading:** Preloads `libc++_shared.so` (via both `System.loadLibrary("c++_shared")` and `dlopen(..., RTLD_GLOBAL | RTLD_NOW)`) followed by OpenJDK 8/17/21/25 sibling libraries (`libjvm.so`, `libverify.so`, `libjava.so`, `libjli.so`, `libzip.so`, `libnet.so`, `libnio.so`, `libawt*.so`, etc.) in strict topological dependency order before `JLI_Launch` (`appVersion=1.2.5`). See [`ANDROID_EXPERIMENT.md`](ANDROID_EXPERIMENT.md).
 
 ---
 

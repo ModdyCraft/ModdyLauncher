@@ -242,6 +242,7 @@ class GameActivity : ComponentActivity() {
                                         val freshLibJli = refreshed.libJliFile?.absolutePath ?: spec.libJliPath
                                         val freshEnv = spec.envVars.toMutableMap().apply {
                                             put("JAVA_HOME", freshJreRoot.absolutePath)
+                                            put("MODDY_NATIVE_LIB_DIR", applicationInfo.nativeLibraryDir)
                                             put("MODDY_RUNTIME_LIBS_DIR", refreshed.lwjglNativeDir.absolutePath)
                                             val mergedLd = listOf(
                                                 applicationInfo.nativeLibraryDir,

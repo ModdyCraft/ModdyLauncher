@@ -57,6 +57,7 @@ class ModdyApplication : Application() {
                     "TMPDIR" to cacheDir.absolutePath,
                     "JAVA_HOME" to jreRoot.absolutePath,
                     "LD_LIBRARY_PATH" to libPath,
+                    "MODDY_NATIVE_LIB_DIR" to applicationInfo.nativeLibraryDir,
                 )
 
                 val prevListener = NativeGameBridge

@@ -50,6 +50,8 @@ object NativeGameBridge {
     private fun tryLoadFromSystem(): Boolean {
         if (isNativeLoaded && isGlfwLoaded) return true
         return try {
+            // Preload libc++_shared.so into the app linker namespace before any JRE/JNI libraries
+            runCatching { System.loadLibrary("c++_shared") }
             if (!isNativeLoaded) {
                 System.loadLibrary("moddy_bridge")
                 isNativeLoaded = true
@@ -67,8 +69,8 @@ object NativeGameBridge {
     }
 
     /**
-     * Attempts to load `libmoddy_bridge.so` and `libglfw.so` from the APK's `nativeLibraryDir`
-     * first, falling back to `filesDir/.ModdyLauncher/android_runtime_libs/arm64-v8a/`.
+     * Attempts to load `libc++_shared.so`, `libmoddy_bridge.so`, and `libglfw.so` from the APK's
+     * `nativeLibraryDir` first, falling back to `filesDir/.ModdyLauncher/android_runtime_libs/arm64-v8a/`.
      */
     @Synchronized
     fun ensureLoaded(context: Context): Boolean {
@@ -78,6 +80,13 @@ object NativeGameBridge {
             File(context.applicationInfo.nativeLibraryDir),
             AndroidRuntimeRegistry.androidRuntimeLibsDir(),
         )
+
+        val cppSharedFile = candidateDirs
+            .map { File(it, "libc++_shared.so") }
+            .firstOrNull { it.exists() && it.length() > 0L }
+        if (cppSharedFile != null) {
+            runCatching { System.load(cppSharedFile.absolutePath) }
+        }
 
         if (!isNativeLoaded) {
             val bridgeFile = candidateDirs

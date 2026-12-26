@@ -74,7 +74,7 @@ Because `:desktopApp` enforces a minimum window width of `980.dp`, Desktop is **
 unzip -l androidApp/build/outputs/apk/debug/androidApp-debug.apk | grep "lib/arm64-v8a/"
 ```
 Output APK: `androidApp/build/outputs/apk/debug/androidApp-debug.apk`
-Bundled `arm64-v8a` native libraries inside APK: `lib/arm64-v8a/libmoddy_bridge.so`, `lib/arm64-v8a/libglfw.so`.
+Bundled `arm64-v8a` native libraries inside APK: `lib/arm64-v8a/libc++_shared.so`, `lib/arm64-v8a/libmoddy_bridge.so`, `lib/arm64-v8a/libglfw.so`.
 
 ### Verify Desktop Build & Tests (Unchanged)
 ```bash

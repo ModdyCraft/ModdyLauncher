@@ -2,6 +2,12 @@
 
 All notable changes to ModdyLauncher are documented in this file.
 
+## [1.2.5] - 2026-12-26
+
+### Fixed (Android `feat/android-experimental`)
+- **Bundled `libc++_shared.so` in APK (`lib/arm64-v8a/`):** Configured `-DANDROID_STL=c++_shared` in `androidApp/build.gradle.kts` so `libc++_shared.so` is packaged directly into the APK, resolving `dlopen failed: library "libc++_shared.so" not found: needed by .../libjli.so`.
+- **Topological JRE Sibling Preloading:** Preloads `libc++_shared.so` first via `System.loadLibrary("c++_shared")` and `dlopen(..., RTLD_GLOBAL | RTLD_NOW)`, then preloads all sibling OpenJDK shared libraries (`libjsig`, `libjvm`, `libjli`, `libverify`, `libjava`, `libjimage`, `libzip`, `libnet`, `libextnet`, `libnio`, `libmanagement*`, `libprefs`, `libinstrument`, `libfreetype`, `libawt*`, `libfontmanager`, etc.) in strict dependency order before invoking `JLI_Launch`.
+
 ## [1.2.4] - 2026-12-26
 
 ### Fixed (Android `feat/android-experimental`)

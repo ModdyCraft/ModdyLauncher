@@ -197,6 +197,7 @@ class AndroidGameLauncher(
             put("TMPDIR", context.cacheDir.absolutePath)
             put("JAVA_HOME", jreRoot.absolutePath)
             put("LD_LIBRARY_PATH", javaLibPath)
+            put("MODDY_NATIVE_LIB_DIR", nativeLibDir)
             put("MODDY_RUNTIME_LIBS_DIR", androidRuntimeLibsDir.absolutePath)
             put("MODDY_ANDROID_GAME_DIR", profileDir.absolutePath)
             put("MODDY_RENDERER_PROFILE", rendererProfile.id)

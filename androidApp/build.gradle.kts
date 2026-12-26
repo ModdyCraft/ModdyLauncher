@@ -35,6 +35,7 @@ android {
         externalNativeBuild {
             cmake {
                 abiFilters += listOf("arm64-v8a")
+                arguments += listOf("-DANDROID_STL=c++_shared")
             }
         }
     }

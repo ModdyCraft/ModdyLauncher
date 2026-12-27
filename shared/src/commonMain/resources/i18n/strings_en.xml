@@ -633,4 +633,23 @@
     <string name="console.jump_bottom">Jump to Bottom</string>
     <string name="console.copy_crash">Copy Crash Summary</string>
     <string name="console.open_crash_report">Open Crash Report</string>
+
+    <!-- Catalog Sort & Category Labels -->
+    <string name="catalog.sort_relevance">Relevance</string>
+    <string name="catalog.sort_downloads">Downloads</string>
+    <string name="catalog.sort_updated">Updated</string>
+    <string name="catalog.sort_newest">Newest</string>
+    <string name="catalog.cat_all">All</string>
+    <string name="catalog.cat_optimization">Optimization</string>
+    <string name="catalog.cat_adventure">Adventure</string>
+    <string name="catalog.cat_magic">Magic</string>
+    <string name="catalog.cat_technology">Technology</string>
+    <string name="catalog.cat_decoration">Decoration</string>
+    <string name="catalog.cat_utility">Utility</string>
+    <string name="catalog.cat_equipment">Equipment</string>
+    <string name="catalog.cat_mobs">Mobs</string>
+    <string name="catalog.cat_worldgen">World Generation</string>
+    <string name="catalog.cat_storage">Storage</string>
+    <string name="catalog.cat_transportation">Transportation</string>
+    <string name="catalog.no_results">No results found for %1$s</string>
 </resources>

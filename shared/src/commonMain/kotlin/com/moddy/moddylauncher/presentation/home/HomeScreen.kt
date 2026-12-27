@@ -7,6 +7,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -318,7 +319,7 @@ fun HomeScreenContent(
         val pointerState = remember { PointerPositionState() }
         var rootTopLeft by remember { mutableStateOf(Offset.Zero) }
         CompositionLocalProvider(LocalPointerPositionState provides pointerState) {
-            Box(
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(L4DColors.Background)
@@ -347,11 +348,14 @@ fun HomeScreenContent(
                     }
                     .onPointerEvent(PointerEventType.Exit) { pointerState.positionInRoot = null },
             ) {
+                // Auto-collapse left navigation into a 68dp icon-only rail on narrower desktop windows
+                val autoCollapseSidebar = maxWidth < 1100.dp
+
                 Row(modifier = Modifier.fillMaxSize()) {
                 // Instant zero-animation sidebar toggle
                 if (!isConsoleFullWindow) {
                     Row(modifier = Modifier.fillMaxHeight()) {
-                        // Fixed-width Persistent Epic Sidebar
+                        // Persistent Navigation Rail (auto-collapses to icon-only below 1100dp)
                         EpicSidebar(
                             activeSection = activeSection,
                             instanceCount = uiState.instances.size,
@@ -369,6 +373,7 @@ fun HomeScreenContent(
                             onSelectAbout = onOpenAbout,
                             onSelectAccounts = onOpenProfile,
                             navigationLocked = isConsoleActive,
+                            forceIconsOnly = autoCollapseSidebar,
                         )
 
                         Box(

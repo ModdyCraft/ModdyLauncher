@@ -220,7 +220,11 @@ class ModsViewModel(
     }
 
     fun selectCategoryFilter(categoryLabel: String) {
-        val chosen = ResourceCategoryOption.entries.find { it.displayName == categoryLabel } ?: ResourceCategoryOption.ALL
+        val chosen = ResourceCategoryOption.entries.find {
+            it.displayName.equals(categoryLabel, ignoreCase = true) ||
+                it.name.equals(categoryLabel, ignoreCase = true) ||
+                it.slug.equals(categoryLabel, ignoreCase = true)
+        } ?: ResourceCategoryOption.ALL
         if (chosen == _uiState.value.filterCategory) return
         _uiState.update { it.copy(filterCategory = chosen, page = 0) }
         searchPage(0)

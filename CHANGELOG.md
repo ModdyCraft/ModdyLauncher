@@ -2,6 +2,16 @@
 
 All notable changes to ModdyLauncher are documented in this file.
 
+## [1.2.4] - 2026-12-27
+
+### Improved
+- **Auto-Collapsing Icon-Only Sidebar (`EpicSidebar`, `HomeScreen`):** Automatically collapses the navigation sidebar into a clean `68.dp` icon-only rail when the window width drops below `1100.dp` (while respecting the user's Sidebar Style preference on wider windows), complete with hover tooltips, a crisp `#FF7719` left active bar, compact logo/account avatar, and a subtle active-download dot overlay.
+- **Modrinth-Style Browse Layout & Filters Drawer (`ModsPanel`):**
+  - Strictly top-aligned the right `Filters` panel on wide screens (`>= 900.dp` stage width) and collapsed it into a toggleable **Filters** button + inline drawer on narrower windows so mod cards span 100% full width.
+  - Added clean `LazyColumn` bottom `contentPadding` + `clipToBounds()` so the bottom mod card is never awkwardly sliced behind the sticky pagination bar.
+  - Streamlined mod result cards to Modrinth App's single-CTA hierarchy (clicking the card opens details/Info; single crisp `Install` button on the right, freeing ~85dp per card).
+- **Consistent Localized Filter Labels (`strings_en.xml`, `strings_es.xml`, `ModsViewModel`):** Unified all Sort (`Relevance`, `Downloads`, `Updated`, `Newest`) and Category (`All`, `Optimization`, `Adventure`, etc.) dropdown options and empty-state copy to follow the selected launcher language with zero mixed Spanish/English labels.
+
 ## [1.2.3] - 2026-12-27
 
 ### Fixed

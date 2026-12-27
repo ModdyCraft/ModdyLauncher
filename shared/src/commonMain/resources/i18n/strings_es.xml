@@ -617,4 +617,23 @@
     <string name="console.jump_bottom">Ir al final</string>
     <string name="console.copy_crash">Copiar resumen</string>
     <string name="console.open_crash_report">Abrir crash report</string>
+
+    <!-- Orden y categorías del catálogo -->
+    <string name="catalog.sort_relevance">Relevancia</string>
+    <string name="catalog.sort_downloads">Descargas</string>
+    <string name="catalog.sort_updated">Actualizados</string>
+    <string name="catalog.sort_newest">Más recientes</string>
+    <string name="catalog.cat_all">Todas</string>
+    <string name="catalog.cat_optimization">Optimización</string>
+    <string name="catalog.cat_adventure">Aventura</string>
+    <string name="catalog.cat_magic">Magia</string>
+    <string name="catalog.cat_technology">Tecnología</string>
+    <string name="catalog.cat_decoration">Decoración</string>
+    <string name="catalog.cat_utility">Utilidad</string>
+    <string name="catalog.cat_equipment">Equipamiento</string>
+    <string name="catalog.cat_mobs">Mobs</string>
+    <string name="catalog.cat_worldgen">Generación de mundo</string>
+    <string name="catalog.cat_storage">Almacenamiento</string>
+    <string name="catalog.cat_transportation">Transporte</string>
+    <string name="catalog.no_results">Sin resultados para %1$s</string>
 </resources>

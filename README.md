@@ -1,4 +1,4 @@
-# ModdyLauncher `v1.2.2`
+# ModdyLauncher `v1.2.3`
 
 An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin Multiplatform** and **Compose Multiplatform** for **Windows**, **Linux**, and **macOS** — featuring an **Epic Games Launcher-inspired** interface, `#FF7719` orange theme with circular color picker, modern modloader tooling, optional sandboxed launches, Discord Rich Presence, and a Modrinth-inspired 3D skin library.
 
@@ -10,7 +10,13 @@ An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin M
 
 ---
 
-## What's New in `v1.2.2`
+## What's New in `v1.2.3`
+
+### Responsive Desktop UI Polish
+- **Zero Clipped Buttons or Wrapped Chips:** Upgraded **Browse** tabs, **Skins 3D** header & viewer controls, **Settings → Personalization / Advanced** cards, **Downloads**, **Statistics**, and **Library** with `BoxWithConstraints` breakpoints, `FlowRow` wrapping, `Modifier.weight(1f)` text columns, and `softWrap = false` on all buttons and badges.
+- **Formatted About Release Notes:** Replaced raw Markdown in **About → Latest Release Summary** with styled headings, bullet points, inline code/bold formatting, and clickable links.
+
+### Highlights from `v1.2.2`
 
 ### Reliability, Crash Diagnostics & UX Polish
 - **Automated Crash Diagnostics & Virtualized Console:** Non-zero exits now analyze trailing logs, `crash-reports/*.txt`, and `hs_err_pid*.log` to display actionable crash banners (**Copy Crash Summary** & **Open Crash Report**) inside a virtualized `LazyColumn` console with inline search, **Open Logs**, and **Jump to Bottom**.
@@ -28,7 +34,7 @@ An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin M
 - **Zero-Config CurseForge in Official Releases:** Official CI builds inject `CURSEFORGE_API_KEY` at compile time so users can browse and download CurseForge mods/modpacks out of the box (with a graceful Settings / `local.properties` fallback for forks and source builds).
 - **Duplicate Install Prevention & Hide Installed:** Persisted per-instance resource metadata (`.moddy_resources.json`), project/slug/filename matching across Mods, Shaders, Resource Packs, and Datapacks, a **Hide installed** toggle, browser-style installed resource cards, and numbered pagination with auto-scroll.
 - **3D Skin Library & Offline/Local Injection:** Selected local or bundled skins are applied in-game automatically via `LocalSkinInjector`, with Mojang multipart uploads, inline renaming, and Default Skin reset.
-- **`#FF7719` Theme, Circular Color Picker & Cross-Platform Optimizations:** `#FF7719` default accent, interactive HSV Circular Color Picker + max-3 FIFO recent colors, centered 2-state Windowed/Maximized toggle, cursor-tracking `TrackingSkinHead`, memory-bounded image caches, and macOS/Linux/Windows versioned packaging (`appVersion=1.2.2`).
+- **`#FF7719` Theme, Circular Color Picker & Cross-Platform Optimizations:** `#FF7719` default accent, interactive HSV Circular Color Picker + max-3 FIFO recent colors, centered 2-state Windowed/Maximized toggle, cursor-tracking `TrackingSkinHead`, memory-bounded image caches, and macOS/Linux/Windows versioned packaging (`appVersion=1.2.3`).
 
 ---
 

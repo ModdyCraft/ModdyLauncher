@@ -157,6 +157,8 @@ fun L4DBadge(
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.2.sp,
             maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -264,6 +266,7 @@ fun L4DButton(
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = 0.15.sp,
                 maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis,
             )
         }

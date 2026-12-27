@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -96,48 +97,98 @@ fun StatisticsPanel(
         val hoursFormatted = String.format(Locale.US, "%.1fh", summary.totalHoursDecimal)
         val exactPlaytime = PlaytimeFormatter.format(summary.totalPlayTimeSeconds)
 
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            MetricCard(
-                title = tr("stats.total_hours"),
-                value = hoursFormatted,
-                sublabel = exactPlaytime,
-                accentColor = L4DColors.AccentBright,
-                modifier = Modifier.weight(1f),
-            )
-            MetricCard(
-                title = tr("stats.days_played"),
-                value = summary.totalActiveDays.toString(),
-                sublabel = if (summary.currentDayStreak > 0) {
-                    tr("stats.streak_active", summary.currentDayStreak, summary.bestDayStreak)
-                } else {
-                    tr("stats.streak_best", summary.bestDayStreak)
-                },
-                accentColor = L4DColors.StatusReady,
-                modifier = Modifier.weight(1f),
-            )
-            MetricCard(
-                title = tr("stats.total_sessions"),
-                value = summary.totalSessions.toString(),
-                sublabel = if (summary.averageSessionSeconds > 0L) {
-                    tr("stats.avg_session", PlaytimeFormatter.format(summary.averageSessionSeconds))
-                } else {
-                    tr("stats.no_sessions_yet")
-                },
-                accentColor = L4DColors.Info,
-                modifier = Modifier.weight(1f),
-            )
-            MetricCard(
-                title = tr("stats.most_played"),
-                value = summary.mostPlayedInstance?.instance?.instanceName ?: "—",
-                sublabel = summary.mostPlayedInstance?.let {
-                    PlaytimeFormatter.format(it.playTimeSeconds)
-                } ?: tr("stats.no_sessions_yet"),
-                accentColor = L4DColors.Accent,
-                modifier = Modifier.weight(1f),
-            )
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val useTwoByTwo = maxWidth < 780.dp
+            if (useTwoByTwo) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                        MetricCard(
+                            title = tr("stats.total_hours"),
+                            value = hoursFormatted,
+                            sublabel = exactPlaytime,
+                            accentColor = L4DColors.AccentBright,
+                            modifier = Modifier.weight(1f),
+                        )
+                        MetricCard(
+                            title = tr("stats.days_played"),
+                            value = summary.totalActiveDays.toString(),
+                            sublabel = if (summary.currentDayStreak > 0) {
+                                tr("stats.streak_active", summary.currentDayStreak, summary.bestDayStreak)
+                            } else {
+                                tr("stats.streak_best", summary.bestDayStreak)
+                            },
+                            accentColor = L4DColors.StatusReady,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                        MetricCard(
+                            title = tr("stats.total_sessions"),
+                            value = summary.totalSessions.toString(),
+                            sublabel = if (summary.averageSessionSeconds > 0L) {
+                                tr("stats.avg_session", PlaytimeFormatter.format(summary.averageSessionSeconds))
+                            } else {
+                                tr("stats.no_sessions_yet")
+                            },
+                            accentColor = L4DColors.Info,
+                            modifier = Modifier.weight(1f),
+                        )
+                        MetricCard(
+                            title = tr("stats.most_played"),
+                            value = summary.mostPlayedInstance?.instance?.instanceName ?: "—",
+                            sublabel = summary.mostPlayedInstance?.let {
+                                PlaytimeFormatter.format(it.playTimeSeconds)
+                            } ?: tr("stats.no_sessions_yet"),
+                            accentColor = L4DColors.Accent,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            } else {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    MetricCard(
+                        title = tr("stats.total_hours"),
+                        value = hoursFormatted,
+                        sublabel = exactPlaytime,
+                        accentColor = L4DColors.AccentBright,
+                        modifier = Modifier.weight(1f),
+                    )
+                    MetricCard(
+                        title = tr("stats.days_played"),
+                        value = summary.totalActiveDays.toString(),
+                        sublabel = if (summary.currentDayStreak > 0) {
+                            tr("stats.streak_active", summary.currentDayStreak, summary.bestDayStreak)
+                        } else {
+                            tr("stats.streak_best", summary.bestDayStreak)
+                        },
+                        accentColor = L4DColors.StatusReady,
+                        modifier = Modifier.weight(1f),
+                    )
+                    MetricCard(
+                        title = tr("stats.total_sessions"),
+                        value = summary.totalSessions.toString(),
+                        sublabel = if (summary.averageSessionSeconds > 0L) {
+                            tr("stats.avg_session", PlaytimeFormatter.format(summary.averageSessionSeconds))
+                        } else {
+                            tr("stats.no_sessions_yet")
+                        },
+                        accentColor = L4DColors.Info,
+                        modifier = Modifier.weight(1f),
+                    )
+                    MetricCard(
+                        title = tr("stats.most_played"),
+                        value = summary.mostPlayedInstance?.instance?.instanceName ?: "—",
+                        sublabel = summary.mostPlayedInstance?.let {
+                            PlaytimeFormatter.format(it.playTimeSeconds)
+                        } ?: tr("stats.no_sessions_yet"),
+                        accentColor = L4DColors.Accent,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
         }
 
         // Per-Instance Breakdown

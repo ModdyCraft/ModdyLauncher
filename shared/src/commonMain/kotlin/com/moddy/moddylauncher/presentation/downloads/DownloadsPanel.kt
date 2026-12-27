@@ -111,7 +111,7 @@ private fun EpicDownloadsManagerScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Column {
+            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                 Text(
                     text = tr("downloads.title"),
                     color = L4DColors.TextPrimary,

@@ -5,7 +5,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -640,21 +643,43 @@ private fun PersonalizationSection(
     var colorPickerOpen by remember { mutableStateOf(false) }
     var draftPickerHex by remember { mutableStateOf(settings.accentColorHex) }
 
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        SectionHeader(
-            title = tr("personalization.title"),
-            subtitle = tr("personalization.subtitle"),
-        )
-        L4DButton(
-            text = tr("personalization.reset_button"),
-            icon = L4DIcons.Refresh,
-            variant = L4DButtonVariant.Secondary,
-            onClick = onResetPersonalization,
-        )
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        if (maxWidth < 600.dp) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                SectionHeader(
+                    title = tr("personalization.title"),
+                    subtitle = tr("personalization.subtitle"),
+                )
+                L4DButton(
+                    text = tr("personalization.reset_button"),
+                    icon = L4DIcons.Refresh,
+                    variant = L4DButtonVariant.Secondary,
+                    onClick = onResetPersonalization,
+                )
+            }
+        } else {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Box(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
+                    SectionHeader(
+                        title = tr("personalization.title"),
+                        subtitle = tr("personalization.subtitle"),
+                    )
+                }
+                L4DButton(
+                    text = tr("personalization.reset_button"),
+                    icon = L4DIcons.Refresh,
+                    variant = L4DButtonVariant.Secondary,
+                    onClick = onResetPersonalization,
+                )
+            }
+        }
     }
 
     if (!uiState.personalizationFeedback.isNullOrBlank()) {
@@ -686,9 +711,10 @@ private fun PersonalizationSection(
         }
 
         // Default Presets + Prominent "+" Add Color Button
-        Row(
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
             AccentColorPreset.Presets.forEach { preset ->
@@ -1445,61 +1471,85 @@ private fun AdvancedDangerZoneSection(
 
     // Activity Logs & Export Card
     SettingsCard {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier.weight(1f).padding(end = 12.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val stackLogsActions = maxWidth < 680.dp
+            val logsTextBlock: @Composable (Modifier) -> Unit = { mod ->
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = mod,
                 ) {
-                    Icon(
-                        imageVector = L4DIcons.Terminal,
-                        contentDescription = null,
-                        tint = L4DColors.AccentBright,
-                        modifier = Modifier.size(16.dp),
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            imageVector = L4DIcons.Terminal,
+                            contentDescription = null,
+                            tint = L4DColors.AccentBright,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = tr("logs.section_title"),
+                            color = L4DColors.TextPrimary,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    Text(
+                        text = tr("logs.section_desc"),
+                        color = L4DColors.TextSecondary,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
                     )
                     Text(
-                        text = tr("logs.section_title"),
-                        color = L4DColors.TextPrimary,
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        text = LauncherPaths.launcherLogs.absolutePath,
+                        color = L4DColors.TextDim,
+                        fontSize = 10.5.sp,
+                        fontFamily = FontFamily.Monospace,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Text(
-                    text = tr("logs.section_desc"),
-                    color = L4DColors.TextSecondary,
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp,
-                )
-                Text(
-                    text = LauncherPaths.launcherLogs.absolutePath,
-                    color = L4DColors.TextDim,
-                    fontSize = 10.5.sp,
-                    fontFamily = FontFamily.Monospace,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                L4DButton(
-                    text = tr("logs.open_folder"),
-                    icon = L4DIcons.Folder,
-                    variant = L4DButtonVariant.Secondary,
-                    onClick = onOpenLogsDirectory,
-                )
-                L4DButton(
-                    text = if (uiState.exportingLogs) tr("common.loading") else tr("logs.export_button"),
-                    icon = L4DIcons.Download,
-                    variant = L4DButtonVariant.Primary,
-                    enabled = !uiState.exportingLogs,
-                    onClick = onExportLogs,
-                )
+            val logsActionButtons: @Composable () -> Unit = {
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    L4DButton(
+                        text = tr("logs.open_folder"),
+                        icon = L4DIcons.Folder,
+                        variant = L4DButtonVariant.Secondary,
+                        onClick = onOpenLogsDirectory,
+                    )
+                    L4DButton(
+                        text = if (uiState.exportingLogs) tr("common.loading") else tr("logs.export_button"),
+                        icon = L4DIcons.Download,
+                        variant = L4DButtonVariant.Primary,
+                        enabled = !uiState.exportingLogs,
+                        onClick = onExportLogs,
+                    )
+                }
+            }
+
+            if (stackLogsActions) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    logsTextBlock(Modifier.fillMaxWidth())
+                    logsActionButtons()
+                }
+            } else {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    logsTextBlock(Modifier.weight(1f).padding(end = 16.dp))
+                    logsActionButtons()
+                }
             }
         }
         if (!uiState.logsExportMessage.isNullOrBlank()) {
@@ -1518,46 +1568,66 @@ private fun AdvancedDangerZoneSection(
     }
 
     SettingsCard(borderColor = L4DColors.Danger.copy(alpha = 0.65f)) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier.weight(1f).padding(end = 16.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val stackReset = maxWidth < 600.dp
+            val resetTextBlock: @Composable (Modifier) -> Unit = { mod ->
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = mod,
                 ) {
-                    Icon(
-                        imageVector = L4DIcons.Warning,
-                        contentDescription = null,
-                        tint = L4DColors.DangerBright,
-                        modifier = Modifier.size(18.dp),
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            imageVector = L4DIcons.Warning,
+                            contentDescription = null,
+                            tint = L4DColors.DangerBright,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = tr("reset.card_title"),
+                            color = L4DColors.DangerBright,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
                     Text(
-                        text = tr("reset.card_title"),
-                        color = L4DColors.DangerBright,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
+                        text = tr("reset.card_desc"),
+                        color = L4DColors.TextSecondary,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
                     )
                 }
-                Text(
-                    text = tr("reset.card_desc"),
-                    color = L4DColors.TextSecondary,
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp,
-                )
             }
-
-            L4DButton(
-                text = tr("reset.button"),
-                icon = L4DIcons.Delete,
-                variant = L4DButtonVariant.Danger,
-                onClick = onOpenFactoryReset,
-            )
+            if (stackReset) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    resetTextBlock(Modifier.fillMaxWidth())
+                    L4DButton(
+                        text = tr("reset.button"),
+                        icon = L4DIcons.Delete,
+                        variant = L4DButtonVariant.Danger,
+                        onClick = onOpenFactoryReset,
+                    )
+                }
+            } else {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    resetTextBlock(Modifier.weight(1f).padding(end = 16.dp))
+                    L4DButton(
+                        text = tr("reset.button"),
+                        icon = L4DIcons.Delete,
+                        variant = L4DButtonVariant.Danger,
+                        onClick = onOpenFactoryReset,
+                    )
+                }
+            }
         }
     }
 }

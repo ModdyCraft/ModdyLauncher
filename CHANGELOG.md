@@ -2,6 +2,15 @@
 
 All notable changes to ModdyLauncher are documented in this file.
 
+## [1.2.3] - 2026-12-27
+
+### Fixed
+- **Browse Screen Responsive Tabs & Header (`ModsPanel`):** Replaced the rigid horizontal category row with a wrapping `FlowRow` enforcing `maxLines = 1, softWrap = false`, and added a `BoxWithConstraints` breakpoint (`< 860.dp`) so "Browse" and category tabs stack cleanly without clipping or wrapping `"Datapacks"` vertically; made the filter sidebar scrollable and responsive.
+- **Skins 3D Responsive Header & Controls (`SkinEditorPanel`):** Added `BoxWithConstraints` + `FlowRow` header actions so **"Import Skin (.png)"** is never pushed off-screen at narrow widths, and replaced the squeezed bottom control row with a wrapping `FlowRow` so `Slim (3px)`, `Outer Layer: On`, `Walk: On`, and `Reset` never truncate.
+- **Settings Responsive Cards (`SettingsPanel`):** Fixed **"Reset Personalization"** collapsing into an empty box by giving `SectionHeader` `Modifier.weight(1f)` with a narrow vertical stack fallback, wrapped accent swatches in `FlowRow`, and made **"Launcher Activity Logs"** and **Factory Reset** stack buttons cleanly below text at narrow widths.
+- **About Screen Markdown Release Notes (`AboutPanel`):** Replaced raw Markdown rendering with a native Compose `MarkdownReleaseNotes` renderer supporting headings (`#`/`##`/`###`), bullet lists, bold text, inline code, and clickable links, plus `FlowRow` wrapping for author badges and links.
+- **Global Responsive Polish (`L4DControls`, `DownloadsPanel`, `StatisticsPanel`, `EpicLibraryComponents`):** Added `softWrap = false` to `L4DButton` and `L4DBadge`, made Statistics metric cards switch to a 2×2 grid on narrow windows, and added `Modifier.weight(1f)` on Downloads and Library headers.
+
 ## [1.2.2] - 2026-12-27
 
 ### Added

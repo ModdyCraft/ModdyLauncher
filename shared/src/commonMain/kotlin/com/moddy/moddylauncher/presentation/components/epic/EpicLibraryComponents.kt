@@ -134,12 +134,15 @@ fun EpicLibraryScreen(
             Row(
                 verticalAlignment = Alignment.Bottom,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.weight(1f).padding(end = 12.dp),
             ) {
                 Text(
                     text = tr("epic.nav_library"),
                     color = L4DColors.TextPrimary,
                     fontSize = 26.sp,
                     fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false,
                 )
                 Text(
                     text = "$allInstancesCount",

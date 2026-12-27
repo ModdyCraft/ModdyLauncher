@@ -3,9 +3,13 @@ package com.moddy.moddylauncher.presentation.about
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,8 +36,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moddy.moddylauncher.core.config.AppConfig
@@ -233,11 +246,10 @@ fun AboutPanel(
                         fontSize = (13.5f * style.fontScale).sp,
                         fontWeight = FontWeight.SemiBold,
                     )
-                    Text(
-                        text = release.body.ifBlank { tr("about.release_no_notes") },
-                        color = L4DColors.TextSecondary,
-                        fontSize = (12f * style.fontScale).sp,
-                        lineHeight = 18.sp,
+                    MarkdownReleaseNotes(
+                        markdown = release.body.ifBlank { tr("about.release_no_notes") },
+                        fontScale = style.fontScale,
+                        onOpenUrl = ::openUrlInSystemBrowser,
                     )
                     Spacer(Modifier.height(4.dp))
                     L4DButton(
@@ -330,7 +342,11 @@ fun AboutPanel(
                         )
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
                         L4DBadge(text = tr("about.github_stars", author.repoStars), accentColor = L4DColors.AccentBright)
                         L4DBadge(text = tr("about.github_forks", author.repoForks), accentColor = L4DColors.Info)
                         if (author.publicRepos > 0) {
@@ -338,7 +354,11 @@ fun AboutPanel(
                         }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         L4DButton(
                             text = tr("about.author_github_profile"),
                             icon = L4DIcons.Account,
@@ -480,6 +500,191 @@ fun AboutPanel(
         }
 
         Spacer(Modifier.height(12.dp))
+    }
+}
+
+@Composable
+private fun MarkdownReleaseNotes(
+    markdown: String,
+    fontScale: Float,
+    onOpenUrl: (String) -> Unit,
+) {
+    val lines = remember(markdown) {
+        markdown.replace("\r\n", "\n").lines()
+    }
+    val linkColor = L4DColors.AccentBright
+    val codeBgColor = L4DColors.SurfaceElevated
+    val primaryColor = L4DColors.TextPrimary
+    val secondaryColor = L4DColors.TextSecondary
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+        lines.forEach { rawLine ->
+            val trimmed = rawLine.trim()
+            if (trimmed.isEmpty()) {
+                Spacer(Modifier.height(2.dp))
+                return@forEach
+            }
+            when {
+                trimmed.startsWith("### ") -> {
+                    Text(
+                        text = trimmed.removePrefix("### ").trim(),
+                        color = primaryColor,
+                        fontSize = (12.5f * fontScale).sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+
+                trimmed.startsWith("## ") -> {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = trimmed.removePrefix("## ").trim(),
+                        color = primaryColor,
+                        fontSize = (13.5f * fontScale).sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+
+                trimmed.startsWith("# ") -> {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = trimmed.removePrefix("# ").trim(),
+                        color = primaryColor,
+                        fontSize = (14.5f * fontScale).sp,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                }
+
+                trimmed.startsWith("- ") || trimmed.startsWith("* ") -> {
+                    val content = trimmed.drop(2).trim()
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Top,
+                        modifier = Modifier.fillMaxWidth().padding(start = 4.dp),
+                    ) {
+                        Text(
+                            text = "•",
+                            color = linkColor,
+                            fontSize = (12f * fontScale).sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = buildInlineMarkdownAnnotated(
+                                text = content,
+                                primaryColor = primaryColor,
+                                linkColor = linkColor,
+                                codeBgColor = codeBgColor,
+                                onOpenUrl = onOpenUrl,
+                            ),
+                            color = secondaryColor,
+                            fontSize = (12f * fontScale).sp,
+                            lineHeight = 18.sp,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+
+                else -> {
+                    Text(
+                        text = buildInlineMarkdownAnnotated(
+                            text = trimmed,
+                            primaryColor = primaryColor,
+                            linkColor = linkColor,
+                            codeBgColor = codeBgColor,
+                            onOpenUrl = onOpenUrl,
+                        ),
+                        color = secondaryColor,
+                        fontSize = (12f * fontScale).sp,
+                        lineHeight = 18.sp,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private val INLINE_MD_TOKEN_REGEX = Regex(
+    """\[([^\]]+)]\((https?://[^)\s]+)\)|\*\*([^*]+)\*\*|`([^`]+)`|(https?://\S+)""",
+)
+
+private fun buildInlineMarkdownAnnotated(
+    text: String,
+    primaryColor: androidx.compose.ui.graphics.Color,
+    linkColor: androidx.compose.ui.graphics.Color,
+    codeBgColor: androidx.compose.ui.graphics.Color,
+    onOpenUrl: (String) -> Unit,
+) = buildAnnotatedString {
+    var cursor = 0
+    for (match in INLINE_MD_TOKEN_REGEX.findAll(text)) {
+        if (match.range.first > cursor) {
+            append(text.substring(cursor, match.range.first))
+        }
+        val mdLinkLabel = match.groups[1]?.value
+        val mdLinkUrl = match.groups[2]?.value
+        val boldText = match.groups[3]?.value
+        val codeText = match.groups[4]?.value
+        val bareUrl = match.groups[5]?.value
+
+        when {
+            mdLinkLabel != null && mdLinkUrl != null -> {
+                withLink(
+                    LinkAnnotation.Clickable(
+                        tag = "url",
+                        styles = TextLinkStyles(
+                            style = SpanStyle(
+                                color = linkColor,
+                                fontWeight = FontWeight.SemiBold,
+                                textDecoration = TextDecoration.Underline,
+                            ),
+                        ),
+                        linkInteractionListener = { onOpenUrl(mdLinkUrl) },
+                    ),
+                ) {
+                    append(mdLinkLabel)
+                }
+            }
+
+            boldText != null -> {
+                withStyle(SpanStyle(color = primaryColor, fontWeight = FontWeight.Bold)) {
+                    append(boldText)
+                }
+            }
+
+            codeText != null -> {
+                withStyle(
+                    SpanStyle(
+                        color = primaryColor,
+                        background = codeBgColor,
+                        fontFamily = FontFamily.Monospace,
+                    ),
+                ) {
+                    append(" $codeText ")
+                }
+            }
+
+            bareUrl != null -> {
+                val cleanUrl = bareUrl.trimEnd('.', ',', ';', ')')
+                val trailing = bareUrl.removePrefix(cleanUrl)
+                withLink(
+                    LinkAnnotation.Clickable(
+                        tag = "url",
+                        styles = TextLinkStyles(
+                            style = SpanStyle(
+                                color = linkColor,
+                                textDecoration = TextDecoration.Underline,
+                            ),
+                        ),
+                        linkInteractionListener = { onOpenUrl(cleanUrl) },
+                    ),
+                ) {
+                    append(cleanUrl)
+                }
+                if (trailing.isNotEmpty()) append(trailing)
+            }
+        }
+        cursor = match.range.last + 1
+    }
+    if (cursor < text.length) {
+        append(text.substring(cursor))
     }
 }
 

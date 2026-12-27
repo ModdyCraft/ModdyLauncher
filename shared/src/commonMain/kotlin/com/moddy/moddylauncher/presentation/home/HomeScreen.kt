@@ -1,12 +1,5 @@
 package com.moddy.moddylauncher.presentation.home
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.ContextMenuArea
-import androidx.compose.foundation.ContextMenuItem
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,10 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -49,11 +39,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerHoverIcon
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.font.FontFamily
@@ -62,32 +58,22 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.moddy.moddylauncher.core.config.AppConfig
-import com.moddy.moddylauncher.core.util.ByteFormatter
 import com.moddy.moddylauncher.domain.model.CatalogFilterPreset
 import com.moddy.moddylauncher.domain.model.ClientType
 import com.moddy.moddylauncher.domain.model.InstanceCreatePreset
 import com.moddy.moddylauncher.domain.model.InstanceData
-import com.moddy.moddylauncher.domain.model.InstanceDiskSummary
-import com.moddy.moddylauncher.domain.model.InstancePlayStats
 import com.moddy.moddylauncher.domain.model.InstanceViewMode
 import com.moddy.moddylauncher.domain.model.MicrosoftAuthStep
 import com.moddy.moddylauncher.domain.model.MinecraftAccount
-import com.moddy.moddylauncher.domain.model.RecentWorldInfo
-import com.moddy.moddylauncher.domain.usecase.PlaytimeFormatter
 import com.moddy.moddylauncher.presentation.auth.MicrosoftAuthSection
 import com.moddy.moddylauncher.presentation.components.DownloadNotificationHud
-import com.moddy.moddylauncher.presentation.components.L4DBackground
 import com.moddy.moddylauncher.presentation.components.L4DBadge
 import com.moddy.moddylauncher.presentation.components.L4DButton
 import com.moddy.moddylauncher.presentation.components.L4DButtonVariant
 import com.moddy.moddylauncher.presentation.components.L4DIcons
 import com.moddy.moddylauncher.presentation.components.L4DPanel
 import com.moddy.moddylauncher.presentation.components.L4DTextField
-import com.moddy.moddylauncher.presentation.components.LocalFileBitmap
 import com.moddy.moddylauncher.presentation.components.RemoteResourceLogo
-import com.moddy.moddylauncher.presentation.components.InstanceIconImage
-import com.moddy.moddylauncher.presentation.components.loaderAccentColor
 import com.moddy.moddylauncher.presentation.components.openUrlInSystemBrowser
 import com.moddy.moddylauncher.presentation.components.epic.EpicDiscoverHub
 import com.moddy.moddylauncher.presentation.components.epic.EpicLibraryScreen
@@ -95,7 +81,6 @@ import com.moddy.moddylauncher.presentation.components.epic.EpicNavSection
 import com.moddy.moddylauncher.presentation.components.epic.EpicSidebar
 import com.moddy.moddylauncher.presentation.components.epic.EpicTopBar
 import com.moddy.moddylauncher.presentation.components.epic.LocalPointerPositionState
-import com.moddy.moddylauncher.presentation.components.epic.LocalWindowFrameController
 import com.moddy.moddylauncher.presentation.components.epic.PointerPositionState
 import com.moddy.moddylauncher.presentation.downloads.DownloadsPanel
 import com.moddy.moddylauncher.presentation.instance.InstanceDetailPanel
@@ -106,13 +91,7 @@ import com.moddy.moddylauncher.presentation.settings.SettingsPanel
 import com.moddy.moddylauncher.presentation.theme.L4DColors
 import com.moddy.moddylauncher.presentation.theme.L4DTheme
 import com.moddy.moddylauncher.presentation.theme.tr
-import moddylauncher.shared.generated.resources.INSTANCE_DEFAULT
-import moddylauncher.shared.generated.resources.Res
-import org.jetbrains.compose.resources.painterResource
 import org.koin.compose.viewmodel.koinViewModel
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 @Composable
 fun HomeScreen(
@@ -343,6 +322,24 @@ fun HomeScreenContent(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(L4DColors.Background)
+                    .onPreviewKeyEvent { keyEvent ->
+                        if (keyEvent.type == KeyEventType.KeyDown && !isConsoleActive) {
+                            val modPressed = keyEvent.isCtrlPressed || keyEvent.isMetaPressed
+                            when {
+                                modPressed && keyEvent.key == Key.N -> {
+                                    onOpenCreateInstance()
+                                    true
+                                }
+                                keyEvent.key == Key.Escape && uiState.activePanel is MenuPanel.CreateInstance -> {
+                                    onOpenPlay()
+                                    true
+                                }
+                                else -> false
+                            }
+                        } else {
+                            false
+                        }
+                    }
                     .onGloballyPositioned { rootTopLeft = it.positionInRoot() }
                     .onPointerEvent(PointerEventType.Move) { event ->
                         val local = event.changes.firstOrNull()?.position
@@ -351,20 +348,8 @@ fun HomeScreenContent(
                     .onPointerEvent(PointerEventType.Exit) { pointerState.positionInRoot = null },
             ) {
                 Row(modifier = Modifier.fillMaxSize()) {
-                val style = com.moddy.moddylauncher.presentation.theme.L4DTheme.style
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = !isConsoleFullWindow,
-                    enter = androidx.compose.animation.fadeIn(
-                        androidx.compose.animation.core.tween(style.animMs(160), easing = androidx.compose.animation.core.FastOutSlowInEasing),
-                    ) + androidx.compose.animation.expandHorizontally(
-                        androidx.compose.animation.core.tween(style.animMs(180), easing = androidx.compose.animation.core.FastOutSlowInEasing),
-                    ),
-                    exit = androidx.compose.animation.fadeOut(
-                        androidx.compose.animation.core.tween(style.animMs(120), easing = androidx.compose.animation.core.FastOutSlowInEasing),
-                    ) + androidx.compose.animation.shrinkHorizontally(
-                        androidx.compose.animation.core.tween(style.animMs(160), easing = androidx.compose.animation.core.FastOutSlowInEasing),
-                    ),
-                ) {
+                // Instant zero-animation sidebar toggle
+                if (!isConsoleFullWindow) {
                     Row(modifier = Modifier.fillMaxHeight()) {
                         // Fixed-width Persistent Epic Sidebar
                         EpicSidebar(
@@ -421,30 +406,15 @@ fun HomeScreenContent(
 
                     HorizontalDivider(thickness = 1.dp, color = L4DColors.Border)
 
+                    // Instant screen navigation with zero transition animations
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
                             .background(L4DColors.Background),
                     ) {
-                        AnimatedContent(
-                            targetState = uiState.activePanel,
-                            transitionSpec = {
-                                fadeIn(
-                                    animationSpec = androidx.compose.animation.core.tween(
-                                        durationMillis = style.animMs(160),
-                                        easing = androidx.compose.animation.core.FastOutSlowInEasing,
-                                    ),
-                                ) togetherWith fadeOut(
-                                    animationSpec = androidx.compose.animation.core.tween(
-                                        durationMillis = style.animMs(110),
-                                        easing = androidx.compose.animation.core.FastOutSlowInEasing,
-                                    ),
-                                )
-                            },
-                            label = "epic_stage_transition",
-                            modifier = Modifier.fillMaxSize(),
-                        ) { panel ->
+                        val panel = uiState.activePanel
+                        run {
                             when (panel) {
                                 MenuPanel.Overview -> EpicDiscoverHub(
                                     instances = uiState.instances,

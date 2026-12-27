@@ -103,9 +103,19 @@ class SettingsViewModel(
                 availableLanguages = translationRepository.observeAvailableLanguages().value,
                 widthInput = current.defaultWidth.takeIf { w -> w > 0 }?.toString().orEmpty(),
                 heightInput = current.defaultHeight.takeIf { h -> h > 0 }?.toString().orEmpty(),
-                javaRequirements = getJavaRequirements(),
-                sandboxEnvironment = SandboxLaunchWrapper.detectEnvironment(),
             )
+        }
+
+        viewModelScope.launch {
+            val (reqs, sandboxEnv) = withContext(Dispatchers.IO) {
+                getJavaRequirements() to SandboxLaunchWrapper.detectEnvironment()
+            }
+            _uiState.update {
+                it.copy(
+                    javaRequirements = reqs,
+                    sandboxEnvironment = sandboxEnv,
+                )
+            }
         }
 
         viewModelScope.launch {
@@ -130,13 +140,20 @@ class SettingsViewModel(
 
     private fun loadAvailableJres() {
         viewModelScope.launch {
-            val remoteJres = runCatching {
-                withContext(Dispatchers.IO) { getJreList() }
-            }.getOrDefault(listOf(8, 17, 21, 25))
+            val (remoteJres, systemJres) = withContext(Dispatchers.IO) {
+                val remote = runCatching { getJreList() }.getOrDefault(listOf(8, 17, 21, 25))
+                val detected = runCatching {
+                    com.moddy.moddylauncher.core.java.JavaRuntimeDetector.detectAll()
+                        .filterNot { it.isManaged }
+                        .map { it.executablePath }
+                }.getOrDefault(emptyList())
+                remote to detected
+            }
 
             val options = buildList {
                 add("Default")
                 addAll(remoteJres.ifEmpty { listOf(8, 17, 21, 25) }.map { it.toString() })
+                addAll(systemJres)
             }.distinct()
 
             _uiState.update { it.copy(jreOptions = options) }

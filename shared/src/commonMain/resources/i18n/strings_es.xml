@@ -604,4 +604,17 @@
     <string name="personalization.discord_rpc_desc">Muestra ModdyLauncher y tu instancia activa de Minecraft en tu perfil de Discord.</string>
     <string name="discord.presence_in_launcher">En el launcher</string>
     <string name="discord.presence_playing">Jugando %1$s</string>
+
+    <!-- Consola embebida y diagnóstico de errores -->
+    <string name="console.open_logs">Abrir logs</string>
+    <string name="console.exported">Exportado</string>
+    <string name="console.export">Exportar</string>
+    <string name="console.export_title">Exportar registro de consola</string>
+    <string name="console.restore_window">Restaurar</string>
+    <string name="console.full_window">Ventana completa</string>
+    <string name="console.exit_console">Salir de consola</string>
+    <string name="console.search_placeholder">Buscar en logs...</string>
+    <string name="console.jump_bottom">Ir al final</string>
+    <string name="console.copy_crash">Copiar resumen</string>
+    <string name="console.open_crash_report">Abrir crash report</string>
 </resources>

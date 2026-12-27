@@ -76,16 +76,27 @@ class MicrosoftAuthRepositoryImpl(
         var pollIntervalMs = codeInfo.intervalSeconds * 1000L
 
         var msToken: MsTokenResponse? = null
+        var consecutiveNetworkErrors = 0
         while (System.currentTimeMillis() < deadlineMs) {
             delay(pollIntervalMs)
-            val response = httpClient.submitForm(
-                url = "https://login.microsoftonline.com/consumers/oauth2/v2.0/token",
-                formParameters = Parameters.build {
-                    append("grant_type", "urn:ietf:params:oauth:grant-type:device_code")
-                    append("client_id", clientId)
-                    append("device_code", codeInfo.deviceCode)
-                },
-            )
+            val response = try {
+                val res = httpClient.submitForm(
+                    url = "https://login.microsoftonline.com/consumers/oauth2/v2.0/token",
+                    formParameters = Parameters.build {
+                        append("grant_type", "urn:ietf:params:oauth:grant-type:device_code")
+                        append("client_id", clientId)
+                        append("device_code", codeInfo.deviceCode)
+                    },
+                )
+                consecutiveNetworkErrors = 0
+                res
+            } catch (e: Exception) {
+                consecutiveNetworkErrors++
+                if (consecutiveNetworkErrors >= 4) {
+                    throw e
+                }
+                continue
+            }
             val body = runCatching { json.decodeFromString<MsTokenResponse>(response.bodyAsText()) }.getOrNull()
 
             if (response.status.isSuccess() && body != null && body.accessToken.isNotBlank()) {
@@ -129,7 +140,13 @@ class MicrosoftAuthRepositoryImpl(
         )
         val body = runCatching { json.decodeFromString<MsTokenResponse>(response.bodyAsText()) }.getOrNull()
         if (!response.status.isSuccess() || body == null || body.accessToken.isBlank()) {
-            error("Tu sesion oficial de Microsoft expiro. Vuelve a iniciar sesion en Perfil.")
+            val isExpired = body?.error.equals("invalid_grant", ignoreCase = true) ||
+                response.status == HttpStatusCode.Unauthorized ||
+                response.status == HttpStatusCode.BadRequest
+            if (isExpired) {
+                throw SessionExpiredException("Your Microsoft session expired. Please sign in again in Profile.")
+            }
+            error("Microsoft authentication service returned HTTP ${response.status.value}. Please try again later.")
         }
 
         return exchangeMicrosoftTokenForAccount(
@@ -336,6 +353,8 @@ class MicrosoftAuthRepositoryImpl(
         if (fromEnv.isNotBlank()) return fromEnv
         return AppConfig.DEFAULT_MICROSOFT_CLIENT_ID
     }
+
+    class SessionExpiredException(message: String) : IllegalStateException(message)
 
     companion object {
         fun formatUuid(raw: String): String {

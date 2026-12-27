@@ -39,7 +39,7 @@ class DuplicateInstanceUseCase(
         val sourceRoot = File(profilesDir, source.id.toString())
         val targetRoot = File(profilesDir, created.id.toString()).apply { mkdirs() }
 
-        val foldersToCopy = listOf("mods", "config", "shaderpacks", "resourcepacks", "datapacks")
+        val foldersToCopy = listOf("mods", "config", "defaultconfigs", "shaderpacks", "resourcepacks", "datapacks", "saves", "kubejs")
         foldersToCopy.forEach { folderName ->
             val src = File(sourceRoot, folderName)
             val dst = File(targetRoot, folderName)
@@ -47,9 +47,11 @@ class DuplicateInstanceUseCase(
                 src.copyRecursively(dst, overwrite = true)
             }
         }
-        val optionsSrc = File(sourceRoot, "options.txt")
-        if (optionsSrc.exists() && optionsSrc.isFile) {
-            optionsSrc.copyTo(File(targetRoot, "options.txt"), overwrite = true)
+        listOf("options.txt", "servers.dat", ".moddy_resources.json").forEach { fileName ->
+            val src = File(sourceRoot, fileName)
+            if (src.exists() && src.isFile) {
+                src.copyTo(File(targetRoot, fileName), overwrite = true)
+            }
         }
         return created
     }

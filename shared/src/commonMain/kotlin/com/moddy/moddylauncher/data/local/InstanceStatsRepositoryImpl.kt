@@ -61,7 +61,22 @@ class InstanceStatsRepositoryImpl(
     private fun persistStore(map: Map<Int, InstancePlayStats>) {
         runCatching {
             file.parentFile?.mkdirs()
-            file.writeText(json.encodeToString(InstanceStatsStore(map)))
+            val tmp = File(file.parentFile, "${file.name}.tmp")
+            tmp.writeText(json.encodeToString(InstanceStatsStore(map)))
+            try {
+                java.nio.file.Files.move(
+                    tmp.toPath(),
+                    file.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                )
+            } catch (_: Exception) {
+                java.nio.file.Files.move(
+                    tmp.toPath(),
+                    file.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                )
+            }
         }
     }
 

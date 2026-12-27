@@ -449,7 +449,14 @@ class DiscordRpcTest {
             instance: InstanceData,
             output: (String) -> Unit,
             sandboxOverride: Boolean?,
-        ): Process = ProcessBuilder("sleep", "5").start()
+        ): Process {
+            val isWindows = System.getProperty("os.name").orEmpty().lowercase().contains("win")
+            return if (isWindows) {
+                ProcessBuilder("cmd", "/c", "ping", "-n", "6", "127.0.0.1", ">nul").start()
+            } else {
+                ProcessBuilder("sleep", "5").start()
+            }
+        }
 
         override suspend fun repairInstance(
             instance: InstanceData,
@@ -462,6 +469,13 @@ class DiscordRpcTest {
             instance: InstanceData,
             output: (String) -> Unit,
             sandboxOverride: Boolean?,
-        ): Process = ProcessBuilder("true").start()
+        ): Process {
+            val isWindows = System.getProperty("os.name").orEmpty().lowercase().contains("win")
+            return if (isWindows) {
+                ProcessBuilder("cmd", "/c", "exit", "0").start()
+            } else {
+                ProcessBuilder("true").start()
+            }
+        }
     }
 }

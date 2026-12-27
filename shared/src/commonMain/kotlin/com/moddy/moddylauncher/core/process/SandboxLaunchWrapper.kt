@@ -440,13 +440,19 @@ object SandboxLaunchWrapper {
                 if (${'$'}_ -match '[\s"]') { '"' + (${'$'}_ -replace '"', '\"') + '"' } else { ${'$'}_ }
             }) -join ' '
 
-            ${'$'}job = [ModdyWinSandbox]::CreateHardenedJob()
-            ${'$'}proc = [System.Diagnostics.Process]::Start(${'$'}psi)
-            if (${'$'}job -ne [IntPtr]::Zero) {
-                [void][ModdyWinSandbox]::AssignProcessToJobObject(${'$'}job, ${'$'}proc.Handle)
+            try {
+                ${'$'}job = [ModdyWinSandbox]::CreateHardenedJob()
+                ${'$'}proc = [System.Diagnostics.Process]::Start(${'$'}psi)
+                if (${'$'}job -ne [IntPtr]::Zero) {
+                    [void][ModdyWinSandbox]::AssignProcessToJobObject(${'$'}job, ${'$'}proc.Handle)
+                }
+                # Immediately scrub the launcher script containing tokens once the child process starts
+                Remove-Item -LiteralPath ${'$'}PSCommandPath -Force -ErrorAction SilentlyContinue
+                ${'$'}proc.WaitForExit()
+                exit ${'$'}proc.ExitCode
+            } finally {
+                Remove-Item -LiteralPath ${'$'}PSCommandPath -Force -ErrorAction SilentlyContinue
             }
-            ${'$'}proc.WaitForExit()
-            exit ${'$'}proc.ExitCode
         """.trimIndent()
 
         scriptFile.writeText(script)

@@ -44,6 +44,8 @@ interface DownloadRepository {
         output: (String) -> Unit = {},
         onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> },
         forceRedownload: Boolean = false,
+        expectedSha1: String? = null,
+        expectedSha256: String? = null,
     )
 
     suspend fun downloadFilesInParallel(

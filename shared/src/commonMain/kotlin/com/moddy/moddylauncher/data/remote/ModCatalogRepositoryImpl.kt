@@ -59,6 +59,8 @@ class ModCatalogRepositoryImpl(
 
     override fun hasCurseForgeApiKey(): Boolean = resolveCurseForgeKey().isNotBlank()
 
+    private val metadataLock = Any()
+
     override suspend fun searchResources(
         platform: ModPlatform,
         resourceType: ResourceType,
@@ -209,16 +211,31 @@ class ModCatalogRepositoryImpl(
                 )
             }
 
-            // Automatic Modrinth required dependency installation (Modrinth App signature feature)
+            // Automatic required dependency installation (Modrinth & CurseForge)
             var depsInstalled = 0
-            if (resource.platform == ModPlatform.MODRINTH && resource.resourceType == ResourceType.MOD && resolvedModrinthVersion != null) {
-                depsInstalled = installRequiredModrinthDependencies(
-                    version = resolvedModrinthVersion,
-                    targetDir = targetDir,
-                    minecraftVersion = instance.version,
-                    loader = loader,
-                    visitedProjectIds = mutableSetOf(resource.id),
-                )
+            if (resource.resourceType == ResourceType.MOD) {
+                if (resource.platform == ModPlatform.MODRINTH && resolvedModrinthVersion != null) {
+                    depsInstalled = installRequiredModrinthDependencies(
+                        instance = instance,
+                        version = resolvedModrinthVersion,
+                        targetDir = targetDir,
+                        minecraftVersion = instance.version,
+                        loader = loader,
+                        visitedProjectIds = mutableSetOf(resource.id),
+                    )
+                } else if (resource.platform == ModPlatform.CURSEFORGE) {
+                    val cfModId = resource.id.toIntOrNull()
+                    if (cfModId != null) {
+                        depsInstalled = installRequiredCurseForgeDependencies(
+                            instance = instance,
+                            modId = cfModId,
+                            targetDir = targetDir,
+                            minecraftVersion = instance.version,
+                            loader = loader,
+                            visitedModIds = mutableSetOf(cfModId),
+                        )
+                    }
+                }
             }
 
             val depSuffix = if (depsInstalled > 0) " (+$depsInstalled dep.)" else ""
@@ -231,6 +248,7 @@ class ModCatalogRepositoryImpl(
     }
 
     private suspend fun installRequiredModrinthDependencies(
+        instance: InstanceData,
         version: ModrinthVersion,
         targetDir: File,
         minecraftVersion: String,
@@ -238,31 +256,137 @@ class ModCatalogRepositoryImpl(
         visitedProjectIds: MutableSet<String>,
         depth: Int = 0,
     ): Int {
-        if (depth >= 2) return 0
+        if (depth >= 5) return 0
+        val installedProjectIds = loadResourceMetadataMap(instance).values
+            .mapNotNull { it.projectId.takeIf { id -> id.isNotBlank() } }
+            .toSet()
+
         val required = version.dependencies
             .filter { it.dependencyType.equals("required", ignoreCase = true) }
             .mapNotNull { it.projectId?.takeIf { id -> id.isNotBlank() && visitedProjectIds.add(id) } }
 
         var count = 0
         for ((index, depProjectId) in required.withIndex()) {
+            if (depProjectId in installedProjectIds) continue
             runCatching {
                 val (depVersion, depFile) = resolveModrinthVersion(depProjectId, ResourceType.MOD, minecraftVersion, loader)
                 val dest = File(targetDir, depFile.fileName)
-                if (!dest.exists()) {
+                if (!dest.exists() && !File(targetDir, "${depFile.fileName}.disabled").exists()) {
                     downloadTracker.updateProgress(
-                        stage = "Instalando dependencia requerida...",
+                        stage = "Installing required dependency...",
                         detail = "${depFile.fileName} (${index + 1}/${required.size})",
                         progress = 0.75f + (index.toFloat() / required.size.coerceAtLeast(1)) * 0.22f,
                     )
                     downloader.downloadFile(depFile.downloadUrl, dest)
+                    val sha1 = runCatching { computeSha1(dest) }.getOrNull()
+                    saveResourceMetadata(
+                        instance = instance,
+                        metadata = InstalledResourceMetadata(
+                            fileName = dest.name,
+                            platform = ModPlatform.MODRINTH.name,
+                            projectId = depProjectId,
+                            slug = "",
+                            title = depFile.fileName.removeSuffix(".jar"),
+                            author = "",
+                            description = "Required dependency",
+                            iconUrl = null,
+                            versionNumber = depFile.versionNumber,
+                            resourceType = ResourceType.MOD.name,
+                            sha1 = sha1,
+                        ),
+                    )
                     count++
                 }
                 count += installRequiredModrinthDependencies(
+                    instance = instance,
                     version = depVersion,
                     targetDir = targetDir,
                     minecraftVersion = minecraftVersion,
                     loader = loader,
                     visitedProjectIds = visitedProjectIds,
+                    depth = depth + 1,
+                )
+            }
+        }
+        return count
+    }
+
+    private suspend fun installRequiredCurseForgeDependencies(
+        instance: InstanceData,
+        modId: Int,
+        targetDir: File,
+        minecraftVersion: String,
+        loader: ClientType,
+        visitedModIds: MutableSet<Int>,
+        depth: Int = 0,
+    ): Int {
+        if (depth >= 4) return 0
+        val apiKey = resolveCurseForgeKey()
+        if (apiKey.isBlank()) return 0
+
+        val installedProjectIds = loadResourceMetadataMap(instance).values
+            .mapNotNull { it.projectId.takeIf { id -> id.isNotBlank() } }
+            .toSet()
+
+        val parentFile = runCatching {
+            val loaderId = curseForgeLoaderId(loader)
+            val response = httpClient.get("https://api.curseforge.com/v1/mods/$modId/files") {
+                header("x-api-key", apiKey)
+                header(HttpHeaders.Accept, "application/json")
+                if (minecraftVersion.isNotBlank()) parameter("gameVersion", minecraftVersion)
+                if (loaderId != null) parameter("modLoaderType", loaderId)
+                parameter("pageSize", 10)
+            }
+            if (!response.status.isSuccess()) return 0
+            response.body<CurseForgeFilesResponse>().data
+                .sortedBy { it.releaseType.coerceIn(1, 3) }
+                .firstOrNull()
+        }.getOrNull() ?: return 0
+
+        val requiredDepIds = parentFile.dependencies
+            .filter { it.relationType == 3 } // 3 = RequiredDependency
+            .map { it.modId }
+            .filter { it > 0 && visitedModIds.add(it) }
+
+        var count = 0
+        for ((index, depModId) in requiredDepIds.withIndex()) {
+            if (depModId.toString() in installedProjectIds) continue
+            runCatching {
+                val depFile = resolveCurseForgeFile(depModId.toString(), ResourceType.MOD, minecraftVersion, loader)
+                val dest = File(targetDir, depFile.fileName)
+                if (!dest.exists() && !File(targetDir, "${depFile.fileName}.disabled").exists()) {
+                    downloadTracker.updateProgress(
+                        stage = "Installing required dependency...",
+                        detail = "${depFile.fileName} (${index + 1}/${requiredDepIds.size})",
+                        progress = 0.75f + (index.toFloat() / requiredDepIds.size.coerceAtLeast(1)) * 0.22f,
+                    )
+                    downloader.downloadFile(depFile.downloadUrl, dest)
+                    val sha1 = runCatching { computeSha1(dest) }.getOrNull()
+                    saveResourceMetadata(
+                        instance = instance,
+                        metadata = InstalledResourceMetadata(
+                            fileName = dest.name,
+                            platform = ModPlatform.CURSEFORGE.name,
+                            projectId = depModId.toString(),
+                            slug = "",
+                            title = depFile.fileName.removeSuffix(".jar"),
+                            author = "",
+                            description = "Required dependency",
+                            iconUrl = null,
+                            versionNumber = depFile.versionNumber,
+                            resourceType = ResourceType.MOD.name,
+                            sha1 = sha1,
+                        ),
+                    )
+                    count++
+                }
+                count += installRequiredCurseForgeDependencies(
+                    instance = instance,
+                    modId = depModId,
+                    targetDir = targetDir,
+                    minecraftVersion = minecraftVersion,
+                    loader = loader,
+                    visitedModIds = visitedModIds,
                     depth = depth + 1,
                 )
             }
@@ -442,9 +566,12 @@ class ModCatalogRepositoryImpl(
                 index = runCatching { json.decodeFromString<ModrinthModpackIndex>(raw) }.getOrNull()
             }
 
-            val entries = zip.entries()
-            while (entries.hasMoreElements()) {
-                val entry = entries.nextElement()
+            val allEntries = zip.entries().toList()
+            // Extract overrides/ first, then client-overrides/ so client-specific overrides always win
+            val orderedOverrides = allEntries.filter { it.name.startsWith("overrides/") } +
+                allEntries.filter { it.name.startsWith("client-overrides/") }
+
+            for (entry in orderedOverrides) {
                 val relativePath = when {
                     entry.name.startsWith("overrides/") -> entry.name.removePrefix("overrides/")
                     entry.name.startsWith("client-overrides/") -> entry.name.removePrefix("client-overrides/")
@@ -467,6 +594,8 @@ class ModCatalogRepositoryImpl(
         }
 
         val packFiles = index?.files.orEmpty().mapNotNull { file ->
+            // Skip server-only files per Modrinth .mrpack specification
+            if (file.env["client"].equals("unsupported", ignoreCase = true)) return@mapNotNull null
             val url = file.downloads.firstOrNull()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
             val dest = File(profileRoot, file.path).canonicalFile
             if (!dest.path.startsWith(profileRoot.path + File.separator)) return@mapNotNull null
@@ -566,34 +695,52 @@ class ModCatalogRepositoryImpl(
     private fun metadataFile(instance: InstanceData): File =
         File(LauncherPaths.newProfile(instance.id.toString()).root, ".moddy_resources.json")
 
-    private fun loadResourceMetadataMap(instance: InstanceData): Map<String, InstalledResourceMetadata> {
+    private fun loadResourceMetadataMap(instance: InstanceData): Map<String, InstalledResourceMetadata> = synchronized(metadataLock) {
         val file = metadataFile(instance)
         if (!file.exists()) return emptyMap()
-        return runCatching {
+        runCatching {
             json.decodeFromString<List<InstalledResourceMetadata>>(file.readText())
                 .associateBy { it.fileName.removeSuffix(".disabled") }
         }.getOrDefault(emptyMap())
     }
 
     private fun saveResourceMetadata(instance: InstanceData, metadata: InstalledResourceMetadata) {
-        runCatching {
-            val map = loadResourceMetadataMap(instance).toMutableMap()
-            val key = metadata.fileName.removeSuffix(".disabled")
-            map[key] = metadata.copy(fileName = key)
-            val file = metadataFile(instance)
-            file.parentFile?.mkdirs()
-            file.writeText(json.encodeToString(map.values.toList()))
+        synchronized(metadataLock) {
+            runCatching {
+                val map = loadResourceMetadataMap(instance).toMutableMap()
+                val key = metadata.fileName.removeSuffix(".disabled")
+                map[key] = metadata.copy(fileName = key)
+                writeMetadataAtomically(metadataFile(instance), map.values.toList())
+            }
         }
     }
 
     private fun removeResourceMetadata(instance: InstanceData, baseFileName: String) {
-        runCatching {
-            val file = metadataFile(instance)
-            if (!file.exists()) return
-            val map = loadResourceMetadataMap(instance).toMutableMap()
-            if (map.remove(baseFileName) != null) {
-                file.writeText(json.encodeToString(map.values.toList()))
+        synchronized(metadataLock) {
+            runCatching {
+                val file = metadataFile(instance)
+                if (!file.exists()) return
+                val map = loadResourceMetadataMap(instance).toMutableMap()
+                if (map.remove(baseFileName) != null) {
+                    writeMetadataAtomically(file, map.values.toList())
+                }
             }
+        }
+    }
+
+    private fun writeMetadataAtomically(file: File, items: List<InstalledResourceMetadata>) {
+        file.parentFile?.mkdirs()
+        val tmp = File(file.parentFile, "${file.name}.tmp")
+        tmp.writeText(json.encodeToString(items))
+        try {
+            java.nio.file.Files.move(
+                tmp.toPath(),
+                file.toPath(),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+            )
+        } catch (_: Exception) {
+            java.nio.file.Files.move(tmp.toPath(), file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
         }
     }
 
@@ -923,8 +1070,9 @@ class ModCatalogRepositoryImpl(
         }
 
         val files = response.body<CurseForgeFilesResponse>().data
-        val file = files.firstOrNull()
-            ?: error("No hay archivo compatible para $minecraftVersion en CurseForge.")
+        // Prefer stable Release (1) > Beta (2) > Alpha (3)
+        val file = files.sortedBy { it.releaseType.coerceIn(1, 3) }.firstOrNull()
+            ?: error("No compatible file found for $minecraftVersion on CurseForge.")
 
         val url = resolveCurseForgeDownloadUrl(file)
             ?: error("El autor de este recurso restringio la descarga directa en CurseForge.")
@@ -1105,7 +1253,8 @@ class ModCatalogRepositoryImpl(
             if (file.id <= 0 || file.fileName.isBlank()) return null
             val firstPart = file.id / 1000
             val secondPart = file.id % 1000
-            return "https://edge.forgecdn.net/files/$firstPart/$secondPart/${file.fileName}"
+            val encodedName = java.net.URLEncoder.encode(file.fileName, "UTF-8").replace("+", "%20")
+            return "https://edge.forgecdn.net/files/$firstPart/$secondPart/$encodedName"
         }
     }
 }

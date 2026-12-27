@@ -88,24 +88,27 @@ private fun InAppFilePickerDialog(
         }
     }
 
-    val entries = remember(currentDir, searchQuery, showHidden, request.mode, request.filters) {
+    var entries by remember(request) { mutableStateOf<List<File>>(emptyList()) }
+    androidx.compose.runtime.LaunchedEffect(currentDir, searchQuery, showHidden, request.mode, request.filters) {
         val q = searchQuery.trim().lowercase()
-        runCatching {
-            currentDir.listFiles()
-                .orEmpty()
-                .filter { f ->
-                    if (!showHidden && f.name.startsWith(".")) return@filter false
-                    if (q.isNotBlank() && !f.name.lowercase().contains(q)) return@filter false
-                    when (request.mode) {
-                        FilePickerMode.SELECT_DIRECTORY -> f.isDirectory
-                        FilePickerMode.OPEN_FILE,
-                        FilePickerMode.SAVE_FILE -> {
-                            f.isDirectory || request.filters.isEmpty() || request.filters.any { it.matches(f) }
+        entries = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                currentDir.listFiles()
+                    .orEmpty()
+                    .filter { f ->
+                        if (!showHidden && f.name.startsWith(".")) return@filter false
+                        if (q.isNotBlank() && !f.name.lowercase().contains(q)) return@filter false
+                        when (request.mode) {
+                            FilePickerMode.SELECT_DIRECTORY -> f.isDirectory
+                            FilePickerMode.OPEN_FILE,
+                            FilePickerMode.SAVE_FILE -> {
+                                f.isDirectory || request.filters.isEmpty() || request.filters.any { it.matches(f) }
+                            }
                         }
                     }
-                }
-                .sortedWith(compareByDescending<File> { it.isDirectory }.thenBy { it.name.lowercase() })
-        }.getOrDefault(emptyList())
+                    .sortedWith(compareByDescending<File> { it.isDirectory }.thenBy { it.name.lowercase() })
+            }.getOrDefault(emptyList())
+        }
     }
 
     fun navigateTo(dir: File) {

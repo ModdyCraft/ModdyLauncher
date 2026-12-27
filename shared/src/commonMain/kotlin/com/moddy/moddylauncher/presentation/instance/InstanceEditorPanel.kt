@@ -860,15 +860,23 @@ internal fun InstanceRamControl(
     ramGb: Int,
     onSelectRamGb: (Int) -> Unit,
 ) {
-    val boxShape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
-    val pillShape = RoundedCornerShape(L4DTheme.style.badgeCornerRadiusDp.dp)
+    val style = L4DTheme.style
+    val boxShape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
+    val pillShape = RoundedCornerShape(style.badgeCornerRadiusDp.dp)
+    val memProfile = remember { com.moddy.moddylauncher.core.system.SystemHardware.memoryProfile }
+    val presets = remember(memProfile) { com.moddy.moddylauncher.core.system.SystemHardware.ramPresetsForHost(memProfile) }
+    val minGb = memProfile.minAllocatableGb
+    val maxGb = memProfile.maxAllocatableGb
+    val clampedRam = ramGb.coerceIn(minGb, maxGb)
+    val isHighAllocation = clampedRam > memProfile.warningThresholdGb
+
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier
             .fillMaxWidth()
             .clip(boxShape)
             .background(L4DColors.InputBg)
-            .border(1.dp, L4DColors.Border, boxShape)
+            .border(1.dp, if (isHighAllocation) L4DColors.AccentBright.copy(alpha = 0.6f) else L4DColors.Border, boxShape)
             .padding(14.dp),
     ) {
         Row(
@@ -876,33 +884,50 @@ internal fun InstanceRamControl(
             horizontalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text(
-                text = tr("epic.settings_ram_slider").uppercase(),
-                color = L4DColors.TextSecondary,
-                fontSize = 10.5.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.2.sp,
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = tr("epic.settings_ram_slider").uppercase(),
+                    color = L4DColors.TextSecondary,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.2.sp,
+                )
+                Text(
+                    text = "System: ${memProfile.totalPhysicalGb} GB • Recommended: ${memProfile.recommendedGb} GB",
+                    color = L4DColors.TextDim,
+                    fontSize = 11.sp,
+                )
+            }
+            L4DBadge(
+                text = "$clampedRam GB",
+                accentColor = if (isHighAllocation) L4DColors.DangerBright else L4DColors.Accent,
             )
-            L4DBadge(text = "$ramGb GB", accentColor = L4DColors.Accent)
         }
         Slider(
-            value = ramGb.coerceIn(2, 16).toFloat(),
-            onValueChange = { onSelectRamGb(it.roundToInt().coerceIn(2, 16)) },
-            valueRange = 2f..16f,
-            steps = 13,
+            value = clampedRam.toFloat(),
+            onValueChange = { onSelectRamGb(it.roundToInt().coerceIn(minGb, maxGb)) },
+            valueRange = minGb.toFloat()..maxGb.toFloat(),
+            steps = (maxGb - minGb - 1).coerceAtLeast(0),
             colors = SliderDefaults.colors(
                 thumbColor = L4DColors.Accent,
-                activeTrackColor = L4DColors.Accent,
+                activeTrackColor = if (isHighAllocation) L4DColors.DangerBright else L4DColors.Accent,
                 inactiveTrackColor = L4DColors.Border,
             ),
             modifier = Modifier.fillMaxWidth(),
         )
+        if (isHighAllocation) {
+            Text(
+                text = "Allocating more than ${memProfile.warningThresholdGb} GB on a ${memProfile.totalPhysicalGb} GB system may cause OS stuttering.",
+                color = L4DColors.AccentBright,
+                fontSize = 11.sp,
+            )
+        }
         Row(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            EditorRamPresets.forEach { gb ->
-                val active = ramGb == gb
+            presets.forEach { gb ->
+                val active = clampedRam == gb
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier

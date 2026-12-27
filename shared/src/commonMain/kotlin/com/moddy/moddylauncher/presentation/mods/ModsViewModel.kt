@@ -115,6 +115,7 @@ class ModsViewModel(
 
     private val _uiState = MutableStateFlow(ModsUiState())
     val uiState: StateFlow<ModsUiState> = _uiState.asStateFlow()
+    private var searchJob: kotlinx.coroutines.Job? = null
 
     private var initialized = false
 
@@ -290,7 +291,8 @@ class ModsViewModel(
             )
         }
 
-        viewModelScope.launch {
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
                     searchResourcesUseCase(
@@ -473,7 +475,8 @@ class ModsViewModel(
             )
         }
 
-        viewModelScope.launch {
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
                     installResourceUseCase(instance, resource)

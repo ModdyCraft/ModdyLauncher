@@ -47,6 +47,7 @@ data class InstanceConsoleSession(
     val pid: Long? = null,
     val lastExitCode: Int? = null,
     val lines: List<EmbeddedConsoleLine> = emptyList(),
+    val lastCrashDiagnosis: CrashDiagnosis? = null,
 )
 
 /**
@@ -152,6 +153,8 @@ class InstanceProcessManager(
                     "Minecraft process started for '${instance.instanceName}' (pid=${pid ?: "unknown"})",
                 )
                 exitCode = withContext(Dispatchers.IO) { proc.waitFor() }
+                // Give stdout/stderr reader threads a brief moment to flush trailing crash stack traces
+                kotlinx.coroutines.delay(200L)
                 com.moddy.moddylauncher.core.logging.LauncherActivityLogger.info(
                     "LAUNCH",
                     "Minecraft process exited for '${instance.instanceName}' (exitCode=$exitCode)",
@@ -176,9 +179,22 @@ class InstanceProcessManager(
                         "Recorded play session for '${instance.instanceName}' (${elapsedSeconds}s)",
                     )
                 }
+                val diagnosis = exitCode?.takeIf { it != 0 }?.let { code ->
+                    val currentLines = _sessions.value[instanceId]?.lines?.map { it.text }.orEmpty()
+                    val profileDir = com.moddy.moddylauncher.core.config.LauncherPaths.newProfile(instanceId.toString()).root
+                    CrashReportAnalyzer.analyze(
+                        exitCode = code,
+                        consoleLines = currentLines,
+                        profileDir = profileDir,
+                        sessionStartedAtMillis = startedAtMillis,
+                    )
+                }
+                if (diagnosis != null) {
+                    appendLine(instanceId, "[ERROR] Crash hint: ${diagnosis.title} — ${diagnosis.summary}")
+                }
                 processes.remove(instanceId)
                 launchJobs.remove(instanceId)
-                markStopped(instanceId, exitCode = exitCode)
+                markStopped(instanceId, exitCode = exitCode, crashDiagnosis = diagnosis)
             }
         }
         launchJobs[instanceId] = job
@@ -194,14 +210,28 @@ class InstanceProcessManager(
                 "LAUNCH",
                 "Stop signal sent to instance #$instanceId",
             )
+            // Escalate to force-kill if the JVM ignores SIGTERM / hangs during shutdown
+            scope.launch {
+                val exited = runCatching {
+                    proc.waitFor(3L, java.util.concurrent.TimeUnit.SECONDS)
+                }.getOrDefault(false)
+                if (!exited && proc.isAlive) {
+                    runCatching { proc.destroyForcibly() }
+                    appendLine(instanceId, "[PROCESS] Force-terminated unresponsive Minecraft process.")
+                    com.moddy.moddylauncher.core.logging.LauncherActivityLogger.warn(
+                        "LAUNCH",
+                        "Force-killed unresponsive process for instance #$instanceId",
+                    )
+                }
+            }
         }
-        markStopped(instanceId, exitCode = null)
+        markStopped(instanceId, exitCode = null, crashDiagnosis = null)
     }
 
     fun clearConsole(instanceId: Int) {
         _sessions.update { map ->
             val cur = map[instanceId] ?: return@update map
-            map + (instanceId to cur.copy(lines = emptyList()))
+            map + (instanceId to cur.copy(lines = emptyList(), lastCrashDiagnosis = null))
         }
     }
 
@@ -253,7 +283,11 @@ class InstanceProcessManager(
     }
 
     /** Marks a session stopped and trims retained log lines to [MAX_STOPPED_LOG_LINES]. */
-    private fun markStopped(instanceId: Int, exitCode: Int?) {
+    private fun markStopped(
+        instanceId: Int,
+        exitCode: Int?,
+        crashDiagnosis: CrashDiagnosis? = null,
+    ) {
         playingInstances.remove(instanceId)
         if (_activePlayingInstance.value?.instanceId == instanceId) {
             _activePlayingInstance.value = playingInstances.values.maxByOrNull { it.startedAtEpochSeconds }
@@ -265,7 +299,15 @@ class InstanceProcessManager(
             } else {
                 cur.lines
             }
-            map + (instanceId to cur.copy(isRunning = false, pid = null, lastExitCode = exitCode, lines = trimmed))
+            map + (
+                instanceId to cur.copy(
+                    isRunning = false,
+                    pid = null,
+                    lastExitCode = exitCode,
+                    lines = trimmed,
+                    lastCrashDiagnosis = crashDiagnosis,
+                )
+                )
         }
         if (_runningInstanceId.value == instanceId) {
             _runningInstanceId.value = _sessions.value.values.firstOrNull { it.isRunning }?.instanceId

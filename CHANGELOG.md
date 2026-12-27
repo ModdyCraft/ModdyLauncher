@@ -2,6 +2,22 @@
 
 All notable changes to ModdyLauncher are documented in this file.
 
+## [1.2.2] - 2026-12-27
+
+### Added
+- **Automated Crash Diagnostics (`CrashReportAnalyzer`):** Parses non-zero exits, trailing console logs, `crash-reports/*.txt`, and `hs_err_pid*.log` to surface actionable crash banners (OutOfMemoryError, wrong Java version, missing mod dependencies, Mixin conflicts, OpenGL/GPU crashes, missing libraries) with **Copy Crash Summary** and **Open Crash Report** actions directly inside the embedded console.
+- **System Hardware & Java Runtime Auto-Detection (`SystemHardware`, `JavaRuntimeDetector`):** Detects physical host RAM for safe, system-aware RAM slider bounds/warnings, and scans `JAVA_HOME`, `PATH`, standard OS JVM directories, and managed Adoptium JREs with custom per-instance Java binary support.
+- **Safe Instance Backups (`CreateInstanceBackupUseCase`, `ListInstanceBackupsUseCase`, `RestoreInstanceBackupUseCase`):** Timestamped `.zip` backups of `saves/`, `config/`, `defaultconfigs/`, `options.txt`, `servers.dat`, and `.moddy_resources.json` with automatic retention pruning and ZipSlip-safe restore.
+- **CurseForge Required Dependency Resolution & Download ETA:** Added automatic CurseForge required dependency installation (`relationType == 3`), improved Modrinth transitive dependency resolution (depth 5, already-installed check, metadata persistence), and EWMA-smoothed download speed + ETA tracking.
+- **Persisted Window Geometry:** Saves and restores window position, size, and maximized state across restarts with multi-monitor visibility validation.
+
+### Improved
+- **Instant Zero-Animation Navigation:** Removed transition animations in `NavGraph` and `HomeScreen` stage/sidebar switching for immediate panel transitions.
+- **Virtualized Embedded Console:** Upgraded `EmbeddedInstanceConsole` to a `LazyColumn` viewport with inline log search, **Open Logs** folder button, **Jump to Bottom**, and full EN/ES i18n keys.
+- **Download, Launch & Auth Reliability:** Added SHA-1/SHA-256 checksum verification, unique `.part` temp files, HTTP `Range` resume, Adoptium SHA-256 verification + atomic staging extraction + `tar` stream draining, `Mutex`-synchronized token refresh with offline fallback, atomic writes for `accounts.json` / `.moddy_resources.json` / `instance_stats.json`, SQLite WAL + `busy_timeout` + synchronized access, force-kill escalation in `stopInstance()`, Windows sandbox script cleanup, and `HTTP 429` retry handling.
+- **Complete Instance Cloning & Modpack Fixes:** `DuplicateInstanceUseCase` now preserves `saves/`, `servers.dat`, `defaultconfigs/`, `kubejs/`, and `.moddy_resources.json`; `.mrpack` import respects `env.client` and extracts `overrides/` before `client-overrides/`; fixed `InstalledResourceMatcher` prefix false positives (`sodium` vs `sodium-extra`) and `ModsViewModel` search cancellation.
+- **UI/UX & Threading Polish:** Moved synchronous file I/O off the UI thread in `FilePickerHost` and `SettingsViewModel`, enabled one-click Console jump on running `InstancePosterCard` hover CTA, added `Ctrl+N` / `Esc` shortcuts in `HomeScreen`, and fixed cross-platform Windows test compatibility in `DiscordRpcTest`.
+
 ## [1.2.1] - 2026-12-26
 
 ### Added

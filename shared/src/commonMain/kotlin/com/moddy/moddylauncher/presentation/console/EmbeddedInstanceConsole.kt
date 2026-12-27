@@ -13,34 +13,39 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.moddy.moddylauncher.core.config.LauncherPaths
 import com.moddy.moddylauncher.core.process.ConsoleLogLevel
-import com.moddy.moddylauncher.core.process.EmbeddedConsoleLine
+import com.moddy.moddylauncher.core.process.CrashDiagnosis
 import com.moddy.moddylauncher.core.process.InstanceConsoleSession
 import com.moddy.moddylauncher.presentation.components.L4DBadge
 import com.moddy.moddylauncher.presentation.components.L4DButton
@@ -49,10 +54,14 @@ import com.moddy.moddylauncher.presentation.components.L4DIcons
 import com.moddy.moddylauncher.presentation.theme.L4DColors
 import com.moddy.moddylauncher.presentation.theme.L4DTheme
 import com.moddy.moddylauncher.presentation.theme.tr
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.awt.Desktop
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
+import java.io.File
 
 private enum class ConsoleLevelFilter {
     ALL,
@@ -62,12 +71,15 @@ private enum class ConsoleLevelFilter {
 }
 
 /**
- * Fully embedded, multi-line selectable console panel rendered directly inside
- * each instance's Detail View. Replaces the old pop-out ConsoleDialog window.
+ * Embedded, virtualized, multi-line selectable console panel rendered directly inside
+ * each instance's Detail View.
  *
- * Supports mouse text selection & Ctrl+C copy across lines (`SelectionContainer`),
- * color-coded log levels (INFO, WARN, ERROR, SYSTEM, DOWNLOAD, SUCCESS),
- * auto-scroll toggle, level filter, Clear Console, Stop Game, and Copy All.
+ * Supports:
+ * - Virtualized `LazyColumn` rendering for smooth performance on large logs
+ * - Inline keyword search & log-level filtering (`ALL`, `INFO`, `WARN`, `ERROR`)
+ * - Smart auto-scroll toggle
+ * - Actionable crash diagnosis banner with Copy Crash Summary & Open Crash Report
+ * - Copy All, Export Log, Open Logs Folder, Clear Console, Stop Game, Full Window & Exit
  */
 @Composable
 fun EmbeddedInstanceConsole(
@@ -82,16 +94,18 @@ fun EmbeddedInstanceConsole(
     val style = L4DTheme.style
     val cardShape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
     val pillShape = RoundedCornerShape(style.badgeCornerRadiusDp.dp)
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val scope = rememberCoroutineScope()
 
     var autoScroll by remember { mutableStateOf(true) }
     var levelFilter by remember { mutableStateOf(ConsoleLevelFilter.ALL) }
+    var searchQuery by remember { mutableStateOf("") }
     var copiedFeedback by remember { mutableStateOf(false) }
     var exportedFeedback by remember { mutableStateOf(false) }
 
     val lines = session?.lines.orEmpty()
-    val filteredLines = remember(lines, levelFilter) {
-        when (levelFilter) {
+    val trimmedQuery = searchQuery.trim()
+    val filteredLines = remember(lines, levelFilter, trimmedQuery) {
+        val byLevel = when (levelFilter) {
             ConsoleLevelFilter.ALL -> lines
             ConsoleLevelFilter.INFO -> lines.filter {
                 it.level == ConsoleLogLevel.INFO ||
@@ -103,12 +117,25 @@ fun EmbeddedInstanceConsole(
             ConsoleLevelFilter.WARN -> lines.filter { it.level == ConsoleLogLevel.WARN }
             ConsoleLevelFilter.ERROR -> lines.filter { it.level == ConsoleLogLevel.ERROR }
         }
+        if (trimmedQuery.isBlank()) {
+            byLevel
+        } else {
+            byLevel.filter { it.text.contains(trimmedQuery, ignoreCase = true) }
+        }
     }
 
-    val scrollState = rememberScrollState()
+    val listState = rememberLazyListState()
+    val isAtBottom by remember {
+        derivedStateOf {
+            val info = listState.layoutInfo
+            val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: return@derivedStateOf true
+            lastVisible >= (info.totalItemsCount - 2).coerceAtLeast(0)
+        }
+    }
+
     LaunchedEffect(filteredLines.size, autoScroll) {
         if (autoScroll && filteredLines.isNotEmpty()) {
-            scrollState.scrollTo(scrollState.maxValue)
+            listState.scrollToItem(filteredLines.lastIndex)
         }
     }
 
@@ -133,27 +160,6 @@ fun EmbeddedInstanceConsole(
     val systemColor = L4DColors.Accent
     val infoColor = L4DColors.TextPrimary.copy(alpha = 0.9f)
 
-    val annotatedText = remember(filteredLines, errorColor, warnColor, downloadColor, successColor, systemColor, infoColor) {
-        buildAnnotatedString {
-            filteredLines.forEachIndexed { idx, line ->
-                val color = when (line.level) {
-                    ConsoleLogLevel.ERROR -> errorColor
-                    ConsoleLogLevel.WARN -> warnColor
-                    ConsoleLogLevel.DOWNLOAD -> downloadColor
-                    ConsoleLogLevel.SUCCESS -> successColor
-                    ConsoleLogLevel.SYSTEM -> systemColor
-                    ConsoleLogLevel.INFO -> infoColor
-                }
-                withStyle(SpanStyle(color = color)) {
-                    append(line.text)
-                }
-                if (idx < filteredLines.lastIndex) {
-                    append('\n')
-                }
-            }
-        }
-    }
-
     val errorCount = remember(lines) { lines.count { it.level == ConsoleLogLevel.ERROR } }
     val warnCount = remember(lines) { lines.count { it.level == ConsoleLogLevel.WARN } }
 
@@ -161,7 +167,7 @@ fun EmbeddedInstanceConsole(
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = modifier.fillMaxSize(),
     ) {
-        // Polished 2-row responsive control bar (never crowds/clips on narrower windows)
+        // 2-row responsive control bar
         Column(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier
@@ -171,7 +177,7 @@ fun EmbeddedInstanceConsole(
                 .border(1.dp, L4DColors.Border, cardShape)
                 .padding(horizontal = 14.dp, vertical = 10.dp),
         ) {
-            // Row 1: Live status + instance title + primary actions
+            // Row 1: Live status + primary actions
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -181,15 +187,11 @@ fun EmbeddedInstanceConsole(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    val statusDotColor by androidx.compose.animation.animateColorAsState(
-                        targetValue = when {
-                            session?.isRunning == true -> L4DColors.StatusReady
-                            session?.lastExitCode != null && session.lastExitCode != 0 -> L4DColors.DangerBright
-                            else -> L4DColors.TextDim
-                        },
-                        animationSpec = androidx.compose.animation.core.tween(style.animMs(180)),
-                        label = "console_status_dot",
-                    )
+                    val statusDotColor = when {
+                        session?.isRunning == true -> L4DColors.StatusReady
+                        session?.lastExitCode != null && session.lastExitCode != 0 -> L4DColors.DangerBright
+                        else -> L4DColors.TextDim
+                    }
                     Box(
                         modifier = Modifier
                             .size(9.dp)
@@ -242,8 +244,28 @@ fun EmbeddedInstanceConsole(
                         },
                     )
 
+                    if (session != null) {
+                        L4DButton(
+                            text = tr("console.open_logs"),
+                            icon = L4DIcons.Folder,
+                            variant = L4DButtonVariant.Secondary,
+                            onClick = {
+                                scope.launch(Dispatchers.IO) {
+                                    val profileDir = LauncherPaths.newProfile(session.instanceId.toString()).root
+                                    val logsDir = File(profileDir, "logs").apply { mkdirs() }
+                                    runCatching {
+                                        if (Desktop.isDesktopSupported()) {
+                                            Desktop.getDesktop().open(logsDir)
+                                        }
+                                    }
+                                }
+                            },
+                        )
+                    }
+
+                    val exportDialogTitle = tr("console.export_title")
                     L4DButton(
-                        text = if (exportedFeedback) "Exported" else "Export",
+                        text = if (exportedFeedback) tr("console.exported") else tr("console.export"),
                         icon = if (exportedFeedback) L4DIcons.Check else L4DIcons.Upload,
                         variant = L4DButtonVariant.Secondary,
                         enabled = filteredLines.isNotEmpty(),
@@ -257,11 +279,11 @@ fun EmbeddedInstanceConsole(
                                 )
                                 val target = com.moddy.moddylauncher.core.files.FilePickerController.pick(
                                     mode = com.moddy.moddylauncher.core.files.FilePickerMode.SAVE_FILE,
-                                    title = "Export Console Log",
+                                    title = exportDialogTitle,
                                     defaultFileName = "${safeName}_console.log",
                                     filters = filters,
                                 ) ?: return@launch
-                                val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                val ok = withContext(Dispatchers.IO) {
                                     runCatching {
                                         target.parentFile?.mkdirs()
                                         target.writeText(snapshot, Charsets.UTF_8)
@@ -292,7 +314,7 @@ fun EmbeddedInstanceConsole(
 
                     if (onToggleFullWindow != null) {
                         L4DButton(
-                            text = if (isFullWindow) "Restore" else "Full Window",
+                            text = if (isFullWindow) tr("console.restore_window") else tr("console.full_window"),
                             icon = if (isFullWindow) L4DIcons.RestoreWindow else L4DIcons.Fullscreen,
                             variant = L4DButtonVariant.Secondary,
                             onClick = onToggleFullWindow,
@@ -301,7 +323,7 @@ fun EmbeddedInstanceConsole(
 
                     if (onExitConsole != null) {
                         L4DButton(
-                            text = "Exit Console",
+                            text = tr("console.exit_console"),
                             icon = L4DIcons.Close,
                             variant = L4DButtonVariant.Primary,
                             onClick = onExitConsole,
@@ -310,9 +332,9 @@ fun EmbeddedInstanceConsole(
                 }
             }
 
-            androidx.compose.material3.HorizontalDivider(color = L4DColors.Border.copy(alpha = 0.7f))
+            HorizontalDivider(color = L4DColors.Border.copy(alpha = 0.7f))
 
-            // Row 2: Log level filter pills + Auto-scroll toggle + line counter
+            // Row 2: Log level filter pills + Inline search box + Auto-scroll toggle
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -334,21 +356,11 @@ fun EmbeddedInstanceConsole(
                             ConsoleLevelFilter.WARN -> L4DColors.AccentBright
                             else -> L4DColors.Accent
                         }
-                        val bgColor by androidx.compose.animation.animateColorAsState(
-                            targetValue = if (active) pillColor.copy(alpha = 0.2f) else L4DColors.PanelBg,
-                            animationSpec = androidx.compose.animation.core.tween(style.animMs(130)),
-                            label = "console_filter_bg",
-                        )
-                        val borderColor by androidx.compose.animation.animateColorAsState(
-                            targetValue = if (active) pillColor else L4DColors.Border,
-                            animationSpec = androidx.compose.animation.core.tween(style.animMs(130)),
-                            label = "console_filter_border",
-                        )
                         Box(
                             modifier = Modifier
                                 .clip(pillShape)
-                                .background(bgColor)
-                                .border(1.dp, borderColor, pillShape)
+                                .background(if (active) pillColor.copy(alpha = 0.2f) else L4DColors.PanelBg)
+                                .border(1.dp, if (active) pillColor else L4DColors.Border, pillShape)
                                 .clickable { levelFilter = filter }
                                 .pointerHoverIcon(PointerIcon.Hand)
                                 .padding(horizontal = 9.dp, vertical = 4.dp),
@@ -361,29 +373,96 @@ fun EmbeddedInstanceConsole(
                             )
                         }
                     }
+
+                    // Inline keyword search inside console logs
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .widthIn(min = 170.dp, max = 260.dp)
+                            .clip(pillShape)
+                            .background(L4DColors.InputBg)
+                            .border(
+                                1.dp,
+                                if (searchQuery.isNotBlank()) L4DColors.Accent else L4DColors.Border,
+                                pillShape,
+                            )
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    ) {
+                        Icon(
+                            imageVector = L4DIcons.Search,
+                            contentDescription = null,
+                            tint = L4DColors.TextDim,
+                            modifier = Modifier.size(13.dp),
+                        )
+                        Box(modifier = Modifier.weight(1f)) {
+                            if (searchQuery.isEmpty()) {
+                                Text(
+                                    text = tr("console.search_placeholder"),
+                                    color = L4DColors.TextDim,
+                                    fontSize = 11.sp,
+                                )
+                            }
+                            BasicTextField(
+                                value = searchQuery,
+                                onValueChange = { searchQuery = it },
+                                singleLine = true,
+                                textStyle = TextStyle(
+                                    color = L4DColors.TextPrimary,
+                                    fontSize = 11.5.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                ),
+                                cursorBrush = SolidColor(L4DColors.Accent),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        if (searchQuery.isNotEmpty()) {
+                            Icon(
+                                imageVector = L4DIcons.Close,
+                                contentDescription = "Clear search",
+                                tint = L4DColors.TextSecondary,
+                                modifier = Modifier
+                                    .size(13.dp)
+                                    .clickable { searchQuery = "" }
+                                    .pointerHoverIcon(PointerIcon.Hand),
+                            )
+                        }
+                    }
                 }
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    val autoBg by androidx.compose.animation.animateColorAsState(
-                        targetValue = if (autoScroll) L4DColors.Accent.copy(alpha = 0.18f) else L4DColors.PanelBg,
-                        animationSpec = androidx.compose.animation.core.tween(style.animMs(130)),
-                        label = "console_autoscroll_bg",
-                    )
-                    val autoBorder by androidx.compose.animation.animateColorAsState(
-                        targetValue = if (autoScroll) L4DColors.Accent else L4DColors.Border,
-                        animationSpec = androidx.compose.animation.core.tween(style.animMs(130)),
-                        label = "console_autoscroll_border",
-                    )
+                    if (!isAtBottom && filteredLines.isNotEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .clip(pillShape)
+                                .background(L4DColors.PanelBg)
+                                .border(1.dp, L4DColors.Border, pillShape)
+                                .clickable {
+                                    autoScroll = true
+                                    scope.launch { listState.scrollToItem(filteredLines.lastIndex) }
+                                }
+                                .pointerHoverIcon(PointerIcon.Hand)
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                        ) {
+                            Text(
+                                text = tr("console.jump_bottom"),
+                                color = L4DColors.Accent,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                         modifier = Modifier
                             .clip(pillShape)
-                            .background(autoBg)
-                            .border(1.dp, autoBorder, pillShape)
+                            .background(if (autoScroll) L4DColors.Accent.copy(alpha = 0.18f) else L4DColors.PanelBg)
+                            .border(1.dp, if (autoScroll) L4DColors.Accent else L4DColors.Border, pillShape)
                             .clickable { autoScroll = !autoScroll }
                             .pointerHoverIcon(PointerIcon.Hand)
                             .padding(horizontal = 9.dp, vertical = 4.dp),
@@ -401,16 +480,43 @@ fun EmbeddedInstanceConsole(
                             fontWeight = FontWeight.Medium,
                         )
                     }
-
-                    L4DBadge(
-                        text = "${filteredLines.size} / ${lines.size}",
-                        accentColor = L4DColors.TextSecondary,
-                    )
                 }
             }
         }
 
-        // Selectable, copyable console viewport (Ctrl+C supported natively via SelectionContainer)
+        // Actionable Crash Diagnosis Banner when Minecraft exits abnormally
+        val crashDiagnosis = session?.lastCrashDiagnosis
+        if (crashDiagnosis != null && session.isRunning.not()) {
+            CrashDiagnosisBanner(
+                diagnosis = crashDiagnosis,
+                onCopySummary = {
+                    val summaryText = buildString {
+                        appendLine("ModdyLauncher Crash Diagnosis")
+                        appendLine("Cause: ${crashDiagnosis.title} (exit code ${crashDiagnosis.exitCode})")
+                        appendLine("Summary: ${crashDiagnosis.summary}")
+                        crashDiagnosis.suggestions.forEach { appendLine("- $it") }
+                        crashDiagnosis.crashReportPath?.let { appendLine("Crash Report: $it") }
+                    }
+                    runCatching {
+                        Toolkit.getDefaultToolkit().systemClipboard
+                            .setContents(StringSelection(summaryText), null)
+                        copiedFeedback = true
+                    }
+                },
+                onOpenCrashReport = crashDiagnosis.crashReportPath?.let { path ->
+                    {
+                        scope.launch(Dispatchers.IO) {
+                            val file = File(path)
+                            if (file.exists() && Desktop.isDesktopSupported()) {
+                                runCatching { Desktop.getDesktop().open(file) }
+                            }
+                        }
+                    }
+                },
+            )
+        }
+
+        // Virtualized selectable console viewport (smooth scrolling even at 1,000+ lines)
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -418,7 +524,7 @@ fun EmbeddedInstanceConsole(
                 .clip(cardShape)
                 .background(L4DColors.InputBg)
                 .border(1.dp, L4DColors.Border, cardShape)
-                .padding(14.dp),
+                .padding(horizontal = 14.dp, vertical = 10.dp),
         ) {
             if (filteredLines.isEmpty()) {
                 Column(
@@ -447,23 +553,38 @@ fun EmbeddedInstanceConsole(
                     )
                 }
             } else {
-                SelectionContainer(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(scrollState),
-                ) {
-                    Text(
-                        text = annotatedText,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 12.sp,
-                        lineHeight = 17.sp,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                SelectionContainer(modifier = Modifier.fillMaxSize()) {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        items(
+                            items = filteredLines,
+                            key = { it.id },
+                        ) { line ->
+                            val color = when (line.level) {
+                                ConsoleLogLevel.ERROR -> errorColor
+                                ConsoleLogLevel.WARN -> warnColor
+                                ConsoleLogLevel.DOWNLOAD -> downloadColor
+                                ConsoleLogLevel.SUCCESS -> successColor
+                                ConsoleLogLevel.SYSTEM -> systemColor
+                                ConsoleLogLevel.INFO -> infoColor
+                            }
+                            Text(
+                                text = line.text,
+                                color = color,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
                 }
             }
         }
 
-        // Subtle footer hint for keyboard copy
+        // Footer hint + single line counter badge
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -477,6 +598,79 @@ fun EmbeddedInstanceConsole(
             L4DBadge(
                 text = "${filteredLines.size} / ${lines.size}",
                 accentColor = L4DColors.TextSecondary,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CrashDiagnosisBanner(
+    diagnosis: CrashDiagnosis,
+    onCopySummary: () -> Unit,
+    onOpenCrashReport: (() -> Unit)?,
+) {
+    val style = L4DTheme.style
+    val shape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(L4DColors.DangerBright.copy(alpha = 0.12f))
+            .border(1.dp, L4DColors.DangerBright.copy(alpha = 0.55f), shape)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                Icon(
+                    imageVector = L4DIcons.Warning,
+                    contentDescription = null,
+                    tint = L4DColors.DangerBright,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = "${diagnosis.title} (exit code ${diagnosis.exitCode})",
+                    color = L4DColors.TextPrimary,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                L4DButton(
+                    text = tr("console.copy_crash"),
+                    icon = L4DIcons.Copy,
+                    variant = L4DButtonVariant.Secondary,
+                    onClick = onCopySummary,
+                )
+                if (onOpenCrashReport != null) {
+                    L4DButton(
+                        text = tr("console.open_crash_report"),
+                        icon = L4DIcons.Folder,
+                        variant = L4DButtonVariant.Primary,
+                        onClick = onOpenCrashReport,
+                    )
+                }
+            }
+        }
+        Text(
+            text = diagnosis.summary,
+            color = L4DColors.TextSecondary,
+            fontSize = 12.sp,
+        )
+        diagnosis.suggestions.forEach { hint ->
+            Text(
+                text = "• $hint",
+                color = L4DColors.TextPrimary.copy(alpha = 0.9f),
+                fontSize = 11.5.sp,
             )
         }
     }

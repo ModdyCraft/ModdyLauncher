@@ -1,4 +1,4 @@
-# ModdyLauncher `v1.2.1`
+# ModdyLauncher `v1.2.2`
 
 An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin Multiplatform** and **Compose Multiplatform** for **Windows**, **Linux**, and **macOS** — featuring an **Epic Games Launcher-inspired** interface, `#FF7719` orange theme with circular color picker, modern modloader tooling, optional sandboxed launches, Discord Rich Presence, and a Modrinth-inspired 3D skin library.
 
@@ -10,7 +10,14 @@ An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin M
 
 ---
 
-## What's New in `v1.2.1`
+## What's New in `v1.2.2`
+
+### Reliability, Crash Diagnostics & UX Polish
+- **Automated Crash Diagnostics & Virtualized Console:** Non-zero exits now analyze trailing logs, `crash-reports/*.txt`, and `hs_err_pid*.log` to display actionable crash banners (**Copy Crash Summary** & **Open Crash Report**) inside a virtualized `LazyColumn` console with inline search, **Open Logs**, and **Jump to Bottom**.
+- **System-Aware RAM & Java Runtime Detection:** Detects physical host RAM for safe slider limits/warnings, auto-discovers system JDKs/JREs alongside managed Adoptium runtimes, and supports custom per-instance Java binaries.
+- **Hardened Downloads, Auth, Backups & Mod Dependencies:** Added SHA-1/SHA-256 checksum verification, HTTP `Range` resume, EWMA speed/ETA, CurseForge & improved Modrinth required dependency resolution, timestamped instance backup/restore use cases, atomic persistence, SQLite WAL mode, persisted window geometry, and instant zero-animation screen navigation.
+
+### Highlights from `v1.2.1`
 
 ### Discord Rich Presence (Pure Kotlin/JVM IPC)
 - **Cross-Platform Discord IPC Without Native Binaries:** Added a pure Kotlin/JVM Discord IPC v1 client (`DiscordIpcClient` & `DiscordRpcManager`) using JDK `UnixDomainSocketAddress` on Linux/macOS (including Flatpak and Snap socket paths) and Windows Named Pipes (`\\.\pipe\discord-ipc-0..9`), with silent background reconnection and clean shutdown.
@@ -21,7 +28,7 @@ An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin M
 - **Zero-Config CurseForge in Official Releases:** Official CI builds inject `CURSEFORGE_API_KEY` at compile time so users can browse and download CurseForge mods/modpacks out of the box (with a graceful Settings / `local.properties` fallback for forks and source builds).
 - **Duplicate Install Prevention & Hide Installed:** Persisted per-instance resource metadata (`.moddy_resources.json`), project/slug/filename matching across Mods, Shaders, Resource Packs, and Datapacks, a **Hide installed** toggle, browser-style installed resource cards, and numbered pagination with auto-scroll.
 - **3D Skin Library & Offline/Local Injection:** Selected local or bundled skins are applied in-game automatically via `LocalSkinInjector`, with Mojang multipart uploads, inline renaming, and Default Skin reset.
-- **`#FF7719` Theme, Circular Color Picker & Cross-Platform Optimizations:** `#FF7719` default accent, interactive HSV Circular Color Picker + max-3 FIFO recent colors, centered 2-state Windowed/Maximized toggle, cursor-tracking `TrackingSkinHead`, memory-bounded image caches, and macOS/Linux/Windows versioned packaging (`appVersion=1.2.1`).
+- **`#FF7719` Theme, Circular Color Picker & Cross-Platform Optimizations:** `#FF7719` default accent, interactive HSV Circular Color Picker + max-3 FIFO recent colors, centered 2-state Windowed/Maximized toggle, cursor-tracking `TrackingSkinHead`, memory-bounded image caches, and macOS/Linux/Windows versioned packaging (`appVersion=1.2.2`).
 
 ---
 

@@ -27,8 +27,6 @@ class MinecraftLauncherImpl(
     private val settingsRepository: com.moddy.moddylauncher.domain.repository.SettingsRepository? = null,
 ) : MinecraftLauncher {
 
-    private var activeLaunchAccount: MinecraftAccount? = null
-
     override suspend fun launch(
         version: VersionManifest,
         instance: InstanceData,
@@ -51,7 +49,7 @@ class MinecraftLauncherImpl(
             }
             repo.ensureFreshActiveAccount()
         }
-        activeLaunchAccount = account
+        val resolvedAuth = resolveAuthTriple(account)
         if (account != null) {
             if (account.isOfficial) {
                 output("[AUTH] Official Microsoft account verified: ${account.username}")
@@ -80,7 +78,7 @@ class MinecraftLauncherImpl(
         val height = instance.height.takeIf { it > 0 && !instance.fullWindow }?.toString().orEmpty()
 
         val gameArgs = when {
-            version.arguments != null -> buildGameArgs(
+            version.arguments != null -> buildGameArgsInternal(
                 args = version.arguments.game,
                 assetIndex = version.assetIndex.id,
                 versionId = resolvedProfileName,
@@ -88,9 +86,10 @@ class MinecraftLauncherImpl(
                 directory = instance.id.toString(),
                 width = width,
                 height = height,
+                auth = resolvedAuth,
             )
 
-            !version.minecraftArguments.isNullOrBlank() -> buildLegacyGameArgs(
+            !version.minecraftArguments.isNullOrBlank() -> buildLegacyGameArgsInternal(
                 minecraftArguments = version.minecraftArguments,
                 assetIndex = version.assetIndex.id,
                 versionId = resolvedProfileName,
@@ -98,6 +97,7 @@ class MinecraftLauncherImpl(
                 directory = instance.id.toString(),
                 width = width,
                 height = height,
+                auth = resolvedAuth,
             )
 
             else -> emptyList()
@@ -129,7 +129,11 @@ class MinecraftLauncherImpl(
             )
         }
 
-        val userJvmTokens = parseJvmArgs(instance.jvmArgs)
+        val userJvmTokens = parseJvmArgs(instance.jvmArgs).ifEmpty {
+            val defaultMaxGb = (settingsRepository?.getSettings()?.defaultRamGb ?: 4).coerceAtLeast(1)
+            val defaultMinGb = if (defaultMaxGb >= 4) 2 else 1
+            listOf("-Xms${defaultMinGb}G", "-Xmx${defaultMaxGb}G")
+        }
         val hasLibraryPath = jvmArgs.any { it.startsWith("-Djava.library.path=") }
 
         val javaCommand = buildList {
@@ -234,8 +238,27 @@ class MinecraftLauncherImpl(
         versionType: String,
         width: String,
         height: String,
+    ): List<String> = buildGameArgsInternal(
+        args = args,
+        assetIndex = assetIndex,
+        versionId = versionId,
+        directory = directory,
+        versionType = versionType,
+        width = width,
+        height = height,
+        auth = resolveAuthTriple(accountRepository?.getActiveAccount()),
+    )
+
+    private fun buildGameArgsInternal(
+        args: List<JsonElement>,
+        assetIndex: String,
+        versionId: String,
+        directory: String,
+        versionType: String,
+        width: String,
+        height: String,
+        auth: ResolvedAuth,
     ): List<String> {
-        val auth = resolveAuthTriple()
         val hasCustomResolution = width.isNotBlank() && height.isNotBlank()
         val features = mapOf(
             "has_custom_resolution" to hasCustomResolution,
@@ -295,8 +318,27 @@ class MinecraftLauncherImpl(
         versionType: String,
         width: String,
         height: String,
+    ): List<String> = buildLegacyGameArgsInternal(
+        minecraftArguments = minecraftArguments,
+        assetIndex = assetIndex,
+        versionId = versionId,
+        directory = directory,
+        versionType = versionType,
+        width = width,
+        height = height,
+        auth = resolveAuthTriple(accountRepository?.getActiveAccount()),
+    )
+
+    private fun buildLegacyGameArgsInternal(
+        minecraftArguments: String,
+        assetIndex: String,
+        versionId: String,
+        directory: String,
+        versionType: String,
+        width: String,
+        height: String,
+        auth: ResolvedAuth,
     ): List<String> {
-        val auth = resolveAuthTriple()
         val profilePath = LauncherPaths.newProfile(directory).root.absolutePath
 
         val tokens = minecraftArguments
@@ -334,8 +376,7 @@ class MinecraftLauncherImpl(
         val xuid: String,
     )
 
-    private fun resolveAuthTriple(): ResolvedAuth {
-        val account = activeLaunchAccount ?: accountRepository?.getActiveAccount()
+    private fun resolveAuthTriple(account: MinecraftAccount?): ResolvedAuth {
         if (account != null) {
             return ResolvedAuth(
                 userData = account.toUserData(),

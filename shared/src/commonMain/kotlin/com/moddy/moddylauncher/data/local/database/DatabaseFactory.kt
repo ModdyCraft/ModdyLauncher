@@ -17,6 +17,9 @@ class DatabaseFactory : DatabaseDriverFactory {
             url = "jdbc:sqlite:${LauncherPaths.launcher.resolve("db.db").absolutePath}",
             schema = AppDatabase.Schema,
         )
+        runCatching { driver.execute(null, "PRAGMA journal_mode=WAL;", 0) }
+        runCatching { driver.execute(null, "PRAGMA busy_timeout=5000;", 0) }
+        runCatching { driver.execute(null, "PRAGMA foreign_keys=ON;", 0) }
         migrateIfNeeded(driver)
         return driver
     }

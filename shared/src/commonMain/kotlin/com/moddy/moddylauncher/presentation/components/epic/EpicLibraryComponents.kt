@@ -606,28 +606,27 @@ fun InstancePosterCard(
             }
 
             // Hover quick-launch CTA overlay (bottom of artwork)
-            androidx.compose.animation.AnimatedVisibility(
-                visible = hovered || isThisDownloading,
-                enter = fadeIn(),
-                exit = fadeOut(),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(10.dp),
-            ) {
-                L4DButton(
-                    text = when {
-                        isRunning -> tr("common.running")
-                        isThisDownloading -> "${(downloadProgress * 100).toInt()}%"
-                        isReady -> tr("hero.launch")
-                        else -> tr("common.install")
-                    },
-                    icon = if (isRunning) L4DIcons.Terminal else if (isReady) L4DIcons.Play else L4DIcons.Download,
-                    variant = L4DButtonVariant.Primary,
-                    enabled = !isAnyDownloading && !isRunning,
-                    onClick = onLaunch,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+            if (hovered || isThisDownloading) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(10.dp),
+                ) {
+                    L4DButton(
+                        text = when {
+                            isRunning -> tr("instance.tab_console")
+                            isThisDownloading -> "${(downloadProgress * 100).toInt()}%"
+                            isReady -> tr("hero.launch")
+                            else -> tr("common.install")
+                        },
+                        icon = if (isRunning) L4DIcons.Terminal else if (isReady) L4DIcons.Play else L4DIcons.Download,
+                        variant = L4DButtonVariant.Primary,
+                        enabled = !isAnyDownloading || isRunning,
+                        onClick = onLaunch,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
         }
 

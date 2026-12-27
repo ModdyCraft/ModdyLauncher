@@ -85,8 +85,18 @@ data class LauncherSettings(
     // Integrations
     val curseForgeApiKey: String = "",
     val microsoftClientId: String = "",
-    // Library view mode
+    // Library view mode & persisted sort/filter preferences
     val instanceViewMode: InstanceViewMode = InstanceViewMode.LIST,
+    val librarySortMode: String = "RECENTLY_PLAYED",
+    val libraryLoaderFilter: String = "",
+    val libraryVersionFilter: String = "",
+    val libraryStatusFilter: String = "ALL",
+    // Persisted desktop window geometry
+    val windowX: Int? = null,
+    val windowY: Int? = null,
+    val windowWidth: Int = 1260,
+    val windowHeight: Int = 780,
+    val windowMaximized: Boolean = false,
     // Skins (persisted selection)
     val selectedSkinId: String = "",
     val selectedSkinModel: String = "CLASSIC",

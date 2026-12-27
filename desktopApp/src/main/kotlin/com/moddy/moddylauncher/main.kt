@@ -19,6 +19,7 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.moddy.moddylauncher.core.config.AppConfig
 import com.moddy.moddylauncher.core.config.LauncherPaths
+import com.moddy.moddylauncher.di.getLauncherSettingsRepository
 import com.moddy.moddylauncher.di.initKoin
 import com.moddy.moddylauncher.di.shutdownDiscordRpc
 import com.moddy.moddylauncher.di.startDiscordRpc
@@ -29,6 +30,16 @@ import java.awt.GraphicsEnvironment
 import java.awt.Rectangle
 import javax.imageio.ImageIO
 import javax.swing.SwingUtilities
+
+private fun isPositionVisibleOnAnyScreen(x: Int, y: Int, width: Int, height: Int): Boolean =
+    runCatching {
+        val screens = GraphicsEnvironment.getLocalGraphicsEnvironment().screenDevices
+        val rect = Rectangle(x, y, width, height)
+        screens.any { device ->
+            val bounds = device.defaultConfiguration.bounds
+            bounds.intersects(rect) && x >= bounds.x - width + 120 && y >= bounds.y - 40
+        }
+    }.getOrDefault(false)
 
 private fun loadWindowIcon(): Painter? = runCatching {
     val stream = Thread.currentThread().contextClassLoader?.getResourceAsStream("icon.png")
@@ -54,17 +65,65 @@ fun main() {
         ),
     )
 
+    val settingsRepository = getLauncherSettingsRepository()
+    val savedSettings = settingsRepository?.getSettings()
+
     application {
+        val defaultWidth = (savedSettings?.windowWidth ?: 1260).coerceIn(980, 3840)
+        val defaultHeight = (savedSettings?.windowHeight ?: 780).coerceIn(620, 2160)
+        val defaultSize = DpSize(defaultWidth.dp, defaultHeight.dp)
+
+        val savedX = savedSettings?.windowX
+        val savedY = savedSettings?.windowY
+        val hasValidSavedPosition = savedX != null && savedY != null &&
+            isPositionVisibleOnAnyScreen(savedX, savedY, defaultWidth, defaultHeight)
+
+        val initialPosition = if (hasValidSavedPosition) {
+            WindowPosition.Absolute(savedX.dp, savedY.dp)
+        } else {
+            WindowPosition.Aligned(Alignment.Center)
+        }
+
+        val windowState = rememberWindowState(
+            size = defaultSize,
+            position = initialPosition,
+        )
+
+        var isMaximized by remember { mutableStateOf(savedSettings?.windowMaximized == true) }
+        var savedWindowedBounds by remember {
+            mutableStateOf(
+                if (hasValidSavedPosition) {
+                    Rectangle(savedX, savedY, defaultWidth, defaultHeight)
+                } else {
+                    null
+                },
+            )
+        }
+
+        val persistWindowGeometry: (java.awt.Window?) -> Unit = { awtWindow ->
+            val bounds = if (!isMaximized && awtWindow != null && awtWindow.width >= 980 && awtWindow.height >= 620) {
+                Rectangle(awtWindow.x, awtWindow.y, awtWindow.width, awtWindow.height)
+            } else {
+                savedWindowedBounds
+            }
+            settingsRepository?.updateSettings { current ->
+                current.copy(
+                    windowX = bounds?.x ?: current.windowX,
+                    windowY = bounds?.y ?: current.windowY,
+                    windowWidth = bounds?.width?.coerceAtLeast(980) ?: current.windowWidth,
+                    windowHeight = bounds?.height?.coerceAtLeast(620) ?: current.windowHeight,
+                    windowMaximized = isMaximized,
+                )
+            }
+        }
+
+        var currentAwtWindow: java.awt.Window? = null
+
         val shutdownAndExit: () -> Unit = {
+            persistWindowGeometry(currentAwtWindow)
             shutdownDiscordRpc()
             exitApplication()
         }
-
-        val defaultSize = DpSize(1260.dp, 780.dp)
-        val windowState = rememberWindowState(
-            size = defaultSize,
-            position = WindowPosition.Aligned(Alignment.Center),
-        )
 
         Window(
             onCloseRequest = shutdownAndExit,
@@ -74,15 +133,29 @@ fun main() {
             resizable = true,
             icon = loadWindowIcon(),
         ) {
+        currentAwtWindow = window
         window.minimumSize = Dimension(980, 620)
 
-        var isMaximized by remember { mutableStateOf(false) }
-        var savedWindowedBounds by remember { mutableStateOf<Rectangle?>(null) }
-
-        // Ensure initial launch opens centered and record initial windowed bounds
+        // Apply saved maximized state or center on first launch
         LaunchedEffect(Unit) {
             SwingUtilities.invokeLater {
-                if (!isMaximized) {
+                if (isMaximized) {
+                    val maxBounds = runCatching {
+                        val gc = window.graphicsConfiguration
+                        val screenBounds = gc.bounds
+                        val insets = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(gc)
+                        Rectangle(
+                            screenBounds.x + insets.left,
+                            screenBounds.y + insets.top,
+                            (screenBounds.width - insets.left - insets.right).coerceAtLeast(980),
+                            (screenBounds.height - insets.top - insets.bottom).coerceAtLeast(620),
+                        )
+                    }.getOrElse {
+                        GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
+                    }
+                    windowState.position = WindowPosition.Absolute(maxBounds.x.dp, maxBounds.y.dp)
+                    windowState.size = DpSize(maxBounds.width.dp, maxBounds.height.dp)
+                } else if (!hasValidSavedPosition) {
                     window.setLocationRelativeTo(null)
                     savedWindowedBounds = Rectangle(window.x, window.y, window.width, window.height)
                 }

@@ -618,7 +618,7 @@ fun HomeScreenContent(
                 )
             }
 
-            // Modrinth-style Categorized Settings Modal Overlay
+            // Modrinth-style Categorized Global Settings Modal Overlay (#FF7719 accent)
             if (uiState.settingsModalOpen) {
                 Box(
                     contentAlignment = Alignment.Center,
@@ -632,32 +632,52 @@ fun HomeScreenContent(
                         )
                         .padding(24.dp),
                 ) {
-                    val modalShape = RoundedCornerShape(12.dp)
-                    Box(
+                    val modalShape = RoundedCornerShape(14.dp)
+                    Column(
                         modifier = Modifier
-                            .fillMaxWidth(0.92f)
+                            .fillMaxWidth(0.90f)
                             .fillMaxHeight(0.88f)
                             .clip(modalShape)
                             .background(L4DColors.Background)
-                            .border(1.dp, L4DColors.BorderStrong, modalShape)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
                                 onClick = {},
                             ),
                     ) {
-                        settingsContent()
-                        Box(
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
                             modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(12.dp),
+                                .fillMaxWidth()
+                                .background(L4DColors.InputBg)
+                                .padding(horizontal = 20.dp, vertical = 14.dp),
                         ) {
-                            L4DButton(
-                                text = tr("common.close"),
-                                icon = L4DIcons.Close,
-                                variant = L4DButtonVariant.Secondary,
-                                onClick = onCloseSettingsModal,
+                            Text(
+                                text = tr("menu.settings"),
+                                color = L4DColors.TextPrimary,
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.Bold,
                             )
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(androidx.compose.foundation.shape.CircleShape)
+                                    .background(L4DColors.PanelBg)
+                                    .clickable(onClick = onCloseSettingsModal)
+                                    .pointerHoverIcon(PointerIcon.Hand),
+                            ) {
+                                Icon(
+                                    imageVector = L4DIcons.Close,
+                                    contentDescription = tr("common.close"),
+                                    tint = L4DColors.TextPrimary,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                            }
+                        }
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                            settingsContent()
                         }
                     }
                 }

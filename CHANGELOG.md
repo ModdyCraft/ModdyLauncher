@@ -2,6 +2,14 @@
 
 All notable changes to ModdyLauncher are documented in this file.
 
+## [1.2.7] - 2026-12-28
+
+### Added & Changed
+- **Modrinth Charcoal Palette + `#FF7719` Orange Accent (`L4DTheme`, `LauncherSettings`):** Combined Modrinth App's flat borderless surfaces (`#16181C` canvas, `#1B1E22` sidebar/modals, `#22252A` cards, `#2A2E35` elevated/hover) exclusively with ModdyLauncher's `#FF7719` orange accent (hover `#E5650D`, subtle `rgba(255, 119, 25, 0.16)` active nav pills)—removing green `#1BD96A` completely.
+- **Full-Page In-App Project Detail Views (`ProjectDetailPage`, `ModsPanel`, `InstanceScopedContentBrowser`):** Clicking any mod, modpack, shader, resource pack, or datapack now opens a full-page in-app view directly on the `#16181C` canvas (Description, Versions, Links) instead of a popup modal or external window.
+- **Categorized Modrinth-Style Instance Settings Modal (`InstanceSettingsModal`, `InstanceDetailPanel`):** Replaced the single-page config dialog with a centered categorized modal featuring a grouped left sidebar (`INSTANCE`: General, Installation, Troubleshooting; `GAME`: Isolation / Sandbox [Beta], Java & Memory, Window, Launch Hooks, Synchronization), `"Using default app settings"` override bar, `#FF7719` switches/sliders, Java runtime detection, copy content list, and debug `.zip` export.
+- **Unified Global Settings Modal (`HomeScreen`):** Aligned the Global Settings overlay with the same flat borderless modal header and circular `X` close button.
+
 ## [1.2.6] - 2026-12-28
 
 ### Changed

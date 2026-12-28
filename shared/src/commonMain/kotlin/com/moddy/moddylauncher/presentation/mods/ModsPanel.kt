@@ -105,6 +105,22 @@ fun ModsPanel(
     val uiState by viewModel.uiState.collectAsState()
     var selectedResourceForDetail by remember { mutableStateOf<ModSearchItem?>(null) }
 
+    val activeDetailItem = selectedResourceForDetail
+    if (activeDetailItem != null) {
+        ProjectDetailPage(
+            mod = activeDetailItem,
+            isAlreadyInstalled = activeDetailItem.id in uiState.installedIdsThisSession,
+            isInstalling = uiState.installingId == activeDetailItem.id,
+            onInstall = { item ->
+                selectedResourceForDetail = null
+                viewModel.requestInstall(item)
+            },
+            onBack = { selectedResourceForDetail = null },
+            modifier = modifier,
+        )
+        return
+    }
+
     ModsPanelContent(
         uiState = uiState,
         onSelectResourceType = viewModel::selectResourceType,
@@ -136,20 +152,6 @@ fun ModsPanel(
         onClose = onClose,
         modifier = modifier,
     )
-
-    selectedResourceForDetail?.let { item ->
-        ModDetailDialog(
-            mod = item,
-            isInstalling = uiState.installingId == item.id,
-            isInstalled = item.id in uiState.installedIdsThisSession,
-            canInstall = uiState.installingId == null,
-            onInstall = {
-                selectedResourceForDetail = null
-                viewModel.requestInstall(item)
-            },
-            onCloseRequest = { selectedResourceForDetail = null },
-        )
-    }
 }
 
 @Composable

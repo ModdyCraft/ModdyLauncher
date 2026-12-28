@@ -217,6 +217,23 @@ fun InstanceScopedContentBrowser(
         runSearch(0)
     }
 
+    val activeInspect = inspectItem
+    if (activeInspect != null) {
+        val alreadyInstalled = InstalledResourceMatcher.isInstalled(activeInspect, installedResources)
+        com.moddy.moddylauncher.presentation.mods.ProjectDetailPage(
+            mod = activeInspect,
+            isAlreadyInstalled = alreadyInstalled,
+            isInstalling = installingId == activeInspect.id,
+            onInstall = {
+                inspectItem = null
+                installDirect(it)
+            },
+            onBack = { inspectItem = null },
+            modifier = modifier,
+        )
+        return
+    }
+
     val containerShape = RoundedCornerShape(12.dp)
     val pillShape = RoundedCornerShape(10.dp)
 
@@ -599,21 +616,6 @@ fun InstanceScopedContentBrowser(
                 }
             }
         }
-    }
-
-    inspectItem?.let { item ->
-        val alreadyInstalled = InstalledResourceMatcher.isInstalled(item, installedResources)
-        ModDetailDialog(
-            mod = item,
-            isInstalling = installingId == item.id,
-            isInstalled = alreadyInstalled,
-            canInstall = installingId == null && !vanillaModBlocked && !alreadyInstalled,
-            onInstall = {
-                inspectItem = null
-                installDirect(item)
-            },
-            onCloseRequest = { inspectItem = null },
-        )
     }
 }
 

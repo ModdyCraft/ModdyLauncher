@@ -571,79 +571,32 @@ fun InstanceDetailPanelContent(
             }
         }
 
-        // Instance Settings Modal Overlay (triggered by the gear icon next to Play)
+        // Modrinth-style Categorized Instance Settings Modal Overlay (#FF7719 accent)
         if (instanceSettingsOpen) {
-            Dialog(onDismissRequest = { instanceSettingsOpen = false }) {
-                val modalShape = RoundedCornerShape(14.dp)
-                Column(
-                    modifier = Modifier
-                        .widthIn(min = 680.dp, max = 860.dp)
-                        .heightIn(max = 680.dp)
-                        .clip(modalShape)
-                        .background(L4DColors.Background)
-                        .padding(16.dp),
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
-                    ) {
-                        Text(
-                            text = "${uiState.instanceName.ifBlank { instance.instanceName }} — ${tr("detail.tab_config")}",
-                            color = L4DColors.TextPrimary,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f).padding(end = 12.dp),
-                        )
-                        L4DButton(
-                            text = tr("common.close"),
-                            icon = L4DIcons.Close,
-                            variant = L4DButtonVariant.Ghost,
-                            onClick = { instanceSettingsOpen = false },
-                        )
-                    }
-                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                        InstanceConfigSection(
-                            uiState = uiState,
-                            isRunning = isRunning,
-                            isDownloading = isDownloading,
-                            onNameChange = onNameChange,
-                            onIconSelect = onIconSelect,
-                            onClientFilterChange = onClientFilterChange,
-                            onLoaderVersionChange = onLoaderVersionChange,
-                            onToggleUnstableLoaders = onToggleUnstableLoaders,
-                            onToggleBaseVersionUnlock = onToggleBaseVersionUnlock,
-                            onVersionFilterChange = onVersionFilterChange,
-                            onVersionChange = onVersionChange,
-                            onSelectRamGb = onSelectRamGb,
-                            onJavaChange = onJavaChange,
-                            onJvmArgsChange = onJvmArgsChange,
-                            onWidthChange = onWidthChange,
-                            onHeightChange = onHeightChange,
-                            onToggleFullWindow = onToggleFullWindow,
-                            onToggleInstanceSandbox = onToggleInstanceSandbox,
-                            onOpenInstanceFolder = onOpenInstanceFolder,
-                            onDuplicateInstance = onDuplicateInstance,
-                            onExportMrpack = onExportMrpack,
-                            onRepairInstance = onRepairInstance,
-                            onUpdateLoader = onUpdateLoader,
-                            onSaveChanges = {
-                                onSaveChanges()
-                                instanceSettingsOpen = false
-                            },
-                            onCancel = { instanceSettingsOpen = false },
-                            onRequestDeleteInstance = onRequestDeleteInstance,
-                            onCancelDeleteInstance = onCancelDeleteInstance,
-                            onConfirmDeleteInstance = {
-                                instanceSettingsOpen = false
-                                onConfirmDeleteInstance()
-                            },
-                        )
-                    }
-                }
-            }
+            InstanceSettingsModal(
+                uiState = uiState,
+                isRunning = isRunning,
+                isDownloading = isDownloading,
+                onNameChange = onNameChange,
+                onIconSelect = onIconSelect,
+                onClientFilterChange = onClientFilterChange,
+                onLoaderVersionChange = onLoaderVersionChange,
+                onSelectRamGb = onSelectRamGb,
+                onJavaChange = onJavaChange,
+                onJvmArgsChange = onJvmArgsChange,
+                onWidthChange = onWidthChange,
+                onHeightChange = onHeightChange,
+                onToggleFullWindow = onToggleFullWindow,
+                onToggleInstanceSandbox = onToggleInstanceSandbox,
+                onDuplicateInstance = onDuplicateInstance,
+                onRepairInstance = onRepairInstance,
+                onUpdateLoader = onUpdateLoader,
+                onSaveChanges = onSaveChanges,
+                onRequestDeleteInstance = onRequestDeleteInstance,
+                onCancelDeleteInstance = onCancelDeleteInstance,
+                onConfirmDeleteInstance = onConfirmDeleteInstance,
+                onDismiss = { instanceSettingsOpen = false },
+            )
         }
 
         // 3. Inline Feedback Banners (Success / Error)

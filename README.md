@@ -1,4 +1,4 @@
-# ModdyLauncher `v1.2.6`
+# ModdyLauncher `v1.2.7`
 
 An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin Multiplatform** and **Compose Multiplatform** for **Windows**, **Linux**, and **macOS** — featuring an **Epic Games Launcher-inspired** interface, `#FF7719` orange theme with circular color picker, modern modloader tooling, optional sandboxed launches, Discord Rich Presence, and a Modrinth-inspired 3D skin library.
 
@@ -10,7 +10,14 @@ An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin M
 
 ---
 
-## What's New in `v1.2.6`
+## What's New in `v1.2.7`
+
+### Modrinth Layout + `#FF7719` Orange Accent, Full-Page Project Views & Categorized Settings
+- **Flat Charcoal + `#FF7719` Orange Identity:** Borderless `#16181C` / `#1B1E22` / `#22252A` / `#2A2E35` surfaces paired exclusively with `#FF7719` orange accents, active pills, switches, and primary buttons.
+- **Full-Page In-App Project Details:** Clicking any mod, modpack, shader, resource pack, or datapack opens a spacious in-app detail page (`Description`, `Versions`, `Links`) directly inside the main stage instead of a popup modal.
+- **Categorized Instance & Global Settings Modals:** Modrinth-style grouped left sidebar (`General`, `Installation`, `Troubleshooting`, `Isolation / Sandbox`, `Java & Memory`, `Window`, `Launch Hooks`, `Synchronization`) with Java auto-detect, content list copy, and debug `.zip` export.
+
+### Highlights from `v1.2.6`
 
 ### Modrinth App Visual Identity Overhaul
 - **Flat, Borderless Charcoal & Modrinth Green (`#1BD96A`):** Replaced wireframe borders and `#FF7719` orange accents with `#16181C` canvas, `#111316` rail, `#22252A` flat cards, `#2A2E35` hover surfaces, and `#1BD96A` primary actions.
@@ -54,7 +61,7 @@ An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin M
 - **Zero-Config CurseForge in Official Releases:** Official CI builds inject `CURSEFORGE_API_KEY` at compile time so users can browse and download CurseForge mods/modpacks out of the box (with a graceful Settings / `local.properties` fallback for forks and source builds).
 - **Duplicate Install Prevention & Hide Installed:** Persisted per-instance resource metadata (`.moddy_resources.json`), project/slug/filename matching across Mods, Shaders, Resource Packs, and Datapacks, a **Hide installed** toggle, browser-style installed resource cards, and numbered pagination with auto-scroll.
 - **3D Skin Library & Offline/Local Injection:** Selected local or bundled skins are applied in-game automatically via `LocalSkinInjector`, with Mojang multipart uploads, inline renaming, and Default Skin reset.
-- **`#FF7719` Theme, Circular Color Picker & Cross-Platform Optimizations:** `#FF7719` default accent, interactive HSV Circular Color Picker + max-3 FIFO recent colors, centered 2-state Windowed/Maximized toggle, cursor-tracking `TrackingSkinHead`, memory-bounded image caches, and macOS/Linux/Windows versioned packaging (`appVersion=1.2.6`).
+- **`#FF7719` Theme, Circular Color Picker & Cross-Platform Optimizations:** `#FF7719` default accent, interactive HSV Circular Color Picker + max-3 FIFO recent colors, centered 2-state Windowed/Maximized toggle, cursor-tracking `TrackingSkinHead`, memory-bounded image caches, and macOS/Linux/Windows versioned packaging (`appVersion=1.2.7`).
 
 ---
 

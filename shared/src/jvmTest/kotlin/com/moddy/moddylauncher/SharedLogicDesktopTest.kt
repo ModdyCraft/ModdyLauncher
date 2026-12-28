@@ -684,10 +684,10 @@ class SharedLogicDesktopTest {
             val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; isLenient = true }
             val defaults = LauncherSettings()
             val defaultPalette = com.moddy.moddylauncher.presentation.theme.resolvePersonalizedPalette(defaults)
-            assertEquals("#1BD96A", ColorHexUtil.toHex(defaultPalette.accent))
+            assertEquals("#FF7719", ColorHexUtil.toHex(defaultPalette.accent))
             assertEquals("#16181C", ColorHexUtil.toHex(defaultPalette.background))
             assertEquals(
-                androidx.compose.ui.graphics.Color(0xFF111814),
+                androidx.compose.ui.graphics.Color(0xFFFFFFFF),
                 com.moddy.moddylauncher.presentation.theme.contrastOn(defaultPalette.accent),
             )
 
@@ -724,7 +724,7 @@ class SharedLogicDesktopTest {
 
             // Reset personalization restores visual defaults while preserving non-visual settings
             val restored = withRecents.copy(defaultRamGb = 8, sandboxDefaultEnabled = true, pureBlackOled = true, compactMode = true).resetPersonalization()
-            assertEquals("#1BD96A", restored.accentColorHex)
+            assertEquals("#FF7719", restored.accentColorHex)
             assertTrue(restored.recentAccentColors.isEmpty())
             assertFalse(restored.pureBlackOled)
             assertFalse(restored.compactMode)

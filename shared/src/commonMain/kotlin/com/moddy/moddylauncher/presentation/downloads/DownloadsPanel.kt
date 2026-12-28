@@ -280,7 +280,7 @@ private fun ActiveDownloadHeroCard(
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = listOf(task.stage, task.detail).filter { it.isNotBlank() }.joinToString("  â€¢  "),
+                    text = listOf(task.stage, task.detail).filter { it.isNotBlank() }.joinToString("  \u2022  "),
                     color = ModdyColors.TextSecondary,
                     fontSize = 12.5.sp,
                     maxLines = 1,
@@ -538,7 +538,7 @@ fun DownloadQueueItem(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            val metrics = listOf(bytesText, speedText).filter { it.isNotBlank() }.joinToString("  â€¢  ")
+            val metrics = listOf(bytesText, speedText).filter { it.isNotBlank() }.joinToString("  \u2022  ")
             if (metrics.isNotBlank()) {
                 Spacer(Modifier.width(8.dp))
                 Text(

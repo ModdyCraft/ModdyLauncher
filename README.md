@@ -1,4 +1,4 @@
-# ModdyLauncher `v1.2.10`
+# ModdyLauncher `v1.2.11`
 
 An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin Multiplatform** and **Compose Multiplatform** for **Windows**, **Linux**, and **macOS** — featuring a clean Modrinth-inspired interface, `#FF7719` orange accent with `System` / `Light` / `Dark` themes, modern modloader tooling, optional sandboxed launches, Discord Rich Presence, and a 3D skin library.
 
@@ -10,7 +10,13 @@ An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin M
 
 ---
 
-## What's New in `v1.2.10`
+## What's New in `v1.2.11`
+
+### Sidebar Hover Polish & Global UTF-8 Encoding Cleanup
+- **Clean Sidebar Hover States:** Fixed hover artifacts and clipping on all sidebar buttons, quick-access instances, and top bar controls across both Dark and Light themes.
+- **Zero Mojibake & Vector Navigation Icons:** Replaced all double-encoded UTF-8 symbols across 18 files with explicit Unicode escapes and Compose vector icons (`ChevronLeft` / `ChevronRight`), and enforced UTF-8 across Gradle compile, test, and desktop runtime tasks.
+
+### Highlights from `v1.2.10`
 
 ### Larger Settings Modals & System / Light / Dark Theme Cards
 - **Expanded Modal Proportions:** Global Settings and Instance Settings modals now use up to `86%` of available window height (`max 920.dp`) and `92%` width (`max 1040.dp`) for a more breathable layout with internal scrolling.

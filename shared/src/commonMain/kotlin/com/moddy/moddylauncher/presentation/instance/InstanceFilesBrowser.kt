@@ -314,7 +314,7 @@ fun InstanceFilesBrowser(
                                 )
                             }
                             Text(
-                                text = if (row.isDirectory) "â€”" else ByteFormatter.format(row.sizeBytes),
+                                text = if (row.isDirectory) "\u2014" else ByteFormatter.format(row.sizeBytes),
                                 color = ModdyColors.TextSecondary,
                                 fontSize = 11.5.sp,
                                 fontFamily = FontFamily.Monospace,

@@ -2,6 +2,7 @@
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -86,12 +87,14 @@ fun AppTopBar(
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             TopBarHistoryButton(
-                label = "<",
+                icon = ModdyIcons.ChevronLeft,
+                contentDescription = tr("common.previous"),
                 enabled = !navigationLocked && canGoBack,
                 onClick = onNavigateBack,
             )
             TopBarHistoryButton(
-                label = ">",
+                icon = ModdyIcons.ChevronRight,
+                contentDescription = tr("common.next"),
                 enabled = !navigationLocked && canGoForward,
                 onClick = onNavigateForward,
             )
@@ -102,15 +105,15 @@ fun AppTopBar(
             Spacer(Modifier.width(10.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 breadcrumbs.forEachIndexed { idx, crumb ->
                     if (idx > 0) {
-                        Text(
-                            text = "â€º",
-                            color = ModdyColors.TextDim,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
+                        Icon(
+                            imageVector = ModdyIcons.ChevronRight,
+                            contentDescription = null,
+                            tint = ModdyColors.TextDim,
+                            modifier = Modifier.size(14.dp),
                         )
                     }
                     val isLast = idx == breadcrumbs.lastIndex
@@ -207,7 +210,8 @@ fun AppTopBar(
 
 @Composable
 private fun TopBarHistoryButton(
-    label: String,
+    icon: ImageVector,
+    contentDescription: String,
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
@@ -219,15 +223,16 @@ private fun TopBarHistoryButton(
         modifier = Modifier
             .size(28.dp)
             .clip(shape)
-            .background(if (enabled && hovered) ModdyColors.PanelBg else Color.Transparent)
+            .background(if (enabled && hovered) ModdyColors.SurfaceHover else Color.Transparent)
+            .hoverable(interactionSource = interaction, enabled = enabled)
             .clickable(enabled = enabled, interactionSource = interaction, indication = null, onClick = onClick)
             .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default),
     ) {
-        Text(
-            text = label,
-            color = if (enabled) ModdyColors.TextPrimary else ModdyColors.TextDim.copy(alpha = 0.4f),
-            fontSize = 18.sp,
-            fontWeight = FontWeight.SemiBold,
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = if (enabled) ModdyColors.TextPrimary else ModdyColors.TextDim.copy(alpha = 0.4f),
+            modifier = Modifier.size(18.dp),
         )
     }
 }
@@ -243,7 +248,7 @@ private fun WindowCaptionButton(
     val hovered by interaction.collectIsHoveredAsState()
     val bg = when {
         hovered && isClose -> Color(0xFFE81123)
-        hovered -> ModdyColors.PanelBg
+        hovered -> ModdyColors.SurfaceHover
         else -> Color.Transparent
     }
     val fg = when {
@@ -258,6 +263,7 @@ private fun WindowCaptionButton(
             .width(44.dp)
             .fillMaxHeight()
             .background(bg)
+            .hoverable(interactionSource = interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand),
     ) {

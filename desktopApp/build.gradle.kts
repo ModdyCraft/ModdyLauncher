@@ -24,6 +24,7 @@ compose.desktop {
         // Cross-platform JVM memory & GC tuning (applies to Linux, Windows, and macOS).
         // Keeps the launcher lightweight while Minecraft itself runs in its own JVM process.
         jvmArgs(
+            "-Dfile.encoding=UTF-8",
             "-Xms32m",
             "-Xmx256m",
             "-XX:+UseG1GC",

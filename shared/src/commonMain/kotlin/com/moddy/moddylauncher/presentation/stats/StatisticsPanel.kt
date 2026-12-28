@@ -135,7 +135,7 @@ fun StatisticsPanel(
                         )
                         MetricCard(
                             title = tr("stats.most_played"),
-                            value = summary.mostPlayedInstance?.instance?.instanceName ?: "â€”",
+                            value = summary.mostPlayedInstance?.instance?.instanceName ?: "\u2014",
                             sublabel = summary.mostPlayedInstance?.let {
                                 PlaytimeFormatter.format(it.playTimeSeconds)
                             } ?: tr("stats.no_sessions_yet"),
@@ -180,7 +180,7 @@ fun StatisticsPanel(
                     )
                     MetricCard(
                         title = tr("stats.most_played"),
-                        value = summary.mostPlayedInstance?.instance?.instanceName ?: "â€”",
+                        value = summary.mostPlayedInstance?.instance?.instanceName ?: "\u2014",
                         sublabel = summary.mostPlayedInstance?.let {
                             PlaytimeFormatter.format(it.playTimeSeconds)
                         } ?: tr("stats.no_sessions_yet"),

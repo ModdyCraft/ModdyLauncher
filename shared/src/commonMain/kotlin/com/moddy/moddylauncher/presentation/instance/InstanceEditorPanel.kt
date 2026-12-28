@@ -322,7 +322,7 @@ fun InstanceEditorPanelContent(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
-                                    text = "$versionSummary â€¢ ${uiState.clientFilter.displayName}",
+                                    text = "$versionSummary \u2022 ${uiState.clientFilter.displayName}",
                                     color = ModdyColors.TextSecondary,
                                     fontSize = 10.5.sp,
                                     maxLines = 1,
@@ -398,7 +398,7 @@ fun InstanceEditorPanelContent(
                     text = when {
                         uiState.loading || uiState.loadingLoaderVersions -> tr("common.loading")
                         !canSave -> tr("editor.validation_incomplete")
-                        else -> "$effectiveName â€¢ MC $versionSummary â€¢ $loaderSummary"
+                        else -> "$effectiveName \u2022 MC $versionSummary \u2022 $loaderSummary"
                     },
                     color = ModdyColors.TextSecondary,
                     fontSize = 12.sp,
@@ -893,7 +893,7 @@ internal fun InstanceRamControl(
                     letterSpacing = 1.2.sp,
                 )
                 Text(
-                    text = "System: ${memProfile.totalPhysicalGb} GB â€¢ Recommended: ${memProfile.recommendedGb} GB",
+                    text = "System: ${memProfile.totalPhysicalGb} GB \u2022 Recommended: ${memProfile.recommendedGb} GB",
                     color = ModdyColors.TextDim,
                     fontSize = 11.sp,
                 )

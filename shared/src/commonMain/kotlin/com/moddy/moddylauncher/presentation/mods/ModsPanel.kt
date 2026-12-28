@@ -524,7 +524,7 @@ private fun BrowseStorefront(
                         )
                         if (useInlineFiltersDrawer) {
                             ModdyButton(
-                                text = if (uiState.hasActiveFilters) "${tr("epic.filters_title")} â€¢" else tr("epic.filters_title"),
+                                text = if (uiState.hasActiveFilters) "${tr("epic.filters_title")} \u2022" else tr("epic.filters_title"),
                                 icon = if (filtersDrawerOpen) ModdyIcons.ChevronUp else ModdyIcons.ChevronDown,
                                 variant = if (filtersDrawerOpen || uiState.hasActiveFilters) {
                                     ModdyButtonVariant.Primary
@@ -742,7 +742,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.BrowseResultsFeed(
                     pageItems.forEach { item ->
                         if (item == -1) {
                             Text(
-                                text = "â€¦",
+                                text = "\u2026",
                                 color = ModdyColors.TextDim,
                                 fontSize = 12.sp,
                                 modifier = Modifier.padding(horizontal = 4.dp),
@@ -773,7 +773,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.BrowseResultsFeed(
                 }
 
                 Text(
-                    text = "${uiState.page + 1}/${uiState.totalPages} Â· ${uiState.totalHits}",
+                    text = "${uiState.page + 1}/${uiState.totalPages} \u00B7 ${uiState.totalHits}",
                     color = ModdyColors.TextSecondary,
                     fontSize = 10.5.sp,
                     fontFamily = FontFamily.Monospace,

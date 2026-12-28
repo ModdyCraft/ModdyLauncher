@@ -119,7 +119,7 @@ internal fun PostLoaderUpdateModal(
                     )
                     Spacer(Modifier.height(3.dp))
                     Text(
-                        text = "${summary.loaderName}: ${summary.previousVersion} â†’ ${summary.newVersion}",
+                        text = "${summary.loaderName}: ${summary.previousVersion} \u2192 ${summary.newVersion}",
                         color = ModdyColors.StatusReady,
                         fontSize = 12.sp,
                         fontFamily = FontFamily.Monospace,
@@ -244,7 +244,7 @@ internal fun PostLoaderUpdateModal(
                                         )
                                     }
                                     Text(
-                                        text = "â†’ ${item.latestVersionNumber} (${item.latestFileName})",
+                                        text = "\u2192 ${item.latestVersionNumber} (${item.latestFileName})",
                                         color = ModdyColors.AccentBright,
                                         fontSize = 11.sp,
                                         fontFamily = FontFamily.Monospace,

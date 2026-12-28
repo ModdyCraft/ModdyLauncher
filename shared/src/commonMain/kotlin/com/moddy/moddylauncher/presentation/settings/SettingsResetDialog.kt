@@ -139,7 +139,7 @@ internal fun FactoryResetConfirmationDialog(
                     tr("reset.wipe_caches"),
                 ).forEach { bullet ->
                     Text(
-                        text = "â€¢  $bullet",
+                        text = "\u2022  $bullet",
                         color = ModdyColors.TextMenuIdle,
                         fontSize = 12.sp,
                     )

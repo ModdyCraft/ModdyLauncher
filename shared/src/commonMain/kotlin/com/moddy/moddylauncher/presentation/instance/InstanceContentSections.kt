@@ -572,7 +572,7 @@ internal fun InstanceInstalledFilesList(
                     }
 
                     Text(
-                        text = "${file.fileName}  â€¢  ${ByteFormatter.format(file.sizeBytes)}  â€¢  ${if (file.enabled) "ACTIVO" else "DESACTIVADO"}",
+                        text = "${file.fileName}  \u2022  ${ByteFormatter.format(file.sizeBytes)}  \u2022  ${if (file.enabled) "ACTIVO" else "DESACTIVADO"}",
                         color = if (file.enabled) ModdyColors.StatusReady else ModdyColors.TextDim,
                         fontSize = 10.sp,
                         fontFamily = FontFamily.Monospace,
@@ -685,7 +685,7 @@ internal fun InstanceWorldsList(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            text = "${ByteFormatter.format(world.sizeBytes)}  â€¢  ${formatShortDate(world.lastPlayedMillis)}",
+                            text = "${ByteFormatter.format(world.sizeBytes)}  \u2022  ${formatShortDate(world.lastPlayedMillis)}",
                             color = ModdyColors.TextSecondary,
                             fontSize = 10.sp,
                             fontFamily = FontFamily.Monospace,

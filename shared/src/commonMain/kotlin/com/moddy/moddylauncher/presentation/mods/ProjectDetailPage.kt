@@ -128,11 +128,11 @@ fun ProjectDetailPage(
                         else -> downloadsCount.toString()
                     }
                     val meta = buildString {
-                        if (authorText != null) append("by $authorText  â€¢  ")
+                        if (authorText != null) append("by $authorText  \u2022  ")
                         append("$formattedDl downloads")
-                        append("  â€¢  ${mod.platform.displayName}")
+                        append("  \u2022  ${mod.platform.displayName}")
                         if (!detail?.license.isNullOrBlank()) {
-                            append("  â€¢  ${detail.license}")
+                            append("  \u2022  ${detail.license}")
                         }
                     }
                     Text(

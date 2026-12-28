@@ -574,7 +574,7 @@ fun InstanceScopedContentBrowser(
                         val pageItems = buildScopedPageItems(page + 1, totalPages)
                         pageItems.forEach { item ->
                             if (item == -1) {
-                                Text("â€¦", color = ModdyColors.TextDim, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
+                                Text("\u2026", color = ModdyColors.TextDim, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
                             } else {
                                 val target = item - 1
                                 val active = target == page
@@ -600,7 +600,7 @@ fun InstanceScopedContentBrowser(
                         }
                     }
                     Text(
-                        text = "${page + 1}/$totalPages Â· $totalHits",
+                        text = "${page + 1}/$totalPages \u00B7 $totalHits",
                         color = ModdyColors.TextDim,
                         fontSize = 10.5.sp,
                         fontFamily = FontFamily.Monospace,

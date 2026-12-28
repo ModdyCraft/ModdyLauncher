@@ -2,6 +2,14 @@
 
 All notable changes to ModdyLauncher are documented in this file.
 
+## [1.2.11] - 2026-12-28
+
+### Fixed
+- **Sidebar Hover Artifacts (`AppSidebar`):** Added explicit `Modifier.hoverable(...)` + `indication = null` and strict `.clip(shape).background(...)` modifier ordering across all sidebar items (brand header, global navigation items, downloads tile, quick-access instances, `+ New instance` button, and account tile), eliminating default Material hover box leaks and improving active/hover contrast across both Dark and Light themes.
+- **Global UTF-8 Mojibake Cleanup (18 Kotlin files):** Fixed all corrupted UTF-8 / Windows-1252 mojibake sequences (`â€¦`, `Â·`, `â€¢`, `â€”`, `â†’`, `â€º`, `EspaÃ±ol`, `â‹®`) using explicit Unicode escapes (`\u2026`, `\u00B7`, `\u2022`, `\u2014`, `\u2192`, `\u00F1`).
+- **Vector Navigation Icons (`ModdyIcons`, `AppTopBar`, `InstanceSettingsModal`):** Added `ModdyIcons.ChevronLeft` and `ModdyIcons.ChevronRight` and replaced text `<`, `>`, and breadcrumb chevrons with crisp Compose vector icons.
+- **Cross-Platform UTF-8 Build & Runtime Enforcement (`build.gradle.kts`, `desktopApp/build.gradle.kts`):** Configured `JavaCompile` (`options.encoding = "UTF-8"`), `Test` tasks, and packaged desktop `jvmArgs` with `-Dfile.encoding=UTF-8`.
+
 ## [1.2.10] - 2026-12-28
 
 ### Changed & Added

@@ -193,7 +193,7 @@ fun LibraryScreen(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                text = "${world.instanceName} â€¢ ${world.minecraftVersion}",
+                                text = "${world.instanceName} \u2022 ${world.minecraftVersion}",
                                 color = ModdyColors.TextSecondary,
                                 fontSize = 11.sp,
                                 maxLines = 1,
@@ -858,7 +858,7 @@ fun InstanceRowItem(
         if (diskSummary != null && diskSummary.totalSizeBytes > 0L) add(ByteFormatter.format(diskSummary.totalSizeBytes))
         if (diskSummary != null && diskSummary.modCount > 0) add("${diskSummary.modCount} mods")
         if (lastTouch > 0L) add(SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()).format(Date(lastTouch)))
-    }.joinToString("  â€¢  ")
+    }.joinToString("  \u2022  ")
 
     Column(
         modifier = modifier

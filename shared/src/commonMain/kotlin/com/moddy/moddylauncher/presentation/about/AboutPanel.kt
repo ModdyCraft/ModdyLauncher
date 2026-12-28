@@ -562,7 +562,7 @@ private fun MarkdownReleaseNotes(
                         modifier = Modifier.fillMaxWidth().padding(start = 4.dp),
                     ) {
                         Text(
-                            text = "â€¢",
+                            text = "\u2022",
                             color = linkColor,
                             fontSize = (12f * fontScale).sp,
                             fontWeight = FontWeight.Bold,

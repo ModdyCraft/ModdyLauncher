@@ -283,7 +283,7 @@ fun ScreenshotsPanel(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            text = "${item.instanceName} â€¢ ${dateFormat.format(Date(item.lastModified))}",
+                            text = "${item.instanceName} \u2022 ${dateFormat.format(Date(item.lastModified))}",
                             color = ModdyColors.TextSecondary,
                             fontSize = 11.5.sp,
                         )

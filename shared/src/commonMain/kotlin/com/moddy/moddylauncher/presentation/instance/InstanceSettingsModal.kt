@@ -174,7 +174,12 @@ fun InstanceSettingsModal(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Text(text = "â€º", color = ModdyColors.TextDim, fontSize = 14.sp)
+                    Icon(
+                    imageVector = ModdyIcons.ChevronRight,
+                    contentDescription = null,
+                    tint = ModdyColors.TextDim,
+                    modifier = Modifier.size(14.dp),
+                )
                     Text(
                         text = tr("detail.tab_config"),
                         color = ModdyColors.TextPrimary,
@@ -509,7 +514,7 @@ fun InstanceSettingsModal(
                                     variant = ModdyButtonVariant.Secondary,
                                     onClick = {
                                         val listText = buildString {
-                                            appendLine("${instance.instanceName} (MC ${instance.version} â€¢ ${uiState.clientFilter.displayName} ${uiState.loaderVersion})")
+                                            appendLine("${instance.instanceName} (MC ${instance.version} \u2022 ${uiState.clientFilter.displayName} ${uiState.loaderVersion})")
                                             uiState.installedResources.forEach { mod ->
                                                 appendLine("- ${mod.displayName} (${mod.fileName})${if (!mod.enabled) " [disabled]" else ""}")
                                             }
@@ -746,14 +751,14 @@ fun InstanceSettingsModal(
                             ) {
                                 Text("Available variables", color = ModdyColors.TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                                 listOf(
-                                    "\$INST_NAME â€” Instance display name",
-                                    "\$INST_ID â€” Instance numeric identifier",
-                                    "\$INST_DIR â€” Instance profile directory",
-                                    "\$INST_MC_DIR â€” Minecraft game directory",
-                                    "\$INST_JAVA â€” Resolved Java executable path",
-                                    "\$INST_JAVA_ARGS â€” Resolved JVM arguments",
+                                    "\$INST_NAME \u2014 Instance display name",
+                                    "\$INST_ID \u2014 Instance numeric identifier",
+                                    "\$INST_DIR \u2014 Instance profile directory",
+                                    "\$INST_MC_DIR \u2014 Minecraft game directory",
+                                    "\$INST_JAVA \u2014 Resolved Java executable path",
+                                    "\$INST_JAVA_ARGS \u2014 Resolved JVM arguments",
                                 ).forEach { line ->
-                                    Text("â€¢ $line", color = ModdyColors.TextSecondary, fontSize = 11.5.sp, fontFamily = FontFamily.Monospace)
+                                    Text("\u2022 $line", color = ModdyColors.TextSecondary, fontSize = 11.5.sp, fontFamily = FontFamily.Monospace)
                                 }
                             }
                         }

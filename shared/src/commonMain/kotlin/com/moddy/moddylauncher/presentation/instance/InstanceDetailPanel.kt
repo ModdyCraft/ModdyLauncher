@@ -336,12 +336,12 @@ fun InstanceDetailPanelContent(
                     if (instance != null) {
                         val metaLine = buildString {
                             append("$loaderLabel ${uiState.version}")
-                            append("  â€¢  ${uiState.ramGb} GB")
+                            append("  \u2022  ${uiState.ramGb} GB")
                             if (uiState.playtimeLabel.isNotBlank()) {
-                                append("  â€¢  ${tr("hero.playtime", uiState.playtimeLabel)}")
+                                append("  \u2022  ${tr("hero.playtime", uiState.playtimeLabel)}")
                             }
                             if (sandboxDefaultEnabled || uiState.sandboxEnabled) {
-                                append("  â€¢  ${tr("sandbox.badge")}")
+                                append("  \u2022  ${tr("sandbox.badge")}")
                             }
                         }
                         Text(
@@ -363,7 +363,7 @@ fun InstanceDetailPanelContent(
 
             Spacer(Modifier.width(12.dp))
 
-            // Right Actions ONLY: Primary Green Play, Settings Gear, and Overflow Menu (â‹®)
+            // Right Actions ONLY: Primary Green Play, Settings Gear, and Overflow Menu (\u22EE)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),

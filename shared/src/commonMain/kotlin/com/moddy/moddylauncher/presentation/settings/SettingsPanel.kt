@@ -478,7 +478,7 @@ private fun GeneralSettingsSection(
 
         ModdyDropdown(
             label = tr("settings.language_label"),
-            options = options.ifEmpty { listOf("English (en)", "EspaÃ±ol (es)") },
+            options = options.ifEmpty { listOf("English (en)", "Espa\u00F1ol (es)") },
             selectedOption = selectedLabel,
             onSelect = { chosen ->
                 val matched = languages.firstOrNull { "${it.displayName} (${it.code})" == chosen }

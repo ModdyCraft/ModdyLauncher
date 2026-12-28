@@ -206,7 +206,7 @@ internal fun SelectCompatibleInstanceModal(
         Spacer(Modifier.height(10.dp))
 
         Text(
-            text = "Compatible con: $loaderSummary  â€¢  MC $versionSummary",
+            text = "Compatible con: $loaderSummary  \u2022  MC $versionSummary",
             color = ModdyColors.TextSecondary,
             fontSize = 11.sp,
             fontFamily = FontFamily.Monospace,
@@ -306,7 +306,7 @@ internal fun SelectCompatibleInstanceModal(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
-                                    text = "MC ${instance.version}  â€¢  $loaderLabel",
+                                    text = "MC ${instance.version}  \u2022  $loaderLabel",
                                     color = ModdyColors.TextSecondary,
                                     fontSize = 10.sp,
                                     fontFamily = FontFamily.Monospace,
@@ -369,7 +369,7 @@ internal fun CreateModpackInstanceModal(
     }
     val releaseLabels = modal.availableReleasesForMc.map { rel ->
         val sizePart = if (rel.sizeBytes > 0L) {
-            " â€¢ ${com.moddy.moddylauncher.core.util.ByteFormatter.format(rel.sizeBytes)}"
+            " \u2022 ${com.moddy.moddylauncher.core.util.ByteFormatter.format(rel.sizeBytes)}"
         } else {
             ""
         }

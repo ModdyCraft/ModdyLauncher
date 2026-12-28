@@ -8,6 +8,7 @@ import androidx.compose.foundation.TooltipPlacement
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -123,13 +124,23 @@ fun AppSidebar(
     ) {
         // Brand Header (draggable in custom window frame)
         chrome.draggableArea {
+            val brandShape = RoundedCornerShape(style.buttonCornerRadiusDp.coerceIn(4f, 12f).dp)
+            val brandInteraction = remember { MutableInteractionSource() }
+            val brandHovered by brandInteraction.collectIsHoveredAsState()
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = if (iconsOnly) Arrangement.Center else Arrangement.Start,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(style.buttonCornerRadiusDp.dp))
-                    .clickable(enabled = !navigationLocked, onClick = guard(onSelectDiscover))
+                    .clip(brandShape)
+                    .background(if (brandHovered && !navigationLocked) ModdyColors.SurfaceHover else Color.Transparent)
+                    .hoverable(interactionSource = brandInteraction, enabled = !navigationLocked)
+                    .clickable(
+                        enabled = !navigationLocked,
+                        interactionSource = brandInteraction,
+                        indication = null,
+                        onClick = guard(onSelectDiscover),
+                    )
                     .pointerHoverIcon(if (navigationLocked) PointerIcon.Default else PointerIcon.Hand)
                     .padding(horizontal = if (iconsOnly) 4.dp else 8.dp, vertical = if (style.compactMode) 6.dp else 8.dp),
             ) {
@@ -231,107 +242,21 @@ fun AppSidebar(
             }
             quickInstances.take(10).forEach { inst ->
                 val isCurrent = activeInstanceId == inst.id
-                SidebarTooltipWrapper(
-                    tooltipText = "${inst.instanceName} (${inst.version})",
-                    enabled = iconsOnly,
-                ) {
-                    val itemShape = RoundedCornerShape(10.dp)
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = if (iconsOnly) Arrangement.Center else Arrangement.spacedBy(10.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(itemShape)
-                            .background(if (isCurrent) ModdyColors.SurfaceElevated else Color.Transparent)
-                            .clickable(enabled = !navigationLocked, onClick = guard { onSelectQuickInstance(inst.id) })
-                            .pointerHoverIcon(if (navigationLocked) PointerIcon.Default else PointerIcon.Hand)
-                            .padding(horizontal = if (iconsOnly) 4.dp else 8.dp, vertical = 5.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .then(
-                                    if (isCurrent) {
-                                        Modifier.border(2.dp, ModdyColors.Accent, RoundedCornerShape(10.dp))
-                                    } else {
-                                        Modifier
-                                    },
-                                )
-                                .background(ModdyColors.PanelBg),
-                        ) {
-                            InstanceIconImage(
-                                iconKey = inst.iconKey,
-                                contentDescription = inst.instanceName,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.size(34.dp),
-                            )
-                        }
-                        if (!iconsOnly) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = inst.instanceName,
-                                    color = if (isCurrent) ModdyColors.AccentBright else ModdyColors.TextPrimary,
-                                    fontSize = 12.sp,
-                                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = "${inst.clientFilter.replaceFirstChar { it.uppercase() }} ${inst.version}",
-                                    color = ModdyColors.TextDim,
-                                    fontSize = 10.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                    }
-                }
+                SidebarQuickInstanceItem(
+                    instance = inst,
+                    isCurrent = isCurrent,
+                    iconsOnly = iconsOnly,
+                    navigationLocked = navigationLocked,
+                    onClick = guard { onSelectQuickInstance(inst.id) },
+                )
             }
 
             // "+" Create New Instance quick button
-            SidebarTooltipWrapper(
-                tooltipText = tr("playhub.new_instance"),
-                enabled = iconsOnly,
-            ) {
-                val addShape = RoundedCornerShape(8.dp)
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = if (iconsOnly) Arrangement.Center else Arrangement.spacedBy(10.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(addShape)
-                        .clickable(enabled = !navigationLocked, onClick = guard(onCreateNewInstance))
-                        .pointerHoverIcon(if (navigationLocked) PointerIcon.Default else PointerIcon.Hand)
-                        .padding(horizontal = if (iconsOnly) 4.dp else 8.dp, vertical = 5.dp),
-                ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(ModdyColors.PanelBg),
-                    ) {
-                        Icon(
-                            imageVector = ModdyIcons.Add,
-                            contentDescription = tr("playhub.new_instance"),
-                            tint = ModdyColors.AccentBright,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
-                    if (!iconsOnly) {
-                        Text(
-                            text = tr("playhub.new_instance"),
-                            color = ModdyColors.TextSecondary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
+            SidebarNewInstanceItem(
+                iconsOnly = iconsOnly,
+                navigationLocked = navigationLocked,
+                onClick = guard(onCreateNewInstance),
+            )
         }
 
         // Bottom Utility Section: Downloads, Settings, Active Account
@@ -375,9 +300,9 @@ fun AppSidebar(
                 .clip(accountShape)
                 .background(
                     when {
-                        activeSection == AppNavSection.ACCOUNTS -> ModdyColors.SurfaceElevated
-                        hovered -> ModdyColors.SurfaceHover
-                        else -> ModdyColors.InputBg
+                        activeSection == AppNavSection.ACCOUNTS -> ModdyColors.Accent.copy(alpha = 0.14f)
+                        hovered && !navigationLocked -> ModdyColors.SurfaceHover
+                        else -> Color.Transparent
                     },
                 )
                 .then(
@@ -391,6 +316,7 @@ fun AppSidebar(
                         Modifier
                     },
                 )
+                .hoverable(interactionSource = interaction, enabled = !navigationLocked)
                 .clickable(
                     enabled = !navigationLocked,
                     interactionSource = interaction,
@@ -496,11 +422,11 @@ private fun AppSidebarItem(
 
     val bgColor by animateColorAsState(
         targetValue = when {
-            selected -> ModdyColors.SurfaceElevated
-            hovered -> ModdyColors.SurfaceHover.copy(alpha = 0.72f)
+            selected -> ModdyColors.Accent.copy(alpha = 0.14f)
+            hovered -> ModdyColors.SurfaceHover
             else -> Color.Transparent
         },
-        animationSpec = tween(style.animMs(110)),
+        animationSpec = tween(style.animMs(90)),
         label = "epic_side_bg",
     )
     val fgColor by animateColorAsState(
@@ -509,7 +435,7 @@ private fun AppSidebarItem(
             hovered -> ModdyColors.TextPrimary
             else -> ModdyColors.TextSecondary
         },
-        animationSpec = tween(style.animMs(110)),
+        animationSpec = tween(style.animMs(90)),
         label = "epic_side_fg",
     )
 
@@ -522,6 +448,7 @@ private fun AppSidebarItem(
                 .fillMaxWidth()
                 .clip(itemShape)
                 .background(bgColor)
+                .hoverable(interactionSource = interaction)
                 .clickable(interactionSource = interaction, indication = null, onClick = onClick)
                 .pointerHoverIcon(PointerIcon.Hand),
         ) {
@@ -594,11 +521,11 @@ private fun AppSidebarDownloadsItem(
     val itemShape = RoundedCornerShape(style.buttonCornerRadiusDp.coerceIn(4f, 12f).dp)
     val bgColor by animateColorAsState(
         targetValue = when {
-            selected -> ModdyColors.SurfaceElevated
-            hovered -> ModdyColors.SurfaceHover.copy(alpha = 0.72f)
+            selected -> ModdyColors.Accent.copy(alpha = 0.14f)
+            hovered -> ModdyColors.SurfaceHover
             else -> Color.Transparent
         },
-        animationSpec = tween(style.animMs(110)),
+        animationSpec = tween(style.animMs(90)),
         label = "epic_dl_bg",
     )
     val percent = (downloadState.progress * 100).toInt().coerceIn(0, 100)
@@ -612,6 +539,7 @@ private fun AppSidebarDownloadsItem(
             .fillMaxWidth()
             .clip(itemShape)
             .background(bgColor)
+            .hoverable(interactionSource = interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand),
     ) {
@@ -646,7 +574,11 @@ private fun AppSidebarDownloadsItem(
                 Icon(
                     imageVector = ModdyIcons.Download,
                     contentDescription = tr("menu.downloads"),
-                    tint = if (downloadState.isActive || selected) ModdyColors.AccentBright else ModdyColors.TextSecondary,
+                    tint = when {
+                        downloadState.isActive || selected -> ModdyColors.AccentBright
+                        hovered -> ModdyColors.TextPrimary
+                        else -> ModdyColors.TextSecondary
+                    },
                     modifier = Modifier.size(18.dp),
                 )
                 if (iconsOnly && activeCount > 0) {
@@ -708,5 +640,146 @@ private fun AppSidebarDownloadsItem(
         }
     }
     }
+    }
+}
+
+@Composable
+private fun SidebarQuickInstanceItem(
+    instance: InstanceData,
+    isCurrent: Boolean,
+    iconsOnly: Boolean,
+    navigationLocked: Boolean,
+    onClick: () -> Unit,
+) {
+    val itemShape = RoundedCornerShape(10.dp)
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+
+    SidebarTooltipWrapper(
+        tooltipText = "${instance.instanceName} (${instance.version})",
+        enabled = iconsOnly,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = if (iconsOnly) Arrangement.Center else Arrangement.spacedBy(10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(itemShape)
+                .background(
+                    when {
+                        isCurrent -> ModdyColors.Accent.copy(alpha = 0.14f)
+                        hovered && !navigationLocked -> ModdyColors.SurfaceHover
+                        else -> Color.Transparent
+                    },
+                )
+                .hoverable(interactionSource = interaction, enabled = !navigationLocked)
+                .clickable(
+                    enabled = !navigationLocked,
+                    interactionSource = interaction,
+                    indication = null,
+                    onClick = onClick,
+                )
+                .pointerHoverIcon(if (navigationLocked) PointerIcon.Default else PointerIcon.Hand)
+                .padding(horizontal = if (iconsOnly) 4.dp else 8.dp, vertical = 5.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .then(
+                        if (isCurrent) {
+                            Modifier.border(2.dp, ModdyColors.Accent, RoundedCornerShape(10.dp))
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .background(ModdyColors.PanelBg),
+            ) {
+                InstanceIconImage(
+                    iconKey = instance.iconKey,
+                    contentDescription = instance.instanceName,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(34.dp),
+                )
+            }
+            if (!iconsOnly) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = instance.instanceName,
+                        color = if (isCurrent) ModdyColors.AccentBright else ModdyColors.TextPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = "${instance.clientFilter.replaceFirstChar { it.uppercase() }} ${instance.version}",
+                        color = ModdyColors.TextDim,
+                        fontSize = 10.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SidebarNewInstanceItem(
+    iconsOnly: Boolean,
+    navigationLocked: Boolean,
+    onClick: () -> Unit,
+) {
+    val addShape = RoundedCornerShape(10.dp)
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+
+    SidebarTooltipWrapper(
+        tooltipText = tr("playhub.new_instance"),
+        enabled = iconsOnly,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = if (iconsOnly) Arrangement.Center else Arrangement.spacedBy(10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(addShape)
+                .background(if (hovered && !navigationLocked) ModdyColors.SurfaceHover else Color.Transparent)
+                .hoverable(interactionSource = interaction, enabled = !navigationLocked)
+                .clickable(
+                    enabled = !navigationLocked,
+                    interactionSource = interaction,
+                    indication = null,
+                    onClick = onClick,
+                )
+                .pointerHoverIcon(if (navigationLocked) PointerIcon.Default else PointerIcon.Hand)
+                .padding(horizontal = if (iconsOnly) 4.dp else 8.dp, vertical = 5.dp),
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(ModdyColors.PanelBg),
+            ) {
+                Icon(
+                    imageVector = ModdyIcons.Add,
+                    contentDescription = tr("playhub.new_instance"),
+                    tint = ModdyColors.AccentBright,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+            if (!iconsOnly) {
+                Text(
+                    text = tr("playhub.new_instance"),
+                    color = if (hovered && !navigationLocked) ModdyColors.TextPrimary else ModdyColors.TextSecondary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }

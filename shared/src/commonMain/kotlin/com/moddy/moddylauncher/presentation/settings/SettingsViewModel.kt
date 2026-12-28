@@ -75,6 +75,10 @@ data class SettingsUiState(
     val exportingLogs: Boolean = false,
     val logsExportMessage: String? = null,
     val logsExportError: Boolean = false,
+    // Portable .moddyinst OS File Association
+    val registeringAssociation: Boolean = false,
+    val associationMessage: String? = null,
+    val associationError: Boolean = false,
 )
 
 class SettingsViewModel(
@@ -552,6 +556,29 @@ class SettingsViewModel(
             LauncherPaths.launcherLogs.mkdirs()
             if (Desktop.isDesktopSupported()) {
                 Desktop.getDesktop().open(LauncherPaths.launcherLogs)
+            }
+        }
+    }
+
+    fun registerFileAssociation() {
+        if (_uiState.value.registeringAssociation) return
+        _uiState.update {
+            it.copy(
+                registeringAssociation = true,
+                associationMessage = null,
+                associationError = false,
+            )
+        }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                com.moddy.moddylauncher.core.system.FileAssociationManager.registerUserAssociation()
+            }
+            _uiState.update {
+                it.copy(
+                    registeringAssociation = false,
+                    associationMessage = result.message,
+                    associationError = !result.success,
+                )
             }
         }
     }

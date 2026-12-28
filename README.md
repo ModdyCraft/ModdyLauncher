@@ -1,4 +1,4 @@
-# ModdyLauncher `v1.2.12`
+# ModdyLauncher `v1.2.13`
 
 An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin Multiplatform** and **Compose Multiplatform** for **Windows**, **Linux**, and **macOS** — featuring a clean Modrinth-inspired interface, `#FF7719` orange accent with `System` / `Light` / `Dark` themes, modern modloader tooling, optional sandboxed launches, Discord Rich Presence, and a 3D skin library.
 
@@ -10,7 +10,13 @@ An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin M
 
 ---
 
-## What's New in `v1.2.12`
+## What's New in `v1.2.13`
+
+### Native `.moddyinst` File Association, Single-Instance IPC & 1-Click Import
+- **Native OS Integration:** Associated `.moddyinst` files (`application/x-moddyinst`) with ModdyLauncher's icon on Windows, Linux, and macOS, plus a user-level **Register `.moddyinst`** button in Settings → Advanced for portable installs (no admin required).
+- **Single-Instance Double-Click Open:** Double-clicking a `.moddyinst` file opens the launcher (or forwards the file and focuses the already-running window via loopback IPC) and immediately displays a preloaded **Import Instance** modal with version, loader, mod count, and size details.
+
+### Highlights from `v1.2.12`
 
 ### Self-Contained `instance.json` Storage, Readable Folders & Auto-Discovery
 - **Portable Folder-Autonomous Instances:** Replaced `.db` dependency for instances with self-contained `instance.json` manifests inside each profile folder (with automatic one-time migration from legacy `db.db`).

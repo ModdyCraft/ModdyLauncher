@@ -675,4 +675,17 @@
     <string name="inst_settings.cat_window">Ventana</string>
     <string name="inst_settings.cat_hooks">Hooks de lanzamiento</string>
     <string name="inst_settings.cat_sync">Sincronización</string>
+    <string name="moddyinst.import_title">Importar instancia de ModdyLauncher</string>
+    <string name="moddyinst.instance_name_label">Nombre de la instancia</string>
+    <string name="moddyinst.mc_version">Versión de Minecraft</string>
+    <string name="moddyinst.loader">Mod Loader</string>
+    <string name="moddyinst.size">Tamaño del paquete</string>
+    <string name="moddyinst.est_size">~%s descomprimido</string>
+    <string name="moddyinst.contents">Contenido</string>
+    <string name="moddyinst.includes_worlds">Incluye mundos</string>
+    <string name="moddyinst.sandbox_note">Las instancias importadas se crean con el Modo Sandbox activado por defecto para mayor seguridad.</string>
+    <string name="moddyinst.import_button">Importar instancia</string>
+    <string name="moddyinst.assoc_title">Asociación de archivos (.moddyinst)</string>
+    <string name="moddyinst.assoc_desc">Registra o repara la apertura con doble clic y el icono de los archivos .moddyinst para tu usuario (sin requerir permisos de administrador).</string>
+    <string name="moddyinst.assoc_button">Registrar .moddyinst</string>
 </resources>

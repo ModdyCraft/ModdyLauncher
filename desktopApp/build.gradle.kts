@@ -65,6 +65,12 @@ compose.desktop {
                 dirChooser = true
                 upgradeUuid = "7e4c53f9-2c2b-4a91-9e1d-88f64b5b6c09"
                 iconFile.set(project.file("src/main/resources/icon.ico"))
+                fileAssociation(
+                    mimeType = "application/x-moddyinst",
+                    extension = "moddyinst",
+                    description = "ModdyLauncher Instance Package",
+                    iconFile = project.file("src/main/resources/icon.ico"),
+                )
             }
 
             linux {
@@ -72,6 +78,12 @@ compose.desktop {
                 menuGroup = "Game"
                 debPackageVersion = appVersion
                 iconFile.set(project.file("src/main/resources/icon.png"))
+                fileAssociation(
+                    mimeType = "application/x-moddyinst",
+                    extension = "moddyinst",
+                    description = "ModdyLauncher Instance Package",
+                    iconFile = project.file("src/main/resources/icon.png"),
+                )
             }
 
             macOS {
@@ -82,12 +94,66 @@ compose.desktop {
                 if (icnsFile.exists()) {
                     iconFile.set(icnsFile)
                 }
+                fileAssociation(
+                    mimeType = "application/x-moddyinst",
+                    extension = "moddyinst",
+                    description = "ModdyLauncher Instance Package",
+                    iconFile = icnsFile.takeIf { it.exists() },
+                )
                 infoPlist {
                     extraKeysRawXml = """
                         <key>NSHighResolutionCapable</key>
                         <true/>
                         <key>LSApplicationCategoryType</key>
                         <string>public.app-category.games</string>
+                        <key>CFBundleDocumentTypes</key>
+                        <array>
+                            <dict>
+                                <key>CFBundleTypeName</key>
+                                <string>ModdyLauncher Instance Package</string>
+                                <key>CFBundleTypeRole</key>
+                                <string>Editor</string>
+                                <key>LSHandlerRank</key>
+                                <string>Owner</string>
+                                <key>CFBundleTypeIconFile</key>
+                                <string>ModdyLauncher.icns</string>
+                                <key>CFBundleTypeExtensions</key>
+                                <array>
+                                    <string>moddyinst</string>
+                                </array>
+                                <key>CFBundleTypeMIMETypes</key>
+                                <array>
+                                    <string>application/x-moddyinst</string>
+                                </array>
+                                <key>LSItemContentTypes</key>
+                                <array>
+                                    <string>com.moddy.moddylauncher.instance</string>
+                                </array>
+                            </dict>
+                        </array>
+                        <key>UTExportedTypeDeclarations</key>
+                        <array>
+                            <dict>
+                                <key>UTTypeIdentifier</key>
+                                <string>com.moddy.moddylauncher.instance</string>
+                                <key>UTTypeDescription</key>
+                                <string>ModdyLauncher Instance Package</string>
+                                <key>UTTypeConformsTo</key>
+                                <array>
+                                    <string>public.zip-archive</string>
+                                    <string>public.data</string>
+                                </array>
+                                <key>UTTypeTagSpecification</key>
+                                <dict>
+                                    <key>public.filename-extension</key>
+                                    <array>
+                                        <string>moddyinst</string>
+                                    </array>
+                                    <key>public.mime-type</key>
+                                    <string>application/x-moddyinst</string>
+                                </dict>
+                            </dict>
+                        </array>
                     """.trimIndent()
                 }
             }

@@ -691,4 +691,17 @@
     <string name="inst_settings.cat_window">Window</string>
     <string name="inst_settings.cat_hooks">Launch Hooks</string>
     <string name="inst_settings.cat_sync">Synchronization</string>
+    <string name="moddyinst.import_title">Import ModdyLauncher Instance</string>
+    <string name="moddyinst.instance_name_label">Instance Name</string>
+    <string name="moddyinst.mc_version">Minecraft Version</string>
+    <string name="moddyinst.loader">Mod Loader</string>
+    <string name="moddyinst.size">Package Size</string>
+    <string name="moddyinst.est_size">~%s extracted</string>
+    <string name="moddyinst.contents">Contents</string>
+    <string name="moddyinst.includes_worlds">Includes saves</string>
+    <string name="moddyinst.sandbox_note">Imported instances start with Sandbox Mode enabled by default for extra safety.</string>
+    <string name="moddyinst.import_button">Import Instance</string>
+    <string name="moddyinst.assoc_title">File Association (.moddyinst)</string>
+    <string name="moddyinst.assoc_desc">Register or repair .moddyinst double-click open and icon association for your user account (no admin privileges required).</string>
+    <string name="moddyinst.assoc_button">Register .moddyinst</string>
 </resources>

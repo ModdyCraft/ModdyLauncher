@@ -124,6 +124,7 @@ fun SettingsPanel(
         onInstallUpdate = viewModel::installAvailableUpdate,
         onExportLogs = viewModel::exportLauncherLogs,
         onOpenLogsDirectory = viewModel::openLogsDirectory,
+        onRegisterFileAssociation = viewModel::registerFileAssociation,
         modifier = modifier,
     )
 }
@@ -170,6 +171,7 @@ fun SettingsPanelContent(
     onInstallUpdate: () -> Unit,
     onExportLogs: () -> Unit = {},
     onOpenLogsDirectory: () -> Unit = {},
+    onRegisterFileAssociation: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val style = ModdyTheme.style
@@ -381,6 +383,7 @@ fun SettingsPanelContent(
                         onOpenGameDirectory = onOpenGameDirectory,
                         onExportLogs = onExportLogs,
                         onOpenLogsDirectory = onOpenLogsDirectory,
+                        onRegisterFileAssociation = onRegisterFileAssociation,
                     )
                 }
             }
@@ -1018,11 +1021,68 @@ private fun AdvancedDangerZoneSection(
     onOpenGameDirectory: () -> Unit,
     onExportLogs: () -> Unit,
     onOpenLogsDirectory: () -> Unit,
+    onRegisterFileAssociation: () -> Unit,
 ) {
     SectionHeader(
         title = tr("reset.section_title"),
         subtitle = tr("reset.section_subtitle"),
     )
+
+    // Portable OS File Association (.moddyinst) Card
+    SettingsCard {
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val stackAssoc = maxWidth < 600.dp
+            val assocText: @Composable (Modifier) -> Unit = { mod ->
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = mod) {
+                    Text(
+                        text = tr("moddyinst.assoc_title"),
+                        color = ModdyColors.TextPrimary,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = tr("moddyinst.assoc_desc"),
+                        color = ModdyColors.TextSecondary,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                    )
+                }
+            }
+            val assocBtn: @Composable () -> Unit = {
+                ModdyButton(
+                    text = if (uiState.registeringAssociation) tr("common.loading") else tr("moddyinst.assoc_button"),
+                    icon = ModdyIcons.Check,
+                    variant = ModdyButtonVariant.Secondary,
+                    enabled = !uiState.registeringAssociation,
+                    onClick = onRegisterFileAssociation,
+                )
+            }
+            if (stackAssoc) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    assocText(Modifier.fillMaxWidth())
+                    assocBtn()
+                }
+            } else {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    assocText(Modifier.weight(1f).padding(end = 16.dp))
+                    assocBtn()
+                }
+            }
+        }
+        if (!uiState.associationMessage.isNullOrBlank()) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = uiState.associationMessage,
+                color = if (uiState.associationError) ModdyColors.DangerBright else ModdyColors.StatusReady,
+                fontSize = 11.5.sp,
+                fontFamily = FontFamily.Monospace,
+            )
+        }
+    }
 
     SettingsCard {
         Row(

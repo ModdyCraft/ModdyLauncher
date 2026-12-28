@@ -2,6 +2,18 @@
 
 All notable changes to ModdyLauncher are documented in this file.
 
+## [1.2.13] - 2026-12-28
+
+### Added
+- **Native `.moddyinst` OS File Associations (`desktopApp/build.gradle.kts`, `FileAssociationManager`):**
+  - Configured native `fileAssociation` for `.moddyinst` (`application/x-moddyinst`) with the official launcher icon across Windows (`.ico`), Linux (`.png` + `shared-mime-info` XML), and macOS (`CFBundleDocumentTypes` + `UTExportedTypeDeclarations`).
+  - Added one-click user-level association registration/repair in **Settings → Advanced** (`HKCU\Software\Classes` on Windows, `~/.local/share/mime` & `.desktop` on Linux — no admin privileges required) for portable builds.
+- **Single-Instance IPC & Direct Double-Click Launch (`main.kt`, `SingleInstanceBridge`, `PendingFileImportBus`):**
+  - Updated `main(args: Array<String>)` to handle `.moddyinst` CLI arguments and macOS Finder open-file events.
+  - Added `SingleInstanceBridge` (`FileLock` + localhost TCP loopback IPC) so opening a `.moddyinst` file while ModdyLauncher is already running forwards the file to the active window and brings it to the front instead of spawning duplicate launcher processes.
+- **Preloaded `.moddyinst` Import Modal (`ModdyInstImportModal`, `InspectInstanceArchiveUseCase`):**
+  - Automatically inspects incoming `.moddyinst` packages and opens a clean confirmation dialog preloaded with editable instance name, Minecraft version, loader, package/estimated size, mod count, saves indicator, and Sandbox notice for 1-click import.
+
 ## [1.2.12] - 2026-12-28
 
 ### Refactored & Added

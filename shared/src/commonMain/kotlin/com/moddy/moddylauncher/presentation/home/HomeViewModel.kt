@@ -123,6 +123,10 @@ data class HomeUiState(
     val pendingMrpackImport: com.moddy.moddylauncher.domain.usecase.MrpackPreviewInfo? = null,
     val mrpackImportName: String = "",
     val mrpackImportMcVersion: String = "",
+    val pendingArchiveImport: com.moddy.moddylauncher.domain.usecase.InstanceArchivePreview? = null,
+    val archiveImportName: String = "",
+    val importingArchive: Boolean = false,
+    val archiveImportError: String? = null,
     val importedSandboxNoticeInstanceName: String? = null,
 ) {
     val username: String get() = activeAccount?.username ?: "Player"
@@ -216,6 +220,15 @@ class HomeViewModel(
         observeProcessManager()
         loadInstances()
         loadFeaturedModpacks()
+
+        viewModelScope.launch {
+            com.moddy.moddylauncher.core.system.PendingFileImportBus.pendingArchive.collect { incoming ->
+                if (incoming != null) {
+                    com.moddy.moddylauncher.core.system.PendingFileImportBus.clear()
+                    inspectInstanceArchiveFile(incoming)
+                }
+            }
+        }
         observeDownloads()
         observeViewModePreference()
     }
@@ -701,22 +714,77 @@ class HomeViewModel(
                 }.getOrDefault(false)
             }
             if (isModdyArchive || file.extension.equals("moddyinst", ignoreCase = true)) {
-                importInstanceArchiveFile(file)
+                inspectInstanceArchiveFile(file)
             } else {
                 inspectLocalMrpack(file)
             }
         }
     }
 
-    private fun importInstanceArchiveFile(file: java.io.File) {
+    fun inspectInstanceArchiveFile(file: java.io.File) {
+        viewModelScope.launch {
+            val previewRes = runCatching {
+                withContext(Dispatchers.IO) {
+                    com.moddy.moddylauncher.domain.usecase.InspectInstanceArchiveUseCase()(file)
+                }
+            }
+            previewRes.onSuccess { preview ->
+                _uiState.update {
+                    it.copy(
+                        pendingArchiveImport = preview,
+                        archiveImportName = preview.instanceName,
+                        importingArchive = false,
+                        archiveImportError = null,
+                    )
+                }
+            }.onFailure { err ->
+                val msg = err.message ?: "Failed to read .moddyinst archive."
+                LauncherActivityLogger.error("INSTANCE", "Inspection failed for ${file.name}", err)
+                _uiState.update { it.copy(hubStatusMessage = msg) }
+            }
+        }
+    }
+
+    fun onArchiveImportNameChange(value: String) {
+        _uiState.update { it.copy(archiveImportName = value, archiveImportError = null) }
+    }
+
+    fun dismissArchiveImportDialog() {
+        if (_uiState.value.importingArchive) return
+        _uiState.update {
+            it.copy(
+                pendingArchiveImport = null,
+                archiveImportName = "",
+                archiveImportError = null,
+            )
+        }
+    }
+
+    fun confirmArchiveImport() {
+        val state = _uiState.value
+        val preview = state.pendingArchiveImport ?: return
+        if (state.importingArchive) return
+        val chosenName = state.archiveImportName.trim().ifBlank { preview.instanceName }
+
+        _uiState.update { it.copy(importingArchive = true, archiveImportError = null) }
+
         viewModelScope.launch {
             val result = runCatching {
-                withContext(Dispatchers.IO) { importInstanceArchiveUseCase(file) }
+                withContext(Dispatchers.IO) {
+                    importInstanceArchiveUseCase(
+                        archiveFile = preview.archiveFile,
+                        customName = chosenName,
+                    )
+                }
             }
             result.onSuccess { imported ->
                 loadInstances(selectId = imported.id)
                 _uiState.update {
                     it.copy(
+                        pendingArchiveImport = null,
+                        archiveImportName = "",
+                        importingArchive = false,
+                        archiveImportError = null,
                         activePanel = MenuPanel.InstanceDetail(imported.id),
                         importedSandboxNoticeInstanceName = imported.instanceName,
                         hubStatusMessage = "Imported '${imported.instanceName}' with Sandbox Mode enabled by default.",
@@ -724,8 +792,13 @@ class HomeViewModel(
                 }
             }.onFailure { err ->
                 val msg = err.message ?: "Failed to import instance archive."
-                LauncherActivityLogger.error("INSTANCE", "Import failed for ${file.name}", err)
-                _uiState.update { it.copy(hubStatusMessage = msg) }
+                LauncherActivityLogger.error("INSTANCE", "Import failed for ${preview.archiveFile.name}", err)
+                _uiState.update {
+                    it.copy(
+                        importingArchive = false,
+                        archiveImportError = msg,
+                    )
+                }
             }
         }
     }

@@ -224,6 +224,18 @@ fun HomeScreen(
         onApplySkinToAccount = viewModel::applySelectedSkinToAccount,
     )
 
+    uiState.pendingArchiveImport?.let { preview ->
+        ModdyInstImportModal(
+            preview = preview,
+            instanceName = uiState.archiveImportName,
+            importing = uiState.importingArchive,
+            error = uiState.archiveImportError,
+            onNameChange = viewModel::onArchiveImportNameChange,
+            onDismiss = viewModel::dismissArchiveImportDialog,
+            onConfirm = viewModel::confirmArchiveImport,
+        )
+    }
+
     uiState.pendingMrpackImport?.let { preview ->
         LocalMrpackImportDialog(
             preview = preview,

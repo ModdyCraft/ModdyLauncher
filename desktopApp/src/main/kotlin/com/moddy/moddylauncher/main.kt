@@ -19,13 +19,17 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.moddy.moddylauncher.core.config.AppConfig
 import com.moddy.moddylauncher.core.config.LauncherPaths
+import com.moddy.moddylauncher.core.system.PendingFileImportBus
+import com.moddy.moddylauncher.core.system.SingleInstanceBridge
 import com.moddy.moddylauncher.di.getLauncherSettingsRepository
 import com.moddy.moddylauncher.di.initKoin
 import com.moddy.moddylauncher.di.shutdownDiscordRpc
 import com.moddy.moddylauncher.di.startDiscordRpc
 import com.moddy.moddylauncher.presentation.shell.WindowDisplayMode
 import com.moddy.moddylauncher.presentation.shell.WindowFrameController
+import java.awt.Desktop
 import java.awt.Dimension
+import java.awt.Frame
 import java.awt.GraphicsEnvironment
 import java.awt.Rectangle
 import javax.imageio.ImageIO
@@ -48,8 +52,34 @@ private fun loadWindowIcon(): Painter? = runCatching {
     stream.use { ImageIO.read(it)?.toComposeImageBitmap()?.let(::BitmapPainter) }
 }.getOrNull()
 
-fun main() {
+fun main(args: Array<String>) {
     LauncherPaths.initBaseStructure()
+
+    val initialArchive = SingleInstanceBridge.extractArchiveArg(args)
+    val singleInstanceBridge = SingleInstanceBridge()
+    if (!singleInstanceBridge.tryAcquireOrForward(initialArchive)) {
+        com.moddy.moddylauncher.core.logging.LauncherActivityLogger.info(
+            "IPC",
+            "Forwarded startup request to already-running ModdyLauncher instance (archive=${initialArchive?.name ?: "none"}).",
+        )
+        return
+    }
+
+    if (initialArchive != null) {
+        PendingFileImportBus.submit(initialArchive)
+    }
+
+    // macOS Finder double-click / "Open With" native handler
+    runCatching {
+        if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.APP_OPEN_FILE)) {
+            Desktop.getDesktop().setOpenFileHandler { event ->
+                event.files
+                    ?.firstOrNull { SingleInstanceBridge.isModdyInstanceArchive(it) }
+                    ?.let { PendingFileImportBus.submit(it) }
+            }
+        }
+    }
+
     com.moddy.moddylauncher.core.logging.LauncherActivityLogger.info(
         "STARTUP",
         "ModdyLauncher v${AppConfig.APP_VERSION} started on ${System.getProperty("os.name")} (Java ${System.getProperty("java.version")})",
@@ -59,6 +89,7 @@ fun main() {
     Runtime.getRuntime().addShutdownHook(
         Thread(
             {
+                singleInstanceBridge.close()
                 shutdownDiscordRpc()
             },
             "ModdyLauncher-ShutdownHook",
@@ -121,6 +152,7 @@ fun main() {
 
         val shutdownAndExit: () -> Unit = {
             persistWindowGeometry(currentAwtWindow)
+            singleInstanceBridge.close()
             shutdownDiscordRpc()
             exitApplication()
         }
@@ -135,6 +167,27 @@ fun main() {
         ) {
         currentAwtWindow = window
         window.minimumSize = Dimension(980, 620)
+
+        // Wire single-instance IPC callbacks to focus this window and open forwarded .moddyinst files
+        LaunchedEffect(window) {
+            singleInstanceBridge.setHandlers(
+                onBringToFront = {
+                    SwingUtilities.invokeLater {
+                        windowState.isMinimized = false
+                        if (window.extendedState and Frame.ICONIFIED != 0) {
+                            window.extendedState = window.extendedState and Frame.ICONIFIED.inv()
+                        }
+                        window.isAlwaysOnTop = true
+                        window.toFront()
+                        window.requestFocus()
+                        window.isAlwaysOnTop = false
+                    }
+                },
+                onOpenArchive = { file ->
+                    PendingFileImportBus.submit(file)
+                },
+            )
+        }
 
         // Apply saved maximized state or center on first launch
         LaunchedEffect(Unit) {

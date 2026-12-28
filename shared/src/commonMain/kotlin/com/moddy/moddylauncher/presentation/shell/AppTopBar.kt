@@ -86,12 +86,12 @@ fun AppTopBar(
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             TopBarHistoryButton(
-                label = "â€¹",
+                label = "<",
                 enabled = !navigationLocked && canGoBack,
                 onClick = onNavigateBack,
             )
             TopBarHistoryButton(
-                label = "â€º",
+                label = ">",
                 enabled = !navigationLocked && canGoForward,
                 onClick = onNavigateForward,
             )

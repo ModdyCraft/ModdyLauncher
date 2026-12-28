@@ -1,10 +1,12 @@
 ﻿package com.moddy.moddylauncher.presentation.theme
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -14,17 +16,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.moddy.moddylauncher.core.util.ColorHexUtil
 import com.moddy.moddylauncher.domain.model.BorderIntensity
 import com.moddy.moddylauncher.domain.model.LauncherSettings
 import com.moddy.moddylauncher.domain.model.LauncherVisualStyle
+import com.moddy.moddylauncher.domain.model.ThemeMode
 import com.moddy.moddylauncher.domain.repository.TranslationCatalog
 import com.moddy.moddylauncher.domain.repository.TranslationRepository
 import com.moddy.moddylauncher.domain.usecase.ObserveSettingsUseCase
@@ -60,7 +61,7 @@ data class ModdyPalette(
 /**
  * Clean, borderless Modrinth App-inspired dark design system:
  * deep charcoal canvas (#16181C), rail (#111316), flat card surfaces (#22252A),
- * hover surfaces (#2A2E35), and Modrinth Green (#1BD96A) primary accent.
+ * hover surfaces (#2A2E35), and ModdyLauncher signature orange (#FF7719) accent.
  */
 val ModernPalette = ModdyPalette(
     background = Color(0xFF16181C),
@@ -89,18 +90,57 @@ val ModernPalette = ModdyPalette(
 )
 
 /**
- * Derives the live runtime palette from user personalization settings
- * (custom accent color, Pure Black OLED surfaces, and border contrast).
+ * Clean, flat light theme counterpart preserving ModdyLauncher's #FF7719 orange accent.
  */
-fun resolvePersonalizedPalette(settings: LauncherSettings): ModdyPalette {
-    val accent = ColorHexUtil.parseHexColor(settings.accentColorHex) ?: ModernPalette.accent
-    val accentBright = lerp(accent, Color.White, 0.22f)
-    val accentMuted = lerp(accent, Color.Black, 0.34f)
-    val mistPrimary = lerp(Color(0xFF0A0A0C), accent, 0.20f)
-    val mistSecondary = lerp(Color(0xFF101216), accent, 0.12f)
+val LightPalette = ModdyPalette(
+    background = Color(0xFFF3F4F6),
+    backgroundTop = Color(0xFFF3F4F6),
+    backgroundMid = Color(0xFFF3F4F6),
+    backgroundBottom = Color(0xFFE5E7EB),
+    mistPrimary = Color(0xFFFFEDE0),
+    mistSecondary = Color(0xFFF3F4F6),
+    panelBg = Color(0xFFFFFFFF),
+    surfaceElevated = Color(0xFFEAECEF),
+    surfaceHover = Color(0xFFDFE3E8),
+    inputBg = Color(0xFFECEEF1),
+    border = Color(0xFFD5D9E0),
+    borderStrong = Color(0xFFB8BFC9),
+    textPrimary = Color(0xFF111827),
+    textMenuIdle = Color(0xFF374151),
+    textSecondary = Color(0xFF4B5563),
+    textDim = Color(0xFF6B7280),
+    accent = Color(0xFFFF7719),
+    accentBright = Color(0xFFE5650D),
+    accentMuted = Color(0xFFD95B07),
+    statusReady = Color(0xFFFF7719),
+    danger = Color(0xFFDC2626),
+    dangerBright = Color(0xFFEF4444),
+    info = Color(0xFF0284C7),
+)
 
-    val base = if (settings.pureBlackOled) {
-        ModernPalette.copy(
+/**
+ * Resolves whether the launcher should render in dark mode for the given [ThemeMode]
+ * and current operating system dark-theme preference.
+ */
+fun isDarkThemeResolved(themeMode: ThemeMode, isSystemDark: Boolean): Boolean = when (themeMode) {
+    ThemeMode.DARK -> true
+    ThemeMode.LIGHT -> false
+    ThemeMode.SYSTEM -> isSystemDark
+}
+
+/**
+ * Derives the live runtime palette from user personalization settings
+ * (System / Light / Dark theme mode, Pure Black OLED surfaces, and border contrast).
+ */
+fun resolvePersonalizedPalette(
+    settings: LauncherSettings,
+    isSystemDark: Boolean = true,
+): ModdyPalette {
+    val useDark = isDarkThemeResolved(settings.themeMode, isSystemDark)
+
+    val base = when {
+        !useDark -> LightPalette
+        settings.pureBlackOled -> ModernPalette.copy(
             background = Color(0xFF000000),
             backgroundTop = Color(0xFF000000),
             backgroundMid = Color(0xFF000000),
@@ -112,30 +152,22 @@ fun resolvePersonalizedPalette(settings: LauncherSettings): ModdyPalette {
             border = Color(0xFF232327),
             borderStrong = Color(0xFF3A3A40),
         )
-    } else {
-        ModernPalette
+        else -> ModernPalette
     }
 
     val (border, borderStrong) = when (settings.borderIntensity) {
         BorderIntensity.SUBTLE -> base.border to base.borderStrong
-        BorderIntensity.HIGH_CONTRAST -> {
-            if (settings.pureBlackOled) {
-                Color(0xFF3D3D45) to Color(0xFF62626E)
-            } else {
-                Color(0xFF47474E) to Color(0xFF686872)
-            }
+        BorderIntensity.HIGH_CONTRAST -> when {
+            !useDark -> Color(0xFF9CA3AF) to Color(0xFF6B7280)
+            settings.pureBlackOled -> Color(0xFF3D3D45) to Color(0xFF62626E)
+            else -> Color(0xFF47474E) to Color(0xFF686872)
         }
-        BorderIntensity.BORDERLESS -> Color.Transparent to base.border.copy(alpha = 0.35f)
+        BorderIntensity.BORDERLESS -> Color.Transparent to base.border.copy(alpha = if (useDark) 0.35f else 0.6f)
     }
 
     return base.copy(
-        mistPrimary = mistPrimary,
-        mistSecondary = mistSecondary,
         border = border,
         borderStrong = borderStrong,
-        accent = accent,
-        accentBright = accentBright,
-        accentMuted = accentMuted,
     )
 }
 
@@ -263,17 +295,21 @@ fun ModdyActiveTheme(
 
     val settings by observeSettings().collectAsState()
     val catalog by translationRepository.observeCatalog().collectAsState()
+    val systemDark = isSystemInDarkTheme()
+    val isDark = isDarkThemeResolved(settings.themeMode, systemDark)
 
-    val palette = remember(settings.accentColorHex, settings.pureBlackOled, settings.borderIntensity) {
-        resolvePersonalizedPalette(settings)
+    val palette = remember(settings.themeMode, settings.pureBlackOled, settings.borderIntensity, systemDark) {
+        resolvePersonalizedPalette(settings, isSystemDark = systemDark)
     }
     val style = remember(
+        settings.themeMode,
         settings.cornerRadiusPreset,
         settings.borderIntensity,
         settings.pureBlackOled,
         settings.compactMode,
         settings.uiScale,
         settings.reduceMotion,
+        settings.enableModalBlur,
         settings.sidebarStyle,
     ) {
         settings.toVisualStyle()
@@ -281,6 +317,7 @@ fun ModdyActiveTheme(
 
     ModdyModdyTheme(
         paletteOverride = palette,
+        isDark = isDark,
         visualStyle = style,
         strings = catalog,
         content = content,
@@ -290,28 +327,49 @@ fun ModdyActiveTheme(
 @Composable
 fun ModdyModdyTheme(
     paletteOverride: ModdyPalette? = null,
+    isDark: Boolean = true,
     visualStyle: LauncherVisualStyle = LauncherVisualStyle.Default,
     strings: TranslationCatalog? = null,
     content: @Composable () -> Unit,
 ) {
-    val palette = paletteOverride ?: ModernPalette
-    val colorScheme = darkColorScheme(
-        primary = palette.accent,
-        onPrimary = contrastOn(palette.accent),
-        primaryContainer = palette.accentMuted,
-        onPrimaryContainer = palette.textPrimary,
-        secondary = palette.statusReady,
-        onSecondary = contrastOn(palette.statusReady),
-        background = palette.background,
-        onBackground = palette.textPrimary,
-        surface = palette.panelBg,
-        onSurface = palette.textPrimary,
-        surfaceVariant = palette.surfaceElevated,
-        onSurfaceVariant = palette.textSecondary,
-        outline = palette.border,
-        error = palette.danger,
-        onError = contrastOn(palette.danger),
-    )
+    val palette = paletteOverride ?: if (isDark) ModernPalette else LightPalette
+    val colorScheme = if (isDark) {
+        darkColorScheme(
+            primary = palette.accent,
+            onPrimary = contrastOn(palette.accent),
+            primaryContainer = palette.accentMuted,
+            onPrimaryContainer = palette.textPrimary,
+            secondary = palette.statusReady,
+            onSecondary = contrastOn(palette.statusReady),
+            background = palette.background,
+            onBackground = palette.textPrimary,
+            surface = palette.panelBg,
+            onSurface = palette.textPrimary,
+            surfaceVariant = palette.surfaceElevated,
+            onSurfaceVariant = palette.textSecondary,
+            outline = palette.border,
+            error = palette.danger,
+            onError = contrastOn(palette.danger),
+        )
+    } else {
+        lightColorScheme(
+            primary = palette.accent,
+            onPrimary = contrastOn(palette.accent),
+            primaryContainer = palette.accentMuted,
+            onPrimaryContainer = Color.White,
+            secondary = palette.statusReady,
+            onSecondary = contrastOn(palette.statusReady),
+            background = palette.background,
+            onBackground = palette.textPrimary,
+            surface = palette.panelBg,
+            onSurface = palette.textPrimary,
+            surfaceVariant = palette.surfaceElevated,
+            onSurfaceVariant = palette.textSecondary,
+            outline = palette.border,
+            error = palette.danger,
+            onError = contrastOn(palette.danger),
+        )
+    }
 
     val providedLocals = buildList {
         add(LocalModdyPalette provides palette)

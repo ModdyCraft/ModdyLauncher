@@ -55,15 +55,12 @@ import com.moddy.moddylauncher.core.config.AppConfig
 import com.moddy.moddylauncher.core.config.LauncherPaths
 import com.moddy.moddylauncher.core.process.SandboxEnvironmentInfo
 import com.moddy.moddylauncher.core.process.SandboxMechanism
-import com.moddy.moddylauncher.core.util.ColorHexUtil
-import com.moddy.moddylauncher.domain.model.AccentColorPreset
-import com.moddy.moddylauncher.domain.model.BorderIntensity
 import com.moddy.moddylauncher.domain.model.CornerRadiusPreset
 import com.moddy.moddylauncher.domain.model.JavaRequirementInfo
 import com.moddy.moddylauncher.domain.model.LauncherSettings
 import com.moddy.moddylauncher.domain.model.MemoryRam
 import com.moddy.moddylauncher.domain.model.SidebarStyle
-import com.moddy.moddylauncher.domain.model.UiScalePreset
+import com.moddy.moddylauncher.domain.model.ThemeMode
 import com.moddy.moddylauncher.presentation.components.ModdyBadge
 import com.moddy.moddylauncher.presentation.components.ModdyButton
 import com.moddy.moddylauncher.presentation.components.ModdyButtonVariant
@@ -93,14 +90,10 @@ fun SettingsPanel(
         onOpenLanguagesFolder = viewModel::openLanguagesFolder,
         onExportTranslationTemplate = viewModel::exportTranslationTemplate,
         onReloadLanguages = viewModel::reloadLanguages,
-        onSelectAccentPreset = viewModel::selectAccentColorPreset,
-        onConfirmCustomAccent = viewModel::confirmCustomAccentColor,
-        onCustomAccentChange = viewModel::onCustomAccentInputChange,
+        onSelectThemeMode = viewModel::setThemeMode,
         onSelectCornerRadius = viewModel::setCornerRadiusPreset,
-        onSelectBorderIntensity = viewModel::setBorderIntensity,
         onTogglePureBlackOled = viewModel::togglePureBlackOled,
         onToggleCompactMode = viewModel::toggleCompactMode,
-        onSelectUiScale = viewModel::setUiScale,
         onToggleReduceMotion = viewModel::toggleReduceMotion,
         onToggleModalBlur = viewModel::setEnableModalBlur,
         onSelectSidebarStyle = viewModel::setSidebarStyle,
@@ -143,14 +136,10 @@ fun SettingsPanelContent(
     onOpenLanguagesFolder: () -> Unit = {},
     onExportTranslationTemplate: () -> Unit = {},
     onReloadLanguages: () -> Unit = {},
-    onSelectAccentPreset: (String) -> Unit = {},
-    onConfirmCustomAccent: (String) -> Unit = {},
-    onCustomAccentChange: (String) -> Unit = {},
+    onSelectThemeMode: (ThemeMode) -> Unit = {},
     onSelectCornerRadius: (CornerRadiusPreset) -> Unit = {},
-    onSelectBorderIntensity: (BorderIntensity) -> Unit = {},
     onTogglePureBlackOled: (Boolean) -> Unit = {},
     onToggleCompactMode: (Boolean) -> Unit = {},
-    onSelectUiScale: (UiScalePreset) -> Unit = {},
     onToggleReduceMotion: (Boolean) -> Unit = {},
     onToggleModalBlur: (Boolean) -> Unit = {},
     onSelectSidebarStyle: (SidebarStyle) -> Unit = {},
@@ -345,14 +334,10 @@ fun SettingsPanelContent(
 
                     SettingsTab.PERSONALIZATION -> PersonalizationSection(
                         uiState = uiState,
-                        onSelectAccentPreset = onSelectAccentPreset,
-                        onConfirmCustomAccent = onConfirmCustomAccent,
-                        onCustomAccentChange = onCustomAccentChange,
+                        onSelectThemeMode = onSelectThemeMode,
                         onSelectCornerRadius = onSelectCornerRadius,
-                        onSelectBorderIntensity = onSelectBorderIntensity,
                         onTogglePureBlackOled = onTogglePureBlackOled,
                         onToggleCompactMode = onToggleCompactMode,
-                        onSelectUiScale = onSelectUiScale,
                         onToggleReduceMotion = onToggleReduceMotion,
                         onToggleModalBlur = onToggleModalBlur,
                         onSelectSidebarStyle = onSelectSidebarStyle,

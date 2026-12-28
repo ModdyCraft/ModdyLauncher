@@ -145,10 +145,10 @@ fun InstanceSettingsModal(
         val modalShape = RoundedCornerShape(14.dp)
         Column(
             modifier = Modifier
-                .widthIn(max = 920.dp)
-                .heightIn(max = 680.dp)
-                .fillMaxWidth(0.90f)
-                .fillMaxHeight(0.88f)
+                .widthIn(max = 1040.dp)
+                .heightIn(max = 920.dp)
+                .fillMaxWidth(0.92f)
+                .fillMaxHeight(0.86f)
                 .clip(modalShape)
                 .background(ModdyColors.Background),
         ) {

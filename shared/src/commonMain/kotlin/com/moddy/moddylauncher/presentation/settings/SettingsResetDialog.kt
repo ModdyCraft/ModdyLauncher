@@ -55,8 +55,6 @@ import com.moddy.moddylauncher.core.config.AppConfig
 import com.moddy.moddylauncher.core.config.LauncherPaths
 import com.moddy.moddylauncher.core.process.SandboxEnvironmentInfo
 import com.moddy.moddylauncher.core.process.SandboxMechanism
-import com.moddy.moddylauncher.core.util.ColorHexUtil
-import com.moddy.moddylauncher.domain.model.AccentColorPreset
 import com.moddy.moddylauncher.domain.model.BorderIntensity
 import com.moddy.moddylauncher.domain.model.CornerRadiusPreset
 import com.moddy.moddylauncher.domain.model.JavaRequirementInfo

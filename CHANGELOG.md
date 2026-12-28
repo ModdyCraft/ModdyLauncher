@@ -2,6 +2,15 @@
 
 All notable changes to ModdyLauncher are documented in this file.
 
+## [1.2.10] - 2026-12-28
+
+### Changed & Added
+- **Expanded Settings & Instance Settings Modals (`HomeScreen`, `InstanceSettingsModal`):** Increased modal dimensions to `widthIn(max = 1040.dp)` / `heightIn(max = 920.dp)` with `fillMaxWidth(0.92f)` and `fillMaxHeight(0.86f)` for noticeably better vertical utilization, balanced margins, and comfortable content spacing.
+- **System / Light / Dark Theme Selector (`ModdyTheme`, `LauncherSettings`, `SettingsAppearanceSection`):**
+  - Replaced accent color customization and removed `CircularColorPicker.kt`, `AccentColorPreset`, and custom accent state/methods.
+  - Added a persisted `ThemeMode` (`SYSTEM`, `LIGHT`, `DARK`) with a clean flat `LightPalette`, real-time OS theme detection via `isSystemInDarkTheme()`, and 3 selectable theme preview cards with active `#FF7719` indicators.
+  - Updated EN/ES localization keys (`strings_en.xml`, `strings_es.xml`) and unit tests (`SharedLogicDesktopTest`).
+
 ## [1.2.9] - 2026-12-28
 
 ### Refactored

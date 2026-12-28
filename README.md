@@ -1,6 +1,6 @@
-# ModdyLauncher `v1.2.9`
+# ModdyLauncher `v1.2.10`
 
-An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin Multiplatform** and **Compose Multiplatform** for **Windows**, **Linux**, and **macOS** — featuring an **Epic Games Launcher-inspired** interface, `#FF7719` orange theme with circular color picker, modern modloader tooling, optional sandboxed launches, Discord Rich Presence, and a Modrinth-inspired 3D skin library.
+An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin Multiplatform** and **Compose Multiplatform** for **Windows**, **Linux**, and **macOS** — featuring a clean Modrinth-inspired interface, `#FF7719` orange accent with `System` / `Light` / `Dark` themes, modern modloader tooling, optional sandboxed launches, Discord Rich Presence, and a 3D skin library.
 
 > **Heads-up:** ModdyLauncher is a hobby project built by its creator alongside an AI coding agent. Feedback, ideas, and contributions are always welcome!
 
@@ -10,7 +10,13 @@ An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin M
 
 ---
 
-## What's New in `v1.2.9`
+## What's New in `v1.2.10`
+
+### Larger Settings Modals & System / Light / Dark Theme Cards
+- **Expanded Modal Proportions:** Global Settings and Instance Settings modals now use up to `86%` of available window height (`max 920.dp`) and `92%` width (`max 1040.dp`) for a more breathable layout with internal scrolling.
+- **Theme Card Selector (`System`, `Light`, `Dark`):** Removed the accent color picker in favor of a clean 3-card theme switcher with live visual previews, real-time theme switching, OS theme detection, and persistence across restarts.
+
+### Highlights from `v1.2.9`
 
 ### Clean Architecture Refactoring & Naming Standardization
 - **SRP Modularization:** Split large UI and data files (`InstanceDetailPanel`, `SettingsPanel`, `ModsPanel`, `HomeScreen`, `ModCatalogRepositoryImpl`) into focused, maintainable modules and removed orphaned legacy views (`ModDetailDialog`, `HeroCarousel`, `BrowseResourcesContent`).

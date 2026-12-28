@@ -6,12 +6,12 @@ import com.moddy.moddylauncher.core.config.AppConfig
 import com.moddy.moddylauncher.core.config.LauncherPaths
 import com.moddy.moddylauncher.core.process.SandboxEnvironmentInfo
 import com.moddy.moddylauncher.core.process.SandboxLaunchWrapper
-import com.moddy.moddylauncher.core.util.ColorHexUtil
 import com.moddy.moddylauncher.domain.model.BorderIntensity
 import com.moddy.moddylauncher.domain.model.CornerRadiusPreset
 import com.moddy.moddylauncher.domain.model.JavaRequirementInfo
 import com.moddy.moddylauncher.domain.model.LauncherSettings
 import com.moddy.moddylauncher.domain.model.SidebarStyle
+import com.moddy.moddylauncher.domain.model.ThemeMode
 import com.moddy.moddylauncher.domain.model.UiScalePreset
 import com.moddy.moddylauncher.domain.model.UpdateCheckResult
 import com.moddy.moddylauncher.domain.model.UpdateInfo
@@ -50,9 +50,7 @@ data class SettingsUiState(
     val settings: LauncherSettings = LauncherSettings(),
     val availableLanguages: List<LanguageInfo> = emptyList(),
     val languageFeedback: String? = null,
-    // Personalization custom hex input
-    val customAccentInput: String = LauncherSettings().accentColorHex,
-    val customAccentError: Boolean = false,
+    // Personalization feedback
     val personalizationFeedback: String? = null,
     // Sandbox environment detection
     val sandboxEnvironment: SandboxEnvironmentInfo = SandboxLaunchWrapper.detectEnvironment(),
@@ -99,7 +97,6 @@ class SettingsViewModel(
         _uiState.update {
             it.copy(
                 settings = current,
-                customAccentInput = current.accentColorHex,
                 availableLanguages = translationRepository.observeAvailableLanguages().value,
                 widthInput = current.defaultWidth.takeIf { w -> w > 0 }?.toString().orEmpty(),
                 heightInput = current.defaultHeight.takeIf { h -> h > 0 }?.toString().orEmpty(),
@@ -121,10 +118,7 @@ class SettingsViewModel(
         viewModelScope.launch {
             observeSettings().collect { latest ->
                 _uiState.update { state ->
-                    state.copy(
-                        settings = latest,
-                        customAccentInput = if (!state.customAccentError) latest.accentColorHex else state.customAccentInput,
-                    )
+                    state.copy(settings = latest)
                 }
             }
         }
@@ -173,51 +167,9 @@ class SettingsViewModel(
 
     // ---- Personalization ----
 
-    fun selectAccentColorPreset(hex: String) {
-        val normalized = normalizeHex(hex) ?: return
-        _uiState.update {
-            it.copy(
-                customAccentInput = normalized,
-                customAccentError = false,
-                personalizationFeedback = null,
-            )
-        }
-        updateSettings { it.copy(accentColorHex = normalized) }
-    }
-
-    fun confirmCustomAccentColor(hex: String) {
-        val normalized = normalizeHex(hex) ?: return
-        _uiState.update {
-            it.copy(
-                customAccentInput = normalized,
-                customAccentError = false,
-                personalizationFeedback = null,
-            )
-        }
-        updateSettings { it.withCustomAccentColor(normalized) }
-    }
-
-    fun onCustomAccentInputChange(raw: String) {
-        val cleaned = raw.trim().take(7)
-        val parsed = ColorHexUtil.parseHexColor(cleaned)
-        if (parsed != null) {
-            val formatted = ColorHexUtil.toHex(parsed)
-            _uiState.update {
-                it.copy(
-                    customAccentInput = cleaned,
-                    customAccentError = false,
-                    personalizationFeedback = null,
-                )
-            }
-            updateSettings { it.copy(accentColorHex = formatted) }
-        } else {
-            _uiState.update {
-                it.copy(
-                    customAccentInput = cleaned,
-                    customAccentError = cleaned.isNotBlank(),
-                )
-            }
-        }
+    fun setThemeMode(mode: ThemeMode) {
+        updateSettings { it.copy(themeMode = mode) }
+        _uiState.update { it.copy(personalizationFeedback = null) }
     }
 
     fun setCornerRadiusPreset(preset: CornerRadiusPreset) {
@@ -266,13 +218,9 @@ class SettingsViewModel(
     }
 
     fun resetPersonalization() {
-        val updated = updateSettings { it.resetPersonalization() }
+        updateSettings { it.resetPersonalization() }
         _uiState.update {
-            it.copy(
-                customAccentInput = updated.accentColorHex,
-                customAccentError = false,
-                personalizationFeedback = "personalization.reset_done",
-            )
+            it.copy(personalizationFeedback = "personalization.reset_done")
         }
     }
 
@@ -606,10 +554,5 @@ class SettingsViewModel(
                 Desktop.getDesktop().open(LauncherPaths.launcherLogs)
             }
         }
-    }
-
-    private fun normalizeHex(raw: String): String? {
-        val parsed = ColorHexUtil.parseHexColor(raw) ?: return null
-        return ColorHexUtil.toHex(parsed)
     }
 }

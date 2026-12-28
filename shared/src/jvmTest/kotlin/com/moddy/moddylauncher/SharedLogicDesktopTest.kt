@@ -32,6 +32,7 @@ import com.moddy.moddylauncher.domain.model.InstanceViewMode
 import com.moddy.moddylauncher.domain.model.LauncherSettings
 import com.moddy.moddylauncher.domain.model.LauncherVisualStyle
 import com.moddy.moddylauncher.domain.model.SidebarStyle
+import com.moddy.moddylauncher.domain.model.ThemeMode
 import com.moddy.moddylauncher.domain.model.UiScalePreset
 import com.moddy.moddylauncher.domain.model.MicrosoftAuthStep
 import com.moddy.moddylauncher.domain.model.MicrosoftDeviceCodeInfo
@@ -131,7 +132,7 @@ class SharedLogicDesktopTest {
         val repo = SettingsRepositoryImpl(json = json, file = settingsFile)
         repo.updateSettings {
             it.copy(
-                accentColorHex = "#10B981",
+                themeMode = ThemeMode.LIGHT,
                 pureBlackOled = true,
                 compactMode = true,
                 cornerRadiusPreset = CornerRadiusPreset.ROUNDED,
@@ -148,7 +149,7 @@ class SharedLogicDesktopTest {
         }
 
         val reloaded = SettingsRepositoryImpl(json = json, file = settingsFile).getSettings()
-        assertEquals("#10B981", reloaded.accentColorHex)
+        assertEquals(ThemeMode.LIGHT, reloaded.themeMode)
         assertTrue(reloaded.pureBlackOled)
         assertTrue(reloaded.compactMode)
         assertEquals(CornerRadiusPreset.ROUNDED, reloaded.cornerRadiusPreset)
@@ -691,9 +692,29 @@ class SharedLogicDesktopTest {
                 com.moddy.moddylauncher.presentation.theme.contrastOn(defaultPalette.accent),
             )
 
-            // Custom accent + Pure Black OLED + Borderless + Compact + Reduce Motion
+            // Light mode and System mode resolution
+            val lightPalette = com.moddy.moddylauncher.presentation.theme.resolvePersonalizedPalette(
+                defaults.copy(themeMode = ThemeMode.LIGHT),
+                isSystemDark = true,
+            )
+            assertEquals("#F3F4F6", ColorHexUtil.toHex(lightPalette.background))
+            assertEquals("#FF7719", ColorHexUtil.toHex(lightPalette.accent))
+
+            val systemLightPalette = com.moddy.moddylauncher.presentation.theme.resolvePersonalizedPalette(
+                defaults.copy(themeMode = ThemeMode.SYSTEM),
+                isSystemDark = false,
+            )
+            assertEquals("#F3F4F6", ColorHexUtil.toHex(systemLightPalette.background))
+
+            val systemDarkPalette = com.moddy.moddylauncher.presentation.theme.resolvePersonalizedPalette(
+                defaults.copy(themeMode = ThemeMode.SYSTEM),
+                isSystemDark = true,
+            )
+            assertEquals("#16181C", ColorHexUtil.toHex(systemDarkPalette.background))
+
+            // Pure Black OLED + Borderless + Compact + Reduce Motion
             val custom = defaults.copy(
-                accentColorHex = "#10B981",
+                themeMode = ThemeMode.DARK,
                 pureBlackOled = true,
                 borderIntensity = BorderIntensity.BORDERLESS,
                 cornerRadiusPreset = CornerRadiusPreset.ROUNDED,
@@ -703,7 +724,7 @@ class SharedLogicDesktopTest {
                 sidebarStyle = SidebarStyle.SLIM_ICONS,
             )
             val oledPalette = com.moddy.moddylauncher.presentation.theme.resolvePersonalizedPalette(custom)
-            assertEquals("#10B981", ColorHexUtil.toHex(oledPalette.accent))
+            assertEquals("#FF7719", ColorHexUtil.toHex(oledPalette.accent))
             assertEquals("#000000", ColorHexUtil.toHex(oledPalette.background))
             assertEquals(androidx.compose.ui.graphics.Color.Transparent, oledPalette.border)
             val customStyle = custom.toVisualStyle()
@@ -713,19 +734,13 @@ class SharedLogicDesktopTest {
             assertEquals(0, customStyle.animMs(180))
             assertTrue(customStyle.sidebarIconsOnly)
 
-            // Custom accent FIFO recent colors list (hard cap of 3; 4th drops oldest)
-            val withRecents = defaults
-                .withCustomAccentColor("#AA1122")
-                .withCustomAccentColor("#22BB33")
-                .withCustomAccentColor("#3344CC")
-                .withCustomAccentColor("#DD88FF")
-            assertEquals(listOf("#22BB33", "#3344CC", "#DD88FF"), withRecents.recentAccentColors)
-            assertEquals("#DD88FF", withRecents.accentColorHex)
-
             // Reset personalization restores visual defaults while preserving non-visual settings
-            val restored = withRecents.copy(defaultRamGb = 8, sandboxDefaultEnabled = true, pureBlackOled = true, compactMode = true).resetPersonalization()
-            assertEquals("#FF7719", restored.accentColorHex)
-            assertTrue(restored.recentAccentColors.isEmpty())
+            val restored = custom.copy(
+                themeMode = ThemeMode.LIGHT,
+                defaultRamGb = 8,
+                sandboxDefaultEnabled = true,
+            ).resetPersonalization()
+            assertEquals(ThemeMode.DARK, restored.themeMode)
             assertFalse(restored.pureBlackOled)
             assertFalse(restored.compactMode)
             assertEquals(8, restored.defaultRamGb)

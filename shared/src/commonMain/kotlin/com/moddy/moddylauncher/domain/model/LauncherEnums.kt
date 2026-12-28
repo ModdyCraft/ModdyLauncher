@@ -62,6 +62,13 @@ enum class MemoryRam(val gb: Int, val flagValue: String) {
 }
 
 @Serializable
+enum class ThemeMode {
+    SYSTEM,
+    LIGHT,
+    DARK,
+}
+
+@Serializable
 enum class CornerRadiusPreset(
     val buttonDp: Float,
     val panelDp: Float,

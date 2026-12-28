@@ -1,4 +1,4 @@
-package com.moddy.moddylauncher.presentation.components.epic
+﻿package com.moddy.moddylauncher.presentation.shell
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -51,14 +51,14 @@ import com.moddy.moddylauncher.domain.model.DownloadNotificationState
 import com.moddy.moddylauncher.domain.model.InstanceData
 import com.moddy.moddylauncher.domain.model.MinecraftAccount
 import com.moddy.moddylauncher.presentation.components.InstanceIconImage
-import com.moddy.moddylauncher.presentation.components.L4DIcons
+import com.moddy.moddylauncher.presentation.components.ModdyIcons
 import com.moddy.moddylauncher.presentation.components.RemoteResourceLogo
-import com.moddy.moddylauncher.presentation.theme.L4DColors
-import com.moddy.moddylauncher.presentation.theme.L4DTheme
+import com.moddy.moddylauncher.presentation.theme.ModdyColors
+import com.moddy.moddylauncher.presentation.theme.ModdyTheme
 import com.moddy.moddylauncher.presentation.theme.contrastOn
 import com.moddy.moddylauncher.presentation.theme.tr
 
-enum class EpicNavSection {
+enum class AppNavSection {
     DISCOVER,
     LIBRARY,
     BROWSE,
@@ -77,8 +77,8 @@ enum class EpicNavSection {
  * Compact Mode density, Pure Black OLED, accent color, and Reduce Motion).
  */
 @Composable
-fun EpicSidebar(
-    activeSection: EpicNavSection,
+fun AppSidebar(
+    activeSection: AppNavSection,
     instanceCount: Int,
     downloadState: DownloadNotificationState,
     activeDownloadCount: Int,
@@ -103,7 +103,7 @@ fun EpicSidebar(
     modifier: Modifier = Modifier,
 ) {
     val chrome = LocalWindowFrameController.current
-    val style = L4DTheme.style
+    val style = ModdyTheme.style
     val iconsOnly = forceIconsOnly || style.sidebarIconsOnly
     val sidebarWidth = if (iconsOnly) 68.dp else style.sidebarWidthDp.dp
     val username = activeAccount?.username ?: fallbackUsername
@@ -118,7 +118,7 @@ fun EpicSidebar(
         modifier = modifier
             .width(sidebarWidth)
             .fillMaxHeight()
-            .background(L4DColors.InputBg)
+            .background(ModdyColors.InputBg)
             .padding(horizontal = hPad, vertical = vPad),
     ) {
         // Brand Header (draggable in custom window frame)
@@ -140,8 +140,8 @@ fun EpicSidebar(
                     modifier = Modifier
                         .size(if (style.compactMode) 32.dp else 36.dp)
                         .clip(logoShape)
-                        .border(1.dp, L4DColors.BorderStrong, logoShape)
-                        .background(L4DColors.InputBg),
+                        .border(1.dp, ModdyColors.BorderStrong, logoShape)
+                        .background(ModdyColors.InputBg),
                 ) {
                     TrackingSkinHead(
                         sizeDp = if (style.compactMode) 24 else 28,
@@ -153,14 +153,14 @@ fun EpicSidebar(
                     Column {
                         Text(
                             text = tr("app.brand"),
-                            color = L4DColors.TextPrimary,
+                            color = ModdyColors.TextPrimary,
                             fontSize = (16f * style.fontScale).sp,
                             fontWeight = FontWeight.Black,
                             letterSpacing = 1.4.sp,
                         )
                         Text(
                             text = if (navigationLocked) "CONSOLE ACTIVE" else tr("app.brand_sub"),
-                            color = L4DColors.AccentBright,
+                            color = ModdyColors.AccentBright,
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 2.sp,
@@ -173,41 +173,41 @@ fun EpicSidebar(
         Spacer(Modifier.height(if (style.compactMode) 12.dp else 18.dp))
 
         // Top Global Navigation (Modrinth-style: Home/Library, Browse, Skins, Screenshots)
-        EpicSidebarItem(
+        AppSidebarItem(
             label = tr("epic.nav_library"),
-            icon = L4DIcons.Home,
+            icon = ModdyIcons.Home,
             iconsOnly = iconsOnly,
             trailingCount = instanceCount.takeIf { it > 0 && !iconsOnly },
-            selected = activeSection == EpicNavSection.DISCOVER || activeSection == EpicNavSection.LIBRARY,
+            selected = activeSection == AppNavSection.DISCOVER || activeSection == AppNavSection.LIBRARY,
             onClick = guard(onSelectLibrary),
         )
         Spacer(Modifier.height(if (style.compactMode) 2.dp else 4.dp))
-        EpicSidebarItem(
+        AppSidebarItem(
             label = tr("epic.nav_browse"),
-            icon = L4DIcons.Explore,
+            icon = ModdyIcons.Explore,
             iconsOnly = iconsOnly,
-            selected = activeSection == EpicNavSection.BROWSE,
+            selected = activeSection == AppNavSection.BROWSE,
             onClick = guard(onSelectBrowse),
         )
         Spacer(Modifier.height(if (style.compactMode) 2.dp else 4.dp))
-        EpicSidebarItem(
+        AppSidebarItem(
             label = tr("menu.skins"),
-            icon = L4DIcons.Skin,
+            icon = ModdyIcons.Skin,
             iconsOnly = iconsOnly,
-            selected = activeSection == EpicNavSection.SKINS,
+            selected = activeSection == AppNavSection.SKINS,
             onClick = guard(onSelectSkins),
         )
         Spacer(Modifier.height(if (style.compactMode) 2.dp else 4.dp))
-        EpicSidebarItem(
+        AppSidebarItem(
             label = tr("screenshots.title"),
-            icon = L4DIcons.Screenshot,
+            icon = ModdyIcons.Screenshot,
             iconsOnly = iconsOnly,
-            selected = activeSection == EpicNavSection.SCREENSHOTS,
+            selected = activeSection == AppNavSection.SCREENSHOTS,
             onClick = guard(onSelectScreenshots),
         )
 
         Spacer(Modifier.height(10.dp))
-        HorizontalDivider(color = if (style.showBorders) L4DColors.Border else L4DColors.SurfaceElevated, thickness = 1.dp)
+        HorizontalDivider(color = if (style.showBorders) ModdyColors.Border else ModdyColors.SurfaceElevated, thickness = 1.dp)
         Spacer(Modifier.height(10.dp))
 
         // Middle Section: Quick-Access Pinned/Recent Instances + "+" New Instance button
@@ -222,7 +222,7 @@ fun EpicSidebar(
             if (!iconsOnly && quickInstances.isNotEmpty()) {
                 Text(
                     text = tr("sidebar.quick_instances").uppercase(),
-                    color = L4DColors.TextDim,
+                    color = ModdyColors.TextDim,
                     fontSize = 9.5.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.sp,
@@ -242,7 +242,7 @@ fun EpicSidebar(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(itemShape)
-                            .background(if (isCurrent) L4DColors.SurfaceElevated else Color.Transparent)
+                            .background(if (isCurrent) ModdyColors.SurfaceElevated else Color.Transparent)
                             .clickable(enabled = !navigationLocked, onClick = guard { onSelectQuickInstance(inst.id) })
                             .pointerHoverIcon(if (navigationLocked) PointerIcon.Default else PointerIcon.Hand)
                             .padding(horizontal = if (iconsOnly) 4.dp else 8.dp, vertical = 5.dp),
@@ -253,12 +253,12 @@ fun EpicSidebar(
                                 .clip(RoundedCornerShape(10.dp))
                                 .then(
                                     if (isCurrent) {
-                                        Modifier.border(2.dp, L4DColors.Accent, RoundedCornerShape(10.dp))
+                                        Modifier.border(2.dp, ModdyColors.Accent, RoundedCornerShape(10.dp))
                                     } else {
                                         Modifier
                                     },
                                 )
-                                .background(L4DColors.PanelBg),
+                                .background(ModdyColors.PanelBg),
                         ) {
                             InstanceIconImage(
                                 iconKey = inst.iconKey,
@@ -271,7 +271,7 @@ fun EpicSidebar(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = inst.instanceName,
-                                    color = if (isCurrent) L4DColors.AccentBright else L4DColors.TextPrimary,
+                                    color = if (isCurrent) ModdyColors.AccentBright else ModdyColors.TextPrimary,
                                     fontSize = 12.sp,
                                     fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
                                     maxLines = 1,
@@ -279,7 +279,7 @@ fun EpicSidebar(
                                 )
                                 Text(
                                     text = "${inst.clientFilter.replaceFirstChar { it.uppercase() }} ${inst.version}",
-                                    color = L4DColors.TextDim,
+                                    color = ModdyColors.TextDim,
                                     fontSize = 10.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -311,19 +311,19 @@ fun EpicSidebar(
                         modifier = Modifier
                             .size(34.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(L4DColors.PanelBg),
+                            .background(ModdyColors.PanelBg),
                     ) {
                         Icon(
-                            imageVector = L4DIcons.Add,
+                            imageVector = ModdyIcons.Add,
                             contentDescription = tr("playhub.new_instance"),
-                            tint = L4DColors.AccentBright,
+                            tint = ModdyColors.AccentBright,
                             modifier = Modifier.size(16.dp),
                         )
                     }
                     if (!iconsOnly) {
                         Text(
                             text = tr("playhub.new_instance"),
-                            color = L4DColors.TextSecondary,
+                            color = ModdyColors.TextSecondary,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
@@ -335,11 +335,11 @@ fun EpicSidebar(
         }
 
         // Bottom Utility Section: Downloads, Settings, Active Account
-        HorizontalDivider(color = if (style.showBorders) L4DColors.Border else L4DColors.SurfaceElevated, thickness = 1.dp)
+        HorizontalDivider(color = if (style.showBorders) ModdyColors.Border else ModdyColors.SurfaceElevated, thickness = 1.dp)
         Spacer(Modifier.height(if (style.compactMode) 8.dp else 10.dp))
 
-        EpicSidebarDownloadsItem(
-            selected = activeSection == EpicNavSection.DOWNLOADS,
+        AppSidebarDownloadsItem(
+            selected = activeSection == AppNavSection.DOWNLOADS,
             iconsOnly = iconsOnly,
             downloadState = downloadState,
             activeCount = activeDownloadCount,
@@ -348,11 +348,11 @@ fun EpicSidebar(
 
         Spacer(Modifier.height(if (style.compactMode) 2.dp else 4.dp))
 
-        EpicSidebarItem(
+        AppSidebarItem(
             label = tr("menu.settings"),
-            icon = L4DIcons.Settings,
+            icon = ModdyIcons.Settings,
             iconsOnly = iconsOnly,
-            selected = activeSection == EpicNavSection.SETTINGS,
+            selected = activeSection == AppNavSection.SETTINGS,
             onClick = guard(onSelectSettings),
         )
 
@@ -375,16 +375,16 @@ fun EpicSidebar(
                 .clip(accountShape)
                 .background(
                     when {
-                        activeSection == EpicNavSection.ACCOUNTS -> L4DColors.SurfaceElevated
-                        hovered -> L4DColors.SurfaceHover
-                        else -> L4DColors.InputBg
+                        activeSection == AppNavSection.ACCOUNTS -> ModdyColors.SurfaceElevated
+                        hovered -> ModdyColors.SurfaceHover
+                        else -> ModdyColors.InputBg
                     },
                 )
                 .then(
-                    if (style.showBorders || activeSection == EpicNavSection.ACCOUNTS) {
+                    if (style.showBorders || activeSection == AppNavSection.ACCOUNTS) {
                         Modifier.border(
                             width = style.borderWidthDp.coerceAtLeast(1f).dp,
-                            color = if (activeSection == EpicNavSection.ACCOUNTS) L4DColors.Accent else L4DColors.Border,
+                            color = if (activeSection == AppNavSection.ACCOUNTS) ModdyColors.Accent else ModdyColors.Border,
                             shape = accountShape,
                         )
                     } else {
@@ -409,7 +409,7 @@ fun EpicSidebar(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = username,
-                        color = L4DColors.TextPrimary,
+                        color = ModdyColors.TextPrimary,
                         fontSize = (12.5f * style.fontScale).sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
@@ -423,11 +423,11 @@ fun EpicSidebar(
                             modifier = Modifier
                                 .size(6.dp)
                                 .clip(CircleShape)
-                                .background(if (isOfficial) L4DColors.StatusReady else L4DColors.TextSecondary),
+                                .background(if (isOfficial) ModdyColors.StatusReady else ModdyColors.TextSecondary),
                         )
                         Text(
                             text = if (isOfficial) tr("common.official") else tr("common.offline"),
-                            color = L4DColors.TextSecondary,
+                            color = ModdyColors.TextSecondary,
                             fontSize = (10.5f * style.fontScale).sp,
                             maxLines = 1,
                         )
@@ -456,13 +456,13 @@ private fun SidebarTooltipWrapper(
             Box(
                 modifier = Modifier
                     .clip(tooltipShape)
-                    .background(L4DColors.SurfaceElevated)
-                    .border(1.dp, L4DColors.BorderStrong, tooltipShape)
+                    .background(ModdyColors.SurfaceElevated)
+                    .border(1.dp, ModdyColors.BorderStrong, tooltipShape)
                     .padding(horizontal = 10.dp, vertical = 5.dp),
             ) {
                 Text(
                     text = tooltipText,
-                    color = L4DColors.TextPrimary,
+                    color = ModdyColors.TextPrimary,
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -481,7 +481,7 @@ private fun SidebarTooltipWrapper(
 }
 
 @Composable
-private fun EpicSidebarItem(
+private fun AppSidebarItem(
     label: String,
     icon: ImageVector,
     iconsOnly: Boolean,
@@ -489,15 +489,15 @@ private fun EpicSidebarItem(
     trailingCount: Int? = null,
     onClick: () -> Unit,
 ) {
-    val style = L4DTheme.style
+    val style = ModdyTheme.style
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val itemShape = RoundedCornerShape(style.buttonCornerRadiusDp.coerceIn(4f, 12f).dp)
 
     val bgColor by animateColorAsState(
         targetValue = when {
-            selected -> L4DColors.SurfaceElevated
-            hovered -> L4DColors.SurfaceHover.copy(alpha = 0.72f)
+            selected -> ModdyColors.SurfaceElevated
+            hovered -> ModdyColors.SurfaceHover.copy(alpha = 0.72f)
             else -> Color.Transparent
         },
         animationSpec = tween(style.animMs(110)),
@@ -505,9 +505,9 @@ private fun EpicSidebarItem(
     )
     val fgColor by animateColorAsState(
         targetValue = when {
-            selected -> L4DColors.TextPrimary
-            hovered -> L4DColors.TextPrimary
-            else -> L4DColors.TextSecondary
+            selected -> ModdyColors.TextPrimary
+            hovered -> ModdyColors.TextPrimary
+            else -> ModdyColors.TextSecondary
         },
         animationSpec = tween(style.animMs(110)),
         label = "epic_side_fg",
@@ -534,7 +534,7 @@ private fun EpicSidebarItem(
                         .width(3.dp)
                         .height(18.dp)
                         .clip(RoundedCornerShape(2.dp))
-                        .background(L4DColors.Accent),
+                        .background(ModdyColors.Accent),
                 )
             }
 
@@ -553,7 +553,7 @@ private fun EpicSidebarItem(
                 Icon(
                     imageVector = icon,
                     contentDescription = label,
-                    tint = if (selected) L4DColors.AccentBright else fgColor,
+                    tint = if (selected) ModdyColors.AccentBright else fgColor,
                     modifier = Modifier.size(18.dp),
                 )
                 if (!iconsOnly) {
@@ -569,7 +569,7 @@ private fun EpicSidebarItem(
                     if (trailingCount != null) {
                         Text(
                             text = trailingCount.toString(),
-                            color = L4DColors.TextDim,
+                            color = ModdyColors.TextDim,
                             fontSize = (11f * style.fontScale).sp,
                             fontFamily = FontFamily.Monospace,
                         )
@@ -581,21 +581,21 @@ private fun EpicSidebarItem(
 }
 
 @Composable
-private fun EpicSidebarDownloadsItem(
+private fun AppSidebarDownloadsItem(
     selected: Boolean,
     iconsOnly: Boolean,
     downloadState: DownloadNotificationState,
     activeCount: Int,
     onClick: () -> Unit,
 ) {
-    val style = L4DTheme.style
+    val style = ModdyTheme.style
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val itemShape = RoundedCornerShape(style.buttonCornerRadiusDp.coerceIn(4f, 12f).dp)
     val bgColor by animateColorAsState(
         targetValue = when {
-            selected -> L4DColors.SurfaceElevated
-            hovered -> L4DColors.SurfaceHover.copy(alpha = 0.72f)
+            selected -> ModdyColors.SurfaceElevated
+            hovered -> ModdyColors.SurfaceHover.copy(alpha = 0.72f)
             else -> Color.Transparent
         },
         animationSpec = tween(style.animMs(110)),
@@ -623,7 +623,7 @@ private fun EpicSidebarDownloadsItem(
                     .width(3.dp)
                     .height(18.dp)
                     .clip(RoundedCornerShape(2.dp))
-                    .background(L4DColors.Accent),
+                    .background(ModdyColors.Accent),
             )
         }
     Column(
@@ -644,9 +644,9 @@ private fun EpicSidebarDownloadsItem(
         ) {
             Box {
                 Icon(
-                    imageVector = L4DIcons.Download,
+                    imageVector = ModdyIcons.Download,
                     contentDescription = tr("menu.downloads"),
-                    tint = if (downloadState.isActive || selected) L4DColors.AccentBright else L4DColors.TextSecondary,
+                    tint = if (downloadState.isActive || selected) ModdyColors.AccentBright else ModdyColors.TextSecondary,
                     modifier = Modifier.size(18.dp),
                 )
                 if (iconsOnly && activeCount > 0) {
@@ -656,14 +656,14 @@ private fun EpicSidebarDownloadsItem(
                             .offset(x = 3.dp, y = (-2).dp)
                             .size(7.dp)
                             .clip(CircleShape)
-                            .background(L4DColors.Accent),
+                            .background(ModdyColors.Accent),
                     )
                 }
             }
             if (!iconsOnly) {
                 Text(
                     text = tr("menu.downloads"),
-                    color = if (selected || hovered || downloadState.isActive) L4DColors.TextPrimary else L4DColors.TextSecondary,
+                    color = if (selected || hovered || downloadState.isActive) ModdyColors.TextPrimary else ModdyColors.TextSecondary,
                     fontSize = (13.5f * style.fontScale).sp,
                     fontWeight = if (selected || downloadState.isActive) FontWeight.SemiBold else FontWeight.Medium,
                     modifier = Modifier.weight(1f),
@@ -673,12 +673,12 @@ private fun EpicSidebarDownloadsItem(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
-                            .background(L4DColors.Accent)
+                            .background(ModdyColors.Accent)
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                     ) {
                         Text(
                             text = if (downloadState.isActive) "$percent%" else activeCount.toString(),
-                            color = contrastOn(L4DColors.Accent),
+                            color = contrastOn(ModdyColors.Accent),
                             fontSize = 9.5.sp,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
@@ -695,14 +695,14 @@ private fun EpicSidebarDownloadsItem(
                     .fillMaxWidth()
                     .height(3.dp)
                     .clip(RoundedCornerShape(2.dp))
-                    .background(L4DColors.Border),
+                    .background(ModdyColors.Border),
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxHeight()
                         .fillMaxWidth(downloadState.progress.coerceIn(0.05f, 1f))
                         .clip(RoundedCornerShape(2.dp))
-                        .background(L4DColors.AccentBright),
+                        .background(ModdyColors.AccentBright),
                 )
             }
         }

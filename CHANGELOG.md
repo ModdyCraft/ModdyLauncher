@@ -2,6 +2,20 @@
 
 All notable changes to ModdyLauncher are documented in this file.
 
+## [1.2.9] - 2026-12-28
+
+### Refactored
+- **Dead Code Removal:** Deleted orphaned `ModDetailDialog.kt`, `HeroCarousel.kt` (`EpicDiscoverHub`), and unused `BrowseResourcesContent`.
+- **SRP Modularization of Monolithic Files:**
+  - Split `HomeScreen.kt` → `HomeScreen.kt` + `HomeAccountsAndDialogs.kt`.
+  - Split `ModsPanel.kt` → `ModsPanel.kt` + `ModInstallModals.kt`.
+  - Split `InstanceDetailPanel.kt` → `InstanceDetailPanel.kt` + `InstanceContentSections.kt` + `InstanceExportDialog.kt` + `PostLoaderUpdateModal.kt`.
+  - Split `SettingsPanel.kt` → `SettingsPanel.kt` + `SettingsAppearanceSection.kt` + `SettingsResetDialog.kt`.
+  - Extracted thread-safe atomic `.moddy_resources.json` persistence from `ModCatalogRepositoryImpl.kt` into `InstanceResourceMetadataStore.kt`.
+- **Consistent Naming & Package Structure:**
+  - Moved `presentation/components/epic/` → `presentation/shell/` and renamed `EpicSidebar` → `AppSidebar`, `EpicTopBar` → `AppTopBar`, `EpicLibraryComponents` → `LibraryScreen`, `EpicNavSection` → `AppNavSection`.
+  - Renamed legacy `L4D*` design system files and symbols (`L4DTheme`, `L4DColors`, `L4DControls`, `L4DIcons`, `L4DI18n`, `L4DHtmlWebView`, `L4DBackground`) to `Moddy*` (`ModdyTheme`, `ModdyColors`, `ModdyControls`, `ModdyIcons`, `ModdyI18n`, `ModdyHtmlWebView`, `ModdyBackground`) across 42 Kotlin files.
+
 ## [1.2.8] - 2026-12-28
 
 ### Fixed & Improved

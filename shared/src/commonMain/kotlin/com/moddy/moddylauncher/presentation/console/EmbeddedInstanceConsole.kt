@@ -1,4 +1,4 @@
-package com.moddy.moddylauncher.presentation.console
+﻿package com.moddy.moddylauncher.presentation.console
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -43,10 +43,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moddy.moddylauncher.core.process.ConsoleLogLevel
 import com.moddy.moddylauncher.core.process.InstanceConsoleSession
-import com.moddy.moddylauncher.presentation.components.L4DButton
-import com.moddy.moddylauncher.presentation.components.L4DButtonVariant
-import com.moddy.moddylauncher.presentation.components.L4DIcons
-import com.moddy.moddylauncher.presentation.theme.L4DColors
+import com.moddy.moddylauncher.presentation.components.ModdyButton
+import com.moddy.moddylauncher.presentation.components.ModdyButtonVariant
+import com.moddy.moddylauncher.presentation.components.ModdyIcons
+import com.moddy.moddylauncher.presentation.theme.ModdyColors
 import com.moddy.moddylauncher.presentation.theme.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -119,12 +119,12 @@ fun EmbeddedInstanceConsole(
         }
     }
 
-    val errorColor = L4DColors.DangerBright
+    val errorColor = ModdyColors.DangerBright
     val warnColor = Color(0xFFFBBF24)
-    val downloadColor = L4DColors.Info
-    val successColor = L4DColors.Accent
-    val systemColor = L4DColors.TextSecondary
-    val infoColor = L4DColors.TextPrimary.copy(alpha = 0.88f)
+    val downloadColor = ModdyColors.Info
+    val successColor = ModdyColors.Accent
+    val systemColor = ModdyColors.TextSecondary
+    val infoColor = ModdyColors.TextPrimary.copy(alpha = 0.88f)
 
     val errorCount = remember(lines) { lines.count { it.level == ConsoleLogLevel.ERROR } }
     val warnCount = remember(lines) { lines.count { it.level == ConsoleLogLevel.WARN } }
@@ -146,20 +146,20 @@ fun EmbeddedInstanceConsole(
                     .weight(1f)
                     .height(38.dp)
                     .clip(inputShape)
-                    .background(L4DColors.PanelBg)
+                    .background(ModdyColors.PanelBg)
                     .padding(horizontal = 12.dp),
             ) {
                 Icon(
-                    imageVector = L4DIcons.Search,
+                    imageVector = ModdyIcons.Search,
                     contentDescription = null,
-                    tint = L4DColors.TextDim,
+                    tint = ModdyColors.TextDim,
                     modifier = Modifier.size(15.dp),
                 )
                 Box(modifier = Modifier.weight(1f)) {
                     if (searchQuery.isEmpty()) {
                         Text(
                             text = tr("console.search_placeholder"),
-                            color = L4DColors.TextDim,
+                            color = ModdyColors.TextDim,
                             fontSize = 12.5.sp,
                         )
                     }
@@ -168,18 +168,18 @@ fun EmbeddedInstanceConsole(
                         onValueChange = { searchQuery = it },
                         singleLine = true,
                         textStyle = TextStyle(
-                            color = L4DColors.TextPrimary,
+                            color = ModdyColors.TextPrimary,
                             fontSize = 12.5.sp,
                         ),
-                        cursorBrush = SolidColor(L4DColors.Accent),
+                        cursorBrush = SolidColor(ModdyColors.Accent),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
                 if (searchQuery.isNotEmpty()) {
                     Icon(
-                        imageVector = L4DIcons.Close,
+                        imageVector = ModdyIcons.Close,
                         contentDescription = null,
-                        tint = L4DColors.TextSecondary,
+                        tint = ModdyColors.TextSecondary,
                         modifier = Modifier
                             .size(14.dp)
                             .clickable { searchQuery = "" }
@@ -188,10 +188,10 @@ fun EmbeddedInstanceConsole(
                 }
             }
 
-            L4DButton(
+            ModdyButton(
                 text = if (copiedFeedback) tr("console.copied") else tr("console.copy_all"),
-                icon = if (copiedFeedback) L4DIcons.Check else L4DIcons.Copy,
-                variant = L4DButtonVariant.Secondary,
+                icon = if (copiedFeedback) ModdyIcons.Check else ModdyIcons.Copy,
+                variant = ModdyButtonVariant.Secondary,
                 enabled = filteredLines.isNotEmpty(),
                 onClick = {
                     runCatching {
@@ -203,19 +203,19 @@ fun EmbeddedInstanceConsole(
                 },
             )
 
-            L4DButton(
+            ModdyButton(
                 text = "",
-                icon = L4DIcons.Delete,
-                variant = L4DButtonVariant.Ghost,
+                icon = ModdyIcons.Delete,
+                variant = ModdyButtonVariant.Ghost,
                 enabled = lines.isNotEmpty(),
                 onClick = onClearConsole,
             )
 
             if (onToggleFullWindow != null) {
-                L4DButton(
+                ModdyButton(
                     text = "",
-                    icon = if (isFullWindow) L4DIcons.RestoreWindow else L4DIcons.Fullscreen,
-                    variant = L4DButtonVariant.Secondary,
+                    icon = if (isFullWindow) ModdyIcons.RestoreWindow else ModdyIcons.Fullscreen,
+                    variant = ModdyButtonVariant.Secondary,
                     onClick = onToggleFullWindow,
                 )
             }
@@ -241,7 +241,7 @@ fun EmbeddedInstanceConsole(
                     Box(
                         modifier = Modifier
                             .clip(pillShape)
-                            .background(if (active) L4DColors.SurfaceElevated else L4DColors.PanelBg.copy(alpha = 0.6f))
+                            .background(if (active) ModdyColors.SurfaceElevated else ModdyColors.PanelBg.copy(alpha = 0.6f))
                             .clickable { levelFilter = filter }
                             .pointerHoverIcon(PointerIcon.Hand)
                             .padding(horizontal = 10.dp, vertical = 5.dp),
@@ -251,8 +251,8 @@ fun EmbeddedInstanceConsole(
                             color = when {
                                 active && filter == ConsoleLevelFilter.ERROR -> errorColor
                                 active && filter == ConsoleLevelFilter.WARN -> warnColor
-                                active -> L4DColors.Accent
-                                else -> L4DColors.TextSecondary
+                                active -> ModdyColors.Accent
+                                else -> ModdyColors.TextSecondary
                             },
                             fontSize = 11.5.sp,
                             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
@@ -271,7 +271,7 @@ fun EmbeddedInstanceConsole(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier
                         .clip(pillShape)
-                        .background(L4DColors.PanelBg)
+                        .background(ModdyColors.PanelBg)
                         .clickable {
                             diagnosis.crashReportPath?.let { path ->
                                 scope.launch(Dispatchers.IO) {
@@ -293,7 +293,7 @@ fun EmbeddedInstanceConsole(
                     )
                     Text(
                         text = "${diagnosis.title} (code ${diagnosis.exitCode})",
-                        color = L4DColors.TextSecondary,
+                        color = ModdyColors.TextSecondary,
                         fontSize = 11.5.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -308,7 +308,7 @@ fun EmbeddedInstanceConsole(
                 .weight(1f)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
-                .background(L4DColors.InputBg)
+                .background(ModdyColors.InputBg)
                 .padding(16.dp),
         ) {
             if (filteredLines.isEmpty()) {
@@ -318,15 +318,15 @@ fun EmbeddedInstanceConsole(
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     Icon(
-                        imageVector = L4DIcons.Terminal,
+                        imageVector = ModdyIcons.Terminal,
                         contentDescription = null,
-                        tint = L4DColors.TextDim,
+                        tint = ModdyColors.TextDim,
                         modifier = Modifier.size(28.dp),
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
                         text = if (lines.isEmpty()) tr("console.empty_title") else tr("console.filter_empty"),
-                        color = L4DColors.TextSecondary,
+                        color = ModdyColors.TextSecondary,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                     )

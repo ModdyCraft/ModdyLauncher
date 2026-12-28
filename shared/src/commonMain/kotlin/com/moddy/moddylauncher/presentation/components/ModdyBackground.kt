@@ -1,4 +1,4 @@
-package com.moddy.moddylauncher.presentation.components
+﻿package com.moddy.moddylauncher.presentation.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -10,20 +10,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import com.moddy.moddylauncher.presentation.theme.L4DTheme
+import com.moddy.moddylauncher.presentation.theme.ModdyTheme
 
 /**
  * Clean modern backdrop supporting standard obsidian matte dark and Pure Black (OLED) mode.
  */
 @Composable
-fun L4DBackground(
+fun ModdyBackground(
     modifier: Modifier = Modifier,
     @Suppress("UNUSED_PARAMETER") showMascotSilhouette: Boolean = false,
     @Suppress("UNUSED_PARAMETER") dimForOverlay: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val palette = L4DTheme.colors
-    val style = L4DTheme.style
+    val palette = ModdyTheme.colors
+    val style = ModdyTheme.style
 
     Box(
         modifier = modifier

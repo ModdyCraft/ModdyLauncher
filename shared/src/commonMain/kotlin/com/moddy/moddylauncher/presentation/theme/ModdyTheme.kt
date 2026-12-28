@@ -1,4 +1,4 @@
-package com.moddy.moddylauncher.presentation.theme
+﻿package com.moddy.moddylauncher.presentation.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -31,7 +31,7 @@ import com.moddy.moddylauncher.domain.usecase.ObserveSettingsUseCase
 import org.koin.compose.koinInject
 
 @Immutable
-data class L4DPalette(
+data class ModdyPalette(
     val background: Color,
     val backgroundTop: Color,
     val backgroundMid: Color,
@@ -62,7 +62,7 @@ data class L4DPalette(
  * deep charcoal canvas (#16181C), rail (#111316), flat card surfaces (#22252A),
  * hover surfaces (#2A2E35), and Modrinth Green (#1BD96A) primary accent.
  */
-val ModernPalette = L4DPalette(
+val ModernPalette = ModdyPalette(
     background = Color(0xFF16181C),
     backgroundTop = Color(0xFF16181C),
     backgroundMid = Color(0xFF16181C),
@@ -92,7 +92,7 @@ val ModernPalette = L4DPalette(
  * Derives the live runtime palette from user personalization settings
  * (custom accent color, Pure Black OLED surfaces, and border contrast).
  */
-fun resolvePersonalizedPalette(settings: LauncherSettings): L4DPalette {
+fun resolvePersonalizedPalette(settings: LauncherSettings): ModdyPalette {
     val accent = ColorHexUtil.parseHexColor(settings.accentColorHex) ?: ModernPalette.accent
     val accentBright = lerp(accent, Color.White, 0.22f)
     val accentMuted = lerp(accent, Color.Black, 0.34f)
@@ -145,46 +145,46 @@ fun resolvePersonalizedPalette(settings: LauncherSettings): L4DPalette {
 fun contrastOn(background: Color): Color =
     if (background.luminance() > 0.36f) Color(0xFF111814) else Color(0xFFFFFFFF)
 
-val LocalL4DPalette = staticCompositionLocalOf { ModernPalette }
-val LocalL4DVisualStyle = staticCompositionLocalOf { LauncherVisualStyle.Default }
+val LocalModdyPalette = staticCompositionLocalOf { ModernPalette }
+val LocalModdyVisualStyle = staticCompositionLocalOf { LauncherVisualStyle.Default }
 
-object L4DTheme {
-    val colors: L4DPalette
+object ModdyTheme {
+    val colors: ModdyPalette
         @Composable
         @ReadOnlyComposable
-        get() = LocalL4DPalette.current
+        get() = LocalModdyPalette.current
 
     val style: LauncherVisualStyle
         @Composable
         @ReadOnlyComposable
-        get() = LocalL4DVisualStyle.current
+        get() = LocalModdyVisualStyle.current
 }
 
 /**
  * Convenience accessor mirroring the active personalized palette inside Composables.
  */
-object L4DColors {
-    val Background: Color @Composable @ReadOnlyComposable get() = L4DTheme.colors.background
-    val PanelBg: Color @Composable @ReadOnlyComposable get() = L4DTheme.colors.panelBg
-    val SurfaceElevated: Color @Composable @ReadOnlyComposable get() = L4DTheme.colors.surfaceElevated
-    val SurfaceHover: Color @Composable @ReadOnlyComposable get() = L4DTheme.colors.surfaceHover
-    val InputBg: Color @Composable @ReadOnlyComposable get() = L4DTheme.colors.inputBg
-    val Border: Color @Composable @ReadOnlyComposable get() = L4DTheme.colors.border
-    val BorderStrong: Color @Composable @ReadOnlyComposable get() = L4DTheme.colors.borderStrong
-    val TextPrimary: Color @Composable @ReadOnlyComposable get() = L4DTheme.colors.textPrimary
-    val TextMenuIdle: Color @Composable @ReadOnlyComposable get() = L4DTheme.colors.textMenuIdle
-    val TextSecondary: Color @Composable @ReadOnlyComposable get() = L4DTheme.colors.textSecondary
-    val TextDim: Color @Composable @ReadOnlyComposable get() = L4DTheme.colors.textDim
-    val Accent: Color @Composable @ReadOnlyComposable get() = L4DTheme.colors.accent
-    val AccentBright: Color @Composable @ReadOnlyComposable get() = L4DTheme.colors.accentBright
-    val AccentMuted: Color @Composable @ReadOnlyComposable get() = L4DTheme.colors.accentMuted
-    val StatusReady: Color @Composable @ReadOnlyComposable get() = L4DTheme.colors.statusReady
-    val Danger: Color @Composable @ReadOnlyComposable get() = L4DTheme.colors.danger
-    val DangerBright: Color @Composable @ReadOnlyComposable get() = L4DTheme.colors.dangerBright
-    val Info: Color @Composable @ReadOnlyComposable get() = L4DTheme.colors.info
+object ModdyColors {
+    val Background: Color @Composable @ReadOnlyComposable get() = ModdyTheme.colors.background
+    val PanelBg: Color @Composable @ReadOnlyComposable get() = ModdyTheme.colors.panelBg
+    val SurfaceElevated: Color @Composable @ReadOnlyComposable get() = ModdyTheme.colors.surfaceElevated
+    val SurfaceHover: Color @Composable @ReadOnlyComposable get() = ModdyTheme.colors.surfaceHover
+    val InputBg: Color @Composable @ReadOnlyComposable get() = ModdyTheme.colors.inputBg
+    val Border: Color @Composable @ReadOnlyComposable get() = ModdyTheme.colors.border
+    val BorderStrong: Color @Composable @ReadOnlyComposable get() = ModdyTheme.colors.borderStrong
+    val TextPrimary: Color @Composable @ReadOnlyComposable get() = ModdyTheme.colors.textPrimary
+    val TextMenuIdle: Color @Composable @ReadOnlyComposable get() = ModdyTheme.colors.textMenuIdle
+    val TextSecondary: Color @Composable @ReadOnlyComposable get() = ModdyTheme.colors.textSecondary
+    val TextDim: Color @Composable @ReadOnlyComposable get() = ModdyTheme.colors.textDim
+    val Accent: Color @Composable @ReadOnlyComposable get() = ModdyTheme.colors.accent
+    val AccentBright: Color @Composable @ReadOnlyComposable get() = ModdyTheme.colors.accentBright
+    val AccentMuted: Color @Composable @ReadOnlyComposable get() = ModdyTheme.colors.accentMuted
+    val StatusReady: Color @Composable @ReadOnlyComposable get() = ModdyTheme.colors.statusReady
+    val Danger: Color @Composable @ReadOnlyComposable get() = ModdyTheme.colors.danger
+    val DangerBright: Color @Composable @ReadOnlyComposable get() = ModdyTheme.colors.dangerBright
+    val Info: Color @Composable @ReadOnlyComposable get() = ModdyTheme.colors.info
 }
 
-private fun typographyFor(p: L4DPalette, scale: Float) = Typography(
+private fun typographyFor(p: ModdyPalette, scale: Float) = Typography(
     displaySmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Black,
@@ -279,7 +279,7 @@ fun ModdyActiveTheme(
         settings.toVisualStyle()
     }
 
-    ModdyL4DTheme(
+    ModdyModdyTheme(
         paletteOverride = palette,
         visualStyle = style,
         strings = catalog,
@@ -288,8 +288,8 @@ fun ModdyActiveTheme(
 }
 
 @Composable
-fun ModdyL4DTheme(
-    paletteOverride: L4DPalette? = null,
+fun ModdyModdyTheme(
+    paletteOverride: ModdyPalette? = null,
     visualStyle: LauncherVisualStyle = LauncherVisualStyle.Default,
     strings: TranslationCatalog? = null,
     content: @Composable () -> Unit,
@@ -314,8 +314,8 @@ fun ModdyL4DTheme(
     )
 
     val providedLocals = buildList {
-        add(LocalL4DPalette provides palette)
-        add(LocalL4DVisualStyle provides visualStyle)
+        add(LocalModdyPalette provides palette)
+        add(LocalModdyVisualStyle provides visualStyle)
         if (strings != null) {
             add(LocalStrings provides strings)
         }

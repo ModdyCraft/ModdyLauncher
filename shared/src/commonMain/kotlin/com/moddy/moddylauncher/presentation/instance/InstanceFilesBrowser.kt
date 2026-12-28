@@ -1,4 +1,4 @@
-package com.moddy.moddylauncher.presentation.instance
+﻿package com.moddy.moddylauncher.presentation.instance
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -43,12 +43,12 @@ import com.moddy.moddylauncher.core.config.LauncherPaths
 import com.moddy.moddylauncher.core.files.FilePickerController
 import com.moddy.moddylauncher.core.files.FilePickerMode
 import com.moddy.moddylauncher.core.util.ByteFormatter
-import com.moddy.moddylauncher.presentation.components.L4DButton
-import com.moddy.moddylauncher.presentation.components.L4DButtonVariant
-import com.moddy.moddylauncher.presentation.components.L4DIcons
-import com.moddy.moddylauncher.presentation.components.L4DTextField
-import com.moddy.moddylauncher.presentation.theme.L4DColors
-import com.moddy.moddylauncher.presentation.theme.L4DTheme
+import com.moddy.moddylauncher.presentation.components.ModdyButton
+import com.moddy.moddylauncher.presentation.components.ModdyButtonVariant
+import com.moddy.moddylauncher.presentation.components.ModdyIcons
+import com.moddy.moddylauncher.presentation.components.ModdyTextField
+import com.moddy.moddylauncher.presentation.theme.ModdyColors
+import com.moddy.moddylauncher.presentation.theme.ModdyTheme
 import com.moddy.moddylauncher.presentation.theme.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -74,7 +74,7 @@ fun InstanceFilesBrowser(
     instanceId: Int,
     modifier: Modifier = Modifier,
 ) {
-    val style = L4DTheme.style
+    val style = ModdyTheme.style
     val cardShape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
     val scope = rememberCoroutineScope()
     val dateFormat = remember { SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()) }
@@ -125,10 +125,10 @@ fun InstanceFilesBrowser(
             modifier = Modifier.fillMaxWidth(),
         ) {
             if (canGoUp) {
-                L4DButton(
+                ModdyButton(
                     text = tr("filepicker.up"),
-                    icon = L4DIcons.ArrowBack,
-                    variant = L4DButtonVariant.Secondary,
+                    icon = ModdyIcons.ArrowBack,
+                    variant = ModdyButtonVariant.Secondary,
                     onClick = {
                         val parent = currentDir.parentFile?.canonicalFile
                         if (parent != null && parent.path.startsWith(profileRoot.path)) {
@@ -142,30 +142,30 @@ fun InstanceFilesBrowser(
                 modifier = Modifier
                     .weight(1f)
                     .clip(cardShape)
-                    .background(L4DColors.InputBg)
-                    .border(1.dp, L4DColors.Border, cardShape)
+                    .background(ModdyColors.InputBg)
+                    .border(1.dp, ModdyColors.Border, cardShape)
                     .padding(horizontal = 12.dp, vertical = 9.dp),
             ) {
                 Text(
                     text = relativePath,
-                    color = L4DColors.TextPrimary,
+                    color = ModdyColors.TextPrimary,
                     fontSize = 12.sp,
                     fontFamily = FontFamily.Monospace,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            L4DButton(
+            ModdyButton(
                 text = tr("common.refresh"),
-                icon = L4DIcons.Refresh,
-                variant = L4DButtonVariant.Secondary,
+                icon = ModdyIcons.Refresh,
+                variant = ModdyButtonVariant.Secondary,
                 onClick = { refreshTrigger++ },
             )
             val uploadTitle = tr("files.upload")
-            L4DButton(
+            ModdyButton(
                 text = uploadTitle,
-                icon = L4DIcons.Upload,
-                variant = L4DButtonVariant.Primary,
+                icon = ModdyIcons.Upload,
+                variant = ModdyButtonVariant.Primary,
                 onClick = {
                     scope.launch {
                         val picked = FilePickerController.pick(
@@ -181,10 +181,10 @@ fun InstanceFilesBrowser(
                     }
                 },
             )
-            L4DButton(
+            ModdyButton(
                 text = tr("common.open_folder"),
-                icon = L4DIcons.Folder,
-                variant = L4DButtonVariant.Ghost,
+                icon = ModdyIcons.Folder,
+                variant = ModdyButtonVariant.Ghost,
                 onClick = {
                     scope.launch(Dispatchers.IO) {
                         runCatching {
@@ -197,7 +197,7 @@ fun InstanceFilesBrowser(
             )
         }
 
-        L4DTextField(
+        ModdyTextField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
             label = "",
@@ -211,48 +211,48 @@ fun InstanceFilesBrowser(
                 .weight(1f)
                 .fillMaxWidth()
                 .clip(cardShape)
-                .background(L4DColors.PanelBg)
-                .border(1.dp, L4DColors.Border, cardShape),
+                .background(ModdyColors.PanelBg)
+                .border(1.dp, ModdyColors.Border, cardShape),
         ) {
             // Table Header
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(L4DColors.SurfaceElevated)
+                    .background(ModdyColors.SurfaceElevated)
                     .padding(horizontal = 14.dp, vertical = 9.dp),
             ) {
                 Text(
                     text = tr("files.col_name").uppercase(),
-                    color = L4DColors.TextSecondary,
+                    color = ModdyColors.TextSecondary,
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f),
                 )
                 Text(
                     text = tr("files.col_size").uppercase(),
-                    color = L4DColors.TextSecondary,
+                    color = ModdyColors.TextSecondary,
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.width(90.dp),
                 )
                 Text(
                     text = tr("files.col_modified").uppercase(),
-                    color = L4DColors.TextSecondary,
+                    color = ModdyColors.TextSecondary,
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.width(140.dp),
                 )
                 Text(
                     text = tr("files.col_actions").uppercase(),
-                    color = L4DColors.TextSecondary,
+                    color = ModdyColors.TextSecondary,
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.width(96.dp),
                 )
             }
 
-            HorizontalDivider(color = L4DColors.Border)
+            HorizontalDivider(color = ModdyColors.Border)
 
             if (entries.isEmpty()) {
                 Box(
@@ -261,7 +261,7 @@ fun InstanceFilesBrowser(
                 ) {
                     Text(
                         text = tr("filepicker.empty_folder"),
-                        color = L4DColors.TextDim,
+                        color = ModdyColors.TextDim,
                         fontSize = 12.5.sp,
                     )
                 }
@@ -299,14 +299,14 @@ fun InstanceFilesBrowser(
                                 modifier = Modifier.weight(1f).padding(end = 8.dp),
                             ) {
                                 Icon(
-                                    imageVector = if (row.isDirectory) L4DIcons.Folder else L4DIcons.Terminal,
+                                    imageVector = if (row.isDirectory) ModdyIcons.Folder else ModdyIcons.Terminal,
                                     contentDescription = null,
-                                    tint = if (row.isDirectory) L4DColors.AccentBright else L4DColors.TextSecondary,
+                                    tint = if (row.isDirectory) ModdyColors.AccentBright else ModdyColors.TextSecondary,
                                     modifier = Modifier.size(16.dp),
                                 )
                                 Text(
                                     text = row.file.name,
-                                    color = L4DColors.TextPrimary,
+                                    color = ModdyColors.TextPrimary,
                                     fontSize = 12.5.sp,
                                     fontWeight = if (row.isDirectory) FontWeight.SemiBold else FontWeight.Normal,
                                     maxLines = 1,
@@ -314,15 +314,15 @@ fun InstanceFilesBrowser(
                                 )
                             }
                             Text(
-                                text = if (row.isDirectory) "—" else ByteFormatter.format(row.sizeBytes),
-                                color = L4DColors.TextSecondary,
+                                text = if (row.isDirectory) "â€”" else ByteFormatter.format(row.sizeBytes),
+                                color = ModdyColors.TextSecondary,
                                 fontSize = 11.5.sp,
                                 fontFamily = FontFamily.Monospace,
                                 modifier = Modifier.width(90.dp),
                             )
                             Text(
                                 text = dateFormat.format(Date(row.modifiedMillis)),
-                                color = L4DColors.TextDim,
+                                color = ModdyColors.TextDim,
                                 fontSize = 11.sp,
                                 modifier = Modifier.width(140.dp),
                             )
@@ -332,9 +332,9 @@ fun InstanceFilesBrowser(
                                 modifier = Modifier.width(96.dp),
                             ) {
                                 if (isPendingDelete) {
-                                    L4DButton(
+                                    ModdyButton(
                                         text = tr("common.confirm"),
-                                        variant = L4DButtonVariant.Danger,
+                                        variant = ModdyButtonVariant.Danger,
                                         onClick = {
                                             scope.launch(Dispatchers.IO) {
                                                 runCatching {
@@ -348,16 +348,16 @@ fun InstanceFilesBrowser(
                                         },
                                     )
                                 } else {
-                                    L4DButton(
+                                    ModdyButton(
                                         text = "",
-                                        icon = L4DIcons.Delete,
-                                        variant = L4DButtonVariant.Ghost,
+                                        icon = ModdyIcons.Delete,
+                                        variant = ModdyButtonVariant.Ghost,
                                         onClick = { pendingDeletePath = row.file.absolutePath },
                                     )
                                 }
                             }
                         }
-                        HorizontalDivider(color = L4DColors.Border.copy(alpha = 0.5f))
+                        HorizontalDivider(color = ModdyColors.Border.copy(alpha = 0.5f))
                     }
                 }
             }

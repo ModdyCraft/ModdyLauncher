@@ -1,4 +1,4 @@
-package com.moddy.moddylauncher.presentation.home
+﻿package com.moddy.moddylauncher.presentation.home
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -71,29 +71,28 @@ import com.moddy.moddylauncher.domain.model.MicrosoftAuthStep
 import com.moddy.moddylauncher.domain.model.MinecraftAccount
 import com.moddy.moddylauncher.presentation.auth.MicrosoftAuthSection
 import com.moddy.moddylauncher.presentation.components.DownloadNotificationHud
-import com.moddy.moddylauncher.presentation.components.L4DBadge
-import com.moddy.moddylauncher.presentation.components.L4DButton
-import com.moddy.moddylauncher.presentation.components.L4DButtonVariant
-import com.moddy.moddylauncher.presentation.components.L4DIcons
-import com.moddy.moddylauncher.presentation.components.L4DPanel
-import com.moddy.moddylauncher.presentation.components.L4DTextField
+import com.moddy.moddylauncher.presentation.components.ModdyBadge
+import com.moddy.moddylauncher.presentation.components.ModdyButton
+import com.moddy.moddylauncher.presentation.components.ModdyButtonVariant
+import com.moddy.moddylauncher.presentation.components.ModdyIcons
+import com.moddy.moddylauncher.presentation.components.ModdyPanel
+import com.moddy.moddylauncher.presentation.components.ModdyTextField
 import com.moddy.moddylauncher.presentation.components.RemoteResourceLogo
 import com.moddy.moddylauncher.presentation.components.openUrlInSystemBrowser
-import com.moddy.moddylauncher.presentation.components.epic.EpicDiscoverHub
-import com.moddy.moddylauncher.presentation.components.epic.EpicLibraryScreen
-import com.moddy.moddylauncher.presentation.components.epic.EpicNavSection
-import com.moddy.moddylauncher.presentation.components.epic.EpicSidebar
-import com.moddy.moddylauncher.presentation.components.epic.EpicTopBar
-import com.moddy.moddylauncher.presentation.components.epic.LocalPointerPositionState
-import com.moddy.moddylauncher.presentation.components.epic.PointerPositionState
+import com.moddy.moddylauncher.presentation.shell.LibraryScreen
+import com.moddy.moddylauncher.presentation.shell.AppNavSection
+import com.moddy.moddylauncher.presentation.shell.AppSidebar
+import com.moddy.moddylauncher.presentation.shell.AppTopBar
+import com.moddy.moddylauncher.presentation.shell.LocalPointerPositionState
+import com.moddy.moddylauncher.presentation.shell.PointerPositionState
 import com.moddy.moddylauncher.presentation.downloads.DownloadsPanel
 import com.moddy.moddylauncher.presentation.instance.InstanceDetailPanel
 import com.moddy.moddylauncher.presentation.instance.InstanceDetailTab
 import com.moddy.moddylauncher.presentation.instance.InstanceEditorPanel
 import com.moddy.moddylauncher.presentation.mods.ModsPanel
 import com.moddy.moddylauncher.presentation.settings.SettingsPanel
-import com.moddy.moddylauncher.presentation.theme.L4DColors
-import com.moddy.moddylauncher.presentation.theme.L4DTheme
+import com.moddy.moddylauncher.presentation.theme.ModdyColors
+import com.moddy.moddylauncher.presentation.theme.ModdyTheme
 import com.moddy.moddylauncher.presentation.theme.tr
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -323,15 +322,15 @@ fun HomeScreenContent(
             MenuPanel.Play,
             is MenuPanel.InstanceDetail,
             is MenuPanel.CreateInstance,
-            -> EpicNavSection.LIBRARY
-            is MenuPanel.Resources -> EpicNavSection.BROWSE
-            MenuPanel.Skins -> EpicNavSection.SKINS
-            MenuPanel.Screenshots -> EpicNavSection.SCREENSHOTS
-            MenuPanel.Statistics -> EpicNavSection.STATISTICS
-            MenuPanel.Downloads -> EpicNavSection.DOWNLOADS
-            MenuPanel.Settings -> EpicNavSection.SETTINGS
-            MenuPanel.About -> EpicNavSection.ABOUT
-            MenuPanel.Profile -> EpicNavSection.ACCOUNTS
+            -> AppNavSection.LIBRARY
+            is MenuPanel.Resources -> AppNavSection.BROWSE
+            MenuPanel.Skins -> AppNavSection.SKINS
+            MenuPanel.Screenshots -> AppNavSection.SCREENSHOTS
+            MenuPanel.Statistics -> AppNavSection.STATISTICS
+            MenuPanel.Downloads -> AppNavSection.DOWNLOADS
+            MenuPanel.Settings -> AppNavSection.SETTINGS
+            MenuPanel.About -> AppNavSection.ABOUT
+            MenuPanel.Profile -> AppNavSection.ACCOUNTS
         }
 
         val activeInstanceId = (uiState.activePanel as? MenuPanel.InstanceDetail)?.instanceId
@@ -357,7 +356,7 @@ fun HomeScreenContent(
 
         val pointerState = remember { PointerPositionState() }
         val modalBlurState = remember { com.moddy.moddylauncher.presentation.components.ModalBlurState() }
-        val appStyle = L4DTheme.style
+        val appStyle = ModdyTheme.style
         val shouldBlurBackdrop = appStyle.enableModalBlur && (modalBlurState.hasActiveModal || uiState.settingsModalOpen)
         var rootTopLeft by remember { mutableStateOf(Offset.Zero) }
         CompositionLocalProvider(
@@ -367,7 +366,7 @@ fun HomeScreenContent(
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(L4DColors.Background)
+                    .background(ModdyColors.Background)
                     .onPreviewKeyEvent { keyEvent ->
                         if (keyEvent.type == KeyEventType.KeyDown && !isConsoleActive) {
                             val modPressed = keyEvent.isCtrlPressed || keyEvent.isMetaPressed
@@ -409,7 +408,7 @@ fun HomeScreenContent(
                 if (!isConsoleFullWindow) {
                     Row(modifier = Modifier.fillMaxHeight()) {
                         // Persistent Navigation Rail (auto-collapses to icon-only below 1100dp)
-                        EpicSidebar(
+                        AppSidebar(
                             activeSection = activeSection,
                             instanceCount = uiState.instances.size,
                             downloadState = uiState.downloadState,
@@ -442,7 +441,7 @@ fun HomeScreenContent(
                         .weight(1f)
                         .fillMaxHeight(),
                 ) {
-                    EpicTopBar(
+                    AppTopBar(
                         globalQuery = uiState.globalSearchQuery,
                         onGlobalQueryChange = onGlobalSearchChange,
                         onSubmitGlobalSearch = onSubmitGlobalSearch,
@@ -472,28 +471,14 @@ fun HomeScreenContent(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                            .background(L4DColors.Background),
+                            .background(ModdyColors.Background),
                     ) {
                         val panel = uiState.activePanel
                         run {
                             when (panel) {
-                                MenuPanel.Overview -> EpicDiscoverHub(
-                                    instances = uiState.instances,
-                                    recentWorlds = uiState.recentWorlds,
-                                    featuredModpacks = uiState.featuredModpacks,
-                                    readyIds = uiState.readyInstanceIds,
-                                    playStats = uiState.playStats,
-                                    runningInstanceId = uiState.consoleInstanceId,
-                                    isDownloading = isDownloading,
-                                    onLaunchInstance = onLaunchInstance,
-                                    onOpenInstanceDetail = onOpenInstanceDetail,
-                                    onCreateInstance = onOpenCreateInstance,
-                                    onImportMrpack = onImportMrpack,
-                                    onOpenLibrary = onOpenPlay,
-                                    onOpenBrowseModpacks = onOpenBrowseModpacks,
-                                )
-
-                                MenuPanel.Play -> EpicLibraryScreen(
+                                MenuPanel.Overview,
+                                MenuPanel.Play,
+                                -> LibraryScreen(
                                     allInstancesCount = uiState.instances.size,
                                     instances = uiState.filteredInstances,
                                     availableVersions = uiState.availableInstanceVersions,
@@ -653,7 +638,7 @@ fun HomeScreenContent(
                             .fillMaxWidth(0.90f)
                             .fillMaxHeight(0.88f)
                             .clip(modalShape)
-                            .background(L4DColors.Background)
+                            .background(ModdyColors.Background)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
@@ -665,12 +650,12 @@ fun HomeScreenContent(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(L4DColors.InputBg)
+                                .background(ModdyColors.InputBg)
                                 .padding(horizontal = 20.dp, vertical = 14.dp),
                         ) {
                             Text(
                                 text = tr("menu.settings"),
-                                color = L4DColors.TextPrimary,
+                                color = ModdyColors.TextPrimary,
                                 fontSize = 14.5.sp,
                                 fontWeight = FontWeight.Bold,
                             )
@@ -679,14 +664,14 @@ fun HomeScreenContent(
                                 modifier = Modifier
                                     .size(30.dp)
                                     .clip(androidx.compose.foundation.shape.CircleShape)
-                                    .background(L4DColors.PanelBg)
+                                    .background(ModdyColors.PanelBg)
                                     .clickable(onClick = onCloseSettingsModal)
                                     .pointerHoverIcon(PointerIcon.Hand),
                             ) {
                                 Icon(
-                                    imageVector = L4DIcons.Close,
+                                    imageVector = ModdyIcons.Close,
                                     contentDescription = tr("common.close"),
-                                    tint = L4DColors.TextPrimary,
+                                    tint = ModdyColors.TextPrimary,
                                     modifier = Modifier.size(14.dp),
                                 )
                             }
@@ -703,7 +688,7 @@ fun HomeScreenContent(
 }
 
 @Composable
-private fun IconAction(
+internal fun IconAction(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     contentDescription: String,
     tint: Color,
@@ -717,7 +702,7 @@ private fun IconAction(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(34.dp)
-            .clip(RoundedCornerShape(L4DTheme.style.buttonCornerRadiusDp.coerceAtMost(12f).dp))
+            .clip(RoundedCornerShape(ModdyTheme.style.buttonCornerRadiusDp.coerceAtMost(12f).dp))
             .background(if (hovered && enabled) Color.White.copy(alpha = 0.10f) else Color.Transparent)
             .clickable(
                 enabled = enabled,
@@ -731,7 +716,7 @@ private fun IconAction(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = when {
-                !enabled -> L4DColors.TextDim
+                !enabled -> ModdyColors.TextDim
                 hovered -> Color.White
                 else -> tint
             },
@@ -740,509 +725,3 @@ private fun IconAction(
     }
 }
 
-/**
- * Multi-Account Manager Panel (Official Microsoft + Offline accounts with Minecraft avatars).
- */
-@Composable
-private fun AccountsManagerPanel(
-    accounts: List<MinecraftAccount>,
-    activeAccount: MinecraftAccount?,
-    offlineAccountsUnlocked: Boolean,
-    msAuthStep: MicrosoftAuthStep,
-    msCodeCopied: Boolean,
-    offlineInput: String,
-    error: String?,
-    savedMessage: String?,
-    onOfflineInputChange: (String) -> Unit,
-    onAddOffline: () -> Unit,
-    onSwitchAccount: (String) -> Unit,
-    onRemoveAccount: (String) -> Unit,
-    onStartMicrosoft: () -> Unit,
-    onCopyMsCode: (String) -> Unit,
-    onCancelMicrosoft: () -> Unit,
-    onClose: () -> Unit,
-) {
-    val scrollState = rememberScrollState()
-    val cardShape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
-
-    L4DPanel(
-        title = tr("accounts.title"),
-        subtitle = tr("accounts.subtitle"),
-        modifier = Modifier.fillMaxSize(),
-        headerAction = {
-            Icon(
-                imageVector = L4DIcons.Close,
-                contentDescription = tr("common.close"),
-                tint = L4DColors.TextSecondary,
-                modifier = Modifier
-                    .size(20.dp)
-                    .clickable(onClick = onClose)
-                    .pointerHoverIcon(PointerIcon.Hand),
-            )
-        },
-    ) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(scrollState),
-        ) {
-            if (!savedMessage.isNullOrBlank()) {
-                Text(
-                    text = savedMessage,
-                    color = L4DColors.StatusReady,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-            if (!error.isNullOrBlank()) {
-                Text(
-                    text = error,
-                    color = L4DColors.DangerBright,
-                    fontSize = 12.sp,
-                )
-            }
-
-            // 1. Saved Accounts Switcher
-            Text(
-                text = "${tr("accounts.title").uppercase()} (${accounts.size})",
-                color = L4DColors.TextSecondary,
-                fontSize = 10.5.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.4.sp,
-            )
-
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                accounts.forEach { acc ->
-                    val isActive = acc.id == activeAccount?.id
-                    val canUse = acc.isOfficial || offlineAccountsUnlocked
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(cardShape)
-                            .background(if (isActive) L4DColors.SurfaceHover else L4DColors.InputBg)
-                            .border(
-                                width = 1.dp,
-                                color = if (isActive) L4DColors.Accent else L4DColors.Border,
-                                shape = cardShape,
-                            )
-                            .clickable(enabled = !isActive && canUse) { onSwitchAccount(acc.id) }
-                            .pointerHoverIcon(if (canUse) PointerIcon.Hand else PointerIcon.Default)
-                            .padding(horizontal = 12.dp, vertical = 9.dp),
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                            RemoteResourceLogo(
-                                url = if (acc.isOfficial) acc.avatarUrl else null,
-                                fallbackLetter = acc.username,
-                                modifier = Modifier.size(38.dp),
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    Text(
-                                        text = acc.username,
-                                        color = L4DColors.TextPrimary,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                    L4DBadge(
-                                        text = if (acc.isOfficial) tr("common.official") else tr("common.offline"),
-                                        accentColor = if (acc.isOfficial) L4DColors.StatusReady else L4DColors.TextSecondary,
-                                    )
-                                    if (isActive) {
-                                        L4DBadge(text = tr("common.active"), accentColor = L4DColors.AccentBright)
-                                    }
-                                    if (!canUse) {
-                                        L4DBadge(text = tr("auth.locked_badge"), accentColor = L4DColors.DangerBright)
-                                    }
-                                }
-                                Text(
-                                    text = acc.id,
-                                    color = L4DColors.TextDim,
-                                    fontSize = 10.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            if (!isActive) {
-                                L4DButton(
-                                    text = tr("accounts.use"),
-                                    variant = L4DButtonVariant.Secondary,
-                                    enabled = canUse,
-                                    onClick = { onSwitchAccount(acc.id) },
-                                )
-                            }
-                            if (accounts.size > 1) {
-                                IconAction(
-                                    icon = L4DIcons.Delete,
-                                    contentDescription = tr("common.delete"),
-                                    tint = L4DColors.DangerBright,
-                                    onClick = { onRemoveAccount(acc.id) },
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            HorizontalDivider(thickness = 1.dp, color = L4DColors.Border)
-
-            // 2. Add Official Microsoft Account
-            Text(
-                text = tr("accounts.add_official").uppercase(),
-                color = L4DColors.TextSecondary,
-                fontSize = 10.5.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.4.sp,
-            )
-
-            MicrosoftAuthSection(
-                step = msAuthStep,
-                codeCopied = msCodeCopied,
-                onStart = onStartMicrosoft,
-                onCopyCode = onCopyMsCode,
-                onOpenLink = { url -> openUrlInSystemBrowser(url) },
-                onCancel = onCancelMicrosoft,
-            )
-
-            HorizontalDivider(thickness = 1.dp, color = L4DColors.Border)
-
-            // 3. Add Offline Account (Unlocked only when an official Microsoft account is signed in)
-            Text(
-                text = tr("accounts.add_offline").uppercase(),
-                color = L4DColors.TextSecondary,
-                fontSize = 10.5.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.4.sp,
-            )
-
-            if (!offlineAccountsUnlocked) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(cardShape)
-                        .background(L4DColors.SurfaceElevated)
-                        .border(1.dp, L4DColors.BorderStrong, cardShape)
-                        .padding(14.dp),
-                ) {
-                    Icon(
-                        imageVector = L4DIcons.Shield,
-                        contentDescription = null,
-                        tint = L4DColors.AccentBright,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(
-                            text = tr("auth.offline_locked_title"),
-                            color = L4DColors.TextPrimary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            text = tr("auth.offline_locked_desc"),
-                            color = L4DColors.TextSecondary,
-                            fontSize = 12.sp,
-                            lineHeight = 17.sp,
-                        )
-                    }
-                }
-            } else {
-                Row(
-                    verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    L4DTextField(
-                        value = offlineInput,
-                        onValueChange = onOfflineInputChange,
-                        label = tr("auth.offline_label"),
-                        placeholder = tr("auth.offline_placeholder"),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { onAddOffline() }),
-                        modifier = Modifier.weight(1f),
-                    )
-                    L4DButton(
-                        text = tr("common.add"),
-                        icon = L4DIcons.Add,
-                        variant = L4DButtonVariant.Secondary,
-                        onClick = onAddOffline,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun LocalMrpackImportDialog(
-    preview: com.moddy.moddylauncher.domain.usecase.MrpackPreviewInfo,
-    instanceName: String,
-    minecraftVersion: String,
-    onNameChange: (String) -> Unit,
-    onMcVersionChange: (String) -> Unit,
-    onDismiss: () -> Unit,
-    onConfirm: () -> Unit,
-) {
-    val style = L4DTheme.style
-    val modalShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
-    val boxShape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
-    val loaderSummary = if (preview.loaderVersion.isNotBlank()) {
-        "${preview.loader.displayName} ${preview.loaderVersion}"
-    } else {
-        preview.loader.displayName
-    }
-
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier
-                .width(500.dp)
-                .clip(modalShape)
-                .background(L4DColors.PanelBg)
-                .border(1.dp, L4DColors.Accent.copy(alpha = 0.75f), modalShape)
-                .padding(20.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = tr("modpack.mrpack_import_title"),
-                        color = L4DColors.TextPrimary,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = preview.file.name,
-                        color = L4DColors.TextDim,
-                        fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Icon(
-                    imageVector = L4DIcons.Close,
-                    contentDescription = tr("common.close"),
-                    tint = L4DColors.TextSecondary,
-                    modifier = Modifier
-                        .size(18.dp)
-                        .clickable(onClick = onDismiss)
-                        .pointerHoverIcon(PointerIcon.Hand),
-                )
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(boxShape)
-                    .background(L4DColors.InputBg)
-                    .border(1.dp, L4DColors.Border, boxShape)
-                    .padding(horizontal = 12.dp, vertical = 9.dp),
-            ) {
-                Text(
-                    text = "${tr("modpack.detected_loader")}: $loaderSummary",
-                    color = L4DColors.AccentBright,
-                    fontSize = 12.sp,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                L4DBadge(
-                    text = "${preview.fileCount} files",
-                    accentColor = L4DColors.Info,
-                )
-            }
-
-            L4DTextField(
-                value = instanceName,
-                onValueChange = onNameChange,
-                label = tr("modpack.instance_name_label"),
-                placeholder = preview.name,
-            )
-
-            L4DTextField(
-                value = minecraftVersion,
-                onValueChange = onMcVersionChange,
-                label = tr("modpack.mc_version_label"),
-                placeholder = preview.minecraftVersion,
-                monospace = true,
-            )
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(boxShape)
-                    .background(L4DColors.StatusReady.copy(alpha = 0.12f))
-                    .border(1.dp, L4DColors.StatusReady.copy(alpha = 0.45f), boxShape)
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-            ) {
-                Icon(
-                    imageVector = L4DIcons.Shield,
-                    contentDescription = null,
-                    tint = L4DColors.StatusReady,
-                    modifier = Modifier.size(15.dp),
-                )
-                Text(
-                    text = tr("instance_io.import_sandbox_default_hint"),
-                    color = L4DColors.TextSecondary,
-                    fontSize = 11.5.sp,
-                )
-            }
-
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                L4DButton(
-                    text = tr("common.cancel"),
-                    variant = L4DButtonVariant.Secondary,
-                    onClick = onDismiss,
-                )
-                L4DButton(
-                    text = tr("modpack.create_install"),
-                    icon = L4DIcons.Download,
-                    variant = L4DButtonVariant.Primary,
-                    onClick = onConfirm,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun OfficialAccountRequiredDialog(
-    onDismiss: () -> Unit,
-    onOpenAccounts: () -> Unit,
-) {
-    val style = L4DTheme.style
-    val modalShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
-
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            modifier = Modifier
-                .width(460.dp)
-                .clip(modalShape)
-                .background(L4DColors.PanelBg)
-                .border(1.dp, L4DColors.Accent.copy(alpha = 0.7f), modalShape)
-                .padding(22.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Icon(
-                    imageVector = L4DIcons.Shield,
-                    contentDescription = null,
-                    tint = L4DColors.AccentBright,
-                    modifier = Modifier.size(22.dp),
-                )
-                Text(
-                    text = tr("auth.launch_official_required_title"),
-                    color = L4DColors.TextPrimary,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-            Text(
-                text = tr("auth.launch_official_required_body"),
-                color = L4DColors.TextSecondary,
-                fontSize = 12.5.sp,
-                lineHeight = 18.sp,
-            )
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                L4DButton(
-                    text = tr("common.cancel"),
-                    variant = L4DButtonVariant.Secondary,
-                    onClick = onDismiss,
-                )
-                L4DButton(
-                    text = tr("auth.go_to_official"),
-                    icon = L4DIcons.Account,
-                    variant = L4DButtonVariant.Primary,
-                    onClick = onOpenAccounts,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ImportedSandboxNoticeDialog(
-    instanceName: String,
-    onDismiss: () -> Unit,
-) {
-    val style = L4DTheme.style
-    val modalShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
-
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            modifier = Modifier
-                .width(460.dp)
-                .clip(modalShape)
-                .background(L4DColors.PanelBg)
-                .border(1.dp, L4DColors.StatusReady.copy(alpha = 0.7f), modalShape)
-                .padding(22.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Icon(
-                    imageVector = L4DIcons.Shield,
-                    contentDescription = null,
-                    tint = L4DColors.StatusReady,
-                    modifier = Modifier.size(22.dp),
-                )
-                Text(
-                    text = tr("instance_io.import_sandbox_notice_title"),
-                    color = L4DColors.TextPrimary,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-            Text(
-                text = tr("instance_io.import_sandbox_notice_body", instanceName),
-                color = L4DColors.TextSecondary,
-                fontSize = 12.5.sp,
-                lineHeight = 18.sp,
-            )
-            Row(
-                horizontalArrangement = Arrangement.End,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                L4DButton(
-                    text = tr("common.confirm"),
-                    icon = L4DIcons.Check,
-                    variant = L4DButtonVariant.Primary,
-                    onClick = onDismiss,
-                )
-            }
-        }
-    }
-}

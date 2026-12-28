@@ -1,4 +1,4 @@
-package com.moddy.moddylauncher.presentation.components
+﻿package com.moddy.moddylauncher.presentation.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -48,8 +48,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moddy.moddylauncher.domain.model.ClientType
-import com.moddy.moddylauncher.presentation.theme.L4DColors
-import com.moddy.moddylauncher.presentation.theme.L4DTheme
+import com.moddy.moddylauncher.presentation.theme.ModdyColors
+import com.moddy.moddylauncher.presentation.theme.ModdyTheme
 import com.moddy.moddylauncher.presentation.theme.contrastOn
 
 /**
@@ -57,24 +57,24 @@ import com.moddy.moddylauncher.presentation.theme.contrastOn
  * Personalization tokens (corner radius, border intensity, compact mode, OLED).
  */
 @Composable
-fun L4DPanel(
+fun ModdyPanel(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     headerAction: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val style = L4DTheme.style
+    val style = ModdyTheme.style
     val panelShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
     val pad = (22f * style.spacingScale).dp
 
     Column(
         modifier = modifier
             .clip(panelShape)
-            .background(L4DColors.PanelBg)
+            .background(ModdyColors.PanelBg)
             .then(
                 if (style.showBorders) {
-                    Modifier.border(style.borderWidthDp.dp, L4DColors.Border, panelShape)
+                    Modifier.border(style.borderWidthDp.dp, ModdyColors.Border, panelShape)
                 } else {
                     Modifier
                 },
@@ -89,7 +89,7 @@ fun L4DPanel(
             Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                 Text(
                     text = title,
-                    color = L4DColors.TextPrimary,
+                    color = ModdyColors.TextPrimary,
                     fontSize = (20f * style.fontScale).sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = (-0.2).sp,
@@ -100,7 +100,7 @@ fun L4DPanel(
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = subtitle,
-                        color = L4DColors.TextSecondary,
+                        color = ModdyColors.TextSecondary,
                         fontSize = (12.5f * style.fontScale).sp,
                         lineHeight = (17f * style.fontScale).sp,
                         maxLines = 2,
@@ -117,7 +117,7 @@ fun L4DPanel(
         HorizontalDivider(
             modifier = Modifier.fillMaxWidth(),
             thickness = 1.dp,
-            color = if (style.showBorders) L4DColors.Border else L4DColors.SurfaceElevated,
+            color = if (style.showBorders) ModdyColors.Border else ModdyColors.SurfaceElevated,
         )
         Spacer(Modifier.height((16f * style.spacingScale).dp))
 
@@ -126,17 +126,17 @@ fun L4DPanel(
 }
 
 @Composable
-fun L4DBadge(
+fun ModdyBadge(
     text: String,
-    accentColor: Color = L4DColors.TextSecondary,
+    accentColor: Color = ModdyColors.TextSecondary,
     modifier: Modifier = Modifier,
 ) {
-    val style = L4DTheme.style
+    val style = ModdyTheme.style
     val badgeShape = RoundedCornerShape(6.dp)
     Box(
         modifier = modifier
             .clip(badgeShape)
-            .background(L4DColors.SurfaceElevated)
+            .background(ModdyColors.SurfaceElevated)
             .padding(
                 horizontal = if (style.compactMode) 6.dp else 8.dp,
                 vertical = if (style.compactMode) 2.dp else 3.dp,
@@ -163,10 +163,10 @@ fun loaderAccentColor(loader: ClientType): Color = when (loader) {
     ClientType.forge -> Color(0xFF7FA3B8)
     ClientType.neo_forge -> Color(0xFFFF9636)
     ClientType.optifine -> Color(0xFFE06C75)
-    ClientType.vanilla -> L4DColors.StatusReady
+    ClientType.vanilla -> ModdyColors.StatusReady
 }
 
-enum class L4DButtonVariant {
+enum class ModdyButtonVariant {
     Primary,
     Secondary,
     Danger,
@@ -174,15 +174,15 @@ enum class L4DButtonVariant {
 }
 
 @Composable
-fun L4DButton(
+fun ModdyButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    variant: L4DButtonVariant = L4DButtonVariant.Primary,
+    variant: ModdyButtonVariant = ModdyButtonVariant.Primary,
     icon: ImageVector? = null,
     enabled: Boolean = true,
 ) {
-    val style = L4DTheme.style
+    val style = ModdyTheme.style
     val buttonShape = RoundedCornerShape(style.buttonCornerRadiusDp.dp)
     val borderWidth = if (style.showBorders) style.borderWidthDp.dp else 0.dp
 
@@ -190,11 +190,11 @@ fun L4DButton(
     val hovered by interactionSource.collectIsHoveredAsState()
 
     val targetBg = when {
-        !enabled -> L4DColors.SurfaceElevated.copy(alpha = 0.45f)
-        variant == L4DButtonVariant.Ghost -> if (hovered) L4DColors.SurfaceElevated else Color.Transparent
-        variant == L4DButtonVariant.Danger -> if (hovered) L4DColors.DangerBright else L4DColors.Danger.copy(alpha = 0.88f)
-        variant == L4DButtonVariant.Primary -> if (hovered) L4DColors.AccentMuted else L4DColors.Accent
-        else -> if (hovered) L4DColors.SurfaceHover else L4DColors.SurfaceElevated
+        !enabled -> ModdyColors.SurfaceElevated.copy(alpha = 0.45f)
+        variant == ModdyButtonVariant.Ghost -> if (hovered) ModdyColors.SurfaceElevated else Color.Transparent
+        variant == ModdyButtonVariant.Danger -> if (hovered) ModdyColors.DangerBright else ModdyColors.Danger.copy(alpha = 0.88f)
+        variant == ModdyButtonVariant.Primary -> if (hovered) ModdyColors.AccentMuted else ModdyColors.Accent
+        else -> if (hovered) ModdyColors.SurfaceHover else ModdyColors.SurfaceElevated
     }
     val bgColor by animateColorAsState(targetBg, animationSpec = tween(style.animMs(100)), label = "btn_bg")
 
@@ -202,10 +202,10 @@ fun L4DButton(
     val borderColor = targetBorder
 
     val contentColor = when {
-        !enabled -> L4DColors.TextDim
-        variant == L4DButtonVariant.Primary -> contrastOn(L4DColors.Accent)
-        variant == L4DButtonVariant.Danger -> Color.White
-        else -> L4DColors.TextPrimary
+        !enabled -> ModdyColors.TextDim
+        variant == ModdyButtonVariant.Primary -> contrastOn(ModdyColors.Accent)
+        variant == ModdyButtonVariant.Danger -> Color.White
+        else -> ModdyColors.TextPrimary
     }
 
     Row(
@@ -260,7 +260,7 @@ fun L4DButton(
 }
 
 @Composable
-fun L4DTextField(
+fun ModdyTextField(
     value: String,
     onValueChange: (String) -> Unit,
     label: String,
@@ -272,7 +272,7 @@ fun L4DTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
-    val style = L4DTheme.style
+    val style = ModdyTheme.style
     val inputShape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
     val borderWidth = if (style.showBorders || errorText != null) style.borderWidthDp.coerceAtLeast(1f).dp else 0.dp
 
@@ -280,7 +280,7 @@ fun L4DTextField(
         if (label.isNotBlank()) {
             Text(
                 text = label,
-                color = if (errorText != null) L4DColors.DangerBright else L4DColors.TextSecondary,
+                color = if (errorText != null) ModdyColors.DangerBright else ModdyColors.TextSecondary,
                 fontSize = (12f * style.fontScale).sp,
                 fontWeight = FontWeight.Medium,
                 letterSpacing = 0.1.sp,
@@ -293,12 +293,12 @@ fun L4DTextField(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(inputShape)
-                .background(if (enabled) L4DColors.InputBg else L4DColors.InputBg.copy(alpha = 0.5f))
+                .background(if (enabled) ModdyColors.InputBg else ModdyColors.InputBg.copy(alpha = 0.5f))
                 .then(
                     if (borderWidth > 0.dp) {
                         Modifier.border(
                             width = borderWidth,
-                            color = if (errorText != null) L4DColors.Danger else L4DColors.Border,
+                            color = if (errorText != null) ModdyColors.Danger else ModdyColors.Border,
                             shape = inputShape,
                         )
                     } else {
@@ -313,7 +313,7 @@ fun L4DTextField(
             if (value.isEmpty() && placeholder.isNotEmpty()) {
                 Text(
                     text = placeholder,
-                    color = L4DColors.TextDim,
+                    color = ModdyColors.TextDim,
                     fontSize = (13f * style.fontScale).sp,
                     fontFamily = if (monospace) FontFamily.Monospace else FontFamily.SansSerif,
                     maxLines = 1,
@@ -327,9 +327,9 @@ fun L4DTextField(
                 singleLine = true,
                 keyboardOptions = keyboardOptions,
                 keyboardActions = keyboardActions,
-                cursorBrush = SolidColor(L4DColors.Accent),
+                cursorBrush = SolidColor(ModdyColors.Accent),
                 textStyle = TextStyle(
-                    color = if (enabled) L4DColors.TextPrimary else L4DColors.TextSecondary,
+                    color = if (enabled) ModdyColors.TextPrimary else ModdyColors.TextSecondary,
                     fontSize = (13f * style.fontScale).sp,
                     fontFamily = if (monospace) FontFamily.Monospace else FontFamily.SansSerif,
                 ),
@@ -341,7 +341,7 @@ fun L4DTextField(
             Spacer(Modifier.height(4.dp))
             Text(
                 text = errorText,
-                color = L4DColors.DangerBright,
+                color = ModdyColors.DangerBright,
                 fontSize = (11f * style.fontScale).sp,
             )
         }
@@ -349,7 +349,7 @@ fun L4DTextField(
 }
 
 @Composable
-fun L4DDropdown(
+fun ModdyDropdown(
     label: String,
     options: List<String>,
     selectedOption: String,
@@ -358,7 +358,7 @@ fun L4DDropdown(
     enabled: Boolean = true,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val style = L4DTheme.style
+    val style = ModdyTheme.style
     val safeOptions = options.ifEmpty { listOf("Default") }
     val inputShape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
 
@@ -366,7 +366,7 @@ fun L4DDropdown(
         if (label.isNotBlank()) {
             Text(
                 text = label,
-                color = L4DColors.TextSecondary,
+                color = ModdyColors.TextSecondary,
                 fontSize = (12f * style.fontScale).sp,
                 fontWeight = FontWeight.Medium,
                 letterSpacing = 0.1.sp,
@@ -381,12 +381,12 @@ fun L4DDropdown(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(inputShape)
-                    .background(L4DColors.InputBg)
+                    .background(ModdyColors.InputBg)
                     .then(
                         if (style.showBorders || expanded) {
                             Modifier.border(
                                 width = style.borderWidthDp.coerceAtLeast(1f).dp,
-                                color = if (expanded) L4DColors.Accent else L4DColors.Border,
+                                color = if (expanded) ModdyColors.Accent else ModdyColors.Border,
                                 shape = inputShape,
                             )
                         } else {
@@ -399,7 +399,7 @@ fun L4DDropdown(
             ) {
                 Text(
                     text = selectedOption.ifBlank { safeOptions.first() },
-                    color = if (enabled) L4DColors.TextPrimary else L4DColors.TextSecondary,
+                    color = if (enabled) ModdyColors.TextPrimary else ModdyColors.TextSecondary,
                     fontSize = (13f * style.fontScale).sp,
                     fontFamily = FontFamily.SansSerif,
                     maxLines = 1,
@@ -407,9 +407,9 @@ fun L4DDropdown(
                     modifier = Modifier.weight(1f),
                 )
                 Icon(
-                    imageVector = if (expanded) L4DIcons.ChevronUp else L4DIcons.ChevronDown,
+                    imageVector = if (expanded) ModdyIcons.ChevronUp else ModdyIcons.ChevronDown,
                     contentDescription = null,
-                    tint = L4DColors.TextSecondary,
+                    tint = ModdyColors.TextSecondary,
                     modifier = Modifier.size(16.dp),
                 )
             }
@@ -418,8 +418,8 @@ fun L4DDropdown(
                 expanded = expanded,
                 onDismissRequest = { expanded = false },
                 modifier = Modifier
-                    .background(L4DColors.SurfaceElevated)
-                    .border(1.dp, L4DColors.BorderStrong)
+                    .background(ModdyColors.SurfaceElevated)
+                    .border(1.dp, ModdyColors.BorderStrong)
                     .heightIn(max = 280.dp),
             ) {
                 safeOptions.forEach { option ->
@@ -428,7 +428,7 @@ fun L4DDropdown(
                         text = {
                             Text(
                                 text = option,
-                                color = if (isSelected) L4DColors.AccentBright else L4DColors.TextPrimary,
+                                color = if (isSelected) ModdyColors.AccentBright else ModdyColors.TextPrimary,
                                 fontSize = (13f * style.fontScale).sp,
                                 fontFamily = FontFamily.SansSerif,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
@@ -439,7 +439,7 @@ fun L4DDropdown(
                             expanded = false
                         },
                         modifier = Modifier.background(
-                            if (isSelected) L4DColors.Accent.copy(alpha = 0.14f) else Color.Transparent,
+                            if (isSelected) ModdyColors.Accent.copy(alpha = 0.14f) else Color.Transparent,
                         ),
                     )
                 }
@@ -449,20 +449,20 @@ fun L4DDropdown(
 }
 
 @Composable
-fun L4DSegmentedChoice(
+fun ModdySegmentedChoice(
     label: String,
     options: List<Pair<String, String>>,
     selectedKey: String,
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val style = L4DTheme.style
+    val style = ModdyTheme.style
     val segShape = RoundedCornerShape(style.buttonCornerRadiusDp.coerceAtMost(14f).dp)
     Column(modifier = modifier) {
         if (label.isNotBlank()) {
             Text(
                 text = label,
-                color = L4DColors.TextSecondary,
+                color = ModdyColors.TextSecondary,
                 fontSize = (12f * style.fontScale).sp,
                 fontWeight = FontWeight.Medium,
                 letterSpacing = 0.1.sp,
@@ -481,13 +481,13 @@ fun L4DSegmentedChoice(
                         .weight(1f)
                         .clip(segShape)
                         .background(
-                            if (active) L4DColors.Accent.copy(alpha = 0.22f) else L4DColors.InputBg,
+                            if (active) ModdyColors.Accent.copy(alpha = 0.22f) else ModdyColors.InputBg,
                         )
                         .then(
                             if (style.showBorders || active) {
                                 Modifier.border(
                                     width = style.borderWidthDp.coerceAtLeast(1f).dp,
-                                    color = if (active) L4DColors.Accent else L4DColors.Border,
+                                    color = if (active) ModdyColors.Accent else ModdyColors.Border,
                                     shape = segShape,
                                 )
                             } else {
@@ -500,7 +500,7 @@ fun L4DSegmentedChoice(
                 ) {
                     Text(
                         text = title,
-                        color = if (active) L4DColors.AccentBright else L4DColors.TextMenuIdle,
+                        color = if (active) ModdyColors.AccentBright else ModdyColors.TextMenuIdle,
                         fontSize = (12f * style.fontScale).sp,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                         letterSpacing = 0.1.sp,

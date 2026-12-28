@@ -1,4 +1,4 @@
-package com.moddy.moddylauncher.presentation.components
+﻿package com.moddy.moddylauncher.presentation.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -44,8 +44,8 @@ import com.moddy.moddylauncher.core.files.FilePickerController
 import com.moddy.moddylauncher.core.files.FilePickerMode
 import com.moddy.moddylauncher.core.files.FilePickerRequest
 import com.moddy.moddylauncher.core.util.ByteFormatter
-import com.moddy.moddylauncher.presentation.theme.L4DColors
-import com.moddy.moddylauncher.presentation.theme.L4DTheme
+import com.moddy.moddylauncher.presentation.theme.ModdyColors
+import com.moddy.moddylauncher.presentation.theme.ModdyTheme
 import com.moddy.moddylauncher.presentation.theme.tr
 import java.io.File
 
@@ -65,7 +65,7 @@ fun FilePickerHost() {
 private fun InAppFilePickerDialog(
     request: FilePickerRequest,
 ) {
-    val style = L4DTheme.style
+    val style = ModdyTheme.style
     val modalShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
     val rowShape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
 
@@ -131,8 +131,8 @@ private fun InAppFilePickerDialog(
                 .width(780.dp)
                 .height(540.dp)
                 .clip(modalShape)
-                .background(L4DColors.PanelBg)
-                .border(1.dp, L4DColors.BorderStrong, modalShape),
+                .background(ModdyColors.PanelBg)
+                .border(1.dp, ModdyColors.BorderStrong, modalShape),
         ) {
             // Header
             Row(
@@ -140,7 +140,7 @@ private fun InAppFilePickerDialog(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(L4DColors.SurfaceElevated)
+                    .background(ModdyColors.SurfaceElevated)
                     .padding(horizontal = 18.dp, vertical = 14.dp),
             ) {
                 Row(
@@ -148,22 +148,22 @@ private fun InAppFilePickerDialog(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Icon(
-                        imageVector = L4DIcons.Folder,
+                        imageVector = ModdyIcons.Folder,
                         contentDescription = null,
-                        tint = L4DColors.AccentBright,
+                        tint = ModdyColors.AccentBright,
                         modifier = Modifier.size(18.dp),
                     )
                     Text(
                         text = request.title,
-                        color = L4DColors.TextPrimary,
+                        color = ModdyColors.TextPrimary,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                     )
                 }
                 Icon(
-                    imageVector = L4DIcons.Close,
+                    imageVector = ModdyIcons.Close,
                     contentDescription = tr("common.close"),
-                    tint = L4DColors.TextSecondary,
+                    tint = ModdyColors.TextSecondary,
                     modifier = Modifier
                         .size(18.dp)
                         .clickable { request.onResult(null) }
@@ -171,7 +171,7 @@ private fun InAppFilePickerDialog(
                 )
             }
 
-            HorizontalDivider(color = L4DColors.Border)
+            HorizontalDivider(color = ModdyColors.Border)
 
             // Navigation + Path Bar
             Row(
@@ -181,26 +181,26 @@ private fun InAppFilePickerDialog(
                     .fillMaxWidth()
                     .padding(horizontal = 14.dp, vertical = 10.dp),
             ) {
-                L4DButton(
+                ModdyButton(
                     text = tr("filepicker.up"),
-                    icon = L4DIcons.ArrowBack,
-                    variant = L4DButtonVariant.Secondary,
+                    icon = ModdyIcons.ArrowBack,
+                    variant = ModdyButtonVariant.Secondary,
                     enabled = currentDir.parentFile != null,
                     onClick = { currentDir.parentFile?.let(::navigateTo) },
                 )
-                L4DTextField(
+                ModdyTextField(
                     value = pathInput,
                     onValueChange = { pathInput = it },
                     label = "",
                     placeholder = currentDir.absolutePath,
                     modifier = Modifier.weight(1f),
                 )
-                L4DButton(
+                ModdyButton(
                     text = tr("filepicker.go"),
-                    variant = L4DButtonVariant.Secondary,
+                    variant = ModdyButtonVariant.Secondary,
                     onClick = { navigateTo(File(pathInput.trim())) },
                 )
-                L4DTextField(
+                ModdyTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
                     label = "",
@@ -209,7 +209,7 @@ private fun InAppFilePickerDialog(
                 )
             }
 
-            HorizontalDivider(color = L4DColors.Border)
+            HorizontalDivider(color = ModdyColors.Border)
 
             // Body: Quick Places sidebar + File list
             Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -219,12 +219,12 @@ private fun InAppFilePickerDialog(
                     modifier = Modifier
                         .width(176.dp)
                         .fillMaxHeight()
-                        .background(L4DColors.Background)
+                        .background(ModdyColors.Background)
                         .padding(10.dp),
                 ) {
                     Text(
                         text = tr("filepicker.places").uppercase(),
-                        color = L4DColors.TextSecondary,
+                        color = ModdyColors.TextSecondary,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.sp,
@@ -238,20 +238,20 @@ private fun InAppFilePickerDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(rowShape)
-                                .background(if (active) L4DColors.SurfaceElevated else L4DColors.Background)
+                                .background(if (active) ModdyColors.SurfaceElevated else ModdyColors.Background)
                                 .clickable { navigateTo(dir) }
                                 .pointerHoverIcon(PointerIcon.Hand)
                                 .padding(horizontal = 8.dp, vertical = 7.dp),
                         ) {
                             Icon(
-                                imageVector = L4DIcons.Folder,
+                                imageVector = ModdyIcons.Folder,
                                 contentDescription = null,
-                                tint = if (active) L4DColors.AccentBright else L4DColors.TextSecondary,
+                                tint = if (active) ModdyColors.AccentBright else ModdyColors.TextSecondary,
                                 modifier = Modifier.size(14.dp),
                             )
                             Text(
                                 text = tr(labelKey),
-                                color = if (active) L4DColors.TextPrimary else L4DColors.TextSecondary,
+                                color = if (active) ModdyColors.TextPrimary else ModdyColors.TextSecondary,
                                 fontSize = 12.sp,
                                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                                 maxLines = 1,
@@ -276,18 +276,18 @@ private fun InAppFilePickerDialog(
                             modifier = Modifier
                                 .size(12.dp)
                                 .clip(RoundedCornerShape(3.dp))
-                                .background(if (showHidden) L4DColors.Accent else L4DColors.InputBg)
-                                .border(1.dp, L4DColors.BorderStrong, RoundedCornerShape(3.dp)),
+                                .background(if (showHidden) ModdyColors.Accent else ModdyColors.InputBg)
+                                .border(1.dp, ModdyColors.BorderStrong, RoundedCornerShape(3.dp)),
                         )
                         Text(
                             text = tr("filepicker.show_hidden"),
-                            color = L4DColors.TextSecondary,
+                            color = ModdyColors.TextSecondary,
                             fontSize = 11.sp,
                         )
                     }
                 }
 
-                Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(L4DColors.Border))
+                Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(ModdyColors.Border))
 
                 // Directory Listing
                 Column(modifier = Modifier.weight(1f).fillMaxHeight().padding(10.dp)) {
@@ -298,7 +298,7 @@ private fun InAppFilePickerDialog(
                         ) {
                             Text(
                                 text = tr("filepicker.empty_folder"),
-                                color = L4DColors.TextSecondary,
+                                color = ModdyColors.TextSecondary,
                                 fontSize = 12.5.sp,
                             )
                         }
@@ -315,10 +315,10 @@ private fun InAppFilePickerDialog(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(rowShape)
-                                        .background(if (isSelected) L4DColors.Accent.copy(alpha = 0.22f) else L4DColors.PanelBg)
+                                        .background(if (isSelected) ModdyColors.Accent.copy(alpha = 0.22f) else ModdyColors.PanelBg)
                                         .border(
                                             width = 1.dp,
-                                            color = if (isSelected) L4DColors.Accent else L4DColors.PanelBg,
+                                            color = if (isSelected) ModdyColors.Accent else ModdyColors.PanelBg,
                                             shape = rowShape,
                                         )
                                         .clickable {
@@ -339,14 +339,14 @@ private fun InAppFilePickerDialog(
                                         .padding(horizontal = 10.dp, vertical = 7.dp),
                                 ) {
                                     Icon(
-                                        imageVector = if (item.isDirectory) L4DIcons.Folder else L4DIcons.Upload,
+                                        imageVector = if (item.isDirectory) ModdyIcons.Folder else ModdyIcons.Upload,
                                         contentDescription = null,
-                                        tint = if (item.isDirectory) L4DColors.AccentBright else L4DColors.TextSecondary,
+                                        tint = if (item.isDirectory) ModdyColors.AccentBright else ModdyColors.TextSecondary,
                                         modifier = Modifier.size(15.dp),
                                     )
                                     Text(
                                         text = item.name,
-                                        color = L4DColors.TextPrimary,
+                                        color = ModdyColors.TextPrimary,
                                         fontSize = 12.5.sp,
                                         fontWeight = if (item.isDirectory) FontWeight.SemiBold else FontWeight.Normal,
                                         maxLines = 1,
@@ -356,14 +356,14 @@ private fun InAppFilePickerDialog(
                                     if (item.isFile) {
                                         Text(
                                             text = ByteFormatter.format(item.length()),
-                                            color = L4DColors.TextDim,
+                                            color = ModdyColors.TextDim,
                                             fontSize = 10.5.sp,
                                             fontFamily = FontFamily.Monospace,
                                         )
                                     } else if (request.mode == FilePickerMode.SELECT_DIRECTORY && isSelected) {
                                         Text(
                                             text = tr("filepicker.open_dir"),
-                                            color = L4DColors.AccentBright,
+                                            color = ModdyColors.AccentBright,
                                             fontSize = 10.5.sp,
                                             modifier = Modifier
                                                 .clickable { navigateTo(item) }
@@ -377,18 +377,18 @@ private fun InAppFilePickerDialog(
                 }
             }
 
-            HorizontalDivider(color = L4DColors.Border)
+            HorizontalDivider(color = ModdyColors.Border)
 
             // Footer: Filename / Selection + Action Buttons
             Column(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(L4DColors.SurfaceElevated)
+                    .background(ModdyColors.SurfaceElevated)
                     .padding(horizontal = 16.dp, vertical = 12.dp),
             ) {
                 if (request.mode == FilePickerMode.SAVE_FILE) {
-                    L4DTextField(
+                    ModdyTextField(
                         value = fileNameInput,
                         onValueChange = { fileNameInput = it },
                         label = tr("filepicker.file_name"),
@@ -400,7 +400,7 @@ private fun InAppFilePickerDialog(
                 if (!errorMessage.isNullOrBlank()) {
                     Text(
                         text = tr("filepicker.invalid_path", errorMessage!!),
-                        color = L4DColors.DangerBright,
+                        color = ModdyColors.DangerBright,
                         fontSize = 11.5.sp,
                     )
                 }
@@ -413,16 +413,16 @@ private fun InAppFilePickerDialog(
                     val filterSummary = request.filters.joinToString(", ") { it.description }
                     Text(
                         text = filterSummary.ifBlank { currentDir.absolutePath },
-                        color = L4DColors.TextSecondary,
+                        color = ModdyColors.TextSecondary,
                         fontSize = 11.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f).padding(end = 12.dp),
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        L4DButton(
+                        ModdyButton(
                             text = tr("common.cancel"),
-                            variant = L4DButtonVariant.Secondary,
+                            variant = ModdyButtonVariant.Secondary,
                             onClick = { request.onResult(null) },
                         )
                         val canConfirm = when (request.mode) {
@@ -435,9 +435,9 @@ private fun InAppFilePickerDialog(
                             FilePickerMode.SAVE_FILE -> tr("filepicker.save")
                             FilePickerMode.SELECT_DIRECTORY -> tr("filepicker.select_folder")
                         }
-                        L4DButton(
+                        ModdyButton(
                             text = confirmLabel,
-                            variant = L4DButtonVariant.Primary,
+                            variant = ModdyButtonVariant.Primary,
                             enabled = canConfirm,
                             onClick = {
                                 val resolved = when (request.mode) {

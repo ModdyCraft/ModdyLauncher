@@ -1,4 +1,4 @@
-package com.moddy.moddylauncher.presentation.downloads
+﻿package com.moddy.moddylauncher.presentation.downloads
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -43,13 +43,13 @@ import com.moddy.moddylauncher.core.util.ByteFormatter
 import com.moddy.moddylauncher.domain.model.DownloadTask
 import com.moddy.moddylauncher.domain.model.DownloadTaskKind
 import com.moddy.moddylauncher.domain.model.DownloadTaskStatus
-import com.moddy.moddylauncher.presentation.components.L4DBadge
-import com.moddy.moddylauncher.presentation.components.L4DButton
-import com.moddy.moddylauncher.presentation.components.L4DButtonVariant
-import com.moddy.moddylauncher.presentation.components.L4DIcons
-import com.moddy.moddylauncher.presentation.components.L4DPanel
-import com.moddy.moddylauncher.presentation.theme.L4DColors
-import com.moddy.moddylauncher.presentation.theme.L4DTheme
+import com.moddy.moddylauncher.presentation.components.ModdyBadge
+import com.moddy.moddylauncher.presentation.components.ModdyButton
+import com.moddy.moddylauncher.presentation.components.ModdyButtonVariant
+import com.moddy.moddylauncher.presentation.components.ModdyIcons
+import com.moddy.moddylauncher.presentation.components.ModdyPanel
+import com.moddy.moddylauncher.presentation.theme.ModdyColors
+import com.moddy.moddylauncher.presentation.theme.ModdyTheme
 import com.moddy.moddylauncher.presentation.theme.tr
 
 private enum class DownloadsFilter {
@@ -68,7 +68,7 @@ fun DownloadsPanel(
     @Suppress("UNUSED_PARAMETER") onClose: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    EpicDownloadsManagerScreen(
+    DownloadsManagerScreen(
         tasks = tasks,
         onCancelTask = onCancelTask,
         onRetryTask = onRetryTask,
@@ -84,7 +84,7 @@ fun DownloadsPanel(
  * - Completed / Failed History section with Retry and Clear History actions
  */
 @Composable
-private fun EpicDownloadsManagerScreen(
+private fun DownloadsManagerScreen(
     tasks: List<DownloadTask>,
     onCancelTask: (String) -> Unit,
     onRetryTask: (String) -> Unit,
@@ -114,20 +114,20 @@ private fun EpicDownloadsManagerScreen(
             Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                 Text(
                     text = tr("downloads.title"),
-                    color = L4DColors.TextPrimary,
+                    color = ModdyColors.TextPrimary,
                     fontSize = 26.sp,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
                     text = tr("downloads.subtitle"),
-                    color = L4DColors.TextSecondary,
+                    color = ModdyColors.TextSecondary,
                     fontSize = 12.5.sp,
                 )
             }
             if (clearableCount > 0) {
-                L4DButton(
+                ModdyButton(
                     text = tr("downloads.clear_completed"),
-                    variant = L4DButtonVariant.Secondary,
+                    variant = ModdyButtonVariant.Secondary,
                     onClick = onClearCompleted,
                 )
             }
@@ -149,7 +149,7 @@ private fun EpicDownloadsManagerScreen(
                 item(key = "hero_${activeHero.id}") {
                     Text(
                         text = tr("epic.downloads_active_now").uppercase(),
-                        color = L4DColors.TextSecondary,
+                        color = ModdyColors.TextSecondary,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.sp,
@@ -167,7 +167,7 @@ private fun EpicDownloadsManagerScreen(
                 item(key = "queued_header") {
                     Text(
                         text = "${tr("epic.downloads_up_next").uppercase()} (${queuedTasks.size})",
-                        color = L4DColors.TextSecondary,
+                        color = ModdyColors.TextSecondary,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.sp,
@@ -187,7 +187,7 @@ private fun EpicDownloadsManagerScreen(
                 item(key = "history_header") {
                     Text(
                         text = "${tr("epic.downloads_history").uppercase()} (${historyTasks.size})",
-                        color = L4DColors.TextSecondary,
+                        color = ModdyColors.TextSecondary,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.sp,
@@ -232,12 +232,12 @@ private fun ActiveDownloadHeroCard(
             .background(
                 Brush.horizontalGradient(
                     colors = listOf(
-                        L4DColors.SurfaceElevated,
-                        L4DColors.PanelBg,
+                        ModdyColors.SurfaceElevated,
+                        ModdyColors.PanelBg,
                     ),
                 ),
             )
-            .border(1.dp, L4DColors.Accent.copy(alpha = 0.55f), shape)
+            .border(1.dp, ModdyColors.Accent.copy(alpha = 0.55f), shape)
             .padding(20.dp),
     ) {
         Row(
@@ -251,13 +251,13 @@ private fun ActiveDownloadHeroCard(
                 modifier = Modifier
                     .size(56.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(L4DColors.Accent.copy(alpha = 0.16f))
-                    .border(1.dp, L4DColors.Accent.copy(alpha = 0.45f), RoundedCornerShape(10.dp)),
+                    .background(ModdyColors.Accent.copy(alpha = 0.16f))
+                    .border(1.dp, ModdyColors.Accent.copy(alpha = 0.45f), RoundedCornerShape(10.dp)),
             ) {
                 Icon(
-                    imageVector = L4DIcons.Download,
+                    imageVector = ModdyIcons.Download,
                     contentDescription = null,
-                    tint = L4DColors.AccentBright,
+                    tint = ModdyColors.AccentBright,
                     modifier = Modifier.size(26.dp),
                 )
             }
@@ -269,19 +269,19 @@ private fun ActiveDownloadHeroCard(
                 ) {
                     Text(
                         text = task.title,
-                        color = L4DColors.TextPrimary,
+                        color = ModdyColors.TextPrimary,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
-                    L4DBadge(text = kindLabel(task.kind), accentColor = L4DColors.AccentBright)
+                    ModdyBadge(text = kindLabel(task.kind), accentColor = ModdyColors.AccentBright)
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = listOf(task.stage, task.detail).filter { it.isNotBlank() }.joinToString("  •  "),
-                    color = L4DColors.TextSecondary,
+                    text = listOf(task.stage, task.detail).filter { it.isNotBlank() }.joinToString("  â€¢  "),
+                    color = ModdyColors.TextSecondary,
                     fontSize = 12.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -289,10 +289,10 @@ private fun ActiveDownloadHeroCard(
             }
 
             if (task.canCancel) {
-                L4DButton(
+                ModdyButton(
                     text = tr("common.cancel"),
-                    icon = L4DIcons.Close,
-                    variant = L4DButtonVariant.Secondary,
+                    icon = ModdyIcons.Close,
+                    variant = ModdyButtonVariant.Secondary,
                     onClick = onCancel,
                 )
             }
@@ -306,7 +306,7 @@ private fun ActiveDownloadHeroCard(
                 .fillMaxWidth()
                 .height(8.dp)
                 .clip(RoundedCornerShape(4.dp))
-                .background(L4DColors.InputBg),
+                .background(ModdyColors.InputBg),
         ) {
             Box(
                 modifier = Modifier
@@ -315,7 +315,7 @@ private fun ActiveDownloadHeroCard(
                     .clip(RoundedCornerShape(4.dp))
                     .background(
                         Brush.horizontalGradient(
-                            colors = listOf(L4DColors.Accent, L4DColors.AccentBright),
+                            colors = listOf(ModdyColors.Accent, ModdyColors.AccentBright),
                         ),
                     ),
             )
@@ -331,7 +331,7 @@ private fun ActiveDownloadHeroCard(
         ) {
             Text(
                 text = "$percent%",
-                color = L4DColors.AccentBright,
+                color = ModdyColors.AccentBright,
                 fontSize = 13.sp,
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold,
@@ -340,7 +340,7 @@ private fun ActiveDownloadHeroCard(
                 if (bytesText.isNotBlank()) {
                     Text(
                         text = bytesText,
-                        color = L4DColors.TextSecondary,
+                        color = ModdyColors.TextSecondary,
                         fontSize = 11.5.sp,
                         fontFamily = FontFamily.Monospace,
                     )
@@ -348,7 +348,7 @@ private fun ActiveDownloadHeroCard(
                 if (speedText.isNotBlank()) {
                     Text(
                         text = speedText,
-                        color = L4DColors.TextPrimary,
+                        color = ModdyColors.TextPrimary,
                         fontSize = 11.5.sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.SemiBold,
@@ -357,7 +357,7 @@ private fun ActiveDownloadHeroCard(
                 if (etaText.isNotBlank()) {
                     Text(
                         text = "${tr("epic.downloads_eta")}: $etaText",
-                        color = L4DColors.TextSecondary,
+                        color = ModdyColors.TextSecondary,
                         fontSize = 11.5.sp,
                         fontFamily = FontFamily.Monospace,
                     )
@@ -369,13 +369,13 @@ private fun ActiveDownloadHeroCard(
 
 @Composable
 private fun EmptyDownloadsCard(modifier: Modifier = Modifier) {
-    val emptyShape = RoundedCornerShape(L4DTheme.style.panelCornerRadiusDp.dp)
+    val emptyShape = RoundedCornerShape(ModdyTheme.style.panelCornerRadiusDp.dp)
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .clip(emptyShape)
-            .background(L4DColors.PanelBg)
-            .border(1.dp, L4DColors.Border, emptyShape)
+            .background(ModdyColors.PanelBg)
+            .border(1.dp, ModdyColors.Border, emptyShape)
             .padding(28.dp),
     ) {
         Column(
@@ -383,20 +383,20 @@ private fun EmptyDownloadsCard(modifier: Modifier = Modifier) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Icon(
-                imageVector = L4DIcons.Download,
+                imageVector = ModdyIcons.Download,
                 contentDescription = null,
-                tint = L4DColors.TextDim,
+                tint = ModdyColors.TextDim,
                 modifier = Modifier.size(36.dp),
             )
             Text(
                 text = tr("downloads.empty_title"),
-                color = L4DColors.TextPrimary,
+                color = ModdyColors.TextPrimary,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
             )
             Text(
                 text = tr("downloads.empty_desc"),
-                color = L4DColors.TextSecondary,
+                color = ModdyColors.TextSecondary,
                 fontSize = 12.5.sp,
             )
         }
@@ -410,7 +410,7 @@ fun DownloadQueueItem(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val style = L4DTheme.style
+    val style = ModdyTheme.style
     val cardShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
     val animatedProgress by animateFloatAsState(
         targetValue = task.progress.coerceIn(0f, 1f),
@@ -419,11 +419,11 @@ fun DownloadQueueItem(
     )
 
     val statusColor = when (task.status) {
-        DownloadTaskStatus.RUNNING -> L4DColors.AccentBright
-        DownloadTaskStatus.QUEUED -> L4DColors.Info
-        DownloadTaskStatus.COMPLETED -> L4DColors.StatusReady
-        DownloadTaskStatus.FAILED -> L4DColors.DangerBright
-        DownloadTaskStatus.CANCELLED -> L4DColors.TextSecondary
+        DownloadTaskStatus.RUNNING -> ModdyColors.AccentBright
+        DownloadTaskStatus.QUEUED -> ModdyColors.Info
+        DownloadTaskStatus.COMPLETED -> ModdyColors.StatusReady
+        DownloadTaskStatus.FAILED -> ModdyColors.DangerBright
+        DownloadTaskStatus.CANCELLED -> ModdyColors.TextSecondary
     }
 
     val statusLabel = when (task.status) {
@@ -446,13 +446,13 @@ fun DownloadQueueItem(
         modifier = modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .background(L4DColors.PanelBg)
+            .background(ModdyColors.PanelBg)
             .border(
                 width = 1.dp,
                 color = if (task.status == DownloadTaskStatus.FAILED) {
-                    L4DColors.Danger.copy(alpha = 0.65f)
+                    ModdyColors.Danger.copy(alpha = 0.65f)
                 } else {
-                    L4DColors.Border
+                    ModdyColors.Border
                 },
                 shape = cardShape,
             )
@@ -470,9 +470,9 @@ fun DownloadQueueItem(
             ) {
                 Icon(
                     imageVector = when (task.status) {
-                        DownloadTaskStatus.COMPLETED -> L4DIcons.Check
-                        DownloadTaskStatus.FAILED -> L4DIcons.Warning
-                        else -> L4DIcons.Download
+                        DownloadTaskStatus.COMPLETED -> ModdyIcons.Check
+                        DownloadTaskStatus.FAILED -> ModdyIcons.Warning
+                        else -> ModdyIcons.Download
                     },
                     contentDescription = null,
                     tint = statusColor,
@@ -480,15 +480,15 @@ fun DownloadQueueItem(
                 )
                 Text(
                     text = task.title,
-                    color = L4DColors.TextPrimary,
+                    color = ModdyColors.TextPrimary,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
-                L4DBadge(text = kindLabel(task.kind), accentColor = L4DColors.TextSecondary)
-                L4DBadge(text = statusLabel, accentColor = statusColor)
+                ModdyBadge(text = kindLabel(task.kind), accentColor = ModdyColors.TextSecondary)
+                ModdyBadge(text = statusLabel, accentColor = statusColor)
             }
 
             Row(
@@ -505,19 +505,19 @@ fun DownloadQueueItem(
                     )
                 }
                 if (task.isActive && task.canCancel) {
-                    L4DButton(
+                    ModdyButton(
                         text = tr("common.cancel"),
                         onClick = onCancel,
-                        variant = L4DButtonVariant.Secondary,
-                        icon = L4DIcons.Close,
+                        variant = ModdyButtonVariant.Secondary,
+                        icon = ModdyIcons.Close,
                     )
                 }
                 if ((task.status == DownloadTaskStatus.FAILED || task.status == DownloadTaskStatus.CANCELLED) && task.canRetry) {
-                    L4DButton(
+                    ModdyButton(
                         text = tr("downloads.retry"),
                         onClick = onRetry,
-                        variant = L4DButtonVariant.Primary,
-                        icon = L4DIcons.Refresh,
+                        variant = ModdyButtonVariant.Primary,
+                        icon = ModdyIcons.Refresh,
                     )
                 }
             }
@@ -532,18 +532,18 @@ fun DownloadQueueItem(
         ) {
             Text(
                 text = task.stage,
-                color = L4DColors.TextSecondary,
+                color = ModdyColors.TextSecondary,
                 fontSize = 12.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            val metrics = listOf(bytesText, speedText).filter { it.isNotBlank() }.joinToString("  •  ")
+            val metrics = listOf(bytesText, speedText).filter { it.isNotBlank() }.joinToString("  â€¢  ")
             if (metrics.isNotBlank()) {
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = metrics,
-                    color = L4DColors.TextDim,
+                    color = ModdyColors.TextDim,
                     fontSize = 11.sp,
                     fontFamily = FontFamily.Monospace,
                 )
@@ -554,7 +554,7 @@ fun DownloadQueueItem(
             Spacer(Modifier.height(3.dp))
             Text(
                 text = task.detail,
-                color = L4DColors.TextDim,
+                color = ModdyColors.TextDim,
                 fontSize = 11.sp,
                 fontFamily = FontFamily.Monospace,
                 maxLines = 1,
@@ -570,7 +570,7 @@ fun DownloadQueueItem(
                     .fillMaxWidth()
                     .height(5.dp)
                     .clip(barShape)
-                    .background(L4DColors.InputBg),
+                    .background(ModdyColors.InputBg),
             ) {
                 Box(
                     modifier = Modifier
@@ -591,19 +591,19 @@ fun DownloadQueueItem(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(errShape)
-                    .background(L4DColors.Danger.copy(alpha = 0.14f))
-                    .border(1.dp, L4DColors.Danger.copy(alpha = 0.45f), errShape)
+                    .background(ModdyColors.Danger.copy(alpha = 0.14f))
+                    .border(1.dp, ModdyColors.Danger.copy(alpha = 0.45f), errShape)
                     .padding(horizontal = 10.dp, vertical = 8.dp),
             ) {
                 Icon(
-                    imageVector = L4DIcons.Warning,
+                    imageVector = ModdyIcons.Warning,
                     contentDescription = null,
-                    tint = L4DColors.DangerBright,
+                    tint = ModdyColors.DangerBright,
                     modifier = Modifier.size(14.dp),
                 )
                 Text(
                     text = task.error,
-                    color = L4DColors.DangerBright,
+                    color = ModdyColors.DangerBright,
                     fontSize = 11.5.sp,
                     lineHeight = 16.sp,
                     modifier = Modifier.weight(1f),

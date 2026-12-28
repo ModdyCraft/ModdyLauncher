@@ -1,4 +1,4 @@
-package com.moddy.moddylauncher.presentation.mods
+﻿package com.moddy.moddylauncher.presentation.mods
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -40,14 +40,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moddy.moddylauncher.domain.model.ModSearchItem
-import com.moddy.moddylauncher.presentation.components.L4DBadge
-import com.moddy.moddylauncher.presentation.components.L4DButton
-import com.moddy.moddylauncher.presentation.components.L4DButtonVariant
-import com.moddy.moddylauncher.presentation.components.L4DHtmlWebView
-import com.moddy.moddylauncher.presentation.components.L4DIcons
+import com.moddy.moddylauncher.presentation.components.ModdyBadge
+import com.moddy.moddylauncher.presentation.components.ModdyButton
+import com.moddy.moddylauncher.presentation.components.ModdyButtonVariant
+import com.moddy.moddylauncher.presentation.components.ModdyHtmlWebView
+import com.moddy.moddylauncher.presentation.components.ModdyIcons
 import com.moddy.moddylauncher.presentation.components.RemoteResourceLogo
 import com.moddy.moddylauncher.presentation.components.openUrlInSystemBrowser
-import com.moddy.moddylauncher.presentation.theme.L4DColors
+import com.moddy.moddylauncher.presentation.theme.ModdyColors
 import com.moddy.moddylauncher.presentation.theme.tr
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -87,7 +87,7 @@ fun ProjectDetailPage(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(L4DColors.Background)
+            .background(ModdyColors.Background)
             .padding(horizontal = 24.dp, vertical = 18.dp),
     ) {
         // Header: Icon, Title, Author, Summary, Metadata, Primary #FF7719 Install button
@@ -114,7 +114,7 @@ fun ProjectDetailPage(
                 ) {
                     Text(
                         text = detail?.title ?: mod.title,
-                        color = L4DColors.TextPrimary,
+                        color = ModdyColors.TextPrimary,
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
@@ -128,16 +128,16 @@ fun ProjectDetailPage(
                         else -> downloadsCount.toString()
                     }
                     val meta = buildString {
-                        if (authorText != null) append("by $authorText  •  ")
+                        if (authorText != null) append("by $authorText  â€¢  ")
                         append("$formattedDl downloads")
-                        append("  •  ${mod.platform.displayName}")
+                        append("  â€¢  ${mod.platform.displayName}")
                         if (!detail?.license.isNullOrBlank()) {
-                            append("  •  ${detail.license}")
+                            append("  â€¢  ${detail.license}")
                         }
                     }
                     Text(
                         text = meta,
-                        color = L4DColors.TextSecondary,
+                        color = ModdyColors.TextSecondary,
                         fontSize = 12.5.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -146,7 +146,7 @@ fun ProjectDetailPage(
                     if (summary.isNotBlank()) {
                         Text(
                             text = summary,
-                            color = L4DColors.TextSecondary,
+                            color = ModdyColors.TextSecondary,
                             fontSize = 12.5.sp,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
@@ -160,21 +160,21 @@ fun ProjectDetailPage(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (onBack != null) {
-                    L4DButton(
+                    ModdyButton(
                         text = tr("common.back"),
-                        icon = L4DIcons.ArrowBack,
-                        variant = L4DButtonVariant.Secondary,
+                        icon = ModdyIcons.ArrowBack,
+                        variant = ModdyButtonVariant.Secondary,
                         onClick = onBack,
                     )
                 }
-                L4DButton(
+                ModdyButton(
                     text = when {
                         isInstalling -> tr("common.installing")
                         isAlreadyInstalled -> tr("common.installed")
                         else -> tr("common.install")
                     },
-                    icon = if (isAlreadyInstalled) L4DIcons.Check else L4DIcons.Download,
-                    variant = if (isAlreadyInstalled) L4DButtonVariant.Secondary else L4DButtonVariant.Primary,
+                    icon = if (isAlreadyInstalled) ModdyIcons.Check else ModdyIcons.Download,
+                    variant = if (isAlreadyInstalled) ModdyButtonVariant.Secondary else ModdyButtonVariant.Primary,
                     enabled = !isInstalling && !isAlreadyInstalled,
                     onClick = { onInstall(mod) },
                 )
@@ -191,10 +191,10 @@ fun ProjectDetailPage(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 loaders.forEach { loader ->
-                    L4DBadge(text = loader, accentColor = L4DColors.Accent)
+                    ModdyBadge(text = loader, accentColor = ModdyColors.Accent)
                 }
                 categories.take(6).forEach { cat ->
-                    L4DBadge(text = cat, accentColor = L4DColors.TextSecondary)
+                    ModdyBadge(text = cat, accentColor = ModdyColors.TextSecondary)
                 }
             }
         }
@@ -217,7 +217,7 @@ fun ProjectDetailPage(
                     modifier = Modifier
                         .clip(tabShape)
                         .background(
-                            if (active) L4DColors.Accent.copy(alpha = 0.16f) else Color.Transparent,
+                            if (active) ModdyColors.Accent.copy(alpha = 0.16f) else Color.Transparent,
                         )
                         .clickable { activeTab = tab }
                         .pointerHoverIcon(PointerIcon.Hand)
@@ -225,7 +225,7 @@ fun ProjectDetailPage(
                 ) {
                     Text(
                         text = label,
-                        color = if (active) L4DColors.Accent else L4DColors.TextSecondary,
+                        color = if (active) ModdyColors.Accent else ModdyColors.TextSecondary,
                         fontSize = 13.sp,
                         fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                         maxLines = 1,
@@ -238,8 +238,8 @@ fun ProjectDetailPage(
         if (uiState.loading) {
             Spacer(Modifier.height(8.dp))
             LinearProgressIndicator(
-                color = L4DColors.Accent,
-                trackColor = L4DColors.PanelBg,
+                color = ModdyColors.Accent,
+                trackColor = ModdyColors.PanelBg,
                 modifier = Modifier.fillMaxWidth().height(2.dp),
             )
         }
@@ -255,18 +255,18 @@ fun ProjectDetailPage(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .background(L4DColors.PanelBg)
+                            .background(ModdyColors.PanelBg)
                             .padding(20.dp),
                     ) {
                         Text(
                             text = uiState.error ?: "Failed to load project details.",
-                            color = L4DColors.DangerBright,
+                            color = ModdyColors.DangerBright,
                             fontSize = 13.sp,
                         )
-                        L4DButton(
+                        ModdyButton(
                             text = tr("common.retry"),
-                            icon = L4DIcons.Refresh,
-                            variant = L4DButtonVariant.Secondary,
+                            icon = ModdyIcons.Refresh,
+                            variant = ModdyButtonVariant.Secondary,
                             onClick = { viewModel.load(mod) },
                         )
                     }
@@ -279,10 +279,10 @@ fun ProjectDetailPage(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(L4DColors.PanelBg)
+                                .background(ModdyColors.PanelBg)
                                 .padding(14.dp),
                         ) {
-                            L4DHtmlWebView(
+                            ModdyHtmlWebView(
                                 bodyHtml = bodyHtml,
                                 modifier = Modifier.fillMaxSize(),
                             )
@@ -290,7 +290,7 @@ fun ProjectDetailPage(
                     } else if (!uiState.loading) {
                         Text(
                             text = detail?.summary?.ifBlank { mod.description } ?: mod.description,
-                            color = L4DColors.TextSecondary,
+                            color = ModdyColors.TextSecondary,
                             fontSize = 13.sp,
                             lineHeight = 20.sp,
                         )
@@ -310,19 +310,19 @@ fun ProjectDetailPage(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(L4DColors.PanelBg)
+                                .background(ModdyColors.PanelBg)
                                 .padding(16.dp),
                         ) {
                             Text(
                                 text = "Supported Minecraft Versions (${versions.size})",
-                                color = L4DColors.TextPrimary,
+                                color = ModdyColors.TextPrimary,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                             )
                             if (versions.isEmpty()) {
                                 Text(
                                     text = "Version metadata will resolve automatically when installing.",
-                                    color = L4DColors.TextSecondary,
+                                    color = ModdyColors.TextSecondary,
                                     fontSize = 12.5.sp,
                                 )
                             } else {
@@ -331,7 +331,7 @@ fun ProjectDetailPage(
                                     verticalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     versions.reversed().take(40).forEach { ver ->
-                                        L4DBadge(text = ver, accentColor = L4DColors.TextPrimary)
+                                        ModdyBadge(text = ver, accentColor = ModdyColors.TextPrimary)
                                     }
                                 }
                             }
@@ -343,12 +343,12 @@ fun ProjectDetailPage(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(L4DColors.PanelBg)
+                                    .background(ModdyColors.PanelBg)
                                     .padding(16.dp),
                             ) {
                                 Text(
                                     text = "Supported Loaders",
-                                    color = L4DColors.TextPrimary,
+                                    color = ModdyColors.TextPrimary,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
                                 )
@@ -357,7 +357,7 @@ fun ProjectDetailPage(
                                     verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     loaders.forEach { loader ->
-                                        L4DBadge(text = loader, accentColor = L4DColors.Accent)
+                                        ModdyBadge(text = loader, accentColor = ModdyColors.Accent)
                                     }
                                 }
                             }
@@ -386,7 +386,7 @@ fun ProjectDetailPage(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(L4DColors.PanelBg)
+                                    .background(ModdyColors.PanelBg)
                                     .clickable { openUrlInSystemBrowser(url) }
                                     .pointerHoverIcon(PointerIcon.Hand)
                                     .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -394,23 +394,23 @@ fun ProjectDetailPage(
                                 Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                                     Text(
                                         text = title,
-                                        color = L4DColors.TextPrimary,
+                                        color = ModdyColors.TextPrimary,
                                         fontSize = 13.5.sp,
                                         fontWeight = FontWeight.SemiBold,
                                     )
                                     Text(
                                         text = url,
-                                        color = L4DColors.Accent,
+                                        color = ModdyColors.Accent,
                                         fontSize = 11.5.sp,
                                         fontFamily = FontFamily.Monospace,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                 }
-                                L4DButton(
+                                ModdyButton(
                                     text = "Open",
-                                    icon = L4DIcons.Explore,
-                                    variant = L4DButtonVariant.Secondary,
+                                    icon = ModdyIcons.Explore,
+                                    variant = ModdyButtonVariant.Secondary,
                                     onClick = { openUrlInSystemBrowser(url) },
                                 )
                             }

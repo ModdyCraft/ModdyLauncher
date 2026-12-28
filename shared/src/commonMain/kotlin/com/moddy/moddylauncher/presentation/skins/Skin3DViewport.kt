@@ -1,4 +1,4 @@
-package com.moddy.moddylauncher.presentation.skins
+﻿package com.moddy.moddylauncher.presentation.skins
 
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -37,8 +37,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moddy.moddylauncher.core.skin.SkinLibraryManager
 import com.moddy.moddylauncher.core.skin.SkinModelType
-import com.moddy.moddylauncher.presentation.theme.L4DColors
-import com.moddy.moddylauncher.presentation.theme.L4DTheme
+import com.moddy.moddylauncher.presentation.theme.ModdyColors
+import com.moddy.moddylauncher.presentation.theme.ModdyTheme
 import com.moddy.moddylauncher.presentation.theme.tr
 import kotlinx.coroutines.delay
 import kotlin.math.PI
@@ -94,7 +94,7 @@ fun Skin3DViewport(
     onCameraDelta: (deltaYaw: Float, deltaPitch: Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val style = L4DTheme.style
+    val style = ModdyTheme.style
     val viewportShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
     var viewportSize by remember { mutableStateOf(IntSize(400, 480)) }
 
@@ -125,10 +125,10 @@ fun Skin3DViewport(
         }
     }
 
-    val bgTop = L4DColors.SurfaceElevated
-    val bgBottom = L4DColors.Background
-    val floorGlow = L4DColors.Accent.copy(alpha = 0.20f)
-    val borderCol = L4DColors.Border
+    val bgTop = ModdyColors.SurfaceElevated
+    val bgBottom = ModdyColors.Background
+    val floorGlow = ModdyColors.Accent.copy(alpha = 0.20f)
+    val borderCol = ModdyColors.Border
 
     Box(
         modifier = modifier
@@ -187,7 +187,7 @@ fun Skin3DViewport(
         // Subtle interactive hint pill
         Text(
             text = tr("skins.viewport_hint"),
-            color = L4DColors.TextDim,
+            color = ModdyColors.TextDim,
             fontSize = 10.5.sp,
             modifier = Modifier
                 .align(Alignment.BottomCenter)

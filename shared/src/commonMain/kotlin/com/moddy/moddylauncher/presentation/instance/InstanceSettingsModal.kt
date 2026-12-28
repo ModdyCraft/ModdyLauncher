@@ -1,4 +1,4 @@
-package com.moddy.moddylauncher.presentation.instance
+﻿package com.moddy.moddylauncher.presentation.instance
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -57,12 +57,12 @@ import com.moddy.moddylauncher.core.system.SystemHardware
 import com.moddy.moddylauncher.domain.model.ClientType
 import com.moddy.moddylauncher.domain.model.InstanceIcon
 import com.moddy.moddylauncher.presentation.components.InstanceIconImage
-import com.moddy.moddylauncher.presentation.components.L4DButton
-import com.moddy.moddylauncher.presentation.components.L4DButtonVariant
-import com.moddy.moddylauncher.presentation.components.L4DDropdown
-import com.moddy.moddylauncher.presentation.components.L4DIcons
-import com.moddy.moddylauncher.presentation.components.L4DTextField
-import com.moddy.moddylauncher.presentation.theme.L4DColors
+import com.moddy.moddylauncher.presentation.components.ModdyButton
+import com.moddy.moddylauncher.presentation.components.ModdyButtonVariant
+import com.moddy.moddylauncher.presentation.components.ModdyDropdown
+import com.moddy.moddylauncher.presentation.components.ModdyIcons
+import com.moddy.moddylauncher.presentation.components.ModdyTextField
+import com.moddy.moddylauncher.presentation.theme.ModdyColors
 import com.moddy.moddylauncher.presentation.theme.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -150,7 +150,7 @@ fun InstanceSettingsModal(
                 .fillMaxWidth(0.90f)
                 .fillMaxHeight(0.88f)
                 .clip(modalShape)
-                .background(L4DColors.Background),
+                .background(ModdyColors.Background),
         ) {
             // Top Breadcrumb Header + Circular X Close Button
             Row(
@@ -158,7 +158,7 @@ fun InstanceSettingsModal(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(L4DColors.InputBg)
+                    .background(ModdyColors.InputBg)
                     .padding(horizontal = 20.dp, vertical = 14.dp),
             ) {
                 Row(
@@ -168,16 +168,16 @@ fun InstanceSettingsModal(
                 ) {
                     Text(
                         text = uiState.instanceName.ifBlank { instance.instanceName },
-                        color = L4DColors.TextSecondary,
+                        color = ModdyColors.TextSecondary,
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Text(text = "›", color = L4DColors.TextDim, fontSize = 14.sp)
+                    Text(text = "â€º", color = ModdyColors.TextDim, fontSize = 14.sp)
                     Text(
                         text = tr("detail.tab_config"),
-                        color = L4DColors.TextPrimary,
+                        color = ModdyColors.TextPrimary,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                     )
@@ -188,14 +188,14 @@ fun InstanceSettingsModal(
                     modifier = Modifier
                         .size(30.dp)
                         .clip(CircleShape)
-                        .background(L4DColors.PanelBg)
+                        .background(ModdyColors.PanelBg)
                         .clickable(onClick = onDismiss)
                         .pointerHoverIcon(PointerIcon.Hand),
                 ) {
                     Icon(
-                        imageVector = L4DIcons.Close,
+                        imageVector = ModdyIcons.Close,
                         contentDescription = tr("common.close"),
-                        tint = L4DColors.TextPrimary,
+                        tint = ModdyColors.TextPrimary,
                         modifier = Modifier.size(14.dp),
                     )
                 }
@@ -209,7 +209,7 @@ fun InstanceSettingsModal(
                     modifier = Modifier
                         .width(224.dp)
                         .fillMaxHeight()
-                        .background(L4DColors.InputBg)
+                        .background(ModdyColors.InputBg)
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 12.dp, vertical = 12.dp),
                 ) {
@@ -248,12 +248,12 @@ fun InstanceSettingsModal(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(L4DColors.Accent.copy(alpha = 0.16f))
+                                .background(ModdyColors.Accent.copy(alpha = 0.16f))
                                 .padding(horizontal = 14.dp, vertical = 10.dp),
                         ) {
                             Text(
                                 text = feedbackBanner!!,
-                                color = L4DColors.AccentBright,
+                                color = ModdyColors.AccentBright,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                             )
@@ -268,27 +268,27 @@ fun InstanceSettingsModal(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(L4DColors.PanelBg)
+                                .background(ModdyColors.PanelBg)
                                 .padding(horizontal = 14.dp, vertical = 10.dp),
                         ) {
                             Text(
                                 text = if (useCustomGameSettings) "Using custom instance settings" else "Using default app settings",
-                                color = L4DColors.TextPrimary,
+                                color = ModdyColors.TextPrimary,
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                L4DButton(
+                                ModdyButton(
                                     text = "App settings",
-                                    variant = L4DButtonVariant.Secondary,
+                                    variant = ModdyButtonVariant.Secondary,
                                     onClick = {
                                         onDismiss()
                                         onOpenGlobalSettings()
                                     },
                                 )
-                                L4DButton(
+                                ModdyButton(
                                     text = if (useCustomGameSettings) "Use defaults" else "Customize",
-                                    variant = L4DButtonVariant.Primary,
+                                    variant = ModdyButtonVariant.Primary,
                                     onClick = { useCustomGameSettings = !useCustomGameSettings },
                                 )
                             }
@@ -307,8 +307,8 @@ fun InstanceSettingsModal(
                                     verticalArrangement = Arrangement.spacedBy(6.dp),
                                     modifier = Modifier.weight(1f),
                                 ) {
-                                    Text("Name", color = L4DColors.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                    L4DTextField(
+                                    Text("Name", color = ModdyColors.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    ModdyTextField(
                                         value = uiState.instanceName,
                                         onValueChange = onNameChange,
                                         label = "",
@@ -328,10 +328,10 @@ fun InstanceSettingsModal(
                                             .clip(RoundedCornerShape(14.dp)),
                                     )
                                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        L4DButton(
+                                        ModdyButton(
                                             text = "Upload",
-                                            icon = L4DIcons.Upload,
-                                            variant = L4DButtonVariant.Secondary,
+                                            icon = ModdyIcons.Upload,
+                                            variant = ModdyButtonVariant.Secondary,
                                             onClick = {
                                                 scope.launch {
                                                     val chosen = FilePickerController.pick(
@@ -348,10 +348,10 @@ fun InstanceSettingsModal(
                                                 }
                                             },
                                         )
-                                        L4DButton(
+                                        ModdyButton(
                                             text = "Randomize",
-                                            icon = L4DIcons.Refresh,
-                                            variant = L4DButtonVariant.Secondary,
+                                            icon = ModdyIcons.Refresh,
+                                            variant = ModdyButtonVariant.Secondary,
                                             onClick = {
                                                 val randomIcon = InstanceIcon.entries.random()
                                                 onIconSelect(randomIcon.key)
@@ -366,10 +366,10 @@ fun InstanceSettingsModal(
                                 title = "Duplicate",
                                 description = "Create a full copy of this instance including worlds, mods, configs, and settings.",
                             ) {
-                                L4DButton(
+                                ModdyButton(
                                     text = "Duplicate",
-                                    icon = L4DIcons.Copy,
-                                    variant = L4DButtonVariant.Secondary,
+                                    icon = ModdyIcons.Copy,
+                                    variant = ModdyButtonVariant.Secondary,
                                     onClick = {
                                         onDuplicateInstance()
                                         onDismiss()
@@ -388,14 +388,14 @@ fun InstanceSettingsModal(
                                         Box(
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(8.dp))
-                                                .background(if (selected) L4DColors.Accent else L4DColors.SurfaceElevated)
+                                                .background(if (selected) ModdyColors.Accent else ModdyColors.SurfaceElevated)
                                                 .clickable { updateChannel = channel }
                                                 .pointerHoverIcon(PointerIcon.Hand)
                                                 .padding(horizontal = 14.dp, vertical = 7.dp),
                                         ) {
                                             Text(
                                                 text = channel,
-                                                color = if (selected) Color.White else L4DColors.TextSecondary,
+                                                color = if (selected) Color.White else ModdyColors.TextSecondary,
                                                 fontSize = 12.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                             )
@@ -411,26 +411,26 @@ fun InstanceSettingsModal(
                             ) {
                                 if (uiState.confirmingDeleteInstance) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        L4DButton(
+                                        ModdyButton(
                                             text = "Confirm delete",
-                                            icon = L4DIcons.Delete,
-                                            variant = L4DButtonVariant.Danger,
+                                            icon = ModdyIcons.Delete,
+                                            variant = ModdyButtonVariant.Danger,
                                             onClick = {
                                                 onConfirmDeleteInstance()
                                                 onDismiss()
                                             },
                                         )
-                                        L4DButton(
+                                        ModdyButton(
                                             text = tr("common.cancel"),
-                                            variant = L4DButtonVariant.Secondary,
+                                            variant = ModdyButtonVariant.Secondary,
                                             onClick = onCancelDeleteInstance,
                                         )
                                     }
                                 } else {
-                                    L4DButton(
+                                    ModdyButton(
                                         text = "Delete instance",
-                                        icon = L4DIcons.Delete,
-                                        variant = L4DButtonVariant.Danger,
+                                        icon = ModdyIcons.Delete,
+                                        variant = ModdyButtonVariant.Danger,
                                         enabled = !isRunning,
                                         onClick = onRequestDeleteInstance,
                                     )
@@ -445,10 +445,10 @@ fun InstanceSettingsModal(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(L4DColors.PanelBg)
+                                    .background(ModdyColors.PanelBg)
                                     .padding(16.dp),
                             ) {
-                                Text("Installation information", color = L4DColors.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Text("Installation information", color = ModdyColors.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                 KeyValueRow("Platform", uiState.clientFilter.displayName)
                                 KeyValueRow("Game version", uiState.version)
                                 KeyValueRow("Loader version", uiState.loaderVersion.ifBlank { "Default / Vanilla" })
@@ -459,7 +459,7 @@ fun InstanceSettingsModal(
                                 description = "Switch loader or update to the latest compatible build for Minecraft ${uiState.version}.",
                             ) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    L4DDropdown(
+                                    ModdyDropdown(
                                         label = "Loader",
                                         options = listOf("Vanilla", "Fabric", "Forge", "NeoForge", "Quilt"),
                                         selectedOption = uiState.clientFilter.displayName,
@@ -467,7 +467,7 @@ fun InstanceSettingsModal(
                                         modifier = Modifier.weight(1f),
                                     )
                                     if (uiState.loaderVersions.isNotEmpty()) {
-                                        L4DDropdown(
+                                        ModdyDropdown(
                                             label = "Loader Version",
                                             options = uiState.loaderVersions,
                                             selectedOption = uiState.loaderVersion.ifBlank { uiState.loaderVersions.first() },
@@ -479,18 +479,18 @@ fun InstanceSettingsModal(
                                 Spacer(Modifier.height(6.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     if (uiState.clientFilter != ClientType.vanilla) {
-                                        L4DButton(
+                                        ModdyButton(
                                             text = "Update loader",
-                                            icon = L4DIcons.Refresh,
-                                            variant = L4DButtonVariant.Primary,
+                                            icon = ModdyIcons.Refresh,
+                                            variant = ModdyButtonVariant.Primary,
                                             enabled = !isRunning && !isDownloading && !uiState.updatingLoader,
                                             onClick = onUpdateLoader,
                                         )
                                     }
-                                    L4DButton(
+                                    ModdyButton(
                                         text = if (uiState.repairing) tr("repair.in_progress") else "Repair instance",
-                                        icon = L4DIcons.Refresh,
-                                        variant = L4DButtonVariant.Secondary,
+                                        icon = ModdyIcons.Refresh,
+                                        variant = ModdyButtonVariant.Secondary,
                                         enabled = !isRunning && !isDownloading && !uiState.repairing,
                                         onClick = onRepairInstance,
                                     )
@@ -503,13 +503,13 @@ fun InstanceSettingsModal(
                                 title = "Content list",
                                 description = "Copy a formatted list of all installed mods and resources for bug reports or sharing.",
                             ) {
-                                L4DButton(
+                                ModdyButton(
                                     text = "Copy content list",
-                                    icon = L4DIcons.Copy,
-                                    variant = L4DButtonVariant.Secondary,
+                                    icon = ModdyIcons.Copy,
+                                    variant = ModdyButtonVariant.Secondary,
                                     onClick = {
                                         val listText = buildString {
-                                            appendLine("${instance.instanceName} (MC ${instance.version} • ${uiState.clientFilter.displayName} ${uiState.loaderVersion})")
+                                            appendLine("${instance.instanceName} (MC ${instance.version} â€¢ ${uiState.clientFilter.displayName} ${uiState.loaderVersion})")
                                             uiState.installedResources.forEach { mod ->
                                                 appendLine("- ${mod.displayName} (${mod.fileName})${if (!mod.enabled) " [disabled]" else ""}")
                                             }
@@ -526,10 +526,10 @@ fun InstanceSettingsModal(
                                 title = "Debug information",
                                 description = "Export instance logs, crash reports, and environment summary into a single .zip archive.",
                             ) {
-                                L4DButton(
+                                ModdyButton(
                                     text = "Export debug information",
-                                    icon = L4DIcons.Download,
-                                    variant = L4DButtonVariant.Secondary,
+                                    icon = ModdyIcons.Download,
+                                    variant = ModdyButtonVariant.Secondary,
                                     onClick = {
                                         scope.launch {
                                             val target = FilePickerController.pick(
@@ -568,12 +568,12 @@ fun InstanceSettingsModal(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(L4DColors.Accent.copy(alpha = 0.12f))
+                                    .background(ModdyColors.Accent.copy(alpha = 0.12f))
                                     .padding(14.dp),
                             ) {
                                 Text(
                                     text = "Sandboxing restricts Minecraft and mods from accessing sensitive files outside this instance profile.",
-                                    color = L4DColors.TextPrimary,
+                                    color = ModdyColors.TextPrimary,
                                     fontSize = 12.sp,
                                     lineHeight = 18.sp,
                                 )
@@ -612,21 +612,21 @@ fun InstanceSettingsModal(
                                         valueRange = minGb.toFloat()..maxGb.toFloat(),
                                         steps = (maxGb - minGb - 1).coerceAtLeast(0),
                                         colors = SliderDefaults.colors(
-                                            thumbColor = L4DColors.Accent,
-                                            activeTrackColor = L4DColors.Accent,
-                                            inactiveTrackColor = L4DColors.SurfaceElevated,
+                                            thumbColor = ModdyColors.Accent,
+                                            activeTrackColor = ModdyColors.Accent,
+                                            inactiveTrackColor = ModdyColors.SurfaceElevated,
                                         ),
                                         modifier = Modifier.weight(1f),
                                     )
                                     Box(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(8.dp))
-                                            .background(L4DColors.SurfaceElevated)
+                                            .background(ModdyColors.SurfaceElevated)
                                             .padding(horizontal = 12.dp, vertical = 8.dp),
                                     ) {
                                         Text(
                                             text = "${clampedRam * 1024} MB",
-                                            color = L4DColors.TextPrimary,
+                                            color = ModdyColors.TextPrimary,
                                             fontSize = 12.sp,
                                             fontFamily = FontFamily.Monospace,
                                             fontWeight = FontWeight.SemiBold,
@@ -644,7 +644,7 @@ fun InstanceSettingsModal(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
-                                    L4DDropdown(
+                                    ModdyDropdown(
                                         label = "",
                                         options = uiState.jreList.ifEmpty { listOf("Default", "8", "17", "21", "25") },
                                         selectedOption = uiState.javaExecutable.ifBlank { "Default" },
@@ -653,14 +653,14 @@ fun InstanceSettingsModal(
                                     )
                                     Text(
                                         text = "Valid",
-                                        color = L4DColors.Accent,
+                                        color = ModdyColors.Accent,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                     )
-                                    L4DButton(
+                                    ModdyButton(
                                         text = "Detect",
-                                        icon = L4DIcons.Search,
-                                        variant = L4DButtonVariant.Secondary,
+                                        icon = ModdyIcons.Search,
+                                        variant = ModdyButtonVariant.Secondary,
                                         onClick = {
                                             scope.launch {
                                                 val found = withContext(Dispatchers.IO) { JavaRuntimeDetector.detectAll(forceRefresh = true) }
@@ -676,7 +676,7 @@ fun InstanceSettingsModal(
                             }
 
                             FlatSettingsSection(title = "Java arguments", description = "Additional JVM flags passed when launching Minecraft.") {
-                                L4DTextField(
+                                ModdyTextField(
                                     value = uiState.jvmArgs,
                                     onValueChange = onJvmArgsChange,
                                     label = "",
@@ -686,7 +686,7 @@ fun InstanceSettingsModal(
                             }
 
                             FlatSettingsSection(title = "Environment variables", description = "Optional KEY=VALUE pairs for the game process.") {
-                                L4DTextField(
+                                ModdyTextField(
                                     value = envVarsInput,
                                     onValueChange = { envVarsInput = it },
                                     label = "",
@@ -707,7 +707,7 @@ fun InstanceSettingsModal(
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
-                                L4DTextField(
+                                ModdyTextField(
                                     value = uiState.width,
                                     onValueChange = onWidthChange,
                                     label = "Width",
@@ -715,7 +715,7 @@ fun InstanceSettingsModal(
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                     modifier = Modifier.weight(1f),
                                 )
-                                L4DTextField(
+                                ModdyTextField(
                                     value = uiState.height,
                                     onValueChange = onHeightChange,
                                     label = "Height",
@@ -728,32 +728,32 @@ fun InstanceSettingsModal(
 
                         InstanceSettingsCategory.LAUNCH_HOOKS -> {
                             FlatSettingsSection(title = "Pre-launch", description = "Command executed before Minecraft starts.") {
-                                L4DTextField(value = preLaunchHook, onValueChange = { preLaunchHook = it }, label = "", placeholder = "Enter pre-launch command...", modifier = Modifier.fillMaxWidth())
+                                ModdyTextField(value = preLaunchHook, onValueChange = { preLaunchHook = it }, label = "", placeholder = "Enter pre-launch command...", modifier = Modifier.fillMaxWidth())
                             }
                             FlatSettingsSection(title = "Wrapper", description = "Command wrapping the Java executable (e.g. gamemoderun).") {
-                                L4DTextField(value = wrapperHook, onValueChange = { wrapperHook = it }, label = "", placeholder = "Enter wrapper command...", modifier = Modifier.fillMaxWidth())
+                                ModdyTextField(value = wrapperHook, onValueChange = { wrapperHook = it }, label = "", placeholder = "Enter wrapper command...", modifier = Modifier.fillMaxWidth())
                             }
                             FlatSettingsSection(title = "Post-exit", description = "Command executed after Minecraft exits.") {
-                                L4DTextField(value = postExitHook, onValueChange = { postExitHook = it }, label = "", placeholder = "Enter post-exit command...", modifier = Modifier.fillMaxWidth())
+                                ModdyTextField(value = postExitHook, onValueChange = { postExitHook = it }, label = "", placeholder = "Enter post-exit command...", modifier = Modifier.fillMaxWidth())
                             }
                             Column(
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(L4DColors.PanelBg)
+                                    .background(ModdyColors.PanelBg)
                                     .padding(14.dp),
                             ) {
-                                Text("Available variables", color = L4DColors.TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                                Text("Available variables", color = ModdyColors.TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                                 listOf(
-                                    "\$INST_NAME — Instance display name",
-                                    "\$INST_ID — Instance numeric identifier",
-                                    "\$INST_DIR — Instance profile directory",
-                                    "\$INST_MC_DIR — Minecraft game directory",
-                                    "\$INST_JAVA — Resolved Java executable path",
-                                    "\$INST_JAVA_ARGS — Resolved JVM arguments",
+                                    "\$INST_NAME â€” Instance display name",
+                                    "\$INST_ID â€” Instance numeric identifier",
+                                    "\$INST_DIR â€” Instance profile directory",
+                                    "\$INST_MC_DIR â€” Minecraft game directory",
+                                    "\$INST_JAVA â€” Resolved Java executable path",
+                                    "\$INST_JAVA_ARGS â€” Resolved JVM arguments",
                                 ).forEach { line ->
-                                    Text("• $line", color = L4DColors.TextSecondary, fontSize = 11.5.sp, fontFamily = FontFamily.Monospace)
+                                    Text("â€¢ $line", color = ModdyColors.TextSecondary, fontSize = 11.5.sp, fontFamily = FontFamily.Monospace)
                                 }
                             }
                         }
@@ -775,19 +775,19 @@ fun InstanceSettingsModal(
                 horizontalArrangement = Arrangement.End,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(L4DColors.InputBg)
+                    .background(ModdyColors.InputBg)
                     .padding(horizontal = 20.dp, vertical = 12.dp),
             ) {
-                L4DButton(
+                ModdyButton(
                     text = tr("common.cancel"),
-                    variant = L4DButtonVariant.Secondary,
+                    variant = ModdyButtonVariant.Secondary,
                     onClick = onDismiss,
                 )
                 Spacer(Modifier.width(10.dp))
-                L4DButton(
+                ModdyButton(
                     text = tr("common.save"),
-                    icon = L4DIcons.Check,
-                    variant = L4DButtonVariant.Primary,
+                    icon = ModdyIcons.Check,
+                    variant = ModdyButtonVariant.Primary,
                     onClick = {
                         onSaveChanges()
                         onDismiss()
@@ -802,7 +802,7 @@ fun InstanceSettingsModal(
 private fun SettingsSidebarGroupTitle(title: String) {
     Text(
         text = title,
-        color = L4DColors.TextDim,
+        color = ModdyColors.TextDim,
         fontSize = 10.sp,
         fontWeight = FontWeight.Bold,
         letterSpacing = 1.sp,
@@ -824,14 +824,14 @@ private fun SettingsSidebarNavItem(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(if (active) L4DColors.Accent.copy(alpha = 0.16f) else Color.Transparent)
+            .background(if (active) ModdyColors.Accent.copy(alpha = 0.16f) else Color.Transparent)
             .clickable(onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
             .padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
         Text(
             text = label,
-            color = if (active) L4DColors.Accent else L4DColors.TextSecondary,
+            color = if (active) ModdyColors.Accent else ModdyColors.TextSecondary,
             fontSize = 12.5.sp,
             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1,
@@ -842,12 +842,12 @@ private fun SettingsSidebarNavItem(
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(6.dp))
-                    .background(L4DColors.Accent.copy(alpha = 0.18f))
+                    .background(ModdyColors.Accent.copy(alpha = 0.18f))
                     .padding(horizontal = 6.dp, vertical = 2.dp),
             ) {
                 Text(
                     text = "Beta",
-                    color = L4DColors.Accent,
+                    color = ModdyColors.Accent,
                     fontSize = 9.5.sp,
                     fontWeight = FontWeight.Bold,
                 )
@@ -867,11 +867,11 @@ private fun FlatSettingsSection(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(L4DColors.PanelBg)
+            .background(ModdyColors.PanelBg)
             .padding(16.dp),
     ) {
-        Text(text = title, color = L4DColors.TextPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
-        Text(text = description, color = L4DColors.TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
+        Text(text = title, color = ModdyColors.TextPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+        Text(text = description, color = ModdyColors.TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
         Spacer(Modifier.height(2.dp))
         content()
     }
@@ -883,8 +883,8 @@ private fun KeyValueRow(key: String, value: String) {
         horizontalArrangement = Arrangement.SpaceBetween,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Text(text = key, color = L4DColors.TextSecondary, fontSize = 12.5.sp)
-        Text(text = value, color = L4DColors.TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+        Text(text = key, color = ModdyColors.TextSecondary, fontSize = 12.5.sp)
+        Text(text = value, color = ModdyColors.TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -901,21 +901,21 @@ private fun OrangeSwitchRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(L4DColors.PanelBg)
+            .background(ModdyColors.PanelBg)
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
-            Text(text = title, color = L4DColors.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            Text(text = description, color = L4DColors.TextSecondary, fontSize = 11.5.sp)
+            Text(text = title, color = ModdyColors.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(text = description, color = ModdyColors.TextSecondary, fontSize = 11.5.sp)
         }
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.White,
-                checkedTrackColor = L4DColors.Accent,
-                uncheckedThumbColor = L4DColors.TextSecondary,
-                uncheckedTrackColor = L4DColors.SurfaceElevated,
+                checkedTrackColor = ModdyColors.Accent,
+                uncheckedThumbColor = ModdyColors.TextSecondary,
+                uncheckedTrackColor = ModdyColors.SurfaceElevated,
             ),
         )
     }

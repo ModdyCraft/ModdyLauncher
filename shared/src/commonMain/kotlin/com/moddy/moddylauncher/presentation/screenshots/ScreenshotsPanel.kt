@@ -1,4 +1,4 @@
-package com.moddy.moddylauncher.presentation.screenshots
+﻿package com.moddy.moddylauncher.presentation.screenshots
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -43,13 +43,13 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.moddy.moddylauncher.core.config.LauncherPaths
 import com.moddy.moddylauncher.domain.model.InstanceData
-import com.moddy.moddylauncher.presentation.components.L4DBadge
-import com.moddy.moddylauncher.presentation.components.L4DButton
-import com.moddy.moddylauncher.presentation.components.L4DButtonVariant
-import com.moddy.moddylauncher.presentation.components.L4DIcons
+import com.moddy.moddylauncher.presentation.components.ModdyBadge
+import com.moddy.moddylauncher.presentation.components.ModdyButton
+import com.moddy.moddylauncher.presentation.components.ModdyButtonVariant
+import com.moddy.moddylauncher.presentation.components.ModdyIcons
 import com.moddy.moddylauncher.presentation.components.LocalFileBitmap
-import com.moddy.moddylauncher.presentation.theme.L4DColors
-import com.moddy.moddylauncher.presentation.theme.L4DTheme
+import com.moddy.moddylauncher.presentation.theme.ModdyColors
+import com.moddy.moddylauncher.presentation.theme.ModdyTheme
 import com.moddy.moddylauncher.presentation.theme.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -76,7 +76,7 @@ fun ScreenshotsPanel(
     onOpenInstance: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val style = L4DTheme.style
+    val style = ModdyTheme.style
     val cardShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
     val scope = rememberCoroutineScope()
     val dateFormat = remember { SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()) }
@@ -120,20 +120,20 @@ fun ScreenshotsPanel(
             Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                 Text(
                     text = tr("screenshots.title"),
-                    color = L4DColors.TextPrimary,
+                    color = ModdyColors.TextPrimary,
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
                     text = tr("screenshots.subtitle"),
-                    color = L4DColors.TextSecondary,
+                    color = ModdyColors.TextSecondary,
                     fontSize = 12.sp,
                 )
             }
-            L4DButton(
+            ModdyButton(
                 text = tr("common.refresh"),
-                icon = L4DIcons.Refresh,
-                variant = L4DButtonVariant.Secondary,
+                icon = ModdyIcons.Refresh,
+                variant = ModdyButtonVariant.Secondary,
                 onClick = { refreshTrigger++ },
             )
         }
@@ -147,8 +147,8 @@ fun ScreenshotsPanel(
                     .weight(1f)
                     .fillMaxWidth()
                     .clip(cardShape)
-                    .background(L4DColors.PanelBg)
-                    .border(1.dp, L4DColors.Border, cardShape),
+                    .background(ModdyColors.PanelBg)
+                    .border(1.dp, ModdyColors.Border, cardShape),
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -156,20 +156,20 @@ fun ScreenshotsPanel(
                     modifier = Modifier.padding(32.dp),
                 ) {
                     Icon(
-                        imageVector = L4DIcons.Screenshot,
+                        imageVector = ModdyIcons.Screenshot,
                         contentDescription = null,
-                        tint = L4DColors.TextDim,
+                        tint = ModdyColors.TextDim,
                         modifier = Modifier.size(40.dp),
                     )
                     Text(
                         text = tr("screenshots.empty_title"),
-                        color = L4DColors.TextPrimary,
+                        color = ModdyColors.TextPrimary,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
                         text = tr("screenshots.empty_subtitle"),
-                        color = L4DColors.TextSecondary,
+                        color = ModdyColors.TextSecondary,
                         fontSize = 12.5.sp,
                     )
                 }
@@ -192,8 +192,8 @@ fun ScreenshotsPanel(
                         Column(
                             modifier = Modifier
                                 .clip(cardShape)
-                                .background(L4DColors.PanelBg)
-                                .border(1.dp, L4DColors.Border, cardShape)
+                                .background(ModdyColors.PanelBg)
+                                .border(1.dp, ModdyColors.Border, cardShape)
                                 .clickable { previewItem = entry }
                                 .pointerHoverIcon(PointerIcon.Hand),
                         ) {
@@ -201,7 +201,7 @@ fun ScreenshotsPanel(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .aspectRatio(16f / 9f)
-                                    .background(L4DColors.InputBg),
+                                    .background(ModdyColors.InputBg),
                             ) {
                                 LocalFileBitmap(
                                     filePath = entry.file.absolutePath,
@@ -209,12 +209,12 @@ fun ScreenshotsPanel(
                                     fallback = {
                                         Box(
                                             contentAlignment = Alignment.Center,
-                                            modifier = Modifier.fillMaxSize().background(L4DColors.InputBg),
+                                            modifier = Modifier.fillMaxSize().background(ModdyColors.InputBg),
                                         ) {
                                             Icon(
-                                                imageVector = L4DIcons.Screenshot,
+                                                imageVector = ModdyIcons.Screenshot,
                                                 contentDescription = null,
-                                                tint = L4DColors.TextDim,
+                                                tint = ModdyColors.TextDim,
                                                 modifier = Modifier.size(22.dp),
                                             )
                                         }
@@ -225,9 +225,9 @@ fun ScreenshotsPanel(
                                         .align(Alignment.TopStart)
                                         .padding(8.dp),
                                 ) {
-                                    L4DBadge(
+                                    ModdyBadge(
                                         text = entry.instanceName,
-                                        accentColor = L4DColors.AccentBright,
+                                        accentColor = ModdyColors.AccentBright,
                                     )
                                 }
                             }
@@ -237,7 +237,7 @@ fun ScreenshotsPanel(
                             ) {
                                 Text(
                                     text = entry.file.name,
-                                    color = L4DColors.TextPrimary,
+                                    color = ModdyColors.TextPrimary,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
@@ -245,7 +245,7 @@ fun ScreenshotsPanel(
                                 )
                                 Text(
                                     text = dateFormat.format(Date(entry.lastModified)),
-                                    color = L4DColors.TextDim,
+                                    color = ModdyColors.TextDim,
                                     fontSize = 10.5.sp,
                                     maxLines = 1,
                                 )
@@ -264,8 +264,8 @@ fun ScreenshotsPanel(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(cardShape)
-                    .background(L4DColors.PanelBg)
-                    .border(1.dp, L4DColors.BorderStrong, cardShape)
+                    .background(ModdyColors.PanelBg)
+                    .border(1.dp, ModdyColors.BorderStrong, cardShape)
                     .padding(16.dp),
             ) {
                 Row(
@@ -276,22 +276,22 @@ fun ScreenshotsPanel(
                     Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                         Text(
                             text = item.file.name,
-                            color = L4DColors.TextPrimary,
+                            color = ModdyColors.TextPrimary,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            text = "${item.instanceName} • ${dateFormat.format(Date(item.lastModified))}",
-                            color = L4DColors.TextSecondary,
+                            text = "${item.instanceName} â€¢ ${dateFormat.format(Date(item.lastModified))}",
+                            color = ModdyColors.TextSecondary,
                             fontSize = 11.5.sp,
                         )
                     }
-                    L4DButton(
+                    ModdyButton(
                         text = tr("common.close"),
-                        icon = L4DIcons.Close,
-                        variant = L4DButtonVariant.Ghost,
+                        icon = ModdyIcons.Close,
+                        variant = ModdyButtonVariant.Ghost,
                         onClick = { previewItem = null },
                     )
                 }
@@ -313,9 +313,9 @@ fun ScreenshotsPanel(
                                 modifier = Modifier.fillMaxSize(),
                             ) {
                                 Icon(
-                                    imageVector = L4DIcons.Screenshot,
+                                    imageVector = ModdyIcons.Screenshot,
                                     contentDescription = null,
-                                    tint = L4DColors.TextDim,
+                                    tint = ModdyColors.TextDim,
                                     modifier = Modifier.size(32.dp),
                                 )
                             }
@@ -327,10 +327,10 @@ fun ScreenshotsPanel(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    L4DButton(
+                    ModdyButton(
                         text = tr("common.open_folder"),
-                        icon = L4DIcons.Folder,
-                        variant = L4DButtonVariant.Secondary,
+                        icon = ModdyIcons.Folder,
+                        variant = ModdyButtonVariant.Secondary,
                         onClick = {
                             scope.launch(Dispatchers.IO) {
                                 runCatching {
@@ -341,10 +341,10 @@ fun ScreenshotsPanel(
                             }
                         },
                     )
-                    L4DButton(
+                    ModdyButton(
                         text = item.instanceName,
-                        icon = L4DIcons.Library,
-                        variant = L4DButtonVariant.Primary,
+                        icon = ModdyIcons.Library,
+                        variant = ModdyButtonVariant.Primary,
                         onClick = {
                             previewItem = null
                             onOpenInstance(item.instanceId)

@@ -1,4 +1,4 @@
-package com.moddy.moddylauncher.presentation.skins
+﻿package com.moddy.moddylauncher.presentation.skins
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -47,12 +47,12 @@ import com.moddy.moddylauncher.core.skin.SkinEntry
 import com.moddy.moddylauncher.core.skin.SkinLibraryManager
 import com.moddy.moddylauncher.core.skin.SkinModelType
 import com.moddy.moddylauncher.domain.model.MinecraftAccount
-import com.moddy.moddylauncher.presentation.components.L4DBadge
-import com.moddy.moddylauncher.presentation.components.L4DButton
-import com.moddy.moddylauncher.presentation.components.L4DButtonVariant
-import com.moddy.moddylauncher.presentation.components.L4DIcons
-import com.moddy.moddylauncher.presentation.theme.L4DColors
-import com.moddy.moddylauncher.presentation.theme.L4DTheme
+import com.moddy.moddylauncher.presentation.components.ModdyBadge
+import com.moddy.moddylauncher.presentation.components.ModdyButton
+import com.moddy.moddylauncher.presentation.components.ModdyButtonVariant
+import com.moddy.moddylauncher.presentation.components.ModdyIcons
+import com.moddy.moddylauncher.presentation.theme.ModdyColors
+import com.moddy.moddylauncher.presentation.theme.ModdyTheme
 import com.moddy.moddylauncher.presentation.theme.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -75,7 +75,7 @@ fun SkinEditorPanel(
     applyStatusError: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    val style = L4DTheme.style
+    val style = ModdyTheme.style
     val panelShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
     val itemShape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
     val scope = rememberCoroutineScope()
@@ -169,10 +169,10 @@ fun SkinEditorPanel(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    L4DButton(
+                    ModdyButton(
                         text = "Default Skin",
-                        icon = L4DIcons.Refresh,
-                        variant = L4DButtonVariant.Secondary,
+                        icon = ModdyIcons.Refresh,
+                        variant = ModdyButtonVariant.Secondary,
                         onClick = {
                             val defaultPreview = if (activeAccount?.isOfficial == true && accountSkin != null) {
                                 accountSkin!!
@@ -191,10 +191,10 @@ fun SkinEditorPanel(
                         },
                     )
 
-                    L4DButton(
+                    ModdyButton(
                         text = tr("skins.import_png"),
-                        icon = L4DIcons.Upload,
-                        variant = L4DButtonVariant.Primary,
+                        icon = ModdyIcons.Upload,
+                        variant = ModdyButtonVariant.Primary,
                         onClick = {
                             scope.launch {
                                 val chosen = FilePickerController.pick(
@@ -229,13 +229,13 @@ fun SkinEditorPanel(
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             text = tr("skins.title"),
-                            color = L4DColors.TextPrimary,
+                            color = ModdyColors.TextPrimary,
                             fontSize = (26f * style.fontScale).sp,
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
                             text = tr("skins.subtitle"),
-                            color = L4DColors.TextSecondary,
+                            color = ModdyColors.TextSecondary,
                             fontSize = (12.5f * style.fontScale).sp,
                         )
                     }
@@ -253,13 +253,13 @@ fun SkinEditorPanel(
                     ) {
                         Text(
                             text = tr("skins.title"),
-                            color = L4DColors.TextPrimary,
+                            color = ModdyColors.TextPrimary,
                             fontSize = (26f * style.fontScale).sp,
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
                             text = tr("skins.subtitle"),
-                            color = L4DColors.TextSecondary,
+                            color = ModdyColors.TextSecondary,
                             fontSize = (12.5f * style.fontScale).sp,
                         )
                     }
@@ -271,7 +271,7 @@ fun SkinEditorPanel(
             Spacer(Modifier.height(10.dp))
             Text(
                 text = statusMessage!!,
-                color = if (isError) L4DColors.DangerBright else L4DColors.StatusReady,
+                color = if (isError) ModdyColors.DangerBright else ModdyColors.StatusReady,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -309,28 +309,28 @@ fun SkinEditorPanel(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    L4DButton(
+                    ModdyButton(
                         text = if (modelType == SkinModelType.CLASSIC) tr("skins.model_classic") else tr("skins.model_slim"),
-                        variant = L4DButtonVariant.Secondary,
+                        variant = ModdyButtonVariant.Secondary,
                         onClick = {
                             modelType = if (modelType == SkinModelType.CLASSIC) SkinModelType.SLIM else SkinModelType.CLASSIC
                             onPersistSelection(selectedSkin.id, modelType)
                         },
                     )
-                    L4DButton(
+                    ModdyButton(
                         text = if (showOuterLayer) tr("skins.layer_on") else tr("skins.layer_off"),
-                        variant = L4DButtonVariant.Secondary,
+                        variant = ModdyButtonVariant.Secondary,
                         onClick = { showOuterLayer = !showOuterLayer },
                     )
-                    L4DButton(
+                    ModdyButton(
                         text = if (animateWalk) tr("skins.anim_walk") else tr("skins.anim_idle"),
-                        variant = L4DButtonVariant.Secondary,
+                        variant = ModdyButtonVariant.Secondary,
                         onClick = { animateWalk = !animateWalk },
                     )
-                    L4DButton(
+                    ModdyButton(
                         text = tr("skins.reset_camera"),
-                        icon = L4DIcons.Refresh,
-                        variant = L4DButtonVariant.Ghost,
+                        icon = ModdyIcons.Refresh,
+                        variant = ModdyButtonVariant.Ghost,
                         onClick = {
                             cameraYaw = -18f
                             cameraPitch = -6f
@@ -346,8 +346,8 @@ fun SkinEditorPanel(
                     .weight(1f)
                     .fillMaxHeight()
                     .clip(panelShape)
-                    .background(L4DColors.PanelBg)
-                    .border(1.dp, L4DColors.Border, panelShape)
+                    .background(ModdyColors.PanelBg)
+                    .border(1.dp, ModdyColors.Border, panelShape)
                     .verticalScroll(rememberScrollState())
                     .padding(18.dp),
             ) {
@@ -358,13 +358,13 @@ fun SkinEditorPanel(
                 ) {
                     Text(
                         text = tr("skins.library_title"),
-                        color = L4DColors.TextPrimary,
+                        color = ModdyColors.TextPrimary,
                         fontSize = (15f * style.fontScale).sp,
                         fontWeight = FontWeight.Bold,
                     )
-                    L4DBadge(
+                    ModdyBadge(
                         text = selectedSkin.name,
-                        accentColor = L4DColors.AccentBright,
+                        accentColor = ModdyColors.AccentBright,
                     )
                 }
 
@@ -382,36 +382,36 @@ fun SkinEditorPanel(
                         onDelete = null,
                     )
                     if (onApplySkin != null) {
-                        L4DButton(
+                        ModdyButton(
                             text = if (activeAccount?.isOfficial == true) "Apply to Minecraft account" else "Apply (official account required)",
-                            icon = L4DIcons.Upload,
-                            variant = L4DButtonVariant.Primary,
+                            icon = ModdyIcons.Upload,
+                            variant = ModdyButtonVariant.Primary,
                             enabled = !applyingSkin && activeAccount?.isOfficial == true,
                             onClick = { onApplySkin(selectedSkin, modelType) },
                         )
                         if (applyingSkin) {
                             Text(
                                 text = "Applying skin to Mojang profile...",
-                                color = L4DColors.TextSecondary,
+                                color = ModdyColors.TextSecondary,
                                 fontSize = 11.sp,
                             )
                         }
                         if (!applyStatusMessage.isNullOrBlank()) {
                             Text(
                                 text = applyStatusMessage,
-                                color = if (applyStatusError) L4DColors.Danger else L4DColors.StatusReady,
+                                color = if (applyStatusError) ModdyColors.Danger else ModdyColors.StatusReady,
                                 fontSize = 11.sp,
                             )
                         }
                     }
-                    HorizontalDivider(color = L4DColors.Border)
+                    HorizontalDivider(color = ModdyColors.Border)
                 }
 
                 if (accountSkin == null && onApplySkin != null) {
-                    L4DButton(
+                    ModdyButton(
                         text = if (activeAccount?.isOfficial == true) "Upload to Minecraft account" else "Upload (official account optional)",
-                        icon = L4DIcons.Upload,
-                        variant = L4DButtonVariant.Secondary,
+                        icon = ModdyIcons.Upload,
+                        variant = ModdyButtonVariant.Secondary,
                         enabled = !applyingSkin && activeAccount?.isOfficial == true,
                         onClick = { onApplySkin(selectedSkin, modelType) },
                     )
@@ -420,24 +420,24 @@ fun SkinEditorPanel(
                             "Selected skin is automatically applied locally on launch. Upload to sync it to your official Mojang profile for multiplayer."
                         else
                             "Selected skin is automatically applied in-game on launch (works offline without uploading).",
-                        color = L4DColors.TextSecondary,
+                        color = ModdyColors.TextSecondary,
                         fontSize = 11.sp,
                     )
                     if (applyingSkin) {
                         Text(
                             text = "Applying skin to Mojang profile...",
-                            color = L4DColors.TextSecondary,
+                            color = ModdyColors.TextSecondary,
                             fontSize = 11.sp,
                         )
                     }
                     if (!applyStatusMessage.isNullOrBlank()) {
                         Text(
                             text = applyStatusMessage,
-                            color = if (applyStatusError) L4DColors.Danger else L4DColors.StatusReady,
+                            color = if (applyStatusError) ModdyColors.Danger else ModdyColors.StatusReady,
                             fontSize = 11.sp,
                         )
                     }
-                    HorizontalDivider(color = L4DColors.Border)
+                    HorizontalDivider(color = ModdyColors.Border)
                 }
 
                 if (localSkins.isNotEmpty()) {
@@ -449,11 +449,11 @@ fun SkinEditorPanel(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(itemShape)
-                                .background(L4DColors.SurfaceElevated)
-                                .border(1.dp, L4DColors.Accent, itemShape)
+                                .background(ModdyColors.SurfaceElevated)
+                                .border(1.dp, ModdyColors.Accent, itemShape)
                                 .padding(10.dp),
                         ) {
-                            com.moddy.moddylauncher.presentation.components.L4DTextField(
+                            com.moddy.moddylauncher.presentation.components.ModdyTextField(
                                 value = renameDraft,
                                 onValueChange = { renameDraft = it },
                                 label = "Rename Skin",
@@ -464,10 +464,10 @@ fun SkinEditorPanel(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
-                                L4DButton(
+                                ModdyButton(
                                     text = tr("common.save"),
-                                    icon = L4DIcons.Check,
-                                    variant = L4DButtonVariant.Primary,
+                                    icon = ModdyIcons.Check,
+                                    variant = ModdyButtonVariant.Primary,
                                     enabled = renameDraft.isNotBlank(),
                                     onClick = {
                                         val res = SkinLibraryManager.renameLocalSkin(target, renameDraft)
@@ -487,9 +487,9 @@ fun SkinEditorPanel(
                                         }
                                     },
                                 )
-                                L4DButton(
+                                ModdyButton(
                                     text = tr("common.cancel"),
-                                    variant = L4DButtonVariant.Ghost,
+                                    variant = ModdyButtonVariant.Ghost,
                                     onClick = {
                                         renamingSkin = null
                                         renameDraft = ""
@@ -531,14 +531,14 @@ fun SkinEditorPanel(
                             )
                         }
                     }
-                    HorizontalDivider(color = L4DColors.Border)
+                    HorizontalDivider(color = ModdyColors.Border)
                 }
 
                 SkinSectionLabel("Default Skins (${bundledSkins.size})")
                 if (bundledSkins.isEmpty()) {
                     Text(
                         text = "No bundled skins found in resources/skins/.",
-                        color = L4DColors.TextDim,
+                        color = ModdyColors.TextDim,
                         fontSize = 12.sp,
                     )
                 } else {
@@ -569,7 +569,7 @@ fun SkinEditorPanel(
 private fun SkinSectionLabel(text: String) {
     Text(
         text = text.uppercase(),
-        color = L4DColors.TextSecondary,
+        color = ModdyColors.TextSecondary,
         fontSize = 10.5.sp,
         fontWeight = FontWeight.Bold,
         letterSpacing = 1.sp,
@@ -591,10 +591,10 @@ private fun SkinSelectorRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(itemShape)
-            .background(if (active) L4DColors.SurfaceElevated else L4DColors.InputBg)
+            .background(if (active) ModdyColors.SurfaceElevated else ModdyColors.InputBg)
             .border(
                 width = 1.dp,
-                color = if (active) L4DColors.Accent else L4DColors.Border,
+                color = if (active) ModdyColors.Accent else ModdyColors.Border,
                 shape = itemShape,
             )
             .clickable(onClick = onSelect)
@@ -607,14 +607,14 @@ private fun SkinSelectorRow(
             modifier = Modifier.weight(1f),
         ) {
             Icon(
-                imageVector = if (active) L4DIcons.Check else L4DIcons.Skin,
+                imageVector = if (active) ModdyIcons.Check else ModdyIcons.Skin,
                 contentDescription = null,
-                tint = if (active) L4DColors.AccentBright else L4DColors.TextSecondary,
+                tint = if (active) ModdyColors.AccentBright else ModdyColors.TextSecondary,
                 modifier = Modifier.size(16.dp),
             )
             Text(
                 text = entry.name,
-                color = L4DColors.TextPrimary,
+                color = ModdyColors.TextPrimary,
                 fontSize = 13.sp,
                 fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1,
@@ -625,15 +625,15 @@ private fun SkinSelectorRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            L4DBadge(
+            ModdyBadge(
                 text = if (entry.modelType == SkinModelType.SLIM) tr("skins.badge_slim") else tr("skins.badge_classic"),
-                accentColor = if (active) L4DColors.AccentBright else L4DColors.TextSecondary,
+                accentColor = if (active) ModdyColors.AccentBright else ModdyColors.TextSecondary,
             )
             if (onRename != null) {
                 Icon(
-                    imageVector = L4DIcons.Edit,
+                    imageVector = ModdyIcons.Edit,
                     contentDescription = tr("common.edit"),
-                    tint = L4DColors.TextSecondary,
+                    tint = ModdyColors.TextSecondary,
                     modifier = Modifier
                         .size(16.dp)
                         .clickable(onClick = onRename)
@@ -642,9 +642,9 @@ private fun SkinSelectorRow(
             }
             if (onDelete != null) {
                 Icon(
-                    imageVector = L4DIcons.Delete,
+                    imageVector = ModdyIcons.Delete,
                     contentDescription = tr("common.delete"),
-                    tint = L4DColors.DangerBright,
+                    tint = ModdyColors.DangerBright,
                     modifier = Modifier
                         .size(16.dp)
                         .clickable(onClick = onDelete)

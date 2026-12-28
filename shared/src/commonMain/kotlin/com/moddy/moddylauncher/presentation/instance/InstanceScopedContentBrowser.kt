@@ -1,4 +1,4 @@
-package com.moddy.moddylauncher.presentation.instance
+﻿package com.moddy.moddylauncher.presentation.instance
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -56,17 +56,16 @@ import com.moddy.moddylauncher.domain.usecase.GetInstalledResourcesUseCase
 import com.moddy.moddylauncher.domain.usecase.HasCurseForgeKeyUseCase
 import com.moddy.moddylauncher.domain.usecase.InstallResourceUseCase
 import com.moddy.moddylauncher.domain.usecase.SearchResourcesUseCase
-import com.moddy.moddylauncher.presentation.components.L4DBadge
-import com.moddy.moddylauncher.presentation.components.L4DButton
-import com.moddy.moddylauncher.presentation.components.L4DButtonVariant
-import com.moddy.moddylauncher.presentation.components.L4DDropdown
-import com.moddy.moddylauncher.presentation.components.L4DIcons
-import com.moddy.moddylauncher.presentation.components.L4DTextField
+import com.moddy.moddylauncher.presentation.components.ModdyBadge
+import com.moddy.moddylauncher.presentation.components.ModdyButton
+import com.moddy.moddylauncher.presentation.components.ModdyButtonVariant
+import com.moddy.moddylauncher.presentation.components.ModdyDropdown
+import com.moddy.moddylauncher.presentation.components.ModdyIcons
+import com.moddy.moddylauncher.presentation.components.ModdyTextField
 import com.moddy.moddylauncher.presentation.components.RemoteResourceLogo
 import com.moddy.moddylauncher.presentation.components.loaderAccentColor
-import com.moddy.moddylauncher.presentation.mods.ModDetailDialog
-import com.moddy.moddylauncher.presentation.theme.L4DColors
-import com.moddy.moddylauncher.presentation.theme.L4DTheme
+import com.moddy.moddylauncher.presentation.theme.ModdyColors
+import com.moddy.moddylauncher.presentation.theme.ModdyTheme
 import com.moddy.moddylauncher.presentation.theme.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -92,7 +91,7 @@ fun InstanceScopedContentBrowser(
     val getInstalledResources: GetInstalledResourcesUseCase = koinInject()
     val hasCurseForgeKeyUseCase: HasCurseForgeKeyUseCase = koinInject()
 
-    val style = L4DTheme.style
+    val style = ModdyTheme.style
     val scope = rememberCoroutineScope()
     val instanceLoader = remember(instance.clientFilter) { ClientType.fromName(instance.clientFilter) }
     val addableTypes = remember {
@@ -240,7 +239,7 @@ fun InstanceScopedContentBrowser(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(L4DColors.Background),
+            .background(ModdyColors.Background),
     ) {
         // Clean Modrinth-style content tabs + subtle inline compatibility + Done
         Row(
@@ -264,14 +263,14 @@ fun InstanceScopedContentBrowser(
                     Box(
                         modifier = Modifier
                             .clip(pillShape)
-                            .background(if (active) L4DColors.PanelBg else Color.Transparent)
+                            .background(if (active) ModdyColors.PanelBg else Color.Transparent)
                             .clickable { resourceType = type }
                             .pointerHoverIcon(PointerIcon.Hand)
                             .padding(horizontal = 12.dp, vertical = 7.dp),
                     ) {
                         Text(
                             text = label,
-                            color = if (active) L4DColors.Accent else L4DColors.TextSecondary,
+                            color = if (active) ModdyColors.Accent else ModdyColors.TextSecondary,
                             fontSize = 12.5.sp,
                             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                             maxLines = 1,
@@ -287,7 +286,7 @@ fun InstanceScopedContentBrowser(
             ) {
                 Text(
                     text = "${instanceLoader.displayName} ${instance.version}",
-                    color = L4DColors.TextDim,
+                    color = ModdyColors.TextDim,
                     fontSize = 11.5.sp,
                     maxLines = 1,
                     softWrap = false,
@@ -297,14 +296,14 @@ fun InstanceScopedContentBrowser(
                     Box(
                         modifier = Modifier
                             .clip(pillShape)
-                            .background(if (active) L4DColors.SurfaceElevated else L4DColors.PanelBg)
+                            .background(if (active) ModdyColors.SurfaceElevated else ModdyColors.PanelBg)
                             .clickable { platform = p }
                             .pointerHoverIcon(PointerIcon.Hand)
                             .padding(horizontal = 10.dp, vertical = 6.dp),
                     ) {
                         Text(
                             text = p.displayName,
-                            color = if (active) L4DColors.Accent else L4DColors.TextSecondary,
+                            color = if (active) ModdyColors.Accent else ModdyColors.TextSecondary,
                             fontSize = 11.5.sp,
                             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                             maxLines = 1,
@@ -312,10 +311,10 @@ fun InstanceScopedContentBrowser(
                         )
                     }
                 }
-                L4DButton(
+                ModdyButton(
                     text = tr("common.back"),
-                    icon = L4DIcons.ArrowBack,
-                    variant = L4DButtonVariant.Ghost,
+                    icon = ModdyIcons.ArrowBack,
+                    variant = ModdyButtonVariant.Ghost,
                     onClick = onClose,
                 )
             }
@@ -329,7 +328,7 @@ fun InstanceScopedContentBrowser(
             verticalAlignment = Alignment.Bottom,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            L4DTextField(
+            ModdyTextField(
                 value = query,
                 onValueChange = { query = it },
                 label = "",
@@ -338,7 +337,7 @@ fun InstanceScopedContentBrowser(
                 keyboardActions = KeyboardActions(onSearch = { runSearch(0) }),
                 modifier = Modifier.weight(1.6f),
             )
-            L4DDropdown(
+            ModdyDropdown(
                 label = "",
                 options = ResourceSortOption.entries.map { it.displayName },
                 selectedOption = sortOption.displayName,
@@ -347,7 +346,7 @@ fun InstanceScopedContentBrowser(
                 },
                 modifier = Modifier.weight(0.75f),
             )
-            L4DDropdown(
+            ModdyDropdown(
                 label = "",
                 options = ResourceCategoryOption.entries.map { it.displayName },
                 selectedOption = category.displayName,
@@ -361,8 +360,8 @@ fun InstanceScopedContentBrowser(
                 modifier = Modifier
                     .height(40.dp)
                     .clip(pillShape)
-                    .background(if (hideInstalled) L4DColors.Accent.copy(alpha = 0.20f) else L4DColors.PanelBg)
-                    .border(1.dp, if (hideInstalled) L4DColors.Accent else L4DColors.Border, pillShape)
+                    .background(if (hideInstalled) ModdyColors.Accent.copy(alpha = 0.20f) else ModdyColors.PanelBg)
+                    .border(1.dp, if (hideInstalled) ModdyColors.Accent else ModdyColors.Border, pillShape)
                     .clickable { hideInstalled = !hideInstalled }
                     .pointerHoverIcon(PointerIcon.Hand)
                     .padding(horizontal = 10.dp),
@@ -373,25 +372,25 @@ fun InstanceScopedContentBrowser(
                 ) {
                     if (hideInstalled) {
                         Icon(
-                            imageVector = L4DIcons.Check,
+                            imageVector = ModdyIcons.Check,
                             contentDescription = null,
-                            tint = L4DColors.AccentBright,
+                            tint = ModdyColors.AccentBright,
                             modifier = Modifier.size(13.dp),
                         )
                     }
                     Text(
                         text = "Hide installed",
-                        color = if (hideInstalled) L4DColors.AccentBright else L4DColors.TextSecondary,
+                        color = if (hideInstalled) ModdyColors.AccentBright else ModdyColors.TextSecondary,
                         fontSize = 11.5.sp,
                         fontWeight = if (hideInstalled) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 1,
                     )
                 }
             }
-            L4DButton(
+            ModdyButton(
                 text = tr("common.search"),
-                icon = L4DIcons.Search,
-                variant = L4DButtonVariant.Primary,
+                icon = ModdyIcons.Search,
+                variant = ModdyButtonVariant.Primary,
                 enabled = !searching && !vanillaModBlocked,
                 onClick = { runSearch(0) },
             )
@@ -401,27 +400,27 @@ fun InstanceScopedContentBrowser(
 
         if (searching || installingId != null) {
             LinearProgressIndicator(
-                color = L4DColors.Accent,
-                trackColor = L4DColors.SurfaceElevated,
+                color = ModdyColors.Accent,
+                trackColor = ModdyColors.SurfaceElevated,
                 modifier = Modifier.fillMaxWidth().height(2.dp),
             )
             Spacer(Modifier.height(8.dp))
         } else {
-            HorizontalDivider(thickness = 1.dp, color = L4DColors.Border)
+            HorizontalDivider(thickness = 1.dp, color = ModdyColors.Border)
             Spacer(Modifier.height(8.dp))
         }
 
         if (!error.isNullOrBlank()) {
             Text(
                 text = error.orEmpty(),
-                color = L4DColors.DangerBright,
+                color = ModdyColors.DangerBright,
                 fontSize = 11.5.sp,
             )
             Spacer(Modifier.height(6.dp))
         } else if (!statusMessage.isNullOrBlank()) {
             Text(
                 text = statusMessage.orEmpty(),
-                color = L4DColors.StatusReady,
+                color = ModdyColors.StatusReady,
                 fontSize = 11.5.sp,
             )
             Spacer(Modifier.height(6.dp))
@@ -435,14 +434,14 @@ fun InstanceScopedContentBrowser(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Icon(
-                            imageVector = L4DIcons.Warning,
+                            imageVector = ModdyIcons.Warning,
                             contentDescription = null,
-                            tint = L4DColors.AccentBright,
+                            tint = ModdyColors.AccentBright,
                             modifier = Modifier.size(28.dp),
                         )
                         Text(
                             text = tr("scoped.vanilla_mods_blocked"),
-                            color = L4DColors.TextSecondary,
+                            color = ModdyColors.TextSecondary,
                             fontSize = 13.sp,
                         )
                     }
@@ -453,7 +452,7 @@ fun InstanceScopedContentBrowser(
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f).fillMaxWidth()) {
                     Text(
                         text = tr("scoped.curseforge_key_missing"),
-                        color = L4DColors.TextSecondary,
+                        color = ModdyColors.TextSecondary,
                         fontSize = 13.sp,
                     )
                 }
@@ -467,7 +466,7 @@ fun InstanceScopedContentBrowser(
                         } else {
                             tr("scoped.no_results", instance.version)
                         },
-                        color = L4DColors.TextSecondary,
+                        color = ModdyColors.TextSecondary,
                         fontSize = 13.sp,
                     )
                 }
@@ -492,8 +491,8 @@ fun InstanceScopedContentBrowser(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(containerShape)
-                                .background(L4DColors.PanelBg)
-                                .border(1.dp, L4DColors.Border, containerShape)
+                                .background(ModdyColors.PanelBg)
+                                .border(1.dp, ModdyColors.Border, containerShape)
                                 .clickable { inspectItem = item }
                                 .pointerHoverIcon(PointerIcon.Hand)
                                 .padding(10.dp),
@@ -513,7 +512,7 @@ fun InstanceScopedContentBrowser(
                                 ) {
                                     Text(
                                         text = item.title,
-                                        color = L4DColors.TextPrimary,
+                                        color = ModdyColors.TextPrimary,
                                         fontSize = 13.5.sp,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1,
@@ -523,7 +522,7 @@ fun InstanceScopedContentBrowser(
                                     if (item.author.isNotBlank()) {
                                         Text(
                                             text = "by ${item.author}",
-                                            color = L4DColors.TextDim,
+                                            color = ModdyColors.TextDim,
                                             fontSize = 11.sp,
                                             maxLines = 1,
                                         )
@@ -531,21 +530,21 @@ fun InstanceScopedContentBrowser(
                                 }
                                 Text(
                                     text = item.description,
-                                    color = L4DColors.TextSecondary,
+                                    color = ModdyColors.TextSecondary,
                                     fontSize = 11.5.sp,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
 
-                            L4DButton(
+                            ModdyButton(
                                 text = when {
                                     isInstalling -> tr("common.downloading")
                                     isInstalled -> tr("common.installed")
                                     else -> tr("common.install")
                                 },
-                                icon = if (isInstalled) L4DIcons.Check else L4DIcons.Download,
-                                variant = if (isInstalled) L4DButtonVariant.Secondary else L4DButtonVariant.Primary,
+                                icon = if (isInstalled) ModdyIcons.Check else ModdyIcons.Download,
+                                variant = if (isInstalled) ModdyButtonVariant.Secondary else ModdyButtonVariant.Primary,
                                 enabled = installingId == null && !isInstalled,
                                 onClick = { installDirect(item) },
                             )
@@ -561,9 +560,9 @@ fun InstanceScopedContentBrowser(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    L4DButton(
+                    ModdyButton(
                         text = tr("common.previous"),
-                        variant = L4DButtonVariant.Secondary,
+                        variant = ModdyButtonVariant.Secondary,
                         enabled = page > 0 && !searching,
                         onClick = { runSearch(page - 1) },
                     )
@@ -575,7 +574,7 @@ fun InstanceScopedContentBrowser(
                         val pageItems = buildScopedPageItems(page + 1, totalPages)
                         pageItems.forEach { item ->
                             if (item == -1) {
-                                Text("…", color = L4DColors.TextDim, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
+                                Text("â€¦", color = ModdyColors.TextDim, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
                             } else {
                                 val target = item - 1
                                 val active = target == page
@@ -584,15 +583,15 @@ fun InstanceScopedContentBrowser(
                                     modifier = Modifier
                                         .height(28.dp)
                                         .clip(RoundedCornerShape(6.dp))
-                                        .background(if (active) L4DColors.Accent.copy(alpha = 0.22f) else L4DColors.PanelBg)
-                                        .border(1.dp, if (active) L4DColors.Accent else L4DColors.Border, RoundedCornerShape(6.dp))
+                                        .background(if (active) ModdyColors.Accent.copy(alpha = 0.22f) else ModdyColors.PanelBg)
+                                        .border(1.dp, if (active) ModdyColors.Accent else ModdyColors.Border, RoundedCornerShape(6.dp))
                                         .clickable(enabled = !active && !searching) { runSearch(target) }
                                         .pointerHoverIcon(if (!active && !searching) PointerIcon.Hand else PointerIcon.Default)
                                         .padding(horizontal = 8.dp),
                                 ) {
                                     Text(
                                         text = item.toString(),
-                                        color = if (active) L4DColors.AccentBright else L4DColors.TextSecondary,
+                                        color = if (active) ModdyColors.AccentBright else ModdyColors.TextSecondary,
                                         fontSize = 11.sp,
                                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                                     )
@@ -601,15 +600,15 @@ fun InstanceScopedContentBrowser(
                         }
                     }
                     Text(
-                        text = "${page + 1}/$totalPages · $totalHits",
-                        color = L4DColors.TextDim,
+                        text = "${page + 1}/$totalPages Â· $totalHits",
+                        color = ModdyColors.TextDim,
                         fontSize = 10.5.sp,
                         fontFamily = FontFamily.Monospace,
                         maxLines = 1,
                     )
-                    L4DButton(
+                    ModdyButton(
                         text = tr("common.next"),
-                        variant = L4DButtonVariant.Secondary,
+                        variant = ModdyButtonVariant.Secondary,
                         enabled = (page + 1) < totalPages && !searching,
                         onClick = { runSearch(page + 1) },
                     )

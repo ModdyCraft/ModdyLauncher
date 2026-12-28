@@ -1,4 +1,4 @@
-package com.moddy.moddylauncher.presentation.components
+﻿package com.moddy.moddylauncher.presentation.components
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -7,7 +7,7 @@ import androidx.compose.ui.awt.SwingPanel
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import com.moddy.moddylauncher.core.util.MarkdownToHtmlConverter
-import com.moddy.moddylauncher.presentation.theme.L4DTheme
+import com.moddy.moddylauncher.presentation.theme.ModdyTheme
 import java.awt.Desktop
 import java.awt.Dimension
 import java.awt.Graphics
@@ -38,11 +38,11 @@ import javax.swing.text.html.ImageView
  * and never overflow off-screen.
  */
 @Composable
-fun L4DHtmlWebView(
+fun ModdyHtmlWebView(
     bodyHtml: String,
     modifier: Modifier = Modifier,
 ) {
-    val palette = L4DTheme.colors
+    val palette = ModdyTheme.colors
     val styledHtml = remember(bodyHtml, palette) {
         MarkdownToHtmlConverter.wrapThemedDocument(
             bodyHtml = bodyHtml,

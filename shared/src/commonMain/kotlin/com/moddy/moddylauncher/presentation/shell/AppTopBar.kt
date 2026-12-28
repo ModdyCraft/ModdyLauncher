@@ -1,4 +1,4 @@
-package com.moddy.moddylauncher.presentation.components.epic
+﻿package com.moddy.moddylauncher.presentation.shell
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -34,8 +34,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moddy.moddylauncher.domain.model.InstanceData
 import com.moddy.moddylauncher.domain.model.MinecraftAccount
-import com.moddy.moddylauncher.presentation.components.L4DIcons
-import com.moddy.moddylauncher.presentation.theme.L4DColors
+import com.moddy.moddylauncher.presentation.components.ModdyIcons
+import com.moddy.moddylauncher.presentation.theme.ModdyColors
 import com.moddy.moddylauncher.presentation.theme.tr
 
 /**
@@ -45,7 +45,7 @@ import com.moddy.moddylauncher.presentation.theme.tr
  * and native window controls on the right.
  */
 @Composable
-fun EpicTopBar(
+fun AppTopBar(
     @Suppress("UNUSED_PARAMETER") globalQuery: String,
     @Suppress("UNUSED_PARAMETER") onGlobalQueryChange: (String) -> Unit,
     @Suppress("UNUSED_PARAMETER") onSubmitGlobalSearch: (String) -> Unit,
@@ -77,7 +77,7 @@ fun EpicTopBar(
         modifier = modifier
             .fillMaxWidth()
             .height(48.dp)
-            .background(L4DColors.Background)
+            .background(ModdyColors.Background)
             .padding(start = 16.dp, end = if (chrome.isCustomChrome) 0.dp else 16.dp),
     ) {
         // Back / Forward History Navigation Arrows
@@ -86,12 +86,12 @@ fun EpicTopBar(
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             TopBarHistoryButton(
-                label = "‹",
+                label = "â€¹",
                 enabled = !navigationLocked && canGoBack,
                 onClick = onNavigateBack,
             )
             TopBarHistoryButton(
-                label = "›",
+                label = "â€º",
                 enabled = !navigationLocked && canGoForward,
                 onClick = onNavigateForward,
             )
@@ -107,8 +107,8 @@ fun EpicTopBar(
                 breadcrumbs.forEachIndexed { idx, crumb ->
                     if (idx > 0) {
                         Text(
-                            text = "›",
-                            color = L4DColors.TextDim,
+                            text = "â€º",
+                            color = ModdyColors.TextDim,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
                         )
@@ -116,7 +116,7 @@ fun EpicTopBar(
                     val isLast = idx == breadcrumbs.lastIndex
                     Text(
                         text = crumb,
-                        color = if (isLast) L4DColors.TextPrimary else L4DColors.TextSecondary,
+                        color = if (isLast) ModdyColors.TextPrimary else ModdyColors.TextSecondary,
                         fontSize = 13.sp,
                         fontWeight = if (isLast) FontWeight.SemiBold else FontWeight.Normal,
                         maxLines = 1,
@@ -146,7 +146,7 @@ fun EpicTopBar(
             modifier = Modifier
                 .padding(end = 10.dp)
                 .clip(runningPillShape)
-                .background(L4DColors.PanelBg)
+                .background(ModdyColors.PanelBg)
                 .clickable(enabled = runningInstanceName != null && !navigationLocked, onClick = onOpenRunningConsole)
                 .pointerHoverIcon(if (runningInstanceName != null && !navigationLocked) PointerIcon.Hand else PointerIcon.Default)
                 .padding(horizontal = 12.dp, vertical = 6.dp),
@@ -155,7 +155,7 @@ fun EpicTopBar(
                 modifier = Modifier
                     .size(7.dp)
                     .clip(CircleShape)
-                    .background(if (runningInstanceName != null) L4DColors.Accent else L4DColors.TextDim),
+                    .background(if (runningInstanceName != null) ModdyColors.Accent else ModdyColors.TextDim),
             )
             Text(
                 text = if (runningInstanceName != null) {
@@ -163,7 +163,7 @@ fun EpicTopBar(
                 } else {
                     tr("topbar.no_instances_running")
                 },
-                color = if (runningInstanceName != null) L4DColors.TextPrimary else L4DColors.TextSecondary,
+                color = if (runningInstanceName != null) ModdyColors.TextPrimary else ModdyColors.TextSecondary,
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
@@ -175,15 +175,15 @@ fun EpicTopBar(
         // Native-Style Desktop Window Controls
         if (chrome.isCustomChrome) {
             val (modeIcon, modeDescription) = when (chrome.displayMode) {
-                WindowDisplayMode.WINDOWED -> L4DIcons.Maximize to "Maximize"
-                WindowDisplayMode.MAXIMIZED -> L4DIcons.RestoreWindow to "Restore"
+                WindowDisplayMode.WINDOWED -> ModdyIcons.Maximize to "Maximize"
+                WindowDisplayMode.MAXIMIZED -> ModdyIcons.RestoreWindow to "Restore"
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxHeight(),
             ) {
                 WindowCaptionButton(
-                    icon = L4DIcons.Minimize,
+                    icon = ModdyIcons.Minimize,
                     contentDescription = "Minimize",
                     isClose = false,
                     onClick = chrome.onMinimize,
@@ -195,7 +195,7 @@ fun EpicTopBar(
                     onClick = chrome.onCycleDisplayMode,
                 )
                 WindowCaptionButton(
-                    icon = L4DIcons.Close,
+                    icon = ModdyIcons.Close,
                     contentDescription = tr("common.close"),
                     isClose = true,
                     onClick = chrome.onClose,
@@ -219,13 +219,13 @@ private fun TopBarHistoryButton(
         modifier = Modifier
             .size(28.dp)
             .clip(shape)
-            .background(if (enabled && hovered) L4DColors.PanelBg else Color.Transparent)
+            .background(if (enabled && hovered) ModdyColors.PanelBg else Color.Transparent)
             .clickable(enabled = enabled, interactionSource = interaction, indication = null, onClick = onClick)
             .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default),
     ) {
         Text(
             text = label,
-            color = if (enabled) L4DColors.TextPrimary else L4DColors.TextDim.copy(alpha = 0.4f),
+            color = if (enabled) ModdyColors.TextPrimary else ModdyColors.TextDim.copy(alpha = 0.4f),
             fontSize = 18.sp,
             fontWeight = FontWeight.SemiBold,
         )
@@ -243,13 +243,13 @@ private fun WindowCaptionButton(
     val hovered by interaction.collectIsHoveredAsState()
     val bg = when {
         hovered && isClose -> Color(0xFFE81123)
-        hovered -> L4DColors.PanelBg
+        hovered -> ModdyColors.PanelBg
         else -> Color.Transparent
     }
     val fg = when {
         hovered && isClose -> Color.White
-        hovered -> L4DColors.TextPrimary
-        else -> L4DColors.TextSecondary
+        hovered -> ModdyColors.TextPrimary
+        else -> ModdyColors.TextSecondary
     }
 
     Box(

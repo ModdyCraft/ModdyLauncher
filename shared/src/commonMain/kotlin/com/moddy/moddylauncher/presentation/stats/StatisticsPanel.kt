@@ -1,4 +1,4 @@
-package com.moddy.moddylauncher.presentation.stats
+﻿package com.moddy.moddylauncher.presentation.stats
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -41,11 +41,11 @@ import com.moddy.moddylauncher.domain.model.InstancePlayStats
 import com.moddy.moddylauncher.domain.model.LauncherStatsCalculator
 import com.moddy.moddylauncher.domain.usecase.PlaytimeFormatter
 import com.moddy.moddylauncher.presentation.components.InstanceIconImage
-import com.moddy.moddylauncher.presentation.components.L4DBadge
-import com.moddy.moddylauncher.presentation.components.L4DIcons
+import com.moddy.moddylauncher.presentation.components.ModdyBadge
+import com.moddy.moddylauncher.presentation.components.ModdyIcons
 import com.moddy.moddylauncher.presentation.components.loaderAccentColor
-import com.moddy.moddylauncher.presentation.theme.L4DColors
-import com.moddy.moddylauncher.presentation.theme.L4DTheme
+import com.moddy.moddylauncher.presentation.theme.ModdyColors
+import com.moddy.moddylauncher.presentation.theme.ModdyTheme
 import com.moddy.moddylauncher.presentation.theme.tr
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -62,7 +62,7 @@ fun StatisticsPanel(
     onOpenInstance: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val style = L4DTheme.style
+    val style = ModdyTheme.style
     val scroll = rememberScrollState()
     val summary = remember(instances, playStats) {
         LauncherStatsCalculator.compute(instances, playStats)
@@ -82,13 +82,13 @@ fun StatisticsPanel(
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 text = tr("stats.title"),
-                color = L4DColors.TextPrimary,
+                color = ModdyColors.TextPrimary,
                 fontSize = (26f * style.fontScale).sp,
                 fontWeight = FontWeight.Bold,
             )
             Text(
                 text = tr("stats.subtitle"),
-                color = L4DColors.TextSecondary,
+                color = ModdyColors.TextSecondary,
                 fontSize = (12.5f * style.fontScale).sp,
             )
         }
@@ -106,7 +106,7 @@ fun StatisticsPanel(
                             title = tr("stats.total_hours"),
                             value = hoursFormatted,
                             sublabel = exactPlaytime,
-                            accentColor = L4DColors.AccentBright,
+                            accentColor = ModdyColors.AccentBright,
                             modifier = Modifier.weight(1f),
                         )
                         MetricCard(
@@ -117,7 +117,7 @@ fun StatisticsPanel(
                             } else {
                                 tr("stats.streak_best", summary.bestDayStreak)
                             },
-                            accentColor = L4DColors.StatusReady,
+                            accentColor = ModdyColors.StatusReady,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -130,16 +130,16 @@ fun StatisticsPanel(
                             } else {
                                 tr("stats.no_sessions_yet")
                             },
-                            accentColor = L4DColors.Info,
+                            accentColor = ModdyColors.Info,
                             modifier = Modifier.weight(1f),
                         )
                         MetricCard(
                             title = tr("stats.most_played"),
-                            value = summary.mostPlayedInstance?.instance?.instanceName ?: "—",
+                            value = summary.mostPlayedInstance?.instance?.instanceName ?: "â€”",
                             sublabel = summary.mostPlayedInstance?.let {
                                 PlaytimeFormatter.format(it.playTimeSeconds)
                             } ?: tr("stats.no_sessions_yet"),
-                            accentColor = L4DColors.Accent,
+                            accentColor = ModdyColors.Accent,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -153,7 +153,7 @@ fun StatisticsPanel(
                         title = tr("stats.total_hours"),
                         value = hoursFormatted,
                         sublabel = exactPlaytime,
-                        accentColor = L4DColors.AccentBright,
+                        accentColor = ModdyColors.AccentBright,
                         modifier = Modifier.weight(1f),
                     )
                     MetricCard(
@@ -164,7 +164,7 @@ fun StatisticsPanel(
                         } else {
                             tr("stats.streak_best", summary.bestDayStreak)
                         },
-                        accentColor = L4DColors.StatusReady,
+                        accentColor = ModdyColors.StatusReady,
                         modifier = Modifier.weight(1f),
                     )
                     MetricCard(
@@ -175,16 +175,16 @@ fun StatisticsPanel(
                         } else {
                             tr("stats.no_sessions_yet")
                         },
-                        accentColor = L4DColors.Info,
+                        accentColor = ModdyColors.Info,
                         modifier = Modifier.weight(1f),
                     )
                     MetricCard(
                         title = tr("stats.most_played"),
-                        value = summary.mostPlayedInstance?.instance?.instanceName ?: "—",
+                        value = summary.mostPlayedInstance?.instance?.instanceName ?: "â€”",
                         sublabel = summary.mostPlayedInstance?.let {
                             PlaytimeFormatter.format(it.playTimeSeconds)
                         } ?: tr("stats.no_sessions_yet"),
-                        accentColor = L4DColors.Accent,
+                        accentColor = ModdyColors.Accent,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -197,10 +197,10 @@ fun StatisticsPanel(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(panelShape)
-                .background(L4DColors.PanelBg)
+                .background(ModdyColors.PanelBg)
                 .then(
                     if (style.showBorders) {
-                        Modifier.border(style.borderWidthDp.dp, L4DColors.Border, panelShape)
+                        Modifier.border(style.borderWidthDp.dp, ModdyColors.Border, panelShape)
                     } else {
                         Modifier
                     },
@@ -214,22 +214,22 @@ fun StatisticsPanel(
             ) {
                 Text(
                     text = tr("stats.per_instance_title"),
-                    color = L4DColors.TextPrimary,
+                    color = ModdyColors.TextPrimary,
                     fontSize = (16f * style.fontScale).sp,
                     fontWeight = FontWeight.Bold,
                 )
-                L4DBadge(
+                ModdyBadge(
                     text = tr("stats.instance_count", summary.perInstance.size),
-                    accentColor = L4DColors.TextSecondary,
+                    accentColor = ModdyColors.TextSecondary,
                 )
             }
 
-            HorizontalDivider(color = L4DColors.Border)
+            HorizontalDivider(color = ModdyColors.Border)
 
             if (summary.perInstance.isEmpty()) {
                 Text(
                     text = tr("stats.empty_instances"),
-                    color = L4DColors.TextSecondary,
+                    color = ModdyColors.TextSecondary,
                     fontSize = 13.sp,
                     modifier = Modifier.padding(vertical = 16.dp),
                 )
@@ -243,8 +243,8 @@ fun StatisticsPanel(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(rowShape)
-                                .background(L4DColors.SurfaceElevated)
-                                .border(1.dp, L4DColors.Border, rowShape)
+                                .background(ModdyColors.SurfaceElevated)
+                                .border(1.dp, ModdyColors.Border, rowShape)
                                 .clickable { onOpenInstance(inst.id) }
                                 .pointerHoverIcon(PointerIcon.Hand)
                                 .padding(14.dp),
@@ -261,7 +261,7 @@ fun StatisticsPanel(
                                     modifier = Modifier
                                         .size(40.dp)
                                         .clip(RoundedCornerShape(6.dp))
-                                        .border(1.dp, L4DColors.BorderStrong, RoundedCornerShape(6.dp)),
+                                        .border(1.dp, ModdyColors.BorderStrong, RoundedCornerShape(6.dp)),
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(
@@ -270,14 +270,14 @@ fun StatisticsPanel(
                                     ) {
                                         Text(
                                             text = inst.instanceName,
-                                            color = L4DColors.TextPrimary,
+                                            color = ModdyColors.TextPrimary,
                                             fontSize = (14f * style.fontScale).sp,
                                             fontWeight = FontWeight.Bold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
-                                        L4DBadge(text = "MC ${inst.version}", accentColor = L4DColors.Info)
-                                        L4DBadge(text = loader.displayName, accentColor = loaderAccentColor(loader))
+                                        ModdyBadge(text = "MC ${inst.version}", accentColor = ModdyColors.Info)
+                                        ModdyBadge(text = loader.displayName, accentColor = loaderAccentColor(loader))
                                     }
                                     Spacer(Modifier.height(2.dp))
                                     val lastPlayedText = if (row.lastPlayedEpochMillis > 0L) {
@@ -287,21 +287,21 @@ fun StatisticsPanel(
                                     }
                                     Text(
                                         text = lastPlayedText,
-                                        color = L4DColors.TextSecondary,
+                                        color = ModdyColors.TextSecondary,
                                         fontSize = 11.5.sp,
                                     )
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text(
                                         text = PlaytimeFormatter.format(row.playTimeSeconds),
-                                        color = L4DColors.AccentBright,
+                                        color = ModdyColors.AccentBright,
                                         fontSize = 14.sp,
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.Bold,
                                     )
                                     Text(
                                         text = tr("stats.sessions_and_days", row.sessionCount, row.activeDaysCount),
-                                        color = L4DColors.TextSecondary,
+                                        color = ModdyColors.TextSecondary,
                                         fontSize = 11.sp,
                                         fontFamily = FontFamily.Monospace,
                                     )
@@ -314,7 +314,7 @@ fun StatisticsPanel(
                                     .fillMaxWidth()
                                     .height(5.dp)
                                     .clip(RoundedCornerShape(3.dp))
-                                    .background(L4DColors.InputBg),
+                                    .background(ModdyColors.InputBg),
                             ) {
                                 if (row.shareRatio > 0f) {
                                     Box(
@@ -322,7 +322,7 @@ fun StatisticsPanel(
                                             .fillMaxHeight()
                                             .fillMaxWidth(row.shareRatio.coerceAtLeast(0.02f))
                                             .clip(RoundedCornerShape(3.dp))
-                                            .background(L4DColors.Accent),
+                                            .background(ModdyColors.Accent),
                                     )
                                 }
                             }
@@ -342,16 +342,16 @@ private fun MetricCard(
     accentColor: androidx.compose.ui.graphics.Color,
     modifier: Modifier = Modifier,
 ) {
-    val style = L4DTheme.style
+    val style = ModdyTheme.style
     val shape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
     Column(
         verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = modifier
             .clip(shape)
-            .background(L4DColors.PanelBg)
+            .background(ModdyColors.PanelBg)
             .then(
                 if (style.showBorders) {
-                    Modifier.border(style.borderWidthDp.dp, L4DColors.Border, shape)
+                    Modifier.border(style.borderWidthDp.dp, ModdyColors.Border, shape)
                 } else {
                     Modifier
                 },
@@ -360,7 +360,7 @@ private fun MetricCard(
     ) {
         Text(
             text = title.uppercase(),
-            color = L4DColors.TextSecondary,
+            color = ModdyColors.TextSecondary,
             fontSize = 10.5.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.sp,
@@ -377,7 +377,7 @@ private fun MetricCard(
         )
         Text(
             text = sublabel,
-            color = L4DColors.TextDim,
+            color = ModdyColors.TextDim,
             fontSize = 11.5.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

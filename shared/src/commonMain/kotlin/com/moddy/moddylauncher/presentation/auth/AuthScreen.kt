@@ -1,4 +1,4 @@
-package com.moddy.moddylauncher.presentation.auth
+﻿package com.moddy.moddylauncher.presentation.auth
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -35,17 +35,17 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moddy.moddylauncher.domain.model.MicrosoftAuthStep
-import com.moddy.moddylauncher.presentation.components.L4DBackground
-import com.moddy.moddylauncher.presentation.components.L4DBadge
-import com.moddy.moddylauncher.presentation.components.L4DButton
-import com.moddy.moddylauncher.presentation.components.L4DButtonVariant
-import com.moddy.moddylauncher.presentation.components.L4DIcons
-import com.moddy.moddylauncher.presentation.components.L4DPanel
-import com.moddy.moddylauncher.presentation.components.L4DTextField
-import com.moddy.moddylauncher.presentation.components.epic.LocalWindowFrameController
+import com.moddy.moddylauncher.presentation.components.ModdyBackground
+import com.moddy.moddylauncher.presentation.components.ModdyBadge
+import com.moddy.moddylauncher.presentation.components.ModdyButton
+import com.moddy.moddylauncher.presentation.components.ModdyButtonVariant
+import com.moddy.moddylauncher.presentation.components.ModdyIcons
+import com.moddy.moddylauncher.presentation.components.ModdyPanel
+import com.moddy.moddylauncher.presentation.components.ModdyTextField
+import com.moddy.moddylauncher.presentation.shell.LocalWindowFrameController
 import com.moddy.moddylauncher.presentation.components.openUrlInSystemBrowser
-import com.moddy.moddylauncher.presentation.theme.L4DColors
-import com.moddy.moddylauncher.presentation.theme.L4DTheme
+import com.moddy.moddylauncher.presentation.theme.ModdyColors
+import com.moddy.moddylauncher.presentation.theme.ModdyTheme
 import com.moddy.moddylauncher.presentation.theme.tr
 import moddylauncher.shared.generated.resources.INSTANCE_DEFAULT
 import moddylauncher.shared.generated.resources.Res
@@ -82,10 +82,10 @@ fun AuthScreenContent(
     onOpenMicrosoftLink: (String) -> Unit,
     onCancelMicrosoft: () -> Unit,
 ) {
-    val tabShape = RoundedCornerShape(L4DTheme.style.buttonCornerRadiusDp.coerceAtMost(14f).dp)
+    val tabShape = RoundedCornerShape(ModdyTheme.style.buttonCornerRadiusDp.coerceAtMost(14f).dp)
     val chrome = LocalWindowFrameController.current
 
-    L4DBackground(showMascotSilhouette = true) {
+    ModdyBackground(showMascotSilhouette = true) {
         Box(modifier = Modifier.fillMaxSize()) {
             if (chrome.isCustomChrome) {
                 Row(
@@ -94,7 +94,7 @@ fun AuthScreenContent(
                         .fillMaxWidth()
                         .height(36.dp)
                         .align(Alignment.TopCenter)
-                        .background(L4DColors.PanelBg.copy(alpha = 0.78f))
+                        .background(ModdyColors.PanelBg.copy(alpha = 0.78f))
                         .padding(horizontal = 12.dp),
                 ) {
                     Box(modifier = Modifier.weight(1f)) {
@@ -105,7 +105,7 @@ fun AuthScreenContent(
                             ) {
                                 Text(
                                     text = tr("app.brand"),
-                                    color = L4DColors.TextSecondary,
+                                    color = ModdyColors.TextSecondary,
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = 1.6.sp,
@@ -115,13 +115,13 @@ fun AuthScreenContent(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         val modeIcon = when (chrome.displayMode) {
-                            com.moddy.moddylauncher.presentation.components.epic.WindowDisplayMode.WINDOWED -> L4DIcons.Maximize
-                            com.moddy.moddylauncher.presentation.components.epic.WindowDisplayMode.MAXIMIZED -> L4DIcons.RestoreWindow
+                            com.moddy.moddylauncher.presentation.shell.WindowDisplayMode.WINDOWED -> ModdyIcons.Maximize
+                            com.moddy.moddylauncher.presentation.shell.WindowDisplayMode.MAXIMIZED -> ModdyIcons.RestoreWindow
                         }
                         listOf(
-                            L4DIcons.Minimize to chrome.onMinimize,
+                            ModdyIcons.Minimize to chrome.onMinimize,
                             modeIcon to chrome.onCycleDisplayMode,
-                            L4DIcons.Close to chrome.onClose,
+                            ModdyIcons.Close to chrome.onClose,
                         ).forEachIndexed { idx, (icon, action) ->
                             Box(
                                 contentAlignment = Alignment.Center,
@@ -134,7 +134,7 @@ fun AuthScreenContent(
                                 Icon(
                                     imageVector = icon,
                                     contentDescription = null,
-                                    tint = if (idx == 2) L4DColors.Danger else L4DColors.TextSecondary,
+                                    tint = if (idx == 2) ModdyColors.Danger else ModdyColors.TextSecondary,
                                     modifier = Modifier.size(14.dp),
                                 )
                             }
@@ -156,20 +156,20 @@ fun AuthScreenContent(
                         modifier = Modifier
                             .size(44.dp)
                             .clip(RoundedCornerShape(3.dp))
-                            .border(1.dp, L4DColors.BorderStrong, RoundedCornerShape(3.dp)),
+                            .border(1.dp, ModdyColors.BorderStrong, RoundedCornerShape(3.dp)),
                     )
                 Spacer(Modifier.width(14.dp))
                 Column {
                     Text(
                         text = tr("app.brand"),
-                        color = L4DColors.TextPrimary,
+                        color = ModdyColors.TextPrimary,
                         fontSize = 32.sp,
                         fontWeight = FontWeight.Black,
                         letterSpacing = 5.sp,
                     )
                     Text(
                         text = tr("app.brand_sub"),
-                        color = L4DColors.Accent,
+                        color = ModdyColors.Accent,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.ExtraBold,
                         letterSpacing = 5.5.sp,
@@ -179,7 +179,7 @@ fun AuthScreenContent(
 
             Spacer(Modifier.height(28.dp))
 
-            L4DPanel(
+            ModdyPanel(
                 title = tr("auth.title"),
                 subtitle = tr("auth.subtitle"),
                 modifier = Modifier.width(460.dp),
@@ -196,10 +196,10 @@ fun AuthScreenContent(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(tabShape)
-                                .background(if (active) L4DColors.Accent.copy(alpha = 0.22f) else L4DColors.InputBg)
+                                .background(if (active) ModdyColors.Accent.copy(alpha = 0.22f) else ModdyColors.InputBg)
                                 .border(
                                     width = 1.dp,
-                                    color = if (active) L4DColors.Accent else L4DColors.Border,
+                                    color = if (active) ModdyColors.Accent else ModdyColors.Border,
                                     shape = tabShape,
                                 )
                                 .clickable { onSelectMode(mode) }
@@ -208,7 +208,7 @@ fun AuthScreenContent(
                         ) {
                             Text(
                                 text = label.uppercase(),
-                                color = if (active) L4DColors.AccentBright else L4DColors.TextMenuIdle,
+                                color = if (active) ModdyColors.AccentBright else ModdyColors.TextMenuIdle,
                                 fontSize = 11.sp,
                                 fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
                                 letterSpacing = 1.1.sp,
@@ -231,14 +231,14 @@ fun AuthScreenContent(
 
                     AuthMode.OFFLINE -> {
                         if (!uiState.offlineUnlocked) {
-                            val lockShape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
+                            val lockShape = RoundedCornerShape(ModdyTheme.style.inputCornerRadiusDp.dp)
                             Column(
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(lockShape)
-                                    .background(L4DColors.SurfaceElevated)
-                                    .border(1.dp, L4DColors.BorderStrong, lockShape)
+                                    .background(ModdyColors.SurfaceElevated)
+                                    .border(1.dp, ModdyColors.BorderStrong, lockShape)
                                     .padding(16.dp),
                             ) {
                                 Row(
@@ -246,34 +246,34 @@ fun AuthScreenContent(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     Icon(
-                                        imageVector = L4DIcons.Shield,
+                                        imageVector = ModdyIcons.Shield,
                                         contentDescription = null,
-                                        tint = L4DColors.AccentBright,
+                                        tint = ModdyColors.AccentBright,
                                         modifier = Modifier.size(18.dp),
                                     )
                                     Text(
                                         text = tr("auth.offline_locked_title"),
-                                        color = L4DColors.TextPrimary,
+                                        color = ModdyColors.TextPrimary,
                                         fontSize = 13.5.sp,
                                         fontWeight = FontWeight.Bold,
                                     )
                                 }
                                 Text(
                                     text = tr("auth.offline_locked_desc"),
-                                    color = L4DColors.TextSecondary,
+                                    color = ModdyColors.TextSecondary,
                                     fontSize = 12.sp,
                                     lineHeight = 18.sp,
                                 )
-                                L4DButton(
+                                ModdyButton(
                                     text = tr("auth.go_to_official"),
-                                    icon = L4DIcons.Account,
-                                    variant = L4DButtonVariant.Primary,
+                                    icon = ModdyIcons.Account,
+                                    variant = ModdyButtonVariant.Primary,
                                     onClick = { onSelectMode(AuthMode.MICROSOFT) },
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                             }
                         } else {
-                            L4DTextField(
+                            ModdyTextField(
                                 value = uiState.username,
                                 onValueChange = onUsernameChange,
                                 label = tr("auth.offline_label"),
@@ -286,16 +286,16 @@ fun AuthScreenContent(
                             Spacer(Modifier.height(8.dp))
                             Text(
                                 text = tr("auth.offline_hint"),
-                                color = L4DColors.TextDim,
+                                color = ModdyColors.TextDim,
                                 fontSize = 11.sp,
                                 lineHeight = 16.sp,
                             )
 
                             Spacer(Modifier.height(18.dp))
 
-                            L4DButton(
+                            ModdyButton(
                                 text = tr("auth.offline_enter"),
-                                icon = L4DIcons.Play,
+                                icon = ModdyIcons.Play,
                                 enabled = !uiState.loading,
                                 onClick = onSubmitOffline,
                                 modifier = Modifier.fillMaxWidth(),
@@ -318,7 +318,7 @@ fun MicrosoftAuthSection(
     onOpenLink: (String) -> Unit,
     onCancel: () -> Unit,
 ) {
-    val cardShape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
+    val cardShape = RoundedCornerShape(ModdyTheme.style.inputCornerRadiusDp.dp)
     when (step) {
         MicrosoftAuthStep.Idle, is MicrosoftAuthStep.Success -> {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -326,19 +326,19 @@ fun MicrosoftAuthSection(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    L4DBadge(text = "MICROSOFT OAUTH2", accentColor = L4DColors.StatusReady)
-                    L4DBadge(text = tr("common.official"), accentColor = L4DColors.Info)
+                    ModdyBadge(text = "MICROSOFT OAUTH2", accentColor = ModdyColors.StatusReady)
+                    ModdyBadge(text = tr("common.official"), accentColor = ModdyColors.Info)
                 }
                 Text(
                     text = tr("auth.ms_intro"),
-                    color = L4DColors.TextSecondary,
+                    color = ModdyColors.TextSecondary,
                     fontSize = 12.sp,
                     lineHeight = 17.sp,
                 )
-                L4DButton(
+                ModdyButton(
                     text = tr("auth.ms_button"),
-                    icon = L4DIcons.Account,
-                    variant = L4DButtonVariant.Primary,
+                    icon = ModdyIcons.Account,
+                    variant = ModdyButtonVariant.Primary,
                     onClick = onStart,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -356,17 +356,17 @@ fun MicrosoftAuthSection(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = statusText,
-                    color = L4DColors.AccentBright,
+                    color = ModdyColors.AccentBright,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
                 LinearProgressIndicator(
-                    color = L4DColors.Accent,
-                    trackColor = L4DColors.SurfaceElevated,
+                    color = ModdyColors.Accent,
+                    trackColor = ModdyColors.SurfaceElevated,
                     modifier = Modifier.fillMaxWidth().height(3.dp),
                 )
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    L4DButton(text = tr("common.cancel"), variant = L4DButtonVariant.Ghost, onClick = onCancel)
+                    ModdyButton(text = tr("common.cancel"), variant = ModdyButtonVariant.Ghost, onClick = onCancel)
                 }
             }
         }
@@ -378,13 +378,13 @@ fun MicrosoftAuthSection(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(cardShape)
-                    .background(L4DColors.InputBg)
-                    .border(1.dp, L4DColors.Accent.copy(alpha = 0.65f), cardShape)
+                    .background(ModdyColors.InputBg)
+                    .border(1.dp, ModdyColors.Accent.copy(alpha = 0.65f), cardShape)
                     .padding(14.dp),
             ) {
                 Text(
                     text = tr("auth.ms_step1").uppercase(),
-                    color = L4DColors.TextSecondary,
+                    color = ModdyColors.TextSecondary,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.2.sp,
@@ -396,36 +396,36 @@ fun MicrosoftAuthSection(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(cardShape)
-                        .background(L4DColors.PanelBg)
-                        .border(1.dp, L4DColors.BorderStrong, cardShape)
+                        .background(ModdyColors.PanelBg)
+                        .border(1.dp, ModdyColors.BorderStrong, cardShape)
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                 ) {
                     Text(
                         text = codeInfo.userCode,
-                        color = L4DColors.AccentBright,
+                        color = ModdyColors.AccentBright,
                         fontSize = 22.sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Black,
                         letterSpacing = 3.sp,
                     )
-                    L4DButton(
+                    ModdyButton(
                         text = if (codeCopied) tr("common.copied") else tr("common.copy"),
-                        icon = if (codeCopied) L4DIcons.Check else L4DIcons.Copy,
-                        variant = L4DButtonVariant.Secondary,
+                        icon = if (codeCopied) ModdyIcons.Check else ModdyIcons.Copy,
+                        variant = ModdyButtonVariant.Secondary,
                         onClick = { onCopyCode(codeInfo.userCode) },
                     )
                 }
 
                 Text(
                     text = tr("auth.ms_step2", codeInfo.verificationUri),
-                    color = L4DColors.TextSecondary,
+                    color = ModdyColors.TextSecondary,
                     fontSize = 11.sp,
                     lineHeight = 16.sp,
                 )
 
                 LinearProgressIndicator(
-                    color = L4DColors.Accent,
-                    trackColor = L4DColors.SurfaceElevated,
+                    color = ModdyColors.Accent,
+                    trackColor = ModdyColors.SurfaceElevated,
                     modifier = Modifier.fillMaxWidth().height(2.dp),
                 )
 
@@ -433,16 +433,16 @@ fun MicrosoftAuthSection(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    L4DButton(
+                    ModdyButton(
                         text = tr("auth.ms_open_browser"),
-                        icon = L4DIcons.Play,
-                        variant = L4DButtonVariant.Primary,
+                        icon = ModdyIcons.Play,
+                        variant = ModdyButtonVariant.Primary,
                         onClick = { onOpenLink(codeInfo.verificationUri) },
                         modifier = Modifier.weight(1f),
                     )
-                    L4DButton(
+                    ModdyButton(
                         text = tr("common.cancel"),
-                        variant = L4DButtonVariant.Secondary,
+                        variant = ModdyButtonVariant.Secondary,
                         onClick = onCancel,
                     )
                 }
@@ -455,21 +455,21 @@ fun MicrosoftAuthSection(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(cardShape)
-                        .background(L4DColors.Danger.copy(alpha = 0.14f))
-                        .border(1.dp, L4DColors.Danger.copy(alpha = 0.6f), cardShape)
+                        .background(ModdyColors.Danger.copy(alpha = 0.14f))
+                        .border(1.dp, ModdyColors.Danger.copy(alpha = 0.6f), cardShape)
                         .padding(12.dp),
                 ) {
                     Text(
                         text = step.message,
-                        color = L4DColors.DangerBright,
+                        color = ModdyColors.DangerBright,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
                     )
                 }
-                L4DButton(
+                ModdyButton(
                     text = tr("auth.ms_button"),
-                    icon = L4DIcons.Refresh,
-                    variant = L4DButtonVariant.Primary,
+                    icon = ModdyIcons.Refresh,
+                    variant = ModdyButtonVariant.Primary,
                     onClick = onStart,
                     modifier = Modifier.fillMaxWidth(),
                 )

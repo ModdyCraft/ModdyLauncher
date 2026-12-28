@@ -1,4 +1,4 @@
-package com.moddy.moddylauncher.presentation.components.epic
+﻿package com.moddy.moddylauncher.presentation.shell
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -59,18 +59,18 @@ import com.moddy.moddylauncher.domain.model.InstanceDiskSummary
 import com.moddy.moddylauncher.domain.model.InstancePlayStats
 import com.moddy.moddylauncher.domain.model.InstanceViewMode
 import com.moddy.moddylauncher.domain.usecase.PlaytimeFormatter
-import com.moddy.moddylauncher.presentation.components.L4DBadge
-import com.moddy.moddylauncher.presentation.components.L4DButton
-import com.moddy.moddylauncher.presentation.components.L4DButtonVariant
-import com.moddy.moddylauncher.presentation.components.L4DDropdown
-import com.moddy.moddylauncher.presentation.components.L4DIcons
-import com.moddy.moddylauncher.presentation.components.L4DTextField
+import com.moddy.moddylauncher.presentation.components.ModdyBadge
+import com.moddy.moddylauncher.presentation.components.ModdyButton
+import com.moddy.moddylauncher.presentation.components.ModdyButtonVariant
+import com.moddy.moddylauncher.presentation.components.ModdyDropdown
+import com.moddy.moddylauncher.presentation.components.ModdyIcons
+import com.moddy.moddylauncher.presentation.components.ModdyTextField
 import com.moddy.moddylauncher.presentation.components.InstanceIconImage
 import com.moddy.moddylauncher.presentation.components.loaderAccentColor
 import com.moddy.moddylauncher.presentation.home.InstanceSortMode
 import com.moddy.moddylauncher.presentation.home.InstanceStatusFilter
-import com.moddy.moddylauncher.presentation.theme.L4DColors
-import com.moddy.moddylauncher.presentation.theme.L4DTheme
+import com.moddy.moddylauncher.presentation.theme.ModdyColors
+import com.moddy.moddylauncher.presentation.theme.ModdyTheme
 import com.moddy.moddylauncher.presentation.theme.tr
 import org.jetbrains.compose.resources.painterResource
 import java.text.SimpleDateFormat
@@ -84,7 +84,7 @@ import java.util.Locale
  * - Clean horizontal rows in List view
  */
 @Composable
-fun EpicLibraryScreen(
+fun LibraryScreen(
     allInstancesCount: Int,
     instances: List<InstanceData>,
     availableVersions: List<String>,
@@ -131,7 +131,7 @@ fun EpicLibraryScreen(
         if (recentWorlds.isNotEmpty()) {
             Text(
                 text = tr("home.continue_section").uppercase(),
-                color = L4DColors.TextSecondary,
+                color = ModdyColors.TextSecondary,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.sp,
@@ -149,8 +149,8 @@ fun EpicLibraryScreen(
                         modifier = Modifier
                             .width(290.dp)
                             .clip(cardShape)
-                            .background(L4DColors.PanelBg)
-                            .border(1.dp, L4DColors.Border, cardShape)
+                            .background(ModdyColors.PanelBg)
+                            .border(1.dp, ModdyColors.Border, cardShape)
                             .clickable { onOpenInstanceDetail(world.instanceId) }
                             .pointerHoverIcon(PointerIcon.Hand)
                             .padding(10.dp),
@@ -159,7 +159,7 @@ fun EpicLibraryScreen(
                             modifier = Modifier
                                 .size(42.dp)
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(L4DColors.InputBg),
+                                .background(ModdyColors.InputBg),
                         ) {
                             if (!world.worldIconPath.isNullOrBlank()) {
                                 com.moddy.moddylauncher.presentation.components.LocalFileBitmap(
@@ -186,24 +186,24 @@ fun EpicLibraryScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = world.worldDisplayName,
-                                color = L4DColors.TextPrimary,
+                                color = ModdyColors.TextPrimary,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                text = "${world.instanceName} • ${world.minecraftVersion}",
-                                color = L4DColors.TextSecondary,
+                                text = "${world.instanceName} â€¢ ${world.minecraftVersion}",
+                                color = ModdyColors.TextSecondary,
                                 fontSize = 11.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        L4DButton(
+                        ModdyButton(
                             text = "",
-                            icon = L4DIcons.Play,
-                            variant = L4DButtonVariant.Primary,
+                            icon = ModdyIcons.Play,
+                            variant = ModdyButtonVariant.Primary,
                             enabled = !isDownloading,
                             onClick = { onLaunchInstance(world.instanceId) },
                         )
@@ -226,7 +226,7 @@ fun EpicLibraryScreen(
             ) {
                 Text(
                     text = tr("epic.nav_library"),
-                    color = L4DColors.TextPrimary,
+                    color = ModdyColors.TextPrimary,
                     fontSize = 26.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -234,7 +234,7 @@ fun EpicLibraryScreen(
                 )
                 Text(
                     text = "$allInstancesCount",
-                    color = L4DColors.TextSecondary,
+                    color = ModdyColors.TextSecondary,
                     fontSize = 15.sp,
                     fontFamily = FontFamily.Monospace,
                     modifier = Modifier.padding(bottom = 3.dp),
@@ -245,17 +245,17 @@ fun EpicLibraryScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                L4DButton(
+                ModdyButton(
                     text = tr("playhub.import_mrpack"),
-                    icon = L4DIcons.Upload,
-                    variant = L4DButtonVariant.Secondary,
+                    icon = ModdyIcons.Upload,
+                    variant = ModdyButtonVariant.Secondary,
                     enabled = !isDownloading,
                     onClick = onImportMrpack,
                 )
-                L4DButton(
+                ModdyButton(
                     text = tr("playhub.new_instance"),
-                    icon = L4DIcons.Add,
-                    variant = L4DButtonVariant.Primary,
+                    icon = ModdyIcons.Add,
+                    variant = ModdyButtonVariant.Primary,
                     onClick = onCreateNew,
                 )
             }
@@ -267,7 +267,7 @@ fun EpicLibraryScreen(
                 statusMessage.contains("error", ignoreCase = true) ||
                 statusMessage.contains("incomplete", ignoreCase = true) ||
                 statusMessage.contains("close", ignoreCase = true)
-            val tint = if (isError) L4DColors.DangerBright else L4DColors.StatusReady
+            val tint = if (isError) ModdyColors.DangerBright else ModdyColors.StatusReady
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -279,7 +279,7 @@ fun EpicLibraryScreen(
                     .padding(horizontal = 12.dp, vertical = 8.dp),
             ) {
                 Icon(
-                    imageVector = if (isError) L4DIcons.Warning else L4DIcons.Check,
+                    imageVector = if (isError) ModdyIcons.Warning else ModdyIcons.Check,
                     contentDescription = null,
                     tint = tint,
                     modifier = Modifier.size(15.dp),
@@ -325,42 +325,42 @@ fun EpicLibraryScreen(
                         .weight(1f)
                         .fillMaxWidth()
                         .clip(shape)
-                        .background(L4DColors.PanelBg)
-                        .border(1.dp, L4DColors.Border, shape)
+                        .background(ModdyColors.PanelBg)
+                        .border(1.dp, ModdyColors.Border, shape)
                         .padding(32.dp),
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(
-                            imageVector = L4DIcons.Library,
+                            imageVector = ModdyIcons.Library,
                             contentDescription = null,
-                            tint = L4DColors.TextDim,
+                            tint = ModdyColors.TextDim,
                             modifier = Modifier.size(40.dp),
                         )
                         Spacer(Modifier.height(12.dp))
                         Text(
                             text = tr("playhub.empty_instances"),
-                            color = L4DColors.TextPrimary,
+                            color = ModdyColors.TextPrimary,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
                             text = tr("hero.no_instances_desc"),
-                            color = L4DColors.TextSecondary,
+                            color = ModdyColors.TextSecondary,
                             fontSize = 13.sp,
                         )
                         Spacer(Modifier.height(18.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            L4DButton(
+                            ModdyButton(
                                 text = tr("hero.create_first"),
-                                icon = L4DIcons.Add,
-                                variant = L4DButtonVariant.Primary,
+                                icon = ModdyIcons.Add,
+                                variant = ModdyButtonVariant.Primary,
                                 onClick = onCreateNew,
                             )
-                            L4DButton(
+                            ModdyButton(
                                 text = tr("playhub.import_mrpack"),
-                                icon = L4DIcons.Upload,
-                                variant = L4DButtonVariant.Secondary,
+                                icon = ModdyIcons.Upload,
+                                variant = ModdyButtonVariant.Secondary,
                                 onClick = onImportMrpack,
                             )
                         }
@@ -376,27 +376,27 @@ fun EpicLibraryScreen(
                         .weight(1f)
                         .fillMaxWidth()
                         .clip(shape)
-                        .background(L4DColors.PanelBg)
-                        .border(1.dp, L4DColors.Border, shape)
+                        .background(ModdyColors.PanelBg)
+                        .border(1.dp, ModdyColors.Border, shape)
                         .padding(28.dp),
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(
-                            imageVector = L4DIcons.Search,
+                            imageVector = ModdyIcons.Search,
                             contentDescription = null,
-                            tint = L4DColors.TextDim,
+                            tint = ModdyColors.TextDim,
                             modifier = Modifier.size(32.dp),
                         )
                         Spacer(Modifier.height(10.dp))
                         Text(
                             text = tr("playhub.no_matches"),
-                            color = L4DColors.TextSecondary,
+                            color = ModdyColors.TextSecondary,
                             fontSize = 13.5.sp,
                         )
                         Spacer(Modifier.height(12.dp))
-                        L4DButton(
+                        ModdyButton(
                             text = tr("playhub.clear_search"),
-                            variant = L4DButtonVariant.Secondary,
+                            variant = ModdyButtonVariant.Secondary,
                             onClick = onClearFilters,
                         )
                     }
@@ -487,7 +487,7 @@ fun FilterBar(
     modifier: Modifier = Modifier,
 ) {
     val allLabel = tr("common.all")
-    val chipShape = RoundedCornerShape(L4DTheme.style.buttonCornerRadiusDp.coerceIn(6f, 10f).dp)
+    val chipShape = RoundedCornerShape(ModdyTheme.style.buttonCornerRadiusDp.coerceIn(6f, 10f).dp)
 
     val sortLabels = mapOf(
         InstanceSortMode.RECENT to tr("playhub.sort_recent"),
@@ -507,7 +507,7 @@ fun FilterBar(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            L4DTextField(
+            ModdyTextField(
                 value = searchQuery,
                 onValueChange = onSearchQueryChange,
                 label = "",
@@ -515,7 +515,7 @@ fun FilterBar(
                 modifier = Modifier.weight(1.4f),
             )
 
-            L4DDropdown(
+            ModdyDropdown(
                 label = "",
                 options = listOf(allLabel) + availableVersions,
                 selectedOption = versionFilter ?: allLabel,
@@ -523,7 +523,7 @@ fun FilterBar(
                 modifier = Modifier.width(135.dp),
             )
 
-            L4DDropdown(
+            ModdyDropdown(
                 label = "",
                 options = statusLabels.values.toList(),
                 selectedOption = statusLabels[statusFilter] ?: allLabel,
@@ -533,7 +533,7 @@ fun FilterBar(
                 modifier = Modifier.width(135.dp),
             )
 
-            L4DDropdown(
+            ModdyDropdown(
                 label = "",
                 options = sortLabels.values.toList(),
                 selectedOption = sortLabels[sortMode] ?: tr("playhub.sort_recent"),
@@ -548,13 +548,13 @@ fun FilterBar(
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 modifier = Modifier
                     .clip(chipShape)
-                    .background(L4DColors.PanelBg)
-                    .border(1.dp, L4DColors.Border, chipShape)
+                    .background(ModdyColors.PanelBg)
+                    .border(1.dp, ModdyColors.Border, chipShape)
                     .padding(3.dp),
             ) {
                 listOf(
-                    InstanceViewMode.GRID to L4DIcons.ViewGrid,
-                    InstanceViewMode.LIST to L4DIcons.ViewList,
+                    InstanceViewMode.GRID to ModdyIcons.ViewGrid,
+                    InstanceViewMode.LIST to ModdyIcons.ViewList,
                 ).forEach { (mode, icon) ->
                     val active = viewMode == mode
                     Box(
@@ -562,14 +562,14 @@ fun FilterBar(
                         modifier = Modifier
                             .size(32.dp)
                             .clip(RoundedCornerShape(5.dp))
-                            .background(if (active) L4DColors.SurfaceHover else Color.Transparent)
+                            .background(if (active) ModdyColors.SurfaceHover else Color.Transparent)
                             .clickable { onChangeViewMode(mode) }
                             .pointerHoverIcon(PointerIcon.Hand),
                     ) {
                         Icon(
                             imageVector = icon,
                             contentDescription = mode.name,
-                            tint = if (active) L4DColors.AccentBright else L4DColors.TextSecondary,
+                            tint = if (active) ModdyColors.AccentBright else ModdyColors.TextSecondary,
                             modifier = Modifier.size(16.dp),
                         )
                     }
@@ -593,19 +593,19 @@ fun FilterBar(
             )
             loaders.forEach { (loader, title) ->
                 val active = loader == loaderFilter
-                val accent = if (loader == null) L4DColors.AccentBright else loaderAccentColor(loader)
+                val accent = if (loader == null) ModdyColors.AccentBright else loaderAccentColor(loader)
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(16.dp))
-                        .background(if (active) accent.copy(alpha = 0.18f) else L4DColors.PanelBg)
-                        .border(1.dp, if (active) accent else L4DColors.Border, RoundedCornerShape(16.dp))
+                        .background(if (active) accent.copy(alpha = 0.18f) else ModdyColors.PanelBg)
+                        .border(1.dp, if (active) accent else ModdyColors.Border, RoundedCornerShape(16.dp))
                         .clickable { onLoaderFilterChange(loader) }
                         .pointerHoverIcon(PointerIcon.Hand)
                         .padding(horizontal = 12.dp, vertical = 5.dp),
                 ) {
                     Text(
                         text = title,
-                        color = if (active) accent else L4DColors.TextSecondary,
+                        color = if (active) accent else ModdyColors.TextSecondary,
                         fontSize = 11.5.sp,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                     )
@@ -642,15 +642,15 @@ fun InstancePosterCard(
     val hovered by interaction.collectIsHoveredAsState()
     var menuOpen by remember { mutableStateOf(false) }
     val loader = ClientType.fromName(instance.clientFilter)
-    val cardShape = RoundedCornerShape(L4DTheme.style.buttonCornerRadiusDp.coerceIn(6f, 10f).dp)
+    val cardShape = RoundedCornerShape(ModdyTheme.style.buttonCornerRadiusDp.coerceIn(6f, 10f).dp)
 
     Column(
         modifier = modifier
             .clip(cardShape)
-            .background(if (hovered) L4DColors.SurfaceElevated else L4DColors.PanelBg)
+            .background(if (hovered) ModdyColors.SurfaceElevated else ModdyColors.PanelBg)
             .border(
                 width = 1.dp,
-                color = if (hovered || isRunning) L4DColors.BorderStrong else L4DColors.Border,
+                color = if (hovered || isRunning) ModdyColors.BorderStrong else ModdyColors.Border,
                 shape = cardShape,
             )
             .clickable(interactionSource = interaction, indication = null, onClick = onOpenDetail)
@@ -661,7 +661,7 @@ fun InstancePosterCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(0.86f)
-                .background(L4DColors.SurfaceElevated),
+                .background(ModdyColors.SurfaceElevated),
         ) {
             InstanceIconImage(
                 iconKey = instance.iconKey,
@@ -675,9 +675,9 @@ fun InstancePosterCard(
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(
-                                L4DColors.Background.copy(alpha = 0.20f),
+                                ModdyColors.Background.copy(alpha = 0.20f),
                                 Color.Transparent,
-                                L4DColors.Background.copy(alpha = 0.85f),
+                                ModdyColors.Background.copy(alpha = 0.85f),
                             ),
                         ),
                     ),
@@ -690,9 +690,9 @@ fun InstancePosterCard(
                     .align(Alignment.TopStart)
                     .padding(10.dp),
             ) {
-                L4DBadge(text = instance.version, accentColor = L4DColors.Info)
+                ModdyBadge(text = instance.version, accentColor = ModdyColors.Info)
                 if (isRunning) {
-                    L4DBadge(text = tr("common.running"), accentColor = L4DColors.StatusReady)
+                    ModdyBadge(text = tr("common.running"), accentColor = ModdyColors.StatusReady)
                 }
             }
 
@@ -704,15 +704,15 @@ fun InstancePosterCard(
                         .fillMaxWidth()
                         .padding(10.dp),
                 ) {
-                    L4DButton(
+                    ModdyButton(
                         text = when {
                             isRunning -> tr("instance.tab_console")
                             isThisDownloading -> "${(downloadProgress * 100).toInt()}%"
                             isReady -> tr("hero.launch")
                             else -> tr("common.install")
                         },
-                        icon = if (isRunning) L4DIcons.Terminal else if (isReady) L4DIcons.Play else L4DIcons.Download,
-                        variant = L4DButtonVariant.Primary,
+                        icon = if (isRunning) ModdyIcons.Terminal else if (isReady) ModdyIcons.Play else ModdyIcons.Download,
+                        variant = ModdyButtonVariant.Primary,
                         enabled = !isAnyDownloading || isRunning,
                         onClick = onLaunch,
                         modifier = Modifier.fillMaxWidth(),
@@ -726,13 +726,13 @@ fun InstancePosterCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(3.dp)
-                    .background(L4DColors.InputBg),
+                    .background(ModdyColors.InputBg),
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxHeight()
                         .fillMaxWidth(downloadProgress.coerceIn(0.05f, 1f))
-                        .background(L4DColors.AccentBright),
+                        .background(ModdyColors.AccentBright),
                 )
             }
         }
@@ -746,7 +746,7 @@ fun InstancePosterCard(
             ) {
                 Text(
                     text = instance.instanceName,
-                    color = L4DColors.TextPrimary,
+                    color = ModdyColors.TextPrimary,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -755,9 +755,9 @@ fun InstancePosterCard(
                 )
                 Box {
                     Icon(
-                        imageVector = L4DIcons.MoreVert,
+                        imageVector = ModdyIcons.MoreVert,
                         contentDescription = "Actions",
-                        tint = L4DColors.TextSecondary,
+                        tint = ModdyColors.TextSecondary,
                         modifier = Modifier
                             .size(18.dp)
                             .clickable { menuOpen = true }
@@ -785,7 +785,7 @@ fun InstancePosterCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                L4DBadge(text = loader.displayName, accentColor = loaderAccentColor(loader))
+                ModdyBadge(text = loader.displayName, accentColor = loaderAccentColor(loader))
                 Text(
                     text = when {
                         isRunning -> tr("common.running")
@@ -793,7 +793,7 @@ fun InstancePosterCard(
                         isReady -> tr("common.ready")
                         else -> tr("common.not_downloaded")
                     },
-                    color = if (isRunning || isReady) L4DColors.TextSecondary else L4DColors.TextDim,
+                    color = if (isRunning || isReady) ModdyColors.TextSecondary else ModdyColors.TextDim,
                     fontSize = 11.sp,
                     fontFamily = FontFamily.Monospace,
                     maxLines = 1,
@@ -806,15 +806,15 @@ fun InstancePosterCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    L4DButton(
+                    ModdyButton(
                         text = tr("common.delete"),
-                        variant = L4DButtonVariant.Danger,
+                        variant = ModdyButtonVariant.Danger,
                         onClick = onConfirmDelete,
                         modifier = Modifier.weight(1f),
                     )
-                    L4DButton(
+                    ModdyButton(
                         text = tr("common.no"),
-                        variant = L4DButtonVariant.Secondary,
+                        variant = ModdyButtonVariant.Secondary,
                         onClick = onCancelDelete,
                     )
                 }
@@ -850,7 +850,7 @@ fun InstanceRowItem(
     val hovered by interaction.collectIsHoveredAsState()
     var menuOpen by remember { mutableStateOf(false) }
     val loader = ClientType.fromName(instance.clientFilter)
-    val rowShape = RoundedCornerShape(L4DTheme.style.buttonCornerRadiusDp.coerceIn(6f, 10f).dp)
+    val rowShape = RoundedCornerShape(ModdyTheme.style.buttonCornerRadiusDp.coerceIn(6f, 10f).dp)
 
     val lastTouch = playStats?.lastPlayedEpochMillis?.takeIf { it > 0L } ?: diskSummary?.lastUsedMillis ?: 0L
     val metaText = buildList {
@@ -858,14 +858,14 @@ fun InstanceRowItem(
         if (diskSummary != null && diskSummary.totalSizeBytes > 0L) add(ByteFormatter.format(diskSummary.totalSizeBytes))
         if (diskSummary != null && diskSummary.modCount > 0) add("${diskSummary.modCount} mods")
         if (lastTouch > 0L) add(SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()).format(Date(lastTouch)))
-    }.joinToString("  •  ")
+    }.joinToString("  â€¢  ")
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(rowShape)
-            .background(if (hovered) L4DColors.SurfaceHover else L4DColors.PanelBg)
-            .border(1.dp, if (hovered) L4DColors.BorderStrong else L4DColors.Border, rowShape)
+            .background(if (hovered) ModdyColors.SurfaceHover else ModdyColors.PanelBg)
+            .border(1.dp, if (hovered) ModdyColors.BorderStrong else ModdyColors.Border, rowShape)
             .clickable(interactionSource = interaction, indication = null, onClick = onOpenDetail)
             .pointerHoverIcon(PointerIcon.Hand),
     ) {
@@ -883,7 +883,7 @@ fun InstanceRowItem(
                 modifier = Modifier
                     .size(44.dp)
                     .clip(RoundedCornerShape(6.dp))
-                    .border(1.dp, L4DColors.Border, RoundedCornerShape(6.dp)),
+                    .border(1.dp, ModdyColors.Border, RoundedCornerShape(6.dp)),
             )
 
             Column(modifier = Modifier.weight(1f)) {
@@ -893,26 +893,26 @@ fun InstanceRowItem(
                 ) {
                     Text(
                         text = instance.instanceName,
-                        color = L4DColors.TextPrimary,
+                        color = ModdyColors.TextPrimary,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
-                    L4DBadge(text = "MC ${instance.version}", accentColor = L4DColors.Info)
-                    L4DBadge(text = loader.displayName, accentColor = loaderAccentColor(loader))
+                    ModdyBadge(text = "MC ${instance.version}", accentColor = ModdyColors.Info)
+                    ModdyBadge(text = loader.displayName, accentColor = loaderAccentColor(loader))
                     if (isRunning) {
-                        L4DBadge(text = tr("common.running"), accentColor = L4DColors.StatusReady)
+                        ModdyBadge(text = tr("common.running"), accentColor = ModdyColors.StatusReady)
                     } else if (!isReady && !isThisDownloading) {
-                        L4DBadge(text = tr("common.not_downloaded"), accentColor = L4DColors.TextDim)
+                        ModdyBadge(text = tr("common.not_downloaded"), accentColor = ModdyColors.TextDim)
                     }
                 }
                 if (metaText.isNotBlank()) {
                     Spacer(Modifier.height(3.dp))
                     Text(
                         text = metaText,
-                        color = L4DColors.TextSecondary,
+                        color = ModdyColors.TextSecondary,
                         fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
                         maxLines = 1,
@@ -923,14 +923,14 @@ fun InstanceRowItem(
 
             if (isConfirmingDelete) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    L4DButton(
+                    ModdyButton(
                         text = tr("common.delete"),
-                        variant = L4DButtonVariant.Danger,
+                        variant = ModdyButtonVariant.Danger,
                         onClick = onConfirmDelete,
                     )
-                    L4DButton(
+                    ModdyButton(
                         text = tr("common.no"),
-                        variant = L4DButtonVariant.Secondary,
+                        variant = ModdyButtonVariant.Secondary,
                         onClick = onCancelDelete,
                     )
                 }
@@ -939,15 +939,15 @@ fun InstanceRowItem(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    L4DButton(
+                    ModdyButton(
                         text = when {
                             isRunning -> tr("common.running")
                             isThisDownloading -> "${(downloadProgress * 100).toInt()}%"
                             isReady -> tr("hero.launch")
                             else -> tr("common.install")
                         },
-                        icon = if (isRunning) L4DIcons.Terminal else if (isReady) L4DIcons.Play else L4DIcons.Download,
-                        variant = if (isReady && !isRunning) L4DButtonVariant.Primary else L4DButtonVariant.Secondary,
+                        icon = if (isRunning) ModdyIcons.Terminal else if (isReady) ModdyIcons.Play else ModdyIcons.Download,
+                        variant = if (isReady && !isRunning) ModdyButtonVariant.Primary else ModdyButtonVariant.Secondary,
                         enabled = !isAnyDownloading && !isRunning,
                         onClick = onLaunch,
                     )
@@ -957,15 +957,15 @@ fun InstanceRowItem(
                             modifier = Modifier
                                 .size(34.dp)
                                 .clip(RoundedCornerShape(6.dp))
-                                .background(L4DColors.SurfaceElevated)
-                                .border(1.dp, L4DColors.Border, RoundedCornerShape(6.dp))
+                                .background(ModdyColors.SurfaceElevated)
+                                .border(1.dp, ModdyColors.Border, RoundedCornerShape(6.dp))
                                 .clickable { menuOpen = true }
                                 .pointerHoverIcon(PointerIcon.Hand),
                         ) {
                             Icon(
-                                imageVector = L4DIcons.MoreVert,
+                                imageVector = ModdyIcons.MoreVert,
                                 contentDescription = "More actions",
-                                tint = L4DColors.TextSecondary,
+                                tint = ModdyColors.TextSecondary,
                                 modifier = Modifier.size(16.dp),
                             )
                         }
@@ -991,13 +991,13 @@ fun InstanceRowItem(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(3.dp)
-                    .background(L4DColors.InputBg),
+                    .background(ModdyColors.InputBg),
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxHeight()
                         .fillMaxWidth(downloadProgress.coerceIn(0.05f, 1f))
-                        .background(L4DColors.AccentBright),
+                        .background(ModdyColors.AccentBright),
                 )
             }
         }
@@ -1021,11 +1021,11 @@ private fun InstanceOverflowMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,
         modifier = Modifier
-            .background(L4DColors.SurfaceElevated)
-            .border(1.dp, L4DColors.BorderStrong),
+            .background(ModdyColors.SurfaceElevated)
+            .border(1.dp, ModdyColors.BorderStrong),
     ) {
         DropdownMenuItem(
-            text = { Text(tr("playhub.ctx_manage"), color = L4DColors.TextPrimary, fontSize = 12.5.sp) },
+            text = { Text(tr("playhub.ctx_manage"), color = ModdyColors.TextPrimary, fontSize = 12.5.sp) },
             onClick = { onDismiss(); onOpenDetail() },
         )
         if (!isAnyDownloading && !isRunning) {
@@ -1033,7 +1033,7 @@ private fun InstanceOverflowMenu(
                 text = {
                     Text(
                         if (isReady) tr("hero.launch") else tr("playhub.ctx_download_play"),
-                        color = L4DColors.AccentBright,
+                        color = ModdyColors.AccentBright,
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -1042,19 +1042,19 @@ private fun InstanceOverflowMenu(
             )
             if (!isReady) {
                 DropdownMenuItem(
-                    text = { Text(tr("playhub.repair_download"), color = L4DColors.TextPrimary, fontSize = 12.5.sp) },
+                    text = { Text(tr("playhub.repair_download"), color = ModdyColors.TextPrimary, fontSize = 12.5.sp) },
                     onClick = { onDismiss(); onPrepare() },
                 )
             }
         }
         DropdownMenuItem(
-            text = { Text(tr("playhub.ctx_duplicate"), color = L4DColors.TextPrimary, fontSize = 12.5.sp) },
+            text = { Text(tr("playhub.ctx_duplicate"), color = ModdyColors.TextPrimary, fontSize = 12.5.sp) },
             onClick = { onDismiss(); onDuplicate() },
         )
         if (!isRunning) {
-            HorizontalDivider(color = L4DColors.Border)
+            HorizontalDivider(color = ModdyColors.Border)
             DropdownMenuItem(
-                text = { Text(tr("playhub.ctx_delete"), color = L4DColors.DangerBright, fontSize = 12.5.sp) },
+                text = { Text(tr("playhub.ctx_delete"), color = ModdyColors.DangerBright, fontSize = 12.5.sp) },
                 onClick = { onDismiss(); onRequestDelete() },
             )
         }

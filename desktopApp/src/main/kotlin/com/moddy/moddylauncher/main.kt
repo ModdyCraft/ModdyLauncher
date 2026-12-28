@@ -1,4 +1,4 @@
-package com.moddy.moddylauncher
+﻿package com.moddy.moddylauncher
 
 import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.runtime.LaunchedEffect
@@ -23,8 +23,8 @@ import com.moddy.moddylauncher.di.getLauncherSettingsRepository
 import com.moddy.moddylauncher.di.initKoin
 import com.moddy.moddylauncher.di.shutdownDiscordRpc
 import com.moddy.moddylauncher.di.startDiscordRpc
-import com.moddy.moddylauncher.presentation.components.epic.WindowDisplayMode
-import com.moddy.moddylauncher.presentation.components.epic.WindowFrameController
+import com.moddy.moddylauncher.presentation.shell.WindowDisplayMode
+import com.moddy.moddylauncher.presentation.shell.WindowFrameController
 import java.awt.Dimension
 import java.awt.GraphicsEnvironment
 import java.awt.Rectangle

@@ -1,4 +1,4 @@
-package com.moddy.moddylauncher.presentation.about
+﻿package com.moddy.moddylauncher.presentation.about
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -52,14 +52,14 @@ import androidx.compose.ui.unit.sp
 import com.moddy.moddylauncher.core.config.AppConfig
 import com.moddy.moddylauncher.domain.model.AboutAppInfo
 import com.moddy.moddylauncher.domain.model.AboutRepository
-import com.moddy.moddylauncher.presentation.components.L4DBadge
-import com.moddy.moddylauncher.presentation.components.L4DButton
-import com.moddy.moddylauncher.presentation.components.L4DButtonVariant
-import com.moddy.moddylauncher.presentation.components.L4DIcons
+import com.moddy.moddylauncher.presentation.components.ModdyBadge
+import com.moddy.moddylauncher.presentation.components.ModdyButton
+import com.moddy.moddylauncher.presentation.components.ModdyButtonVariant
+import com.moddy.moddylauncher.presentation.components.ModdyIcons
 import com.moddy.moddylauncher.presentation.components.RemoteResourceLogo
 import com.moddy.moddylauncher.presentation.components.openUrlInSystemBrowser
-import com.moddy.moddylauncher.presentation.theme.L4DColors
-import com.moddy.moddylauncher.presentation.theme.L4DTheme
+import com.moddy.moddylauncher.presentation.theme.ModdyColors
+import com.moddy.moddylauncher.presentation.theme.ModdyTheme
 import com.moddy.moddylauncher.presentation.theme.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -83,7 +83,7 @@ fun AboutPanel(
     modifier: Modifier = Modifier,
     aboutRepository: AboutRepository = koinInject(),
 ) {
-    val style = L4DTheme.style
+    val style = ModdyTheme.style
     val cardShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
@@ -119,8 +119,8 @@ fun AboutPanel(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(cardShape)
-                .background(L4DColors.PanelBg)
-                .border(1.dp, L4DColors.Border, cardShape)
+                .background(ModdyColors.PanelBg)
+                .border(1.dp, ModdyColors.Border, cardShape)
                 .padding(20.dp),
         ) {
             Row(
@@ -134,7 +134,7 @@ fun AboutPanel(
                     modifier = Modifier
                         .size(56.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .border(1.dp, L4DColors.BorderStrong, RoundedCornerShape(10.dp)),
+                        .border(1.dp, ModdyColors.BorderStrong, RoundedCornerShape(10.dp)),
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(
@@ -143,23 +143,23 @@ fun AboutPanel(
                     ) {
                         Text(
                             text = AppConfig.APP_NAME,
-                            color = L4DColors.TextPrimary,
+                            color = ModdyColors.TextPrimary,
                             fontSize = (22f * style.fontScale).sp,
                             fontWeight = FontWeight.Black,
                         )
-                        L4DBadge(text = "v${AppConfig.APP_VERSION}", accentColor = L4DColors.AccentBright)
+                        ModdyBadge(text = "v${AppConfig.APP_VERSION}", accentColor = ModdyColors.AccentBright)
                     }
                     Text(
                         text = tr("about.subtitle"),
-                        color = L4DColors.TextSecondary,
+                        color = ModdyColors.TextSecondary,
                         fontSize = (12.5f * style.fontScale).sp,
                     )
                 }
             }
-            L4DButton(
+            ModdyButton(
                 text = tr("common.refresh"),
-                icon = L4DIcons.Refresh,
-                variant = L4DButtonVariant.Secondary,
+                icon = ModdyIcons.Refresh,
+                variant = ModdyButtonVariant.Secondary,
                 enabled = !loading,
                 onClick = ::loadAbout,
             )
@@ -167,23 +167,23 @@ fun AboutPanel(
 
         if (loading) {
             LinearProgressIndicator(
-                color = L4DColors.Accent,
-                trackColor = L4DColors.SurfaceElevated,
+                color = ModdyColors.Accent,
+                trackColor = ModdyColors.SurfaceElevated,
                 modifier = Modifier.fillMaxWidth().height(3.dp),
             )
         }
 
         // 2. AI-Built Disclosure Card (Prominent & Transparent)
-        AboutCard(borderColor = L4DColors.Accent.copy(alpha = 0.55f)) {
+        AboutCard(borderColor = ModdyColors.Accent.copy(alpha = 0.55f)) {
             Row(
                 verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Icon(
-                    imageVector = L4DIcons.Sparkle,
+                    imageVector = ModdyIcons.Sparkle,
                     contentDescription = null,
-                    tint = L4DColors.AccentBright,
+                    tint = ModdyColors.AccentBright,
                     modifier = Modifier.padding(top = 2.dp).size(20.dp),
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
@@ -193,15 +193,15 @@ fun AboutPanel(
                     ) {
                         Text(
                             text = tr("about.ai_disclosure_title"),
-                            color = L4DColors.TextPrimary,
+                            color = ModdyColors.TextPrimary,
                             fontSize = (14.5f * style.fontScale).sp,
                             fontWeight = FontWeight.Bold,
                         )
-                        L4DBadge(text = tr("about.ai_badge"), accentColor = L4DColors.AccentBright)
+                        ModdyBadge(text = tr("about.ai_badge"), accentColor = ModdyColors.AccentBright)
                     }
                     Text(
                         text = tr("about.ai_disclosure_body"),
-                        color = L4DColors.TextSecondary,
+                        color = ModdyColors.TextSecondary,
                         fontSize = (12.5f * style.fontScale).sp,
                         lineHeight = 18.sp,
                     )
@@ -223,26 +223,26 @@ fun AboutPanel(
                 ) {
                     Text(
                         text = tr("about.release_title"),
-                        color = L4DColors.TextPrimary,
+                        color = ModdyColors.TextPrimary,
                         fontSize = (15f * style.fontScale).sp,
                         fontWeight = FontWeight.Bold,
                     )
                     val rel = info?.release
                     if (rel != null) {
-                        L4DBadge(
+                        ModdyBadge(
                             text = rel.tagName,
-                            accentColor = if (rel.isPrerelease) L4DColors.Info else L4DColors.StatusReady,
+                            accentColor = if (rel.isPrerelease) ModdyColors.Info else ModdyColors.StatusReady,
                         )
                     } else {
-                        L4DBadge(text = "v${AppConfig.APP_VERSION}", accentColor = L4DColors.TextSecondary)
+                        ModdyBadge(text = "v${AppConfig.APP_VERSION}", accentColor = ModdyColors.TextSecondary)
                     }
                 }
-                HorizontalDivider(color = L4DColors.Border)
+                HorizontalDivider(color = ModdyColors.Border)
                 val release = info?.release
                 if (release != null) {
                     Text(
                         text = release.releaseName,
-                        color = L4DColors.AccentBright,
+                        color = ModdyColors.AccentBright,
                         fontSize = (13.5f * style.fontScale).sp,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -252,29 +252,29 @@ fun AboutPanel(
                         onOpenUrl = ::openUrlInSystemBrowser,
                     )
                     Spacer(Modifier.height(4.dp))
-                    L4DButton(
+                    ModdyButton(
                         text = tr("about.view_release_github"),
-                        icon = L4DIcons.Explore,
-                        variant = L4DButtonVariant.Secondary,
+                        icon = ModdyIcons.Explore,
+                        variant = ModdyButtonVariant.Secondary,
                         onClick = { openUrlInSystemBrowser(release.htmlUrl) },
                     )
                 } else if (!loading) {
                     Text(
                         text = tr("about.release_offline_title", AppConfig.APP_VERSION),
-                        color = L4DColors.TextPrimary,
+                        color = ModdyColors.TextPrimary,
                         fontSize = (13f * style.fontScale).sp,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
                         text = tr("about.release_offline_body"),
-                        color = L4DColors.TextSecondary,
+                        color = ModdyColors.TextSecondary,
                         fontSize = (12f * style.fontScale).sp,
                         lineHeight = 17.sp,
                     )
-                    L4DButton(
+                    ModdyButton(
                         text = tr("about.view_release_github"),
-                        icon = L4DIcons.Explore,
-                        variant = L4DButtonVariant.Secondary,
+                        icon = ModdyIcons.Explore,
+                        variant = ModdyButtonVariant.Secondary,
                         onClick = {
                             openUrlInSystemBrowser("https://github.com/${AppConfig.GITHUB_OWNER}/${AppConfig.GITHUB_REPO}/releases")
                         },
@@ -286,11 +286,11 @@ fun AboutPanel(
             AboutCard(modifier = Modifier.weight(1f)) {
                 Text(
                     text = tr("about.author_title"),
-                    color = L4DColors.TextPrimary,
+                    color = ModdyColors.TextPrimary,
                     fontSize = (15f * style.fontScale).sp,
                     fontWeight = FontWeight.Bold,
                 )
-                HorizontalDivider(color = L4DColors.Border)
+                HorizontalDivider(color = ModdyColors.Border)
                 val author = info?.author
                 if (author != null) {
                     Row(
@@ -305,13 +305,13 @@ fun AboutPanel(
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 text = author.displayName ?: author.login,
-                                color = L4DColors.TextPrimary,
+                                color = ModdyColors.TextPrimary,
                                 fontSize = (15f * style.fontScale).sp,
                                 fontWeight = FontWeight.Bold,
                             )
                             Text(
                                 text = "@${author.login}",
-                                color = L4DColors.AccentBright,
+                                color = ModdyColors.AccentBright,
                                 fontSize = 11.5.sp,
                                 fontFamily = FontFamily.Monospace,
                             )
@@ -321,7 +321,7 @@ fun AboutPanel(
                     author.bio?.let { bio ->
                         Text(
                             text = bio,
-                            color = L4DColors.TextSecondary,
+                            color = ModdyColors.TextSecondary,
                             fontSize = (12f * style.fontScale).sp,
                             lineHeight = 17.sp,
                         )
@@ -329,7 +329,7 @@ fun AboutPanel(
                     author.repoDescription?.let { desc ->
                         Text(
                             text = desc,
-                            color = L4DColors.TextDim,
+                            color = ModdyColors.TextDim,
                             fontSize = 11.5.sp,
                             lineHeight = 16.sp,
                         )
@@ -337,7 +337,7 @@ fun AboutPanel(
                     author.location?.let { loc ->
                         Text(
                             text = loc,
-                            color = L4DColors.TextDim,
+                            color = ModdyColors.TextDim,
                             fontSize = 11.sp,
                         )
                     }
@@ -347,10 +347,10 @@ fun AboutPanel(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        L4DBadge(text = tr("about.github_stars", author.repoStars), accentColor = L4DColors.AccentBright)
-                        L4DBadge(text = tr("about.github_forks", author.repoForks), accentColor = L4DColors.Info)
+                        ModdyBadge(text = tr("about.github_stars", author.repoStars), accentColor = ModdyColors.AccentBright)
+                        ModdyBadge(text = tr("about.github_forks", author.repoForks), accentColor = ModdyColors.Info)
                         if (author.publicRepos > 0) {
-                            L4DBadge(text = tr("about.github_repos", author.publicRepos), accentColor = L4DColors.TextSecondary)
+                            ModdyBadge(text = tr("about.github_repos", author.publicRepos), accentColor = ModdyColors.TextSecondary)
                         }
                     }
 
@@ -359,36 +359,36 @@ fun AboutPanel(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        L4DButton(
+                        ModdyButton(
                             text = tr("about.author_github_profile"),
-                            icon = L4DIcons.Account,
-                            variant = L4DButtonVariant.Secondary,
+                            icon = ModdyIcons.Account,
+                            variant = ModdyButtonVariant.Secondary,
                             onClick = { openUrlInSystemBrowser(author.profileUrl) },
                         )
-                        L4DButton(
+                        ModdyButton(
                             text = tr("about.author_github_repo"),
-                            icon = L4DIcons.Explore,
-                            variant = L4DButtonVariant.Ghost,
+                            icon = ModdyIcons.Explore,
+                            variant = ModdyButtonVariant.Ghost,
                             onClick = { openUrlInSystemBrowser(author.repoUrl) },
                         )
                     }
                 } else if (!loading) {
                     Text(
                         text = "@${AppConfig.GITHUB_OWNER}",
-                        color = L4DColors.TextPrimary,
+                        color = ModdyColors.TextPrimary,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
                         text = tr("about.author_offline"),
-                        color = L4DColors.TextSecondary,
+                        color = ModdyColors.TextSecondary,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
                     )
-                    L4DButton(
+                    ModdyButton(
                         text = tr("about.author_github_profile"),
-                        icon = L4DIcons.Account,
-                        variant = L4DButtonVariant.Secondary,
+                        icon = ModdyIcons.Account,
+                        variant = ModdyButtonVariant.Secondary,
                         onClick = { openUrlInSystemBrowser("https://github.com/${AppConfig.GITHUB_OWNER}") },
                     )
                 }
@@ -403,26 +403,26 @@ fun AboutPanel(
             AboutCard(modifier = Modifier.weight(1f)) {
                 Text(
                     text = tr("about.discord_title"),
-                    color = L4DColors.TextPrimary,
+                    color = ModdyColors.TextPrimary,
                     fontSize = (14.5f * style.fontScale).sp,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
                     text = tr("about.discord_desc"),
-                    color = L4DColors.TextSecondary,
+                    color = ModdyColors.TextSecondary,
                     fontSize = (12f * style.fontScale).sp,
                     lineHeight = 17.sp,
                 )
                 Text(
                     text = DISCORD_INVITE_URL,
-                    color = L4DColors.TextDim,
+                    color = ModdyColors.TextDim,
                     fontSize = 11.sp,
                     fontFamily = FontFamily.Monospace,
                 )
-                L4DButton(
+                ModdyButton(
                     text = tr("about.discord_button"),
-                    icon = L4DIcons.Explore,
-                    variant = L4DButtonVariant.Primary,
+                    icon = ModdyIcons.Explore,
+                    variant = ModdyButtonVariant.Primary,
                     onClick = { openUrlInSystemBrowser(DISCORD_INVITE_URL) },
                 )
             }
@@ -430,33 +430,33 @@ fun AboutPanel(
             AboutCard(modifier = Modifier.weight(1f)) {
                 Text(
                     text = tr("about.website_title"),
-                    color = L4DColors.TextPrimary,
+                    color = ModdyColors.TextPrimary,
                     fontSize = (14.5f * style.fontScale).sp,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
                     text = tr("about.website_desc"),
-                    color = L4DColors.TextSecondary,
+                    color = ModdyColors.TextSecondary,
                     fontSize = (12f * style.fontScale).sp,
                     lineHeight = 17.sp,
                 )
                 Text(
                     text = OFFICIAL_WEBSITE_URL,
-                    color = L4DColors.TextDim,
+                    color = ModdyColors.TextDim,
                     fontSize = 11.sp,
                     fontFamily = FontFamily.Monospace,
                 )
-                L4DButton(
+                ModdyButton(
                     text = tr("about.website_button"),
-                    icon = L4DIcons.Explore,
-                    variant = L4DButtonVariant.Secondary,
+                    icon = ModdyIcons.Explore,
+                    variant = ModdyButtonVariant.Secondary,
                     onClick = { openUrlInSystemBrowser(OFFICIAL_WEBSITE_URL) },
                 )
             }
         }
 
         // 5. Official Minecraft Disclaimer & Support CTA
-        AboutCard(borderColor = L4DColors.StatusReady.copy(alpha = 0.55f)) {
+        AboutCard(borderColor = ModdyColors.StatusReady.copy(alpha = 0.55f)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -471,29 +471,29 @@ fun AboutPanel(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Icon(
-                            imageVector = L4DIcons.Shield,
+                            imageVector = ModdyIcons.Shield,
                             contentDescription = null,
-                            tint = L4DColors.StatusReady,
+                            tint = ModdyColors.StatusReady,
                             modifier = Modifier.size(18.dp),
                         )
                         Text(
                             text = tr("about.disclaimer_title"),
-                            color = L4DColors.TextPrimary,
+                            color = ModdyColors.TextPrimary,
                             fontSize = (14.5f * style.fontScale).sp,
                             fontWeight = FontWeight.Bold,
                         )
                     }
                     Text(
                         text = tr("about.disclaimer_body"),
-                        color = L4DColors.TextSecondary,
+                        color = ModdyColors.TextSecondary,
                         fontSize = (12f * style.fontScale).sp,
                         lineHeight = 18.sp,
                     )
                 }
-                L4DButton(
+                ModdyButton(
                     text = tr("about.buy_minecraft"),
-                    icon = L4DIcons.Play,
-                    variant = L4DButtonVariant.Primary,
+                    icon = ModdyIcons.Play,
+                    variant = ModdyButtonVariant.Primary,
                     onClick = { openUrlInSystemBrowser(BUY_MINECRAFT_URL) },
                 )
             }
@@ -512,10 +512,10 @@ private fun MarkdownReleaseNotes(
     val lines = remember(markdown) {
         markdown.replace("\r\n", "\n").lines()
     }
-    val linkColor = L4DColors.AccentBright
-    val codeBgColor = L4DColors.SurfaceElevated
-    val primaryColor = L4DColors.TextPrimary
-    val secondaryColor = L4DColors.TextSecondary
+    val linkColor = ModdyColors.AccentBright
+    val codeBgColor = ModdyColors.SurfaceElevated
+    val primaryColor = ModdyColors.TextPrimary
+    val secondaryColor = ModdyColors.TextSecondary
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
         lines.forEach { rawLine ->
@@ -562,7 +562,7 @@ private fun MarkdownReleaseNotes(
                         modifier = Modifier.fillMaxWidth().padding(start = 4.dp),
                     ) {
                         Text(
-                            text = "•",
+                            text = "â€¢",
                             color = linkColor,
                             fontSize = (12f * fontScale).sp,
                             fontWeight = FontWeight.Bold,
@@ -691,17 +691,17 @@ private fun buildInlineMarkdownAnnotated(
 @Composable
 private fun AboutCard(
     modifier: Modifier = Modifier,
-    borderColor: androidx.compose.ui.graphics.Color = L4DColors.Border,
+    borderColor: androidx.compose.ui.graphics.Color = ModdyColors.Border,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
-    val style = L4DTheme.style
+    val style = ModdyTheme.style
     val shape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
     Column(
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(L4DColors.PanelBg)
+            .background(ModdyColors.PanelBg)
             .then(
                 if (style.showBorders) {
                     Modifier.border(style.borderWidthDp.dp, borderColor, shape)

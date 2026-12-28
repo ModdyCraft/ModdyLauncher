@@ -1,4 +1,4 @@
-package com.moddy.moddylauncher.presentation.splash
+﻿package com.moddy.moddylauncher.presentation.splash
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -31,12 +31,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moddy.moddylauncher.core.config.AppConfig
-import com.moddy.moddylauncher.presentation.components.L4DBackground
-import com.moddy.moddylauncher.presentation.components.L4DButton
-import com.moddy.moddylauncher.presentation.components.L4DButtonVariant
-import com.moddy.moddylauncher.presentation.components.L4DIcons
+import com.moddy.moddylauncher.presentation.components.ModdyBackground
+import com.moddy.moddylauncher.presentation.components.ModdyButton
+import com.moddy.moddylauncher.presentation.components.ModdyButtonVariant
+import com.moddy.moddylauncher.presentation.components.ModdyIcons
 import com.moddy.moddylauncher.presentation.navigation.Route
-import com.moddy.moddylauncher.presentation.theme.L4DColors
+import com.moddy.moddylauncher.presentation.theme.ModdyColors
 import com.moddy.moddylauncher.presentation.theme.tr
 import moddylauncher.shared.generated.resources.INSTANCE_DEFAULT
 import moddylauncher.shared.generated.resources.Res
@@ -73,7 +73,7 @@ fun SplashScreenContent(
         label = "splash_progress",
     )
 
-    L4DBackground(showMascotSilhouette = true) {
+    ModdyBackground(showMascotSilhouette = true) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -82,7 +82,7 @@ fun SplashScreenContent(
         ) {
             Text(
                 text = "v${AppConfig.APP_VERSION}".uppercase(),
-                color = L4DColors.TextDim,
+                color = ModdyColors.TextDim,
                 fontSize = 11.sp,
                 fontFamily = FontFamily.Monospace,
                 letterSpacing = 2.sp,
@@ -101,14 +101,14 @@ fun SplashScreenContent(
                     Column {
                         Text(
                             text = tr("app.brand"),
-                            color = L4DColors.TextPrimary,
+                            color = ModdyColors.TextPrimary,
                             fontSize = 34.sp,
                             fontWeight = FontWeight.Black,
                             letterSpacing = 5.sp,
                         )
                         Text(
                             text = tr("app.brand_sub"),
-                            color = L4DColors.Accent,
+                            color = ModdyColors.Accent,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.ExtraBold,
                             letterSpacing = 6.sp,
@@ -124,13 +124,13 @@ fun SplashScreenContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(3.dp))
-                            .background(L4DColors.PanelBg.copy(alpha = 0.90f))
-                            .border(1.dp, L4DColors.Accent.copy(alpha = 0.7f), RoundedCornerShape(3.dp))
+                            .background(ModdyColors.PanelBg.copy(alpha = 0.90f))
+                            .border(1.dp, ModdyColors.Accent.copy(alpha = 0.7f), RoundedCornerShape(3.dp))
                             .padding(16.dp),
                     ) {
                         Text(
                             text = tr("updates.banner_available", update.latestVersion).uppercase(),
-                            color = L4DColors.AccentBright,
+                            color = ModdyColors.AccentBright,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold,
                             letterSpacing = 1.6.sp,
@@ -138,7 +138,7 @@ fun SplashScreenContent(
                         Spacer(Modifier.height(4.dp))
                         Text(
                             text = update.releaseNotes.take(200),
-                            color = L4DColors.TextMenuIdle,
+                            color = ModdyColors.TextMenuIdle,
                             fontSize = 12.sp,
                             lineHeight = 17.sp,
                         )
@@ -146,22 +146,22 @@ fun SplashScreenContent(
                             Spacer(Modifier.height(6.dp))
                             Text(
                                 text = uiState.updateError,
-                                color = L4DColors.DangerBright,
+                                color = ModdyColors.DangerBright,
                                 fontSize = 11.sp,
                             )
                         }
                         Spacer(Modifier.height(14.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            L4DButton(
+                            ModdyButton(
                                 text = if (uiState.isDownloadingUpdate) tr("common.downloading") else tr("updates.install_now"),
-                                icon = L4DIcons.Download,
-                                variant = L4DButtonVariant.Primary,
+                                icon = ModdyIcons.Download,
+                                variant = ModdyButtonVariant.Primary,
                                 enabled = !uiState.isDownloadingUpdate,
                                 onClick = onInstallUpdate,
                             )
-                            L4DButton(
+                            ModdyButton(
                                 text = tr("common.cancel"),
-                                variant = L4DButtonVariant.Secondary,
+                                variant = ModdyButtonVariant.Secondary,
                                 enabled = !uiState.isDownloadingUpdate,
                                 onClick = onSkipUpdate,
                             )
@@ -176,13 +176,13 @@ fun SplashScreenContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(4.dp)
-                        .background(L4DColors.SurfaceElevated),
+                        .background(ModdyColors.SurfaceElevated),
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxHeight()
                             .fillMaxWidth(animatedProgress.coerceIn(0f, 1f))
-                            .background(L4DColors.Accent),
+                            .background(ModdyColors.Accent),
                     )
                 }
 
@@ -194,7 +194,7 @@ fun SplashScreenContent(
                 ) {
                     Text(
                         text = uiState.status.uppercase(),
-                        color = L4DColors.TextSecondary,
+                        color = ModdyColors.TextSecondary,
                         fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
                         letterSpacing = 1.3.sp,
@@ -202,7 +202,7 @@ fun SplashScreenContent(
                     if (uiState.detail.isNotBlank()) {
                         Text(
                             text = uiState.detail,
-                            color = L4DColors.TextDim,
+                            color = ModdyColors.TextDim,
                             fontSize = 11.sp,
                             fontFamily = FontFamily.Monospace,
                         )

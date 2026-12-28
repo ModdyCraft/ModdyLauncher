@@ -1,4 +1,4 @@
-package com.moddy.moddylauncher.presentation.instance
+﻿package com.moddy.moddylauncher.presentation.instance
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -59,16 +59,16 @@ import com.moddy.moddylauncher.domain.model.LoaderVersionStability
 import com.moddy.moddylauncher.domain.model.ModLoaderVersion
 import com.moddy.moddylauncher.presentation.components.InstanceIconImage
 import com.moddy.moddylauncher.presentation.components.InstanceIconPicker
-import com.moddy.moddylauncher.presentation.components.L4DBadge
-import com.moddy.moddylauncher.presentation.components.L4DButton
-import com.moddy.moddylauncher.presentation.components.L4DButtonVariant
-import com.moddy.moddylauncher.presentation.components.L4DDropdown
-import com.moddy.moddylauncher.presentation.components.L4DIcons
-import com.moddy.moddylauncher.presentation.components.L4DSegmentedChoice
-import com.moddy.moddylauncher.presentation.components.L4DTextField
+import com.moddy.moddylauncher.presentation.components.ModdyBadge
+import com.moddy.moddylauncher.presentation.components.ModdyButton
+import com.moddy.moddylauncher.presentation.components.ModdyButtonVariant
+import com.moddy.moddylauncher.presentation.components.ModdyDropdown
+import com.moddy.moddylauncher.presentation.components.ModdyIcons
+import com.moddy.moddylauncher.presentation.components.ModdySegmentedChoice
+import com.moddy.moddylauncher.presentation.components.ModdyTextField
 import com.moddy.moddylauncher.presentation.components.loaderAccentColor
-import com.moddy.moddylauncher.presentation.theme.L4DColors
-import com.moddy.moddylauncher.presentation.theme.L4DTheme
+import com.moddy.moddylauncher.presentation.theme.ModdyColors
+import com.moddy.moddylauncher.presentation.theme.ModdyTheme
 import com.moddy.moddylauncher.presentation.theme.tr
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.math.roundToInt
@@ -148,7 +148,7 @@ fun InstanceEditorPanelContent(
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val style = L4DTheme.style
+    val style = ModdyTheme.style
     val containerShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
     var activeSection by remember { mutableStateOf(InstanceEditorSection.IDENTITY) }
 
@@ -171,8 +171,8 @@ fun InstanceEditorPanelContent(
             .widthIn(max = 940.dp)
             .fillMaxSize()
             .clip(containerShape)
-            .background(L4DColors.PanelBg)
-            .border(1.dp, L4DColors.Border, containerShape),
+            .background(ModdyColors.PanelBg)
+            .border(1.dp, ModdyColors.Border, containerShape),
     ) {
         // 1. Sleek Top Identity Header
         Row(
@@ -180,7 +180,7 @@ fun InstanceEditorPanelContent(
             horizontalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier
                 .fillMaxWidth()
-                .background(L4DColors.SurfaceElevated)
+                .background(ModdyColors.SurfaceElevated)
                 .padding(horizontal = 22.dp, vertical = 16.dp),
         ) {
             Row(
@@ -195,12 +195,12 @@ fun InstanceEditorPanelContent(
                     modifier = Modifier
                         .size(46.dp)
                         .clip(iconShape)
-                        .border(1.dp, L4DColors.BorderStrong, iconShape),
+                        .border(1.dp, ModdyColors.BorderStrong, iconShape),
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
                         text = if (uiState.isEditing) tr("editor.edit_title") else tr("editor.new_title"),
-                        color = L4DColors.TextPrimary,
+                        color = ModdyColors.TextPrimary,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
@@ -210,9 +210,9 @@ fun InstanceEditorPanelContent(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        L4DBadge(text = "MC $versionSummary", accentColor = L4DColors.Accent)
-                        L4DBadge(text = loaderSummary, accentColor = loaderAccent)
-                        L4DBadge(text = "${uiState.ramGb} GB", accentColor = L4DColors.Info)
+                        ModdyBadge(text = "MC $versionSummary", accentColor = ModdyColors.Accent)
+                        ModdyBadge(text = loaderSummary, accentColor = loaderAccent)
+                        ModdyBadge(text = "${uiState.ramGb} GB", accentColor = ModdyColors.Info)
                     }
                 }
             }
@@ -223,15 +223,15 @@ fun InstanceEditorPanelContent(
                 modifier = Modifier
                     .size(32.dp)
                     .clip(closeShape)
-                    .background(L4DColors.PanelBg)
-                    .border(1.dp, L4DColors.Border, closeShape)
+                    .background(ModdyColors.PanelBg)
+                    .border(1.dp, ModdyColors.Border, closeShape)
                     .clickable(onClick = onCancel)
                     .pointerHoverIcon(PointerIcon.Hand),
             ) {
                 Icon(
-                    imageVector = L4DIcons.Close,
+                    imageVector = ModdyIcons.Close,
                     contentDescription = tr("common.close"),
-                    tint = L4DColors.TextSecondary,
+                    tint = ModdyColors.TextSecondary,
                     modifier = Modifier.size(16.dp),
                 )
             }
@@ -239,12 +239,12 @@ fun InstanceEditorPanelContent(
 
         if (uiState.loading || uiState.loadingLoaderVersions) {
             LinearProgressIndicator(
-                color = L4DColors.Accent,
-                trackColor = L4DColors.SurfaceElevated,
+                color = ModdyColors.Accent,
+                trackColor = ModdyColors.SurfaceElevated,
                 modifier = Modifier.fillMaxWidth().height(2.dp),
             )
         } else {
-            HorizontalDivider(thickness = 1.dp, color = L4DColors.Border)
+            HorizontalDivider(thickness = 1.dp, color = ModdyColors.Border)
         }
 
         // 2. Main Body: Two-Column Rail
@@ -256,12 +256,12 @@ fun InstanceEditorPanelContent(
                     modifier = Modifier
                         .width(220.dp)
                         .fillMaxHeight()
-                        .background(L4DColors.Background.copy(alpha = 0.45f))
+                        .background(ModdyColors.Background.copy(alpha = 0.45f))
                         .padding(14.dp),
                 ) {
                     Text(
                         text = tr("editor.sections_header").uppercase(),
-                        color = L4DColors.TextDim,
+                        color = ModdyColors.TextDim,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.2.sp,
@@ -272,9 +272,9 @@ fun InstanceEditorPanelContent(
                             title = tr(section.titleKey),
                             subtitle = tr(section.subtitleKey),
                             icon = when (section) {
-                                InstanceEditorSection.IDENTITY -> L4DIcons.Edit
-                                InstanceEditorSection.VERSION -> L4DIcons.Library
-                                InstanceEditorSection.JAVA -> L4DIcons.Settings
+                                InstanceEditorSection.IDENTITY -> ModdyIcons.Edit
+                                InstanceEditorSection.VERSION -> ModdyIcons.Library
+                                InstanceEditorSection.JAVA -> ModdyIcons.Settings
                             },
                             active = section == activeSection,
                             onClick = { activeSection = section },
@@ -289,13 +289,13 @@ fun InstanceEditorPanelContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(8.dp))
-                            .background(L4DColors.SurfaceElevated)
-                            .border(1.dp, L4DColors.Border, RoundedCornerShape(8.dp))
+                            .background(ModdyColors.SurfaceElevated)
+                            .border(1.dp, ModdyColors.Border, RoundedCornerShape(8.dp))
                             .padding(12.dp),
                     ) {
                         Text(
                             text = tr("editor.live_preview").uppercase(),
-                            color = L4DColors.TextDim,
+                            color = ModdyColors.TextDim,
                             fontSize = 9.5.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.1.sp,
@@ -310,20 +310,20 @@ fun InstanceEditorPanelContent(
                                 modifier = Modifier
                                     .size(36.dp)
                                     .clip(RoundedCornerShape(6.dp))
-                                    .border(1.dp, L4DColors.BorderStrong, RoundedCornerShape(6.dp)),
+                                    .border(1.dp, ModdyColors.BorderStrong, RoundedCornerShape(6.dp)),
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = effectiveName,
-                                    color = L4DColors.TextPrimary,
+                                    color = ModdyColors.TextPrimary,
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
-                                    text = "$versionSummary • ${uiState.clientFilter.displayName}",
-                                    color = L4DColors.TextSecondary,
+                                    text = "$versionSummary â€¢ ${uiState.clientFilter.displayName}",
+                                    color = ModdyColors.TextSecondary,
                                     fontSize = 10.5.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -337,7 +337,7 @@ fun InstanceEditorPanelContent(
                     modifier = Modifier
                         .width(1.dp)
                         .fillMaxHeight()
-                        .background(L4DColors.Border),
+                        .background(ModdyColors.Border),
                 )
 
                 // Right Section Content Pane
@@ -374,13 +374,13 @@ fun InstanceEditorPanelContent(
         }
 
         // 3. Sticky Action Footer (Validation Hint + Cancel / Save)
-        HorizontalDivider(thickness = 1.dp, color = L4DColors.Border)
+        HorizontalDivider(thickness = 1.dp, color = ModdyColors.Border)
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier
                 .fillMaxWidth()
-                .background(L4DColors.SurfaceElevated)
+                .background(ModdyColors.SurfaceElevated)
                 .padding(horizontal = 22.dp, vertical = 14.dp),
         ) {
             Row(
@@ -392,15 +392,15 @@ fun InstanceEditorPanelContent(
                     modifier = Modifier
                         .size(8.dp)
                         .clip(CircleShape)
-                        .background(if (canSave) L4DColors.StatusReady else L4DColors.Accent),
+                        .background(if (canSave) ModdyColors.StatusReady else ModdyColors.Accent),
                 )
                 Text(
                     text = when {
                         uiState.loading || uiState.loadingLoaderVersions -> tr("common.loading")
                         !canSave -> tr("editor.validation_incomplete")
-                        else -> "$effectiveName • MC $versionSummary • $loaderSummary"
+                        else -> "$effectiveName â€¢ MC $versionSummary â€¢ $loaderSummary"
                     },
-                    color = L4DColors.TextSecondary,
+                    color = ModdyColors.TextSecondary,
                     fontSize = 12.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -410,15 +410,15 @@ fun InstanceEditorPanelContent(
             Spacer(Modifier.width(12.dp))
 
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                L4DButton(
+                ModdyButton(
                     text = tr("common.cancel"),
-                    variant = L4DButtonVariant.Secondary,
+                    variant = ModdyButtonVariant.Secondary,
                     onClick = onCancel,
                 )
-                L4DButton(
+                ModdyButton(
                     text = if (uiState.isEditing) tr("common.save_changes") else tr("editor.create_button"),
-                    icon = L4DIcons.Check,
-                    variant = L4DButtonVariant.Primary,
+                    icon = ModdyIcons.Check,
+                    variant = ModdyButtonVariant.Primary,
                     enabled = canSave,
                     onClick = onSave,
                 )
@@ -456,7 +456,7 @@ private fun EditorSectionContent(
                     onSelect = onIconSelect,
                     previewSize = 68.dp,
                 )
-                L4DTextField(
+                ModdyTextField(
                     value = uiState.instanceName,
                     onValueChange = onNameChange,
                     label = tr("detail.instance_name"),
@@ -477,7 +477,7 @@ private fun EditorSectionContent(
                     onSelect = onClientFilterChange,
                 )
 
-                L4DSegmentedChoice(
+                ModdySegmentedChoice(
                     label = tr("detail.version_filter"),
                     options = uiState.availableVersionTypes.map { it.name to it.displayName },
                     selectedKey = uiState.versionFilter.name,
@@ -488,7 +488,7 @@ private fun EditorSectionContent(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    L4DDropdown(
+                    ModdyDropdown(
                         label = tr("editor.mc_version"),
                         options = uiState.versions,
                         selectedOption = uiState.version,
@@ -524,14 +524,14 @@ private fun EditorSectionContent(
                     onSelectRamGb = onRamChange,
                 )
 
-                L4DDropdown(
+                ModdyDropdown(
                     label = tr("detail.java_exec"),
                     options = uiState.jreList,
                     selectedOption = uiState.javaExecutable,
                     onSelect = onJavaChange,
                 )
 
-                L4DTextField(
+                ModdyTextField(
                     value = uiState.jvmArgs,
                     onValueChange = onJvmArgsChange,
                     label = tr("detail.jvm_args"),
@@ -548,7 +548,7 @@ private fun EditorSectionContent(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    L4DTextField(
+                    ModdyTextField(
                         value = uiState.width,
                         onValueChange = onWidthChange,
                         label = "${tr("detail.resolution")} (W)",
@@ -557,7 +557,7 @@ private fun EditorSectionContent(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.weight(1f),
                     )
-                    L4DTextField(
+                    ModdyTextField(
                         value = uiState.height,
                         onValueChange = onHeightChange,
                         label = "${tr("detail.resolution")} (H)",
@@ -573,16 +573,16 @@ private fun EditorSectionContent(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp))
-                        .background(L4DColors.InputBg)
-                        .border(1.dp, L4DColors.Border, RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp))
+                        .clip(RoundedCornerShape(ModdyTheme.style.inputCornerRadiusDp.dp))
+                        .background(ModdyColors.InputBg)
+                        .border(1.dp, ModdyColors.Border, RoundedCornerShape(ModdyTheme.style.inputCornerRadiusDp.dp))
                         .clickable { onToggleFullWindow(!uiState.fullWindow) }
                         .pointerHoverIcon(PointerIcon.Hand)
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                 ) {
                     Text(
                         text = tr("detail.fullscreen"),
-                        color = L4DColors.TextPrimary,
+                        color = ModdyColors.TextPrimary,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                     )
@@ -590,11 +590,11 @@ private fun EditorSectionContent(
                         checked = uiState.fullWindow,
                         onCheckedChange = onToggleFullWindow,
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = L4DColors.TextPrimary,
-                            checkedTrackColor = L4DColors.Accent,
-                            uncheckedThumbColor = L4DColors.TextSecondary,
-                            uncheckedTrackColor = L4DColors.SurfaceElevated,
-                            uncheckedBorderColor = L4DColors.BorderStrong,
+                            checkedThumbColor = ModdyColors.TextPrimary,
+                            checkedTrackColor = ModdyColors.Accent,
+                            uncheckedThumbColor = ModdyColors.TextSecondary,
+                            uncheckedTrackColor = ModdyColors.SurfaceElevated,
+                            uncheckedBorderColor = ModdyColors.BorderStrong,
                         ),
                     )
                 }
@@ -610,32 +610,32 @@ internal fun InstanceSectionCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
+    val shape = RoundedCornerShape(ModdyTheme.style.inputCornerRadiusDp.dp)
     Column(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(L4DColors.SurfaceElevated.copy(alpha = 0.65f))
-            .border(1.dp, L4DColors.Border, shape)
+            .background(ModdyColors.SurfaceElevated.copy(alpha = 0.65f))
+            .border(1.dp, ModdyColors.Border, shape)
             .padding(16.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = title,
-                color = L4DColors.TextPrimary,
+                color = ModdyColors.TextPrimary,
                 fontSize = 14.5.sp,
                 fontWeight = FontWeight.Bold,
             )
             if (!description.isNullOrBlank()) {
                 Text(
                     text = description,
-                    color = L4DColors.TextSecondary,
+                    color = ModdyColors.TextSecondary,
                     fontSize = 12.sp,
                 )
             }
         }
-        HorizontalDivider(thickness = 1.dp, color = L4DColors.Border.copy(alpha = 0.75f))
+        HorizontalDivider(thickness = 1.dp, color = ModdyColors.Border.copy(alpha = 0.75f))
         content()
     }
 }
@@ -646,11 +646,11 @@ internal fun ModLoaderCardSelector(
     onSelect: (String) -> Unit,
     enabled: Boolean = true,
 ) {
-    val cardShape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
+    val cardShape = RoundedCornerShape(ModdyTheme.style.inputCornerRadiusDp.dp)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = tr("detail.modloader").uppercase(),
-            color = L4DColors.TextSecondary,
+            color = ModdyColors.TextSecondary,
             fontSize = 10.5.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.2.sp,
@@ -673,16 +673,16 @@ internal fun ModLoaderCardSelector(
                         .background(
                             when {
                                 active -> accent.copy(alpha = if (enabled) 0.16f else 0.08f)
-                                hovered && enabled -> L4DColors.SurfaceHover
-                                else -> L4DColors.InputBg
+                                hovered && enabled -> ModdyColors.SurfaceHover
+                                else -> ModdyColors.InputBg
                             },
                         )
                         .border(
                             width = if (active) 1.5.dp else 1.dp,
                             color = when {
                                 active -> if (enabled) accent else accent.copy(alpha = 0.45f)
-                                hovered && enabled -> L4DColors.BorderStrong
-                                else -> L4DColors.Border
+                                hovered && enabled -> ModdyColors.BorderStrong
+                                else -> ModdyColors.Border
                             },
                             shape = cardShape,
                         )
@@ -699,7 +699,7 @@ internal fun ModLoaderCardSelector(
                     )
                     Text(
                         text = loader.displayName,
-                        color = if (active) L4DColors.TextPrimary else L4DColors.TextSecondary,
+                        color = if (active) ModdyColors.TextPrimary else ModdyColors.TextSecondary,
                         fontSize = 11.5.sp,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 1,
@@ -756,7 +756,7 @@ internal fun LoaderVersionSelectorBlock(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = modifier) {
-        L4DDropdown(
+        ModdyDropdown(
             label = tr("editor.loader_version", loader.displayName),
             options = dropdownOptions,
             selectedOption = selectedDisplay,
@@ -775,11 +775,11 @@ internal fun LoaderVersionSelectorBlock(
         ) {
             selectedEntry?.let { entry ->
                 val (badgeText, badgeColor) = when (entry.stability) {
-                    LoaderVersionStability.RELEASE -> releaseTag to L4DColors.StatusReady
-                    LoaderVersionStability.BETA -> betaTag to L4DColors.AccentBright
-                    LoaderVersionStability.ALPHA -> alphaTag to L4DColors.DangerBright
+                    LoaderVersionStability.RELEASE -> releaseTag to ModdyColors.StatusReady
+                    LoaderVersionStability.BETA -> betaTag to ModdyColors.AccentBright
+                    LoaderVersionStability.ALPHA -> alphaTag to ModdyColors.DangerBright
                 }
-                L4DBadge(text = badgeText, accentColor = badgeColor)
+                ModdyBadge(text = badgeText, accentColor = badgeColor)
             } ?: Spacer(Modifier.width(1.dp))
 
             if (hasUnstableBuilds || entries.any { it.stability != LoaderVersionStability.RELEASE }) {
@@ -796,11 +796,11 @@ internal fun LoaderVersionSelectorBlock(
                         modifier = Modifier
                             .size(7.dp)
                             .clip(CircleShape)
-                            .background(if (showUnstable) L4DColors.AccentBright else L4DColors.TextDim),
+                            .background(if (showUnstable) ModdyColors.AccentBright else ModdyColors.TextDim),
                     )
                     Text(
                         text = tr("loader.show_beta_toggle"),
-                        color = if (showUnstable) L4DColors.TextPrimary else L4DColors.TextSecondary,
+                        color = if (showUnstable) ModdyColors.TextPrimary else ModdyColors.TextSecondary,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
                     )
@@ -816,15 +816,15 @@ internal fun VersionLockedBanner(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
 ) {
-    val shape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
+    val shape = RoundedCornerShape(ModdyTheme.style.inputCornerRadiusDp.dp)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(L4DColors.Accent.copy(alpha = 0.10f))
-            .border(1.dp, L4DColors.Accent.copy(alpha = 0.45f), shape)
+            .background(ModdyColors.Accent.copy(alpha = 0.10f))
+            .border(1.dp, ModdyColors.Accent.copy(alpha = 0.45f), shape)
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         Row(
@@ -833,22 +833,22 @@ internal fun VersionLockedBanner(
             modifier = Modifier.weight(1f),
         ) {
             Icon(
-                imageVector = L4DIcons.Warning,
+                imageVector = ModdyIcons.Warning,
                 contentDescription = null,
-                tint = L4DColors.AccentBright,
+                tint = ModdyColors.AccentBright,
                 modifier = Modifier.size(15.dp),
             )
             Text(
                 text = reason,
-                color = L4DColors.TextPrimary,
+                color = ModdyColors.TextPrimary,
                 fontSize = 11.5.sp,
             )
         }
         if (actionLabel != null && onAction != null) {
             Spacer(Modifier.width(10.dp))
-            L4DButton(
+            ModdyButton(
                 text = actionLabel,
-                variant = L4DButtonVariant.Secondary,
+                variant = ModdyButtonVariant.Secondary,
                 onClick = onAction,
             )
         }
@@ -860,7 +860,7 @@ internal fun InstanceRamControl(
     ramGb: Int,
     onSelectRamGb: (Int) -> Unit,
 ) {
-    val style = L4DTheme.style
+    val style = ModdyTheme.style
     val boxShape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
     val pillShape = RoundedCornerShape(style.badgeCornerRadiusDp.dp)
     val memProfile = remember { com.moddy.moddylauncher.core.system.SystemHardware.memoryProfile }
@@ -875,8 +875,8 @@ internal fun InstanceRamControl(
         modifier = Modifier
             .fillMaxWidth()
             .clip(boxShape)
-            .background(L4DColors.InputBg)
-            .border(1.dp, if (isHighAllocation) L4DColors.AccentBright.copy(alpha = 0.6f) else L4DColors.Border, boxShape)
+            .background(ModdyColors.InputBg)
+            .border(1.dp, if (isHighAllocation) ModdyColors.AccentBright.copy(alpha = 0.6f) else ModdyColors.Border, boxShape)
             .padding(14.dp),
     ) {
         Row(
@@ -887,20 +887,20 @@ internal fun InstanceRamControl(
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = tr("epic.settings_ram_slider").uppercase(),
-                    color = L4DColors.TextSecondary,
+                    color = ModdyColors.TextSecondary,
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.2.sp,
                 )
                 Text(
-                    text = "System: ${memProfile.totalPhysicalGb} GB • Recommended: ${memProfile.recommendedGb} GB",
-                    color = L4DColors.TextDim,
+                    text = "System: ${memProfile.totalPhysicalGb} GB â€¢ Recommended: ${memProfile.recommendedGb} GB",
+                    color = ModdyColors.TextDim,
                     fontSize = 11.sp,
                 )
             }
-            L4DBadge(
+            ModdyBadge(
                 text = "$clampedRam GB",
-                accentColor = if (isHighAllocation) L4DColors.DangerBright else L4DColors.Accent,
+                accentColor = if (isHighAllocation) ModdyColors.DangerBright else ModdyColors.Accent,
             )
         }
         Slider(
@@ -909,16 +909,16 @@ internal fun InstanceRamControl(
             valueRange = minGb.toFloat()..maxGb.toFloat(),
             steps = (maxGb - minGb - 1).coerceAtLeast(0),
             colors = SliderDefaults.colors(
-                thumbColor = L4DColors.Accent,
-                activeTrackColor = if (isHighAllocation) L4DColors.DangerBright else L4DColors.Accent,
-                inactiveTrackColor = L4DColors.Border,
+                thumbColor = ModdyColors.Accent,
+                activeTrackColor = if (isHighAllocation) ModdyColors.DangerBright else ModdyColors.Accent,
+                inactiveTrackColor = ModdyColors.Border,
             ),
             modifier = Modifier.fillMaxWidth(),
         )
         if (isHighAllocation) {
             Text(
                 text = "Allocating more than ${memProfile.warningThresholdGb} GB on a ${memProfile.totalPhysicalGb} GB system may cause OS stuttering.",
-                color = L4DColors.AccentBright,
+                color = ModdyColors.AccentBright,
                 fontSize = 11.sp,
             )
         }
@@ -933,15 +933,15 @@ internal fun InstanceRamControl(
                     modifier = Modifier
                         .weight(1f)
                         .clip(pillShape)
-                        .background(if (active) L4DColors.Accent.copy(alpha = 0.22f) else L4DColors.SurfaceElevated)
-                        .border(1.dp, if (active) L4DColors.Accent else L4DColors.Border, pillShape)
+                        .background(if (active) ModdyColors.Accent.copy(alpha = 0.22f) else ModdyColors.SurfaceElevated)
+                        .border(1.dp, if (active) ModdyColors.Accent else ModdyColors.Border, pillShape)
                         .clickable { onSelectRamGb(gb) }
                         .pointerHoverIcon(PointerIcon.Hand)
                         .padding(vertical = 6.dp),
                 ) {
                     Text(
                         text = "${gb}G",
-                        color = if (active) L4DColors.TextPrimary else L4DColors.TextSecondary,
+                        color = if (active) ModdyColors.TextPrimary else ModdyColors.TextSecondary,
                         fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
@@ -972,8 +972,8 @@ internal fun EditorNavRailItem(
             .clip(shape)
             .background(
                 when {
-                    active -> L4DColors.SurfaceElevated
-                    hovered -> L4DColors.SurfaceHover.copy(alpha = 0.65f)
+                    active -> ModdyColors.SurfaceElevated
+                    hovered -> ModdyColors.SurfaceHover.copy(alpha = 0.65f)
                     else -> Color.Transparent
                 },
             )
@@ -987,18 +987,18 @@ internal fun EditorNavRailItem(
                 .width(3.dp)
                 .height(22.dp)
                 .clip(RoundedCornerShape(2.dp))
-                .background(if (active) L4DColors.Accent else Color.Transparent),
+                .background(if (active) ModdyColors.Accent else Color.Transparent),
         )
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = if (active) L4DColors.AccentBright else L4DColors.TextSecondary,
+            tint = if (active) ModdyColors.AccentBright else ModdyColors.TextSecondary,
             modifier = Modifier.size(16.dp),
         )
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                color = if (active) L4DColors.TextPrimary else L4DColors.TextMenuIdle,
+                color = if (active) ModdyColors.TextPrimary else ModdyColors.TextMenuIdle,
                 fontSize = 12.5.sp,
                 fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1,
@@ -1006,7 +1006,7 @@ internal fun EditorNavRailItem(
             )
             Text(
                 text = subtitle,
-                color = L4DColors.TextDim,
+                color = ModdyColors.TextDim,
                 fontSize = 10.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -1017,26 +1017,26 @@ internal fun EditorNavRailItem(
 
 @Composable
 internal fun EditorInlineErrorBanner(message: String) {
-    val shape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
+    val shape = RoundedCornerShape(ModdyTheme.style.inputCornerRadiusDp.dp)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(L4DColors.Danger.copy(alpha = 0.14f))
-            .border(1.dp, L4DColors.Danger.copy(alpha = 0.55f), shape)
+            .background(ModdyColors.Danger.copy(alpha = 0.14f))
+            .border(1.dp, ModdyColors.Danger.copy(alpha = 0.55f), shape)
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         Icon(
-            imageVector = L4DIcons.Warning,
+            imageVector = ModdyIcons.Warning,
             contentDescription = null,
-            tint = L4DColors.DangerBright,
+            tint = ModdyColors.DangerBright,
             modifier = Modifier.size(16.dp),
         )
         Text(
             text = message,
-            color = L4DColors.DangerBright,
+            color = ModdyColors.DangerBright,
             fontSize = 12.sp,
             modifier = Modifier.weight(1f),
         )

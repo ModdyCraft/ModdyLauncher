@@ -1,4 +1,4 @@
-package com.moddy.moddylauncher.presentation.components.epic
+﻿package com.moddy.moddylauncher.presentation.shell
 
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState

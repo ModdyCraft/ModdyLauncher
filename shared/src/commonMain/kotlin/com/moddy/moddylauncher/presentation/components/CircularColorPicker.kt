@@ -1,4 +1,4 @@
-package com.moddy.moddylauncher.presentation.components
+﻿package com.moddy.moddylauncher.presentation.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -36,7 +36,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moddy.moddylauncher.core.util.ColorHexUtil
-import com.moddy.moddylauncher.presentation.theme.L4DColors
+import com.moddy.moddylauncher.presentation.theme.ModdyColors
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -203,14 +203,14 @@ fun CircularColorPicker(
             ) {
                 Text(
                     text = "BRIGHTNESS",
-                    color = L4DColors.TextDim,
+                    color = ModdyColors.TextDim,
                     fontSize = 9.5.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.8.sp,
                 )
                 Text(
                     text = "${(value * 100f).roundToInt()}%",
-                    color = L4DColors.TextSecondary,
+                    color = ModdyColors.TextSecondary,
                     fontSize = 10.sp,
                     fontFamily = FontFamily.Monospace,
                 )
@@ -224,7 +224,7 @@ fun CircularColorPicker(
                     .fillMaxWidth()
                     .height(14.dp)
                     .clip(barShape)
-                    .border(1.dp, L4DColors.BorderStrong, barShape)
+                    .border(1.dp, ModdyColors.BorderStrong, barShape)
                     .pointerHoverIcon(PointerIcon.Hand)
                     .pointerInput(Unit) {
                         detectTapGestures { offset ->

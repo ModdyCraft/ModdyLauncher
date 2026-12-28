@@ -59,7 +59,7 @@ class ModCatalogRepositoryImpl(
 
     override fun hasCurseForgeApiKey(): Boolean = resolveCurseForgeKey().isNotBlank()
 
-    private val metadataLock = Any()
+    private val metadataStore = InstanceResourceMetadataStore(json)
 
     override suspend fun searchResources(
         platform: ModPlatform,
@@ -692,57 +692,14 @@ class ModCatalogRepositoryImpl(
         removeResourceMetadata(instance, fileName.removeSuffix(".disabled"))
     }
 
-    private fun metadataFile(instance: InstanceData): File =
-        File(LauncherPaths.newProfile(instance.id.toString()).root, ".moddy_resources.json")
+    private fun loadResourceMetadataMap(instance: InstanceData): Map<String, InstalledResourceMetadata> =
+        metadataStore.loadMap(instance)
 
-    private fun loadResourceMetadataMap(instance: InstanceData): Map<String, InstalledResourceMetadata> = synchronized(metadataLock) {
-        val file = metadataFile(instance)
-        if (!file.exists()) return emptyMap()
-        runCatching {
-            json.decodeFromString<List<InstalledResourceMetadata>>(file.readText())
-                .associateBy { it.fileName.removeSuffix(".disabled") }
-        }.getOrDefault(emptyMap())
-    }
+    private fun saveResourceMetadata(instance: InstanceData, metadata: InstalledResourceMetadata) =
+        metadataStore.save(instance, metadata)
 
-    private fun saveResourceMetadata(instance: InstanceData, metadata: InstalledResourceMetadata) {
-        synchronized(metadataLock) {
-            runCatching {
-                val map = loadResourceMetadataMap(instance).toMutableMap()
-                val key = metadata.fileName.removeSuffix(".disabled")
-                map[key] = metadata.copy(fileName = key)
-                writeMetadataAtomically(metadataFile(instance), map.values.toList())
-            }
-        }
-    }
-
-    private fun removeResourceMetadata(instance: InstanceData, baseFileName: String) {
-        synchronized(metadataLock) {
-            runCatching {
-                val file = metadataFile(instance)
-                if (!file.exists()) return
-                val map = loadResourceMetadataMap(instance).toMutableMap()
-                if (map.remove(baseFileName) != null) {
-                    writeMetadataAtomically(file, map.values.toList())
-                }
-            }
-        }
-    }
-
-    private fun writeMetadataAtomically(file: File, items: List<InstalledResourceMetadata>) {
-        file.parentFile?.mkdirs()
-        val tmp = File(file.parentFile, "${file.name}.tmp")
-        tmp.writeText(json.encodeToString(items))
-        try {
-            java.nio.file.Files.move(
-                tmp.toPath(),
-                file.toPath(),
-                java.nio.file.StandardCopyOption.REPLACE_EXISTING,
-                java.nio.file.StandardCopyOption.ATOMIC_MOVE,
-            )
-        } catch (_: Exception) {
-            java.nio.file.Files.move(tmp.toPath(), file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
-        }
-    }
+    private fun removeResourceMetadata(instance: InstanceData, baseFileName: String) =
+        metadataStore.remove(instance, baseFileName)
 
     private fun directoryFor(instance: InstanceData, resourceType: ResourceType): File {
         val profile = LauncherPaths.newProfile(instance.id.toString())

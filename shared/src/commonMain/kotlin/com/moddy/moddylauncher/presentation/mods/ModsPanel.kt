@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -205,11 +206,12 @@ fun ModsPanelContent(
 
         // Modal Overlay: Compatibility Check / Instance Picker / Auto Modpack Instance Creation
         if (uiState.installModal != InstallModalState.Hidden) {
+            com.moddy.moddylauncher.presentation.components.RegisterModalBlur()
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.74f))
+                    .background(Color.Black.copy(alpha = 0.45f))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -219,6 +221,8 @@ fun ModsPanelContent(
             ) {
                 Box(
                     modifier = Modifier
+                        .widthIn(max = 620.dp)
+                        .heightIn(max = 620.dp)
                         .fillMaxWidth(0.92f)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },

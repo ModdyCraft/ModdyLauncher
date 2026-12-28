@@ -75,15 +75,15 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlin.math.roundToInt
 
-private enum class InstanceSettingsCategory(val label: String, val isGameGroup: Boolean, val betaBadge: Boolean = false) {
-    GENERAL("General", false),
-    INSTALLATION("Installation", false),
-    TROUBLESHOOTING("Troubleshooting", false),
-    SANDBOX("Isolation / Sandbox", true, betaBadge = true),
-    JAVA_MEMORY("Java & Memory", true),
-    WINDOW("Window", true),
-    LAUNCH_HOOKS("Launch Hooks", true),
-    SYNCHRONIZATION("Synchronization", true),
+private enum class InstanceSettingsCategory(val labelKey: String, val isGameGroup: Boolean, val betaBadge: Boolean = false) {
+    GENERAL("inst_settings.cat_general", false),
+    INSTALLATION("inst_settings.cat_installation", false),
+    TROUBLESHOOTING("inst_settings.cat_troubleshooting", false),
+    SANDBOX("inst_settings.cat_sandbox", true, betaBadge = true),
+    JAVA_MEMORY("inst_settings.cat_java", true),
+    WINDOW("inst_settings.cat_window", true),
+    LAUNCH_HOOKS("inst_settings.cat_hooks", true),
+    SYNCHRONIZATION("inst_settings.cat_sync", true),
 }
 
 /**
@@ -118,6 +118,7 @@ fun InstanceSettingsModal(
     onDismiss: () -> Unit,
 ) {
     val instance = uiState.instance ?: return
+    com.moddy.moddylauncher.presentation.components.RegisterModalBlur()
     val scope = rememberCoroutineScope()
     var activeCategory by remember { mutableStateOf(InstanceSettingsCategory.GENERAL) }
     var updateChannel by remember { mutableStateOf("Stable") }
@@ -144,9 +145,10 @@ fun InstanceSettingsModal(
         val modalShape = RoundedCornerShape(14.dp)
         Column(
             modifier = Modifier
-                .fillMaxWidth(0.88f)
-                .widthIn(min = 720.dp, max = 960.dp)
-                .heightIn(min = 520.dp, max = 680.dp)
+                .widthIn(max = 920.dp)
+                .heightIn(max = 680.dp)
+                .fillMaxWidth(0.90f)
+                .fillMaxHeight(0.88f)
                 .clip(modalShape)
                 .background(L4DColors.Background),
         ) {
@@ -201,30 +203,30 @@ fun InstanceSettingsModal(
 
             // Body: Left Category Sidebar + Right Flat Content Panel
             Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                // Left Categorized Sidebar (#1B1E22)
+                // Left Categorized Sidebar (#1B1E22, fixed width)
                 Column(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier
-                        .width(216.dp)
+                        .width(224.dp)
                         .fillMaxHeight()
                         .background(L4DColors.InputBg)
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 12.dp, vertical = 12.dp),
                 ) {
-                    SettingsSidebarGroupTitle("INSTANCE")
+                    SettingsSidebarGroupTitle(tr("inst_settings.group_instance"))
                     InstanceSettingsCategory.entries.filterNot { it.isGameGroup }.forEach { cat ->
                         SettingsSidebarNavItem(
-                            label = cat.label,
+                            label = tr(cat.labelKey),
                             active = activeCategory == cat,
                             betaBadge = cat.betaBadge,
                             onClick = { activeCategory = cat },
                         )
                     }
                     Spacer(Modifier.height(12.dp))
-                    SettingsSidebarGroupTitle("GAME")
+                    SettingsSidebarGroupTitle(tr("inst_settings.group_game"))
                     InstanceSettingsCategory.entries.filter { it.isGameGroup }.forEach { cat ->
                         SettingsSidebarNavItem(
-                            label = cat.label,
+                            label = tr(cat.labelKey),
                             active = activeCategory == cat,
                             betaBadge = cat.betaBadge,
                             onClick = { activeCategory = cat },

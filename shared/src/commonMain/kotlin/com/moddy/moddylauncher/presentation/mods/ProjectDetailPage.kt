@@ -207,9 +207,9 @@ fun ProjectDetailPage(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             listOf(
-                ProjectDetailTab.DESCRIPTION to "Description",
-                ProjectDetailTab.VERSIONS to "Versions",
-                ProjectDetailTab.LINKS to "Links",
+                ProjectDetailTab.DESCRIPTION to tr("project.tab_description"),
+                ProjectDetailTab.VERSIONS to tr("project.tab_versions"),
+                ProjectDetailTab.LINKS to tr("project.tab_links"),
             ).forEach { (tab, label) ->
                 val active = activeTab == tab
                 val tabShape = RoundedCornerShape(10.dp)

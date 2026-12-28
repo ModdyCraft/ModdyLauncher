@@ -230,6 +230,11 @@ class SettingsViewModel(
         _uiState.update { it.copy(personalizationFeedback = null) }
     }
 
+    fun setEnableModalBlur(enabled: Boolean) {
+        updateSettings { it.copy(enableModalBlur = enabled) }
+        _uiState.update { it.copy(personalizationFeedback = null) }
+    }
+
     fun togglePureBlackOled(enabled: Boolean) {
         updateSettings { it.copy(pureBlackOled = enabled) }
         _uiState.update { it.copy(personalizationFeedback = null) }

@@ -102,6 +102,7 @@ fun SettingsPanel(
         onToggleCompactMode = viewModel::toggleCompactMode,
         onSelectUiScale = viewModel::setUiScale,
         onToggleReduceMotion = viewModel::toggleReduceMotion,
+        onToggleModalBlur = viewModel::setEnableModalBlur,
         onSelectSidebarStyle = viewModel::setSidebarStyle,
         onToggleDiscordRichPresence = viewModel::toggleDiscordRichPresence,
         onResetPersonalization = viewModel::resetPersonalization,
@@ -151,6 +152,7 @@ fun SettingsPanelContent(
     onToggleCompactMode: (Boolean) -> Unit = {},
     onSelectUiScale: (UiScalePreset) -> Unit = {},
     onToggleReduceMotion: (Boolean) -> Unit = {},
+    onToggleModalBlur: (Boolean) -> Unit = {},
     onSelectSidebarStyle: (SidebarStyle) -> Unit = {},
     onToggleDiscordRichPresence: (Boolean) -> Unit = {},
     onResetPersonalization: () -> Unit = {},
@@ -211,20 +213,13 @@ fun SettingsPanelContent(
             horizontalArrangement = Arrangement.spacedBy((20f * style.spacingScale).dp),
             modifier = Modifier.weight(1f).fillMaxWidth(),
         ) {
-            // Left Category Column
+            // Left Category Column (fixed 224.dp width, flat #1B1E22 surface, #FF7719 active tint)
             Column(
                 verticalArrangement = Arrangement.spacedBy(if (style.compactMode) 2.dp else 4.dp),
                 modifier = Modifier
-                    .width(220.dp)
+                    .width(224.dp)
                     .clip(panelShape)
-                    .background(L4DColors.PanelBg)
-                    .then(
-                        if (style.showBorders) {
-                            Modifier.border(style.borderWidthDp.dp, L4DColors.Border, panelShape)
-                        } else {
-                            Modifier
-                        },
-                    )
+                    .background(L4DColors.InputBg)
                     .padding(10.dp),
             ) {
                 SettingsTab.entries.forEach { tab ->
@@ -236,7 +231,13 @@ fun SettingsPanelContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(itemShape)
-                            .background(if (active) L4DColors.SurfaceElevated else Color.Transparent)
+                            .background(
+                                when {
+                                    active && isDangerTab -> L4DColors.Danger.copy(alpha = 0.16f)
+                                    active -> L4DColors.Accent.copy(alpha = 0.16f)
+                                    else -> Color.Transparent
+                                },
+                            )
                             .clickable { onSelectTab(tab) }
                             .pointerHoverIcon(PointerIcon.Hand)
                             .padding(horizontal = 10.dp, vertical = if (style.compactMode) 8.dp else 10.dp),
@@ -353,6 +354,7 @@ fun SettingsPanelContent(
                         onToggleCompactMode = onToggleCompactMode,
                         onSelectUiScale = onSelectUiScale,
                         onToggleReduceMotion = onToggleReduceMotion,
+                        onToggleModalBlur = onToggleModalBlur,
                         onSelectSidebarStyle = onSelectSidebarStyle,
                         onToggleDiscordRichPresence = onToggleDiscordRichPresence,
                         onResetPersonalization = onResetPersonalization,
@@ -634,6 +636,7 @@ private fun PersonalizationSection(
     onToggleCompactMode: (Boolean) -> Unit,
     onSelectUiScale: (UiScalePreset) -> Unit,
     onToggleReduceMotion: (Boolean) -> Unit,
+    onToggleModalBlur: (Boolean) -> Unit,
     onSelectSidebarStyle: (SidebarStyle) -> Unit,
     onToggleDiscordRichPresence: (Boolean) -> Unit,
     onResetPersonalization: () -> Unit,
@@ -976,6 +979,13 @@ private fun PersonalizationSection(
             subtitle = tr("personalization.reduce_motion_desc"),
             checked = settings.reduceMotion,
             onCheckedChange = onToggleReduceMotion,
+        )
+
+        SettingsToggleRow(
+            title = tr("personalization.blur_title"),
+            subtitle = tr("personalization.blur_desc"),
+            checked = settings.enableModalBlur,
+            onCheckedChange = onToggleModalBlur,
         )
 
         L4DSegmentedChoice(

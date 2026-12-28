@@ -1,4 +1,4 @@
-# ModdyLauncher `v1.2.7`
+# ModdyLauncher `v1.2.8`
 
 An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin Multiplatform** and **Compose Multiplatform** for **Windows**, **Linux**, and **macOS** — featuring an **Epic Games Launcher-inspired** interface, `#FF7719` orange theme with circular color picker, modern modloader tooling, optional sandboxed launches, Discord Rich Presence, and a Modrinth-inspired 3D skin library.
 
@@ -10,7 +10,13 @@ An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin M
 
 ---
 
-## What's New in `v1.2.7`
+## What's New in `v1.2.8`
+
+### Modal Sizing, Backdrop Blur, Tab Accuracy & i18n Polish
+- **Balanced Modal Sizing & Backdrop Blur:** Constrained Global Settings, Instance Settings, and Install Project modals to clean centered max bounds (`920×680.dp` / `620×620.dp`) with a smooth `12.dp` backdrop blur + dark scrim (toggleable in Appearance settings).
+- **Accurate `Console` & `Logs` Tabs + 100% EN/ES Parity:** Fixed swapped Console/Logs tab labels and audited all 599 EN/ES translation keys (zero duplicates, zero missing keys).
+
+### Highlights from `v1.2.7`
 
 ### Modrinth Layout + `#FF7719` Orange Accent, Full-Page Project Views & Categorized Settings
 - **Flat Charcoal + `#FF7719` Orange Identity:** Borderless `#16181C` / `#1B1E22` / `#22252A` / `#2A2E35` surfaces paired exclusively with `#FF7719` orange accents, active pills, switches, and primary buttons.
@@ -61,7 +67,7 @@ An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin M
 - **Zero-Config CurseForge in Official Releases:** Official CI builds inject `CURSEFORGE_API_KEY` at compile time so users can browse and download CurseForge mods/modpacks out of the box (with a graceful Settings / `local.properties` fallback for forks and source builds).
 - **Duplicate Install Prevention & Hide Installed:** Persisted per-instance resource metadata (`.moddy_resources.json`), project/slug/filename matching across Mods, Shaders, Resource Packs, and Datapacks, a **Hide installed** toggle, browser-style installed resource cards, and numbered pagination with auto-scroll.
 - **3D Skin Library & Offline/Local Injection:** Selected local or bundled skins are applied in-game automatically via `LocalSkinInjector`, with Mojang multipart uploads, inline renaming, and Default Skin reset.
-- **`#FF7719` Theme, Circular Color Picker & Cross-Platform Optimizations:** `#FF7719` default accent, interactive HSV Circular Color Picker + max-3 FIFO recent colors, centered 2-state Windowed/Maximized toggle, cursor-tracking `TrackingSkinHead`, memory-bounded image caches, and macOS/Linux/Windows versioned packaging (`appVersion=1.2.7`).
+- **`#FF7719` Theme, Circular Color Picker & Cross-Platform Optimizations:** `#FF7719` default accent, interactive HSV Circular Color Picker + max-3 FIFO recent colors, centered 2-state Windowed/Maximized toggle, cursor-tracking `TrackingSkinHead`, memory-bounded image caches, and macOS/Linux/Windows versioned packaging (`appVersion=1.2.8`).
 
 ---
 

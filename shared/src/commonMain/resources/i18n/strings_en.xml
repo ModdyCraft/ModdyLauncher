@@ -669,4 +669,21 @@
     <string name="files.col_size">Size</string>
     <string name="files.col_modified">Modified</string>
     <string name="files.col_actions">Actions</string>
+
+    <!-- Backdrop Blur & Project Detail Tabs -->
+    <string name="personalization.blur_title">Modal Backdrop Blur</string>
+    <string name="personalization.blur_desc">Apply a smooth blur behind Settings and confirmation modals. Disable on low-end GPUs for extra performance.</string>
+    <string name="project.tab_description">Description</string>
+    <string name="project.tab_versions">Versions</string>
+    <string name="project.tab_links">Links</string>
+    <string name="inst_settings.group_instance">INSTANCE</string>
+    <string name="inst_settings.group_game">GAME</string>
+    <string name="inst_settings.cat_general">General</string>
+    <string name="inst_settings.cat_installation">Installation</string>
+    <string name="inst_settings.cat_troubleshooting">Troubleshooting</string>
+    <string name="inst_settings.cat_sandbox">Isolation / Sandbox</string>
+    <string name="inst_settings.cat_java">Java &amp; Memory</string>
+    <string name="inst_settings.cat_window">Window</string>
+    <string name="inst_settings.cat_hooks">Launch Hooks</string>
+    <string name="inst_settings.cat_sync">Synchronization</string>
 </resources>

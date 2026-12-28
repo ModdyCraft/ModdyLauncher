@@ -486,7 +486,7 @@ fun InstanceDetailPanelContent(
             return
         }
 
-        // Clean Modrinth 4-Tab Bar: Content | Files | Logs | Saved Logs
+        // Clean Modrinth 4-Tab Bar: Content | Files | Console (live) | Logs (saved files)
         val visibleTabs = remember {
             listOf(
                 InstanceDetailTab.RESOURCES,
@@ -509,8 +509,8 @@ fun InstanceDetailPanelContent(
                 val tabLabel = when (tab) {
                     InstanceDetailTab.RESOURCES -> tr("detail.tab_resources")
                     InstanceDetailTab.FILES -> tr("detail.tab_files")
-                    InstanceDetailTab.CONSOLE -> tr("detail.tab_logs")
-                    InstanceDetailTab.LOGS -> tr("detail.tab_console")
+                    InstanceDetailTab.CONSOLE -> tr("detail.tab_console")
+                    InstanceDetailTab.LOGS -> tr("detail.tab_logs")
                     InstanceDetailTab.SCREENSHOTS -> tr("detail.tab_screenshots")
                     InstanceDetailTab.CONFIG -> tr("detail.tab_config")
                 }

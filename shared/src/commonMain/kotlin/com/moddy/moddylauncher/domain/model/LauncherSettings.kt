@@ -37,6 +37,7 @@ data class LauncherVisualStyle(
     val compactMode: Boolean = false,
     val uiScale: UiScalePreset = UiScalePreset.NORMAL,
     val reduceMotion: Boolean = false,
+    val enableModalBlur: Boolean = true,
     val sidebarStyle: SidebarStyle = SidebarStyle.STANDARD,
 ) {
     val buttonCornerRadiusDp: Float get() = cornerRadius.buttonDp
@@ -68,6 +69,7 @@ data class LauncherSettings(
     val compactMode: Boolean = false,
     val uiScale: UiScalePreset = UiScalePreset.NORMAL,
     val reduceMotion: Boolean = false,
+    val enableModalBlur: Boolean = true,
     val sidebarStyle: SidebarStyle = SidebarStyle.STANDARD,
     val discordRichPresenceEnabled: Boolean = true,
     // Localization
@@ -112,6 +114,7 @@ data class LauncherSettings(
         compactMode = compactMode,
         uiScale = uiScale,
         reduceMotion = reduceMotion,
+        enableModalBlur = enableModalBlur,
         sidebarStyle = sidebarStyle,
     )
 
@@ -147,6 +150,7 @@ data class LauncherSettings(
         compactMode = false,
         uiScale = UiScalePreset.NORMAL,
         reduceMotion = false,
+        enableModalBlur = true,
         sidebarStyle = SidebarStyle.STANDARD,
         discordRichPresenceEnabled = true,
     )

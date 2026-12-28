@@ -2,6 +2,14 @@
 
 All notable changes to ModdyLauncher are documented in this file.
 
+## [1.2.8] - 2026-12-28
+
+### Fixed & Improved
+- **Constrained Modal Sizing (`HomeScreen`, `InstanceSettingsModal`, `ModsPanel`):** Applied strict `widthIn(max = 920.dp).heightIn(max = 680.dp)` bounds (`620×620.dp` for Install Project) with responsive `fillMaxWidth(0.90f)` fallback and fixed `224.dp` Settings sidebars so modals stay centered and balanced on 1080p, 1440p, and ultrawide displays.
+- **Backdrop Blur Effect + Performance Toggle (`ModalBlurScope`, `HomeScreen`, `SettingsPanel`, `LauncherSettings`):** Added automatic `12.dp` backdrop blur + `45%` dark scrim behind active modals (Global Settings, Instance Settings, Install Project), paired with a persisted **Modal Backdrop Blur** toggle in Appearance settings.
+- **Fixed Swapped `Console` & `Logs` Tabs (`InstanceDetailPanel`):** Restored accurate labels so **Console** shows live real-time Minecraft process output and **Logs** shows historical saved `.log` files and crash reports.
+- **EN/ES i18n Parity Audit (`strings_en.xml`, `strings_es.xml`, `ProjectDetailPage`, `InstanceSettingsModal`):** Localized project detail tabs, instance settings categories, and blur controls across English and Spanish (599/599 keys, 0 duplicates, 0 missing keys).
+
 ## [1.2.7] - 2026-12-28
 
 ### Added & Changed

@@ -15,9 +15,11 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -37,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -353,8 +356,14 @@ fun HomeScreenContent(
         }
 
         val pointerState = remember { PointerPositionState() }
+        val modalBlurState = remember { com.moddy.moddylauncher.presentation.components.ModalBlurState() }
+        val appStyle = L4DTheme.style
+        val shouldBlurBackdrop = appStyle.enableModalBlur && (modalBlurState.hasActiveModal || uiState.settingsModalOpen)
         var rootTopLeft by remember { mutableStateOf(Offset.Zero) }
-        CompositionLocalProvider(LocalPointerPositionState provides pointerState) {
+        CompositionLocalProvider(
+            LocalPointerPositionState provides pointerState,
+            com.moddy.moddylauncher.presentation.components.LocalModalBlurState provides modalBlurState,
+        ) {
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
@@ -391,7 +400,11 @@ fun HomeScreenContent(
                 // Auto-collapse left navigation into a 68dp icon-only rail on narrower desktop windows
                 val autoCollapseSidebar = maxWidth < 1100.dp
 
-                Row(modifier = Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(if (shouldBlurBackdrop) Modifier.blur(12.dp) else Modifier),
+                ) {
                 // Instant zero-animation sidebar toggle
                 if (!isConsoleFullWindow) {
                     Row(modifier = Modifier.fillMaxHeight()) {
@@ -624,7 +637,7 @@ fun HomeScreenContent(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.72f))
+                        .background(Color.Black.copy(alpha = 0.45f))
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
@@ -635,6 +648,8 @@ fun HomeScreenContent(
                     val modalShape = RoundedCornerShape(14.dp)
                     Column(
                         modifier = Modifier
+                            .widthIn(max = 920.dp)
+                            .heightIn(max = 680.dp)
                             .fillMaxWidth(0.90f)
                             .fillMaxHeight(0.88f)
                             .clip(modalShape)

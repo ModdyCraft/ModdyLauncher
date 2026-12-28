@@ -653,4 +653,21 @@
     <string name="files.col_size">Tamaño</string>
     <string name="files.col_modified">Modificado</string>
     <string name="files.col_actions">Acciones</string>
+
+    <!-- Desenfoque de fondo y pestañas de proyecto -->
+    <string name="personalization.blur_title">Desenfoque en modales</string>
+    <string name="personalization.blur_desc">Aplica un desenfoque suave detrás de Configuración y diálogos. Desactívalo en GPUs de bajos recursos para mejor rendimiento.</string>
+    <string name="project.tab_description">Descripción</string>
+    <string name="project.tab_versions">Versiones</string>
+    <string name="project.tab_links">Enlaces</string>
+    <string name="inst_settings.group_instance">INSTANCIA</string>
+    <string name="inst_settings.group_game">JUEGO</string>
+    <string name="inst_settings.cat_general">General</string>
+    <string name="inst_settings.cat_installation">Instalación</string>
+    <string name="inst_settings.cat_troubleshooting">Diagnóstico</string>
+    <string name="inst_settings.cat_sandbox">Aislamiento / Sandbox</string>
+    <string name="inst_settings.cat_java">Java y memoria</string>
+    <string name="inst_settings.cat_window">Ventana</string>
+    <string name="inst_settings.cat_hooks">Hooks de lanzamiento</string>
+    <string name="inst_settings.cat_sync">Sincronización</string>
 </resources>

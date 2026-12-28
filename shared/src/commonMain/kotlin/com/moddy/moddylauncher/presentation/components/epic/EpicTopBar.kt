@@ -94,6 +94,13 @@ fun EpicTopBar(
     onOpenAccounts: () -> Unit,
     onOpenSettings: () -> Unit,
     onExitApp: () -> Unit,
+    canGoBack: Boolean = false,
+    canGoForward: Boolean = false,
+    onNavigateBack: () -> Unit = {},
+    onNavigateForward: () -> Unit = {},
+    breadcrumbs: List<String> = emptyList(),
+    runningInstanceName: String? = null,
+    onOpenRunningConsole: () -> Unit = {},
     navigationLocked: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
@@ -107,18 +114,65 @@ fun EpicTopBar(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
-            .height(54.dp)
+            .height(50.dp)
             .background(L4DColors.Background)
-            .padding(start = 20.dp, end = if (chrome.isCustomChrome) 0.dp else 16.dp),
+            .padding(start = 14.dp, end = if (chrome.isCustomChrome) 0.dp else 14.dp),
     ) {
-        // Global Search Bar (Epic Store / Library unified search)
+        // Modrinth-style Back / Forward Navigation Arrows + Breadcrumb Trail
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            TopBarHistoryButton(
+                label = "‹",
+                enabled = !navigationLocked && canGoBack,
+                onClick = onNavigateBack,
+            )
+            TopBarHistoryButton(
+                label = "›",
+                enabled = !navigationLocked && canGoForward,
+                onClick = onNavigateForward,
+            )
+        }
+
+        if (breadcrumbs.isNotEmpty()) {
+            Spacer(Modifier.width(10.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                breadcrumbs.forEachIndexed { idx, crumb ->
+                    if (idx > 0) {
+                        Text(
+                            text = ">",
+                            color = L4DColors.TextDim,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    val isLast = idx == breadcrumbs.lastIndex
+                    Text(
+                        text = crumb,
+                        color = if (isLast) L4DColors.TextPrimary else L4DColors.TextSecondary,
+                        fontSize = 12.5.sp,
+                        fontWeight = if (isLast) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Spacer(Modifier.width(14.dp))
+        }
+
+        // Global Search Bar (compact)
         val searchFocusRequester = remember { FocusRequester() }
         var searchFieldFocused by remember { mutableStateOf(false) }
         val density = LocalDensity.current
-        val popupOffsetY = remember(density) { with(density) { 42.dp.roundToPx() } }
+        val popupOffsetY = remember(density) { with(density) { 40.dp.roundToPx() } }
         val showSearchPopup = !navigationLocked && searchMenuOpen && searchFieldFocused && globalQuery.isNotBlank()
 
-        Box(modifier = Modifier.width(340.dp)) {
+        Box(modifier = Modifier.width(240.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(9.dp),
@@ -485,6 +539,45 @@ fun EpicTopBar(
             }
         }
 
+        // Running Instances Status Pill (Modrinth-style)
+        val runningPillShape = RoundedCornerShape(16.dp)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier
+                .padding(end = 10.dp)
+                .clip(runningPillShape)
+                .background(L4DColors.SurfaceElevated)
+                .border(
+                    1.dp,
+                    if (runningInstanceName != null) L4DColors.StatusReady.copy(alpha = 0.55f) else L4DColors.Border,
+                    runningPillShape,
+                )
+                .clickable(enabled = runningInstanceName != null && !navigationLocked, onClick = onOpenRunningConsole)
+                .pointerHoverIcon(if (runningInstanceName != null && !navigationLocked) PointerIcon.Hand else PointerIcon.Default)
+                .padding(horizontal = 10.dp, vertical = 5.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(if (runningInstanceName != null) L4DColors.StatusReady else L4DColors.TextDim),
+            )
+            Text(
+                text = if (runningInstanceName != null) {
+                    tr("topbar.running_instance", runningInstanceName)
+                } else {
+                    tr("topbar.no_instances_running")
+                },
+                color = if (runningInstanceName != null) L4DColors.TextPrimary else L4DColors.TextSecondary,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
         // Integrated Desktop Window Controls (Minimize, Maximize/Restore, Close)
         if (chrome.isCustomChrome) {
             val (modeIcon, modeDescription) = when (chrome.displayMode) {
@@ -571,6 +664,33 @@ private fun TopBarIconButton(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun TopBarHistoryButton(
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(6.dp)
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(28.dp)
+            .clip(shape)
+            .background(if (enabled && hovered) L4DColors.SurfaceElevated else Color.Transparent)
+            .clickable(enabled = enabled, interactionSource = interaction, indication = null, onClick = onClick)
+            .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default),
+    ) {
+        Text(
+            text = label,
+            color = if (enabled) L4DColors.TextPrimary else L4DColors.TextDim.copy(alpha = 0.45f),
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+        )
     }
 }
 

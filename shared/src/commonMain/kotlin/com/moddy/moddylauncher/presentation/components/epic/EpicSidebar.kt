@@ -22,8 +22,10 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -38,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,7 +48,9 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moddy.moddylauncher.domain.model.DownloadNotificationState
+import com.moddy.moddylauncher.domain.model.InstanceData
 import com.moddy.moddylauncher.domain.model.MinecraftAccount
+import com.moddy.moddylauncher.presentation.components.InstanceIconImage
 import com.moddy.moddylauncher.presentation.components.L4DIcons
 import com.moddy.moddylauncher.presentation.components.RemoteResourceLogo
 import com.moddy.moddylauncher.presentation.theme.L4DColors
@@ -58,6 +63,7 @@ enum class EpicNavSection {
     LIBRARY,
     BROWSE,
     SKINS,
+    SCREENSHOTS,
     STATISTICS,
     DOWNLOADS,
     SETTINGS,
@@ -82,11 +88,16 @@ fun EpicSidebar(
     onSelectLibrary: () -> Unit,
     onSelectBrowse: () -> Unit,
     onSelectSkins: () -> Unit = {},
+    onSelectScreenshots: () -> Unit = {},
     onSelectStatistics: () -> Unit = {},
     onSelectDownloads: () -> Unit,
     onSelectSettings: () -> Unit,
     onSelectAbout: () -> Unit = {},
     onSelectAccounts: () -> Unit,
+    quickInstances: List<InstanceData> = emptyList(),
+    activeInstanceId: Int? = null,
+    onSelectQuickInstance: (Int) -> Unit = {},
+    onCreateNewInstance: () -> Unit = {},
     navigationLocked: Boolean = false,
     forceIconsOnly: Boolean = false,
     modifier: Modifier = Modifier,
@@ -161,21 +172,13 @@ fun EpicSidebar(
 
         Spacer(Modifier.height(if (style.compactMode) 12.dp else 18.dp))
 
-        // Primary Epic Navigation
-        EpicSidebarItem(
-            label = tr("epic.nav_discover"),
-            icon = L4DIcons.Home,
-            iconsOnly = iconsOnly,
-            selected = activeSection == EpicNavSection.DISCOVER,
-            onClick = guard(onSelectDiscover),
-        )
-        Spacer(Modifier.height(if (style.compactMode) 2.dp else 4.dp))
+        // Top Global Navigation (Modrinth-style: Home/Library, Browse, Skins, Screenshots)
         EpicSidebarItem(
             label = tr("epic.nav_library"),
-            icon = L4DIcons.Library,
+            icon = L4DIcons.Home,
             iconsOnly = iconsOnly,
             trailingCount = instanceCount.takeIf { it > 0 && !iconsOnly },
-            selected = activeSection == EpicNavSection.LIBRARY,
+            selected = activeSection == EpicNavSection.DISCOVER || activeSection == EpicNavSection.LIBRARY,
             onClick = guard(onSelectLibrary),
         )
         Spacer(Modifier.height(if (style.compactMode) 2.dp else 4.dp))
@@ -196,16 +199,141 @@ fun EpicSidebar(
         )
         Spacer(Modifier.height(if (style.compactMode) 2.dp else 4.dp))
         EpicSidebarItem(
-            label = tr("menu.statistics"),
-            icon = L4DIcons.BarChart,
+            label = tr("screenshots.title"),
+            icon = L4DIcons.Screenshot,
             iconsOnly = iconsOnly,
-            selected = activeSection == EpicNavSection.STATISTICS,
-            onClick = guard(onSelectStatistics),
+            selected = activeSection == EpicNavSection.SCREENSHOTS,
+            onClick = guard(onSelectScreenshots),
         )
 
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.height(10.dp))
+        HorizontalDivider(color = if (style.showBorders) L4DColors.Border else L4DColors.SurfaceElevated, thickness = 1.dp)
+        Spacer(Modifier.height(10.dp))
 
-        // Bottom Utility Section: Downloads, Settings, About, Active Account
+        // Middle Section: Quick-Access Pinned/Recent Instances + "+" New Instance button
+        Column(
+            horizontalAlignment = if (iconsOnly) Alignment.CenterHorizontally else Alignment.Start,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+        ) {
+            if (!iconsOnly && quickInstances.isNotEmpty()) {
+                Text(
+                    text = tr("sidebar.quick_instances").uppercase(),
+                    color = L4DColors.TextDim,
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                )
+            }
+            quickInstances.take(10).forEach { inst ->
+                val isCurrent = activeInstanceId == inst.id
+                SidebarTooltipWrapper(
+                    tooltipText = "${inst.instanceName} (${inst.version})",
+                    enabled = iconsOnly,
+                ) {
+                    val itemShape = RoundedCornerShape(10.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = if (iconsOnly) Arrangement.Center else Arrangement.spacedBy(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(itemShape)
+                            .background(if (isCurrent) L4DColors.SurfaceElevated else Color.Transparent)
+                            .clickable(enabled = !navigationLocked, onClick = guard { onSelectQuickInstance(inst.id) })
+                            .pointerHoverIcon(if (navigationLocked) PointerIcon.Default else PointerIcon.Hand)
+                            .padding(horizontal = if (iconsOnly) 4.dp else 8.dp, vertical = 5.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .border(
+                                    width = if (isCurrent) 2.dp else 1.dp,
+                                    color = if (isCurrent) L4DColors.Accent else L4DColors.Border,
+                                    shape = RoundedCornerShape(8.dp),
+                                )
+                                .background(L4DColors.InputBg),
+                        ) {
+                            InstanceIconImage(
+                                iconKey = inst.iconKey,
+                                contentDescription = inst.instanceName,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.size(34.dp),
+                            )
+                        }
+                        if (!iconsOnly) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = inst.instanceName,
+                                    color = if (isCurrent) L4DColors.AccentBright else L4DColors.TextPrimary,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = "${inst.clientFilter.replaceFirstChar { it.uppercase() }} ${inst.version}",
+                                    color = L4DColors.TextDim,
+                                    fontSize = 10.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // "+" Create New Instance quick button
+            SidebarTooltipWrapper(
+                tooltipText = tr("playhub.new_instance"),
+                enabled = iconsOnly,
+            ) {
+                val addShape = RoundedCornerShape(8.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = if (iconsOnly) Arrangement.Center else Arrangement.spacedBy(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(addShape)
+                        .clickable(enabled = !navigationLocked, onClick = guard(onCreateNewInstance))
+                        .pointerHoverIcon(if (navigationLocked) PointerIcon.Default else PointerIcon.Hand)
+                        .padding(horizontal = if (iconsOnly) 4.dp else 8.dp, vertical = 5.dp),
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(addShape)
+                            .background(L4DColors.SurfaceElevated)
+                            .border(1.dp, L4DColors.BorderStrong, addShape),
+                    ) {
+                        Icon(
+                            imageVector = L4DIcons.Add,
+                            contentDescription = tr("playhub.new_instance"),
+                            tint = L4DColors.AccentBright,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                    if (!iconsOnly) {
+                        Text(
+                            text = tr("playhub.new_instance"),
+                            color = L4DColors.TextSecondary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+
+        // Bottom Utility Section: Downloads, Settings, Active Account
         HorizontalDivider(color = if (style.showBorders) L4DColors.Border else L4DColors.SurfaceElevated, thickness = 1.dp)
         Spacer(Modifier.height(if (style.compactMode) 8.dp else 10.dp))
 
@@ -225,16 +353,6 @@ fun EpicSidebar(
             iconsOnly = iconsOnly,
             selected = activeSection == EpicNavSection.SETTINGS,
             onClick = guard(onSelectSettings),
-        )
-
-        Spacer(Modifier.height(if (style.compactMode) 2.dp else 4.dp))
-
-        EpicSidebarItem(
-            label = tr("menu.about"),
-            icon = L4DIcons.Info,
-            iconsOnly = iconsOnly,
-            selected = activeSection == EpicNavSection.ABOUT,
-            onClick = guard(onSelectAbout),
         )
 
         Spacer(Modifier.height(if (style.compactMode) 8.dp else 10.dp))

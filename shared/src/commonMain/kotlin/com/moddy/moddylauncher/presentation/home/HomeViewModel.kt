@@ -70,6 +70,7 @@ sealed interface MenuPanel {
     data object Overview : MenuPanel
     data object Play : MenuPanel
     data object Skins : MenuPanel
+    data object Screenshots : MenuPanel
     data object Statistics : MenuPanel
     data object Downloads : MenuPanel
     data class InstanceDetail(val instanceId: Int, val openConsole: Boolean = false) : MenuPanel
@@ -101,7 +102,10 @@ data class HomeUiState(
     val instanceStatusFilter: InstanceStatusFilter = InstanceStatusFilter.ALL,
     val instanceSortMode: InstanceSortMode = InstanceSortMode.RECENT,
     val selectedInstanceId: Int? = null,
-    val activePanel: MenuPanel = MenuPanel.Overview,
+    val activePanel: MenuPanel = MenuPanel.Play,
+    val backStack: List<MenuPanel> = emptyList(),
+    val forwardStack: List<MenuPanel> = emptyList(),
+    val settingsModalOpen: Boolean = false,
     val consoleInstanceId: Int? = null,
     val pendingDeleteId: Int? = null,
     val downloadState: DownloadNotificationState = DownloadNotificationState(),
@@ -435,74 +439,94 @@ class HomeViewModel(
     }
 
     fun openPanel(panel: MenuPanel) {
+        if (panel == MenuPanel.Settings) {
+            openSettingsModal()
+            return
+        }
         if (panel != MenuPanel.Profile) {
             cancelMicrosoftLogin()
         }
-        _uiState.update {
-            val samePanel = it.activePanel::class == panel::class &&
-                panel !is MenuPanel.InstanceDetail &&
-                panel !is MenuPanel.CreateInstance &&
-                (panel !is MenuPanel.Resources || panel.filterPreset == null)
-            it.copy(
-                activePanel = if (samePanel && panel != MenuPanel.Overview) MenuPanel.Overview else panel,
-                pendingDeleteId = null,
-                profileError = null,
-                profileSavedMessage = null,
-                hubStatusMessage = null,
-            )
-        }
+        navigateToPanel(panel)
         if (panel == MenuPanel.Play) {
             loadInstances()
         }
     }
 
-    fun openResourcesWithPreset(preset: CatalogFilterPreset?) {
-        _uiState.update {
-            it.copy(
-                activePanel = MenuPanel.Resources(preset),
+    fun openSettingsModal() {
+        _uiState.update { it.copy(settingsModalOpen = true) }
+    }
+
+    fun closeSettingsModal() {
+        _uiState.update { it.copy(settingsModalOpen = false) }
+    }
+
+    private fun navigateToPanel(target: MenuPanel) {
+        _uiState.update { state ->
+            if (state.activePanel == target) {
+                state.copy(pendingDeleteId = null)
+            } else {
+                state.copy(
+                    activePanel = target,
+                    backStack = (state.backStack + state.activePanel).takeLast(20),
+                    forwardStack = emptyList(),
+                    pendingDeleteId = null,
+                    profileError = null,
+                    profileSavedMessage = null,
+                    hubStatusMessage = null,
+                )
+            }
+        }
+    }
+
+    fun navigateBack() {
+        _uiState.update { state ->
+            val previous = state.backStack.lastOrNull() ?: return@update state
+            state.copy(
+                activePanel = previous,
+                backStack = state.backStack.dropLast(1),
+                forwardStack = (listOf(state.activePanel) + state.forwardStack).take(20),
                 pendingDeleteId = null,
             )
         }
+    }
+
+    fun navigateForward() {
+        _uiState.update { state ->
+            val next = state.forwardStack.firstOrNull() ?: return@update state
+            state.copy(
+                activePanel = next,
+                backStack = (state.backStack + state.activePanel).takeLast(20),
+                forwardStack = state.forwardStack.drop(1),
+                pendingDeleteId = null,
+            )
+        }
+    }
+
+    fun openResourcesWithPreset(preset: CatalogFilterPreset?) {
+        navigateToPanel(MenuPanel.Resources(preset))
     }
 
     fun openInstanceDetail(instanceId: Int) {
-        _uiState.update {
-            it.copy(
-                selectedInstanceId = instanceId,
-                activePanel = MenuPanel.InstanceDetail(instanceId),
-                pendingDeleteId = null,
-                hubStatusMessage = null,
-            )
-        }
+        _uiState.update { it.copy(selectedInstanceId = instanceId) }
+        navigateToPanel(MenuPanel.InstanceDetail(instanceId))
     }
 
     fun openCreateInstance(preset: InstanceCreatePreset? = null) {
-        _uiState.update {
-            it.copy(
-                activePanel = MenuPanel.CreateInstance(preset),
-                pendingDeleteId = null,
-            )
-        }
+        navigateToPanel(MenuPanel.CreateInstance(preset))
     }
 
     fun backToPlayHub() {
-        _uiState.update {
-            it.copy(
-                activePanel = MenuPanel.Play,
-                pendingDeleteId = null,
-            )
-        }
+        navigateToPanel(MenuPanel.Play)
         loadInstances()
     }
 
     fun closePanel() {
         cancelMicrosoftLogin()
-        _uiState.update {
-            it.copy(
-                activePanel = MenuPanel.Overview,
-                pendingDeleteId = null,
-            )
+        if (_uiState.value.settingsModalOpen) {
+            closeSettingsModal()
+            return
         }
+        navigateToPanel(MenuPanel.Play)
     }
 
     fun dismissOfficialAccountDialog() {

@@ -1,4 +1,4 @@
-# ModdyLauncher `v1.2.4`
+# ModdyLauncher `v1.2.5`
 
 An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin Multiplatform** and **Compose Multiplatform** for **Windows**, **Linux**, and **macOS** — featuring an **Epic Games Launcher-inspired** interface, `#FF7719` orange theme with circular color picker, modern modloader tooling, optional sandboxed launches, Discord Rich Presence, and a Modrinth-inspired 3D skin library.
 
@@ -10,7 +10,14 @@ An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin M
 
 ---
 
-## What's New in `v1.2.4`
+## What's New in `v1.2.5`
+
+### Modrinth-Style UI/UX Architecture Overhaul
+- **Slim Navigation Rail + Quick-Access Instances:** Top global icons (**Library**, **Browse**, **Skins**, **Screenshots**), middle quick-access instance icons + `+` button, and bottom **Downloads / Settings / Account**—auto-collapsing to a `68.dp` icon-only rail with tooltips below `1100.dp`.
+- **History, Breadcrumbs & Running Pill:** Top header now features Back/Forward history navigation, live breadcrumbs, and a clickable running-instance status pill.
+- **Continue Strip, Screenshots Gallery, Built-in File Browser & Settings Modal:** Unified Home/Library with a horizontal **Continue** world strip, global **Screenshots** gallery, **Content**-first instance workspace with a built-in **Files** browser tab, and a centered **Settings Modal** overlay.
+
+### Highlights from `v1.2.4`
 
 ### Modrinth-Inspired Adaptive Navigation & Browse Overhaul
 - **Auto-Collapsing Icon-Only Sidebar:** Automatically collapses into a crisp `68.dp` icon-only rail with hover tooltips and `#FF7719` active bar when the window width is `< 1100.dp`, while respecting your Sidebar Style preference on wider windows.
@@ -41,7 +48,7 @@ An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin M
 - **Zero-Config CurseForge in Official Releases:** Official CI builds inject `CURSEFORGE_API_KEY` at compile time so users can browse and download CurseForge mods/modpacks out of the box (with a graceful Settings / `local.properties` fallback for forks and source builds).
 - **Duplicate Install Prevention & Hide Installed:** Persisted per-instance resource metadata (`.moddy_resources.json`), project/slug/filename matching across Mods, Shaders, Resource Packs, and Datapacks, a **Hide installed** toggle, browser-style installed resource cards, and numbered pagination with auto-scroll.
 - **3D Skin Library & Offline/Local Injection:** Selected local or bundled skins are applied in-game automatically via `LocalSkinInjector`, with Mojang multipart uploads, inline renaming, and Default Skin reset.
-- **`#FF7719` Theme, Circular Color Picker & Cross-Platform Optimizations:** `#FF7719` default accent, interactive HSV Circular Color Picker + max-3 FIFO recent colors, centered 2-state Windowed/Maximized toggle, cursor-tracking `TrackingSkinHead`, memory-bounded image caches, and macOS/Linux/Windows versioned packaging (`appVersion=1.2.4`).
+- **`#FF7719` Theme, Circular Color Picker & Cross-Platform Optimizations:** `#FF7719` default accent, interactive HSV Circular Color Picker + max-3 FIFO recent colors, centered 2-state Windowed/Maximized toggle, cursor-tracking `TrackingSkinHead`, memory-bounded image caches, and macOS/Linux/Windows versioned packaging (`appVersion=1.2.5`).
 
 ---
 

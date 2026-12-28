@@ -67,11 +67,12 @@ enum class InstanceExportFormat {
 }
 
 enum class InstanceDetailTab(val title: String) {
-    CONFIG("Configuracion"),
-    RESOURCES("Recursos"),
-    CONSOLE("Consola"),
-    LOGS("Registros"),
-    SCREENSHOTS("Capturas"),
+    RESOURCES("Content"),
+    FILES("Files"),
+    CONSOLE("Console"),
+    LOGS("Logs"),
+    SCREENSHOTS("Screenshots"),
+    CONFIG("Settings"),
 }
 
 enum class InstanceResourceCategory(val title: String, val resourceType: ResourceType?) {
@@ -383,7 +384,7 @@ class InstanceDetailViewModel(
             InstanceDetailTab.RESOURCES -> refreshCurrentResources(instance, _uiState.value.resourceCategory)
             InstanceDetailTab.LOGS -> refreshLogs(instance)
             InstanceDetailTab.SCREENSHOTS -> refreshScreenshots(instance)
-            InstanceDetailTab.CONSOLE, InstanceDetailTab.CONFIG -> Unit
+            InstanceDetailTab.FILES, InstanceDetailTab.CONSOLE, InstanceDetailTab.CONFIG -> Unit
         }
     }
 

@@ -9,6 +9,8 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -89,7 +91,7 @@ fun InstanceDetailPanel(
     isDownloading: Boolean,
     isRunning: Boolean = false,
     sandboxDefaultEnabled: Boolean = false,
-    initialTab: InstanceDetailTab = InstanceDetailTab.CONFIG,
+    initialTab: InstanceDetailTab = InstanceDetailTab.RESOURCES,
     isConsoleFullWindow: Boolean = false,
     onConsoleActiveChanged: (Boolean) -> Unit = {},
     onToggleConsoleFullWindow: () -> Unit = {},
@@ -439,9 +441,10 @@ fun InstanceDetailPanelContent(
             return
         }
 
-        Row(
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .background(L4DColors.Background.copy(alpha = 0.55f))
@@ -451,18 +454,20 @@ fun InstanceDetailPanelContent(
             InstanceDetailTab.entries.forEach { tab ->
                 val active = tab == uiState.activeTab
                 val tabLabel = when (tab) {
-                    InstanceDetailTab.CONFIG -> tr("detail.tab_config")
                     InstanceDetailTab.RESOURCES -> tr("detail.tab_resources")
+                    InstanceDetailTab.FILES -> tr("detail.tab_files")
                     InstanceDetailTab.CONSOLE -> tr("detail.tab_console")
                     InstanceDetailTab.LOGS -> tr("detail.tab_logs")
                     InstanceDetailTab.SCREENSHOTS -> tr("detail.tab_screenshots")
+                    InstanceDetailTab.CONFIG -> tr("detail.tab_config")
                 }
                 val tabIcon = when (tab) {
-                    InstanceDetailTab.CONFIG -> L4DIcons.Settings
                     InstanceDetailTab.RESOURCES -> L4DIcons.Explore
+                    InstanceDetailTab.FILES -> L4DIcons.Folder
                     InstanceDetailTab.CONSOLE -> L4DIcons.Terminal
                     InstanceDetailTab.LOGS -> L4DIcons.ViewList
                     InstanceDetailTab.SCREENSHOTS -> L4DIcons.Screenshot
+                    InstanceDetailTab.CONFIG -> L4DIcons.Settings
                 }
                 val interaction = remember { MutableInteractionSource() }
                 val hovered by interaction.collectIsHoveredAsState()
@@ -566,6 +571,11 @@ fun InstanceDetailPanelContent(
         // 4. Active Tab Content
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             when (uiState.activeTab) {
+                InstanceDetailTab.FILES -> InstanceFilesBrowser(
+                    instanceId = instance.id,
+                    modifier = Modifier.fillMaxSize().padding(20.dp),
+                )
+
                 InstanceDetailTab.CONFIG -> InstanceConfigSection(
                     uiState = uiState,
                     isRunning = isRunning,

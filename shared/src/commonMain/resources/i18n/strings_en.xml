@@ -652,4 +652,21 @@
     <string name="catalog.cat_storage">Storage</string>
     <string name="catalog.cat_transportation">Transportation</string>
     <string name="catalog.no_results">No results found for %1$s</string>
+
+    <!-- Modrinth-Style Shell, Screenshots, Files & Continue -->
+    <string name="screenshots.title">Screenshots</string>
+    <string name="screenshots.subtitle">Browse screenshots captured across all your Minecraft instances.</string>
+    <string name="screenshots.empty_title">No screenshots yet</string>
+    <string name="screenshots.empty_subtitle">Press F2 inside Minecraft to capture screenshots from your instances.</string>
+    <string name="sidebar.quick_instances">Instances</string>
+    <string name="topbar.no_instances_running">No instances running</string>
+    <string name="topbar.running_instance">Running: %1$s</string>
+    <string name="home.continue_section">Continue</string>
+    <string name="detail.tab_files">Files</string>
+    <string name="files.upload">Upload files</string>
+    <string name="files.search_placeholder">Filter files in current folder...</string>
+    <string name="files.col_name">Name</string>
+    <string name="files.col_size">Size</string>
+    <string name="files.col_modified">Modified</string>
+    <string name="files.col_actions">Actions</string>
 </resources>

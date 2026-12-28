@@ -117,8 +117,17 @@ fun HomeScreen(
         onOpenPlay = { viewModel.openPanel(MenuPanel.Play) },
         onOpenResources = { viewModel.openPanel(MenuPanel.Resources(null)) },
         onOpenSkins = { viewModel.openPanel(MenuPanel.Skins) },
+        onOpenScreenshots = { viewModel.openPanel(MenuPanel.Screenshots) },
         onOpenStatistics = { viewModel.openPanel(MenuPanel.Statistics) },
         onOpenAbout = { viewModel.openPanel(MenuPanel.About) },
+        onNavigateBack = viewModel::navigateBack,
+        onNavigateForward = viewModel::navigateForward,
+        onCloseSettingsModal = viewModel::closeSettingsModal,
+        onOpenRunningConsole = {
+            uiState.consoleInstanceId?.let { runId ->
+                viewModel.openPanel(MenuPanel.InstanceDetail(runId, openConsole = true))
+            }
+        },
         onOpenBrowseModpacks = { query ->
             viewModel.openResourcesWithPreset(
                 CatalogFilterPreset(
@@ -177,7 +186,7 @@ fun HomeScreen(
                 isDownloading = uiState.isDownloading,
                 isRunning = uiState.consoleInstanceId == instanceId,
                 sandboxDefaultEnabled = uiState.sandboxDefaultEnabled,
-                initialTab = if (openConsole) InstanceDetailTab.CONSOLE else InstanceDetailTab.CONFIG,
+                initialTab = if (openConsole) InstanceDetailTab.CONSOLE else InstanceDetailTab.RESOURCES,
                 isConsoleFullWindow = consoleFullWindow,
                 onConsoleActiveChanged = { active ->
                     isConsoleActive = active
@@ -249,8 +258,13 @@ fun HomeScreenContent(
     onOpenPlay: () -> Unit,
     onOpenResources: () -> Unit,
     onOpenSkins: () -> Unit = {},
+    onOpenScreenshots: () -> Unit = {},
     onOpenStatistics: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
+    onNavigateBack: () -> Unit = {},
+    onNavigateForward: () -> Unit = {},
+    onCloseSettingsModal: () -> Unit = {},
+    onOpenRunningConsole: () -> Unit = {},
     onOpenBrowseModpacks: (String) -> Unit = {},
     onOpenDownloads: () -> Unit = {},
     onOpenCreateInstance: () -> Unit,
@@ -302,18 +316,40 @@ fun HomeScreenContent(
     // =========================================================================
     run {
         val activeSection = when (uiState.activePanel) {
-            MenuPanel.Overview -> EpicNavSection.DISCOVER
+            MenuPanel.Overview,
             MenuPanel.Play,
             is MenuPanel.InstanceDetail,
             is MenuPanel.CreateInstance,
             -> EpicNavSection.LIBRARY
             is MenuPanel.Resources -> EpicNavSection.BROWSE
             MenuPanel.Skins -> EpicNavSection.SKINS
+            MenuPanel.Screenshots -> EpicNavSection.SCREENSHOTS
             MenuPanel.Statistics -> EpicNavSection.STATISTICS
             MenuPanel.Downloads -> EpicNavSection.DOWNLOADS
             MenuPanel.Settings -> EpicNavSection.SETTINGS
             MenuPanel.About -> EpicNavSection.ABOUT
             MenuPanel.Profile -> EpicNavSection.ACCOUNTS
+        }
+
+        val activeInstanceId = (uiState.activePanel as? MenuPanel.InstanceDetail)?.instanceId
+        val runningInstanceName = uiState.consoleInstanceId?.let { runId ->
+            uiState.instances.find { it.id == runId }?.instanceName
+        }
+        val breadcrumbs = when (val p = uiState.activePanel) {
+            MenuPanel.Overview, MenuPanel.Play -> listOf(tr("epic.nav_library"))
+            is MenuPanel.Resources -> listOf(tr("epic.nav_browse"))
+            MenuPanel.Skins -> listOf(tr("menu.skins"))
+            MenuPanel.Screenshots -> listOf(tr("screenshots.title"))
+            MenuPanel.Statistics -> listOf(tr("menu.statistics"))
+            MenuPanel.Downloads -> listOf(tr("menu.downloads"))
+            MenuPanel.Settings -> listOf(tr("menu.settings"))
+            MenuPanel.About -> listOf(tr("menu.about"))
+            MenuPanel.Profile -> listOf(tr("accounts.title"))
+            is MenuPanel.CreateInstance -> listOf(tr("epic.nav_library"), tr("playhub.new_instance"))
+            is MenuPanel.InstanceDetail -> {
+                val instName = uiState.instances.find { it.id == p.instanceId }?.instanceName ?: "#${p.instanceId}"
+                listOf(tr("epic.nav_library"), instName)
+            }
         }
 
         val pointerState = remember { PointerPositionState() }
@@ -329,6 +365,10 @@ fun HomeScreenContent(
                             when {
                                 modPressed && keyEvent.key == Key.N -> {
                                     onOpenCreateInstance()
+                                    true
+                                }
+                                keyEvent.key == Key.Escape && uiState.settingsModalOpen -> {
+                                    onCloseSettingsModal()
                                     true
                                 }
                                 keyEvent.key == Key.Escape && uiState.activePanel is MenuPanel.CreateInstance -> {
@@ -363,15 +403,20 @@ fun HomeScreenContent(
                             activeDownloadCount = uiState.activeDownloadCount,
                             activeAccount = activeAccount,
                             fallbackUsername = uiState.username,
-                            onSelectDiscover = onClosePanel,
+                            onSelectDiscover = onOpenPlay,
                             onSelectLibrary = onOpenPlay,
                             onSelectBrowse = onOpenResources,
                             onSelectSkins = onOpenSkins,
+                            onSelectScreenshots = onOpenScreenshots,
                             onSelectStatistics = onOpenStatistics,
                             onSelectDownloads = onOpenDownloads,
                             onSelectSettings = onOpenSettings,
                             onSelectAbout = onOpenAbout,
                             onSelectAccounts = onOpenProfile,
+                            quickInstances = uiState.instances,
+                            activeInstanceId = activeInstanceId,
+                            onSelectQuickInstance = onOpenInstanceDetail,
+                            onCreateNewInstance = onOpenCreateInstance,
                             navigationLocked = isConsoleActive,
                             forceIconsOnly = autoCollapseSidebar,
                         )
@@ -406,6 +451,13 @@ fun HomeScreenContent(
                         onOpenAccounts = onOpenProfile,
                         onOpenSettings = onOpenSettings,
                         onExitApp = onExitApp,
+                        canGoBack = uiState.backStack.isNotEmpty(),
+                        canGoForward = uiState.forwardStack.isNotEmpty(),
+                        onNavigateBack = onNavigateBack,
+                        onNavigateForward = onNavigateForward,
+                        breadcrumbs = breadcrumbs,
+                        runningInstanceName = runningInstanceName,
+                        onOpenRunningConsole = onOpenRunningConsole,
                         navigationLocked = isConsoleActive,
                     )
 
@@ -472,6 +524,13 @@ fun HomeScreenContent(
                                     onConfirmDelete = onConfirmDelete,
                                     onCreateNew = onOpenCreateInstance,
                                     onImportMrpack = onImportMrpack,
+                                    recentWorlds = uiState.recentWorlds,
+                                )
+
+                                MenuPanel.Screenshots -> com.moddy.moddylauncher.presentation.screenshots.ScreenshotsPanel(
+                                    instances = uiState.instances,
+                                    onOpenInstance = onOpenInstanceDetail,
+                                    modifier = Modifier.fillMaxSize(),
                                 )
 
                                 MenuPanel.Skins -> com.moddy.moddylauncher.presentation.skins.SkinEditorPanel(
@@ -566,6 +625,51 @@ fun HomeScreenContent(
                         .align(Alignment.BottomEnd)
                         .padding(bottom = 20.dp, end = 24.dp),
                 )
+            }
+
+            // Modrinth-style Categorized Settings Modal Overlay
+            if (uiState.settingsModalOpen) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.72f))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = onCloseSettingsModal,
+                        )
+                        .padding(24.dp),
+                ) {
+                    val modalShape = RoundedCornerShape(12.dp)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.92f)
+                            .fillMaxHeight(0.88f)
+                            .clip(modalShape)
+                            .background(L4DColors.Background)
+                            .border(1.dp, L4DColors.BorderStrong, modalShape)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = {},
+                            ),
+                    ) {
+                        settingsContent()
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(12.dp),
+                        ) {
+                            L4DButton(
+                                text = tr("common.close"),
+                                icon = L4DIcons.Close,
+                                variant = L4DButtonVariant.Secondary,
+                                onClick = onCloseSettingsModal,
+                            )
+                        }
+                    }
+                }
             }
         }
         }

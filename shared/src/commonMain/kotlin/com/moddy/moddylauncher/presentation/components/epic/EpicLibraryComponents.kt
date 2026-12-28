@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -118,14 +119,101 @@ fun EpicLibraryScreen(
     onConfirmDelete: (Int) -> Unit,
     onCreateNew: () -> Unit,
     onImportMrpack: () -> Unit,
+    recentWorlds: List<com.moddy.moddylauncher.domain.model.RecentWorldInfo> = emptyList(),
     modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 28.dp, vertical = 20.dp),
+            .padding(horizontal = 24.dp, vertical = 18.dp),
     ) {
-        // Header Row: Library title + count + primary CTAs
+        // 1. Continue Strip (Modrinth-style recently played worlds with instant Play)
+        if (recentWorlds.isNotEmpty()) {
+            Text(
+                text = tr("home.continue_section").uppercase(),
+                color = L4DColors.TextSecondary,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp,
+            )
+            Spacer(Modifier.height(8.dp))
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                items(recentWorlds.take(6), key = { "${it.instanceId}_${it.worldFolderName}" }) { world ->
+                    val cardShape = RoundedCornerShape(10.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier
+                            .width(290.dp)
+                            .clip(cardShape)
+                            .background(L4DColors.PanelBg)
+                            .border(1.dp, L4DColors.Border, cardShape)
+                            .clickable { onOpenInstanceDetail(world.instanceId) }
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .padding(10.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(L4DColors.InputBg),
+                        ) {
+                            if (!world.worldIconPath.isNullOrBlank()) {
+                                com.moddy.moddylauncher.presentation.components.LocalFileBitmap(
+                                    filePath = world.worldIconPath,
+                                    modifier = Modifier.fillMaxSize(),
+                                    fallback = {
+                                        InstanceIconImage(
+                                            iconKey = world.instanceIconKey,
+                                            contentDescription = world.instanceName,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
+                                    },
+                                )
+                            } else {
+                                InstanceIconImage(
+                                    iconKey = world.instanceIconKey,
+                                    contentDescription = world.instanceName,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = world.worldDisplayName,
+                                color = L4DColors.TextPrimary,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = "${world.instanceName} • ${world.minecraftVersion}",
+                                color = L4DColors.TextSecondary,
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        L4DButton(
+                            text = "",
+                            icon = L4DIcons.Play,
+                            variant = L4DButtonVariant.Primary,
+                            enabled = !isDownloading,
+                            onClick = { onLaunchInstance(world.instanceId) },
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(18.dp))
+        }
+
+        // 2. Header Row: Library title + count + primary CTAs
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,

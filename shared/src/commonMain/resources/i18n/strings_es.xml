@@ -636,4 +636,21 @@
     <string name="catalog.cat_storage">Almacenamiento</string>
     <string name="catalog.cat_transportation">Transporte</string>
     <string name="catalog.no_results">Sin resultados para %1$s</string>
+
+    <!-- Shell estilo Modrinth, Capturas, Archivos y Continuar -->
+    <string name="screenshots.title">Capturas</string>
+    <string name="screenshots.subtitle">Explora las capturas guardadas en todas tus instancias de Minecraft.</string>
+    <string name="screenshots.empty_title">Aún no hay capturas</string>
+    <string name="screenshots.empty_subtitle">Presiona F2 dentro de Minecraft para tomar capturas en tus instancias.</string>
+    <string name="sidebar.quick_instances">Instancias</string>
+    <string name="topbar.no_instances_running">Sin instancias activas</string>
+    <string name="topbar.running_instance">Jugando: %1$s</string>
+    <string name="home.continue_section">Continuar</string>
+    <string name="detail.tab_files">Archivos</string>
+    <string name="files.upload">Subir archivos</string>
+    <string name="files.search_placeholder">Filtrar archivos en esta carpeta...</string>
+    <string name="files.col_name">Nombre</string>
+    <string name="files.col_size">Tamaño</string>
+    <string name="files.col_modified">Modificado</string>
+    <string name="files.col_actions">Acciones</string>
 </resources>

@@ -2,6 +2,17 @@
 
 All notable changes to ModdyLauncher are documented in this file.
 
+## [1.2.5] - 2026-12-28
+
+### Added
+- **Modrinth-Style Global Shell & Navigation Rail (`EpicSidebar`, `EpicTopBar`, `HomeScreen`, `HomeViewModel`):**
+  - Left rail now organizes **Home / Library**, **Browse**, **Skins**, and **Screenshots** at the top, a scrollable **Quick-Access Instances** strip (rounded square icons + `+` new instance button) in the middle, and **Downloads**, **Settings**, and **Account** at the bottom—auto-collapsing cleanly to a `68.dp` icon-only rail with tooltips below `1100.dp`.
+  - Top bar now includes **Back / Forward** navigation history arrows (`‹` / `›`), a live **Breadcrumb trail**, and a clickable **Running Instances** status pill (`No instances running` / `Running: <Instance>`).
+- **Unified Home / Library with Continue Strip (`EpicLibraryComponents`):** Default landing screen now stacks a horizontal **Continue** strip of recently played worlds (with instant orange **Play** buttons) directly above the searchable, filterable **Library** grid.
+- **Global Screenshots Gallery (`ScreenshotsPanel`):** Aggregates screenshots across all instances into a responsive grid with click-to-preview lightbox, **Open Folder**, and clean empty state.
+- **Built-in Instance File Browser (`InstanceFilesBrowser`):** Added a **Files** tab to `InstanceDetailPanel` (with **Content** as the new default tab) providing a safe profile-rooted file browser with breadcrumb path, search, upload, open-in-OS, and delete confirmation.
+- **Categorized Settings Modal Overlay:** Clicking Settings opens a centered modal overlay (dismissible via `Close`, scrim click, or `Esc`) without losing your active screen.
+
 ## [1.2.4] - 2026-12-27
 
 ### Improved

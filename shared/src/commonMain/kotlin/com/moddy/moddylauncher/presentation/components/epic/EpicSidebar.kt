@@ -118,7 +118,7 @@ fun EpicSidebar(
         modifier = modifier
             .width(sidebarWidth)
             .fillMaxHeight()
-            .background(L4DColors.PanelBg)
+            .background(L4DColors.InputBg)
             .padding(horizontal = hPad, vertical = vPad),
     ) {
         // Brand Header (draggable in custom window frame)
@@ -250,13 +250,15 @@ fun EpicSidebar(
                         Box(
                             modifier = Modifier
                                 .size(34.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .border(
-                                    width = if (isCurrent) 2.dp else 1.dp,
-                                    color = if (isCurrent) L4DColors.Accent else L4DColors.Border,
-                                    shape = RoundedCornerShape(8.dp),
+                                .clip(RoundedCornerShape(10.dp))
+                                .then(
+                                    if (isCurrent) {
+                                        Modifier.border(2.dp, L4DColors.Accent, RoundedCornerShape(10.dp))
+                                    } else {
+                                        Modifier
+                                    },
                                 )
-                                .background(L4DColors.InputBg),
+                                .background(L4DColors.PanelBg),
                         ) {
                             InstanceIconImage(
                                 iconKey = inst.iconKey,
@@ -308,9 +310,8 @@ fun EpicSidebar(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .size(34.dp)
-                            .clip(addShape)
-                            .background(L4DColors.SurfaceElevated)
-                            .border(1.dp, L4DColors.BorderStrong, addShape),
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(L4DColors.PanelBg),
                     ) {
                         Icon(
                             imageVector = L4DIcons.Add,

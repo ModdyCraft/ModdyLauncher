@@ -128,22 +128,15 @@ fun L4DPanel(
 @Composable
 fun L4DBadge(
     text: String,
-    accentColor: Color = L4DColors.AccentBright,
+    accentColor: Color = L4DColors.TextSecondary,
     modifier: Modifier = Modifier,
 ) {
     val style = L4DTheme.style
-    val badgeShape = RoundedCornerShape(style.badgeCornerRadiusDp.dp)
+    val badgeShape = RoundedCornerShape(6.dp)
     Box(
         modifier = modifier
             .clip(badgeShape)
-            .background(accentColor.copy(alpha = 0.14f))
-            .then(
-                if (style.showBorders) {
-                    Modifier.border(1.dp, accentColor.copy(alpha = 0.35f), badgeShape)
-                } else {
-                    Modifier
-                },
-            )
+            .background(L4DColors.SurfaceElevated)
             .padding(
                 horizontal = if (style.compactMode) 6.dp else 8.dp,
                 vertical = if (style.compactMode) 2.dp else 3.dp,
@@ -152,10 +145,10 @@ fun L4DBadge(
         Text(
             text = text,
             color = accentColor,
-            fontSize = (10f * style.fontScale).sp,
+            fontSize = (10.5f * style.fontScale).sp,
             fontFamily = FontFamily.SansSerif,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.2.sp,
+            fontWeight = FontWeight.Medium,
+            letterSpacing = 0.1.sp,
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis,
@@ -197,28 +190,21 @@ fun L4DButton(
     val hovered by interactionSource.collectIsHoveredAsState()
 
     val targetBg = when {
-        !enabled -> L4DColors.SurfaceElevated.copy(alpha = 0.48f)
-        variant == L4DButtonVariant.Ghost -> if (hovered) Color.White.copy(alpha = 0.08f) else Color.Transparent
-        variant == L4DButtonVariant.Danger -> if (hovered) L4DColors.DangerBright else L4DColors.Danger.copy(alpha = 0.90f)
-        variant == L4DButtonVariant.Primary -> if (hovered) L4DColors.AccentBright else L4DColors.Accent
+        !enabled -> L4DColors.SurfaceElevated.copy(alpha = 0.45f)
+        variant == L4DButtonVariant.Ghost -> if (hovered) L4DColors.SurfaceElevated else Color.Transparent
+        variant == L4DButtonVariant.Danger -> if (hovered) L4DColors.DangerBright else L4DColors.Danger.copy(alpha = 0.88f)
+        variant == L4DButtonVariant.Primary -> if (hovered) L4DColors.AccentMuted else L4DColors.Accent
         else -> if (hovered) L4DColors.SurfaceHover else L4DColors.SurfaceElevated
     }
-    val bgColor by animateColorAsState(targetBg, animationSpec = tween(style.animMs(120)), label = "btn_bg")
+    val bgColor by animateColorAsState(targetBg, animationSpec = tween(style.animMs(100)), label = "btn_bg")
 
-    val targetBorder = when {
-        !style.showBorders -> Color.Transparent
-        !enabled -> L4DColors.Border.copy(alpha = 0.35f)
-        variant == L4DButtonVariant.Ghost -> if (hovered) L4DColors.Border else Color.Transparent
-        variant == L4DButtonVariant.Danger -> if (hovered) L4DColors.DangerBright else L4DColors.Danger.copy(alpha = 0.75f)
-        variant == L4DButtonVariant.Primary -> if (hovered) Color.White.copy(alpha = 0.22f) else Color.Transparent
-        else -> if (hovered) L4DColors.BorderStrong else L4DColors.Border
-    }
-    val borderColor by animateColorAsState(targetBorder, animationSpec = tween(style.animMs(120)), label = "btn_border")
+    val targetBorder = Color.Transparent
+    val borderColor = targetBorder
 
     val contentColor = when {
         !enabled -> L4DColors.TextDim
-        variant == L4DButtonVariant.Primary -> contrastOn(if (hovered) L4DColors.AccentBright else L4DColors.Accent)
-        variant == L4DButtonVariant.Danger -> contrastOn(if (hovered) L4DColors.DangerBright else L4DColors.Danger)
+        variant == L4DButtonVariant.Primary -> contrastOn(L4DColors.Accent)
+        variant == L4DButtonVariant.Danger -> Color.White
         else -> L4DColors.TextPrimary
     }
 

@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.font.FontFamily
@@ -216,68 +217,24 @@ fun InstanceScopedContentBrowser(
         runSearch(0)
     }
 
-    val containerShape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
-    val pillShape = RoundedCornerShape(style.buttonCornerRadiusDp.dp)
+    val containerShape = RoundedCornerShape(12.dp)
+    val pillShape = RoundedCornerShape(10.dp)
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .clip(containerShape)
-            .background(L4DColors.Background)
-            .border(1.dp, L4DColors.Border, containerShape)
-            .padding(16.dp),
+            .background(L4DColors.Background),
     ) {
-        // Header with locked compatibility badges + Back to installed resources
+        // Clean Modrinth-style content tabs + subtle inline compatibility + Done
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        text = tr("scoped.title", instance.instanceName),
-                        color = L4DColors.TextPrimary,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    L4DBadge(text = "MC ${instance.version}", accentColor = L4DColors.AccentBright)
-                    if (resourceType == ResourceType.MOD) {
-                        L4DBadge(
-                            text = instanceLoader.displayName,
-                            accentColor = loaderAccentColor(instanceLoader),
-                        )
-                    }
-                    L4DBadge(text = tr("scoped.locked_badge"), accentColor = L4DColors.Info)
-                }
-                Text(
-                    text = tr("scoped.subtitle"),
-                    color = L4DColors.TextSecondary,
-                    fontSize = 11.5.sp,
-                )
-            }
-            L4DButton(
-                text = tr("common.back"),
-                icon = L4DIcons.ArrowBack,
-                variant = L4DButtonVariant.Secondary,
-                onClick = onClose,
-            )
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        // Addable content type pills (Mods / Shaders / Resource Packs / Datapacks) + Platform switch
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 addableTypes.forEach { type ->
                     val active = type == resourceType
                     val label = when (type) {
@@ -290,42 +247,60 @@ fun InstanceScopedContentBrowser(
                     Box(
                         modifier = Modifier
                             .clip(pillShape)
-                            .background(if (active) L4DColors.Accent.copy(alpha = 0.20f) else L4DColors.PanelBg)
-                            .border(1.dp, if (active) L4DColors.Accent else L4DColors.Border, pillShape)
+                            .background(if (active) L4DColors.PanelBg else Color.Transparent)
                             .clickable { resourceType = type }
                             .pointerHoverIcon(PointerIcon.Hand)
-                            .padding(horizontal = 11.dp, vertical = 6.dp),
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
                     ) {
                         Text(
                             text = label,
-                            color = if (active) L4DColors.AccentBright else L4DColors.TextSecondary,
-                            fontSize = 12.sp,
-                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                            color = if (active) L4DColors.Accent else L4DColors.TextSecondary,
+                            fontSize = 12.5.sp,
+                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                            maxLines = 1,
+                            softWrap = false,
                         )
                     }
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = "${instanceLoader.displayName} ${instance.version}",
+                    color = L4DColors.TextDim,
+                    fontSize = 11.5.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                )
                 ModPlatform.entries.forEach { p ->
                     val active = p == platform
                     Box(
                         modifier = Modifier
                             .clip(pillShape)
                             .background(if (active) L4DColors.SurfaceElevated else L4DColors.PanelBg)
-                            .border(1.dp, if (active) L4DColors.Accent else L4DColors.Border, pillShape)
                             .clickable { platform = p }
                             .pointerHoverIcon(PointerIcon.Hand)
                             .padding(horizontal = 10.dp, vertical = 6.dp),
                     ) {
                         Text(
                             text = p.displayName,
-                            color = if (active) L4DColors.TextPrimary else L4DColors.TextSecondary,
+                            color = if (active) L4DColors.Accent else L4DColors.TextSecondary,
                             fontSize = 11.5.sp,
-                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                            maxLines = 1,
+                            softWrap = false,
                         )
                     }
                 }
+                L4DButton(
+                    text = tr("common.back"),
+                    icon = L4DIcons.ArrowBack,
+                    variant = L4DButtonVariant.Ghost,
+                    onClick = onClose,
+                )
             }
         }
 

@@ -58,33 +58,33 @@ data class L4DPalette(
 )
 
 /**
- * Single cohesive modern dark design system inspired by the Epic Games Launcher:
- * deep matte obsidian surfaces, crisp borders, customizable accent color, and
- * optional Pure Black (OLED) mode.
+ * Clean, borderless Modrinth App-inspired dark design system:
+ * deep charcoal canvas (#16181C), rail (#111316), flat card surfaces (#22252A),
+ * hover surfaces (#2A2E35), and Modrinth Green (#1BD96A) primary accent.
  */
 val ModernPalette = L4DPalette(
-    background = Color(0xFF121212),
-    backgroundTop = Color(0xFF121212),
-    backgroundMid = Color(0xFF121212),
-    backgroundBottom = Color(0xFF0F0F0F),
-    mistPrimary = Color(0xFF2D190C),
-    mistSecondary = Color(0xFF1F1611),
-    panelBg = Color(0xFF181818),
-    surfaceElevated = Color(0xFF202020),
-    surfaceHover = Color(0xFF2A2A2A),
-    inputBg = Color(0xFF161616),
-    border = Color(0xFF303030),
-    borderStrong = Color(0xFF424246),
-    textPrimary = Color(0xFFF5F5F5),
-    textMenuIdle = Color(0xFFB3B3B3),
-    textSecondary = Color(0xFF9A9A9A),
-    textDim = Color(0xFF666666),
-    accent = Color(0xFFFF7719),
-    accentBright = Color(0xFFFF964D),
-    accentMuted = Color(0xFFC25208),
-    statusReady = Color(0xFF22C55E),
-    danger = Color(0xFFDC3545),
-    dangerBright = Color(0xFFFF5C6C),
+    background = Color(0xFF16181C),
+    backgroundTop = Color(0xFF16181C),
+    backgroundMid = Color(0xFF16181C),
+    backgroundBottom = Color(0xFF111316),
+    mistPrimary = Color(0xFF13261C),
+    mistSecondary = Color(0xFF141B19),
+    panelBg = Color(0xFF22252A),
+    surfaceElevated = Color(0xFF2A2E35),
+    surfaceHover = Color(0xFF323740),
+    inputBg = Color(0xFF111316),
+    border = Color(0xFF2E323A),
+    borderStrong = Color(0xFF3E434D),
+    textPrimary = Color(0xFFF3F4F6),
+    textMenuIdle = Color(0xFFD1D5DB),
+    textSecondary = Color(0xFF9CA3AF),
+    textDim = Color(0xFF6B7280),
+    accent = Color(0xFF1BD96A),
+    accentBright = Color(0xFF2AE87A),
+    accentMuted = Color(0xFF14B858),
+    statusReady = Color(0xFF1BD96A),
+    danger = Color(0xFFEF4444),
+    dangerBright = Color(0xFFF87171),
     info = Color(0xFF38BDF8),
 )
 
@@ -143,7 +143,7 @@ fun resolvePersonalizedPalette(settings: LauncherSettings): L4DPalette {
  * Computes crisp accessible foreground color for solid accent/status buttons.
  */
 fun contrastOn(background: Color): Color =
-    if (background.luminance() > 0.42f) Color(0xFF0A0C0A) else Color(0xFFFFFFFF)
+    if (background.luminance() > 0.36f) Color(0xFF111814) else Color(0xFFFFFFFF)
 
 val LocalL4DPalette = staticCompositionLocalOf { ModernPalette }
 val LocalL4DVisualStyle = staticCompositionLocalOf { LauncherVisualStyle.Default }

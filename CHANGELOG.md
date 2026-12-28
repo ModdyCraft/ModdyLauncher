@@ -2,6 +2,20 @@
 
 All notable changes to ModdyLauncher are documented in this file.
 
+## [1.2.6] - 2026-12-28
+
+### Changed
+- **Modrinth App Visual Identity Overhaul (`L4DTheme`, `LauncherSettings`, `L4DControls`):**
+  - Replaced the heavy-bordered dark/orange theme with Modrinth App's flat, borderless charcoal palette (`#16181C` canvas, `#111316` rail/inset, `#22252A` flat cards, `#2A2E35` hover) and **Modrinth Green `#1BD96A`** (`#14B858` hover, `#111814` primary button text).
+  - Defaulted `BorderIntensity` to `BORDERLESS`, stripped wireframe 1px borders from cards, sidebar, top bar, buttons, and muted badges.
+- **Minimal Top Bar & Decluttered Instance Header (`EpicTopBar`, `InstanceDetailPanel`):**
+  - Stripped duplicate search/settings/account clutter from the top bar, keeping Back/Forward arrows, Breadcrumb trail, subtle running-instances status pill, and window controls.
+  - Cleaned up the Instance Header to show only Icon, Title, subtle inline metadata (`Fabric 26.4 • 4 GB • playtime`), primary green **Play** button, **Settings gear** (opening a clean centered Instance Settings modal), and a **`⋮` overflow menu** (`Open Folder`, `Play in Sandbox`, `Repair`, `Duplicate`, `Export`, `Delete`).
+  - Simplified the instance tab bar to 4 flat borderless tabs (`Content`, `Files`, `Logs`, `Saved Logs`).
+- **Sleek Modrinth Logs & Flat Add Content / Browse (`EmbeddedInstanceConsole`, `InstanceScopedContentBrowser`, `ModsPanel`):**
+  - Replaced the crowded console toolbar and huge red crash box with a clean search row, compact icon actions (`Copy`, `Clear`, `Expand`), subtle level pills (`All`, `Error`, `Warn`, `Info`), subtle crash hint pill, and borderless `#111316` monospace log viewport.
+  - Flattened Add Content and Browse rows into borderless `#22252A` cards on `#16181C` canvas.
+
 ## [1.2.5] - 2026-12-28
 
 ### Added

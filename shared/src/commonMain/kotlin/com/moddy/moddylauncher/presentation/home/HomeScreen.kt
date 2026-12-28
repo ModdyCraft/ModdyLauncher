@@ -420,13 +420,6 @@ fun HomeScreenContent(
                             navigationLocked = isConsoleActive,
                             forceIconsOnly = autoCollapseSidebar,
                         )
-
-                        Box(
-                            modifier = Modifier
-                                .width(1.dp)
-                                .fillMaxHeight()
-                                .background(L4DColors.Border),
-                        )
                     }
                 }
 
@@ -460,8 +453,6 @@ fun HomeScreenContent(
                         onOpenRunningConsole = onOpenRunningConsole,
                         navigationLocked = isConsoleActive,
                     )
-
-                    HorizontalDivider(thickness = 1.dp, color = L4DColors.Border)
 
                     // Instant screen navigation with zero transition animations
                     Box(

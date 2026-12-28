@@ -389,10 +389,9 @@ private fun EpicBrowseStorefront(
                 Column(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = mod
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(12.dp))
                         .background(L4DColors.PanelBg)
-                        .border(1.dp, L4DColors.Border, RoundedCornerShape(10.dp))
-                        .padding(14.dp),
+                        .padding(16.dp),
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -928,7 +927,7 @@ private fun ResourceResultRow(
     onInspect: () -> Unit,
     onInstall: () -> Unit,
 ) {
-    val rowShape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
+    val rowShape = RoundedCornerShape(12.dp)
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
 
@@ -938,11 +937,10 @@ private fun ResourceResultRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(rowShape)
-            .background(if (hovered) L4DColors.SurfaceElevated else L4DColors.InputBg.copy(alpha = 0.88f))
-            .border(1.dp, if (hovered) L4DColors.BorderStrong else L4DColors.Border, rowShape)
+            .background(if (hovered) L4DColors.SurfaceElevated else L4DColors.PanelBg)
             .clickable(interactionSource = interaction, indication = null, onClick = onInspect)
             .pointerHoverIcon(PointerIcon.Hand)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
         RemoteResourceLogo(
             url = item.iconUrl,

@@ -16,15 +16,15 @@ data class AccentColorPreset(
     val hex: String,
 ) {
     companion object {
-        const val DEFAULT_HEX = "#FF7719"
+        const val DEFAULT_HEX = "#1BD96A"
 
         val Presets: List<AccentColorPreset> = listOf(
-            AccentColorPreset("orange", "Orange", "#FF7719"),
-            AccentColorPreset("epic_blue", "Blue", "#0074E4"),
-            AccentColorPreset("emerald", "Emerald", "#10B981"),
+            AccentColorPreset("modrinth_green", "Green", "#1BD96A"),
+            AccentColorPreset("blue", "Blue", "#3B82F6"),
             AccentColorPreset("violet", "Violet", "#8B5CF6"),
-            AccentColorPreset("crimson", "Crimson", "#EF4444"),
             AccentColorPreset("cyan", "Cyan", "#06B6D4"),
+            AccentColorPreset("crimson", "Crimson", "#EF4444"),
+            AccentColorPreset("amber", "Amber", "#F59E0B"),
         )
     }
 }
@@ -32,7 +32,7 @@ data class AccentColorPreset(
 @Immutable
 data class LauncherVisualStyle(
     val cornerRadius: CornerRadiusPreset = CornerRadiusPreset.BALANCED,
-    val borderIntensity: BorderIntensity = BorderIntensity.SUBTLE,
+    val borderIntensity: BorderIntensity = BorderIntensity.BORDERLESS,
     val pureBlackOled: Boolean = false,
     val compactMode: Boolean = false,
     val uiScale: UiScalePreset = UiScalePreset.NORMAL,
@@ -63,7 +63,7 @@ data class LauncherSettings(
     val accentColorHex: String = AccentColorPreset.DEFAULT_HEX,
     val recentAccentColors: List<String> = emptyList(),
     val cornerRadiusPreset: CornerRadiusPreset = CornerRadiusPreset.BALANCED,
-    val borderIntensity: BorderIntensity = BorderIntensity.SUBTLE,
+    val borderIntensity: BorderIntensity = BorderIntensity.BORDERLESS,
     val pureBlackOled: Boolean = false,
     val compactMode: Boolean = false,
     val uiScale: UiScalePreset = UiScalePreset.NORMAL,
@@ -142,7 +142,7 @@ data class LauncherSettings(
         accentColorHex = AccentColorPreset.DEFAULT_HEX,
         recentAccentColors = emptyList(),
         cornerRadiusPreset = CornerRadiusPreset.BALANCED,
-        borderIntensity = BorderIntensity.SUBTLE,
+        borderIntensity = BorderIntensity.BORDERLESS,
         pureBlackOled = false,
         compactMode = false,
         uiScale = UiScalePreset.NORMAL,

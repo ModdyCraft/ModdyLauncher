@@ -19,7 +19,7 @@ internal class InstanceResourceMetadataStore(
     private val lock = Any()
 
     private fun metadataFile(instance: InstanceData): File =
-        File(LauncherPaths.newProfile(instance.id.toString()).root, ".moddy_resources.json")
+        File(com.moddy.moddylauncher.core.config.InstancePaths.resolveProfileDir(instance), ".moddy_resources.json")
 
     fun loadMap(instance: InstanceData): Map<String, InstalledResourceMetadata> = synchronized(lock) {
         val file = metadataFile(instance)

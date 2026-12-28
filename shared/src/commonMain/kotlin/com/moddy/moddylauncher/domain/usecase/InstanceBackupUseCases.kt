@@ -31,7 +31,7 @@ class CreateInstanceBackupUseCase {
         includeSaves: Boolean = true,
         profilesDir: File = LauncherPaths.profiles,
     ): InstanceBackupInfo {
-        val profileRoot = File(profilesDir, instance.id.toString())
+        val profileRoot = com.moddy.moddylauncher.core.config.InstancePaths.resolveProfileDir(instance, profilesDir)
         val backupsDir = File(profileRoot, BACKUPS_DIR_NAME).apply { mkdirs() }
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
         val safeReason = reason.lowercase().replace(Regex("[^a-z0-9_-]"), "").ifBlank { "manual" }

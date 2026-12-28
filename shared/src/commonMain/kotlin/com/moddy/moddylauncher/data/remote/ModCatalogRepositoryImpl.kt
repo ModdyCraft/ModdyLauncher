@@ -557,7 +557,7 @@ class ModCatalogRepositoryImpl(
         mrpackFile: File,
         packTitle: String,
     ) {
-        val profileRoot = LauncherPaths.newProfile(instance.id.toString()).root.canonicalFile
+        val profileRoot = com.moddy.moddylauncher.core.config.InstancePaths.resolveProfileDir(instance).apply { mkdirs() }.canonicalFile
         var index: ModrinthModpackIndex? = null
 
         ZipFile(mrpackFile).use { zip ->
@@ -702,7 +702,7 @@ class ModCatalogRepositoryImpl(
         metadataStore.remove(instance, baseFileName)
 
     private fun directoryFor(instance: InstanceData, resourceType: ResourceType): File {
-        val profile = LauncherPaths.newProfile(instance.id.toString())
+        val profile = com.moddy.moddylauncher.core.config.InstancePaths.profileDirectory(instance)
         return when (resourceType) {
             ResourceType.MOD -> profile.mods
             ResourceType.SHADER -> profile.shaderpacks

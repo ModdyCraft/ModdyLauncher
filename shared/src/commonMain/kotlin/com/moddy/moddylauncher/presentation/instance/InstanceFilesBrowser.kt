@@ -72,6 +72,7 @@ private data class InstanceFileRow(
 @Composable
 fun InstanceFilesBrowser(
     instanceId: Int,
+    instanceFolderPath: String = "",
     modifier: Modifier = Modifier,
 ) {
     val style = ModdyTheme.style
@@ -79,8 +80,13 @@ fun InstanceFilesBrowser(
     val scope = rememberCoroutineScope()
     val dateFormat = remember { SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()) }
 
-    val profileRoot = remember(instanceId) {
-        LauncherPaths.newProfile(instanceId.toString()).root.canonicalFile.apply { mkdirs() }
+    val profileRoot = remember(instanceId, instanceFolderPath) {
+        val raw = if (instanceFolderPath.isNotBlank()) {
+            File(instanceFolderPath)
+        } else {
+            LauncherPaths.newProfile(instanceId.toString()).root
+        }
+        raw.canonicalFile.apply { mkdirs() }
     }
     var currentDir by remember(instanceId) { mutableStateOf(profileRoot) }
     var searchQuery by remember(instanceId) { mutableStateOf("") }

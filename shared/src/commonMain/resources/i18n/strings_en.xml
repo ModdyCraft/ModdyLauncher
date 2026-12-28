@@ -45,6 +45,7 @@
     <string name="common.console">Console</string>
     <string name="common.official">Official</string>
     <string name="common.offline">Offline</string>
+    <string name="common.open_folder">Open Folder</string>
     <string name="common.active">Active</string>
     <string name="common.ready">Ready</string>
     <string name="common.pending">Pending</string>

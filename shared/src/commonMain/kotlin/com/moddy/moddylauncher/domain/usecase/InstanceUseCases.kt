@@ -66,15 +66,9 @@ class DeleteInstanceUseCase(
     }
 
     private fun resolveDirectories(instance: InstanceData): List<File> = buildList {
-        if (instance.id > 0) {
+        add(com.moddy.moddylauncher.core.config.InstancePaths.resolveProfileDir(instance, profilesRoot))
+        if (instance.directory.isBlank() && instance.id > 0) {
             add(File(profilesRoot, instance.id.toString()))
-        }
-        if (instance.directory.isNotBlank()) {
-            val raw = File(instance.directory)
-            add(if (raw.isAbsolute) raw else File(profilesRoot, instance.directory))
-        }
-        if (instance.instanceName.isNotBlank()) {
-            add(File(profilesRoot, instance.instanceName))
         }
     }
 

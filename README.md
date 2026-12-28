@@ -1,4 +1,4 @@
-# ModdyLauncher `v1.2.11`
+# ModdyLauncher `v1.2.12`
 
 An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin Multiplatform** and **Compose Multiplatform** for **Windows**, **Linux**, and **macOS** — featuring a clean Modrinth-inspired interface, `#FF7719` orange accent with `System` / `Light` / `Dark` themes, modern modloader tooling, optional sandboxed launches, Discord Rich Presence, and a 3D skin library.
 
@@ -10,7 +10,14 @@ An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin M
 
 ---
 
-## What's New in `v1.2.11`
+## What's New in `v1.2.12`
+
+### Self-Contained `instance.json` Storage, Readable Folders & Auto-Discovery
+- **Portable Folder-Autonomous Instances:** Replaced `.db` dependency for instances with self-contained `instance.json` manifests inside each profile folder (with automatic one-time migration from legacy `db.db`).
+- **Clean Readable Folder Names:** New instances use sanitized, collision-safe folder names (`my-survival`, `my-survival-2`) while keeping full backward compatibility with legacy numeric folders (`profiles/1`, `profiles/2`).
+- **Automatic Instance Detection:** Any real Minecraft folder in `profiles/` missing metadata is automatically discovered, inferred (loader, version, name), and registered with its own `instance.json`.
+
+### Highlights from `v1.2.11`
 
 ### Sidebar Hover Polish & Global UTF-8 Encoding Cleanup
 - **Clean Sidebar Hover States:** Fixed hover artifacts and clipping on all sidebar buttons, quick-access instances, and top bar controls across both Dark and Light themes.

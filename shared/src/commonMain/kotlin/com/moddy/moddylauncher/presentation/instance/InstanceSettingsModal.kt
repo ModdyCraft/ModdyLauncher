@@ -545,7 +545,7 @@ fun InstanceSettingsModal(
                                             ) ?: return@launch
                                             val ok = withContext(Dispatchers.IO) {
                                                 runCatching {
-                                                    val profileRoot = LauncherPaths.newProfile(instance.id.toString()).root
+                                                    val profileRoot = com.moddy.moddylauncher.core.config.InstancePaths.resolveProfileDir(instance)
                                                     ZipOutputStream(FileOutputStream(target).buffered()).use { zos ->
                                                         listOf("logs", "crash-reports").forEach { sub ->
                                                             val dir = File(profileRoot, sub)

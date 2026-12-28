@@ -70,7 +70,7 @@ class ExportInstanceArchiveUseCase(
             iconKey = if (InstanceIconManager.isCustomIconKey(instance.iconKey)) InstanceIcon.DEFAULT.key else instance.iconKey,
         )
 
-        val sourceRoot = File(profilesDir, instance.id.toString())
+        val sourceRoot = com.moddy.moddylauncher.core.config.InstancePaths.resolveProfileDir(instance, profilesDir)
         val folders = buildList {
             add("mods")
             add("config")
@@ -178,7 +178,7 @@ class ImportInstanceArchiveUseCase(
             ),
         )
 
-        val profileRoot = File(profilesDir, created.id.toString()).apply { mkdirs() }.canonicalFile
+        val profileRoot = com.moddy.moddylauncher.core.config.InstancePaths.resolveProfileDir(created, profilesDir).apply { mkdirs() }.canonicalFile
         ZipFile(archiveFile).use { zip ->
             val entries = zip.entries()
             while (entries.hasMoreElements()) {

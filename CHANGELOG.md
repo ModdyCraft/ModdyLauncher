@@ -2,6 +2,13 @@
 
 All notable changes to ModdyLauncher are documented in this file.
 
+## [1.2.12] - 2026-12-28
+
+### Refactored & Added
+- **Folder-Autonomous Instance Storage (`FileSystemInstanceRepository`, `InstanceManifest`):** Replaced SQLite `db.db` as the source of truth for Minecraft instances with self-contained `profiles/<folder>/instance.json` manifests (written atomically in UTF-8), with automatic one-time non-destructive migration of any existing legacy `db.db` rows.
+- **Readable Sanitized Folder Names (`InstancePaths`):** New instances now create clean, cross-platform folder slugs (`mi-perfil`, `mi-perfil-2`, avoiding Windows reserved names and illegal characters) while maintaining full backward compatibility with legacy numeric folders (`profiles/1`, `profiles/2`) across launching, mods, worlds, logs, screenshots, backups, exports, and file browsing.
+- **Automatic On-Disk Instance Discovery:** Scanning `profiles/` automatically detects unmanaged valid Minecraft folders (checking `instance.json`, `options.txt`, `saves/`, `mods/`, `config/`, `versions/`, etc.), ignores empty/temp/hidden folders, infers display name, loader (Fabric/Quilt/NeoForge/Forge/Vanilla), and version, and auto-generates `instance.json` so they immediately appear and can be managed in the launcher.
+
 ## [1.2.11] - 2026-12-28
 
 ### Fixed

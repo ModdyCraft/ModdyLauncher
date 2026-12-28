@@ -33,11 +33,12 @@ class DuplicateInstanceUseCase(
         val created = saveInstance(
             source.copy(
                 id = 0,
+                directory = "",
                 instanceName = newName.trim().ifBlank { "${source.instanceName} (Copia)" },
             ),
         )
-        val sourceRoot = File(profilesDir, source.id.toString())
-        val targetRoot = File(profilesDir, created.id.toString()).apply { mkdirs() }
+        val sourceRoot = com.moddy.moddylauncher.core.config.InstancePaths.resolveProfileDir(source, profilesDir)
+        val targetRoot = com.moddy.moddylauncher.core.config.InstancePaths.resolveProfileDir(created, profilesDir).apply { mkdirs() }
 
         val foldersToCopy = listOf("mods", "config", "defaultconfigs", "shaderpacks", "resourcepacks", "datapacks", "saves", "kubejs")
         foldersToCopy.forEach { folderName ->
@@ -98,7 +99,7 @@ class ExportMrpackUseCase(
             files = emptyList(),
         )
 
-        val sourceRoot = File(profilesDir, instance.id.toString())
+        val sourceRoot = com.moddy.moddylauncher.core.config.InstancePaths.resolveProfileDir(instance, profilesDir)
         val overrideFolders = listOf("mods", "config", "shaderpacks", "resourcepacks", "datapacks")
 
         ZipOutputStream(FileOutputStream(outFile).buffered()).use { zip ->
@@ -226,7 +227,7 @@ class ImportMrpackUseCase(
             ),
         )
 
-        val profileRoot = File(profilesDir, created.id.toString()).apply { mkdirs() }.canonicalFile
+        val profileRoot = com.moddy.moddylauncher.core.config.InstancePaths.resolveProfileDir(created, profilesDir).apply { mkdirs() }.canonicalFile
         downloadTracker.start(
             instanceId = created.id,
             title = created.instanceName,
@@ -308,7 +309,7 @@ class GetInstanceLogsUseCase {
         instance: InstanceData,
         profilesDir: File = LauncherPaths.profiles,
     ): List<InstanceLogFileInfo> {
-        val root = File(profilesDir, instance.id.toString())
+        val root = com.moddy.moddylauncher.core.config.InstancePaths.resolveProfileDir(instance, profilesDir)
         val items = mutableListOf<InstanceLogFileInfo>()
 
         val latestLog = File(root, "logs/latest.log")
@@ -362,7 +363,7 @@ class GetInstanceScreenshotsUseCase {
         instance: InstanceData,
         profilesDir: File = LauncherPaths.profiles,
     ): List<InstanceScreenshotInfo> {
-        val dir = File(File(profilesDir, instance.id.toString()), "screenshots")
+        val dir = File(com.moddy.moddylauncher.core.config.InstancePaths.resolveProfileDir(instance, profilesDir), "screenshots")
         if (!dir.exists() || !dir.isDirectory) return emptyList()
         return dir.listFiles()
             .orEmpty()
@@ -387,7 +388,7 @@ class DeleteInstanceScreenshotUseCase {
         fileName: String,
         profilesDir: File = LauncherPaths.profiles,
     ): Boolean {
-        val dir = File(File(profilesDir, instance.id.toString()), "screenshots").canonicalFile
+        val dir = File(com.moddy.moddylauncher.core.config.InstancePaths.resolveProfileDir(instance, profilesDir), "screenshots").canonicalFile
         val target = File(dir, fileName).canonicalFile
         if (!target.path.startsWith(dir.path + File.separator)) return false
         return target.exists() && target.isFile && target.delete()

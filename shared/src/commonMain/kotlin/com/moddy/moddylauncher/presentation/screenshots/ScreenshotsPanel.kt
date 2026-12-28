@@ -90,7 +90,7 @@ fun ScreenshotsPanel(
         loading = true
         screenshots = withContext(Dispatchers.IO) {
             instances.flatMap { inst ->
-                val dir = File(LauncherPaths.newProfile(inst.id.toString()).root, "screenshots")
+                val dir = File(com.moddy.moddylauncher.core.config.InstancePaths.resolveProfileDir(inst), "screenshots")
                 if (!dir.isDirectory) return@flatMap emptyList()
                 dir.listFiles { f ->
                     f.isFile && (f.name.endsWith(".png", ignoreCase = true) || f.name.endsWith(".jpg", ignoreCase = true))

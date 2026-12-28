@@ -263,7 +263,7 @@ class InstanceDetailViewModel(
             }
 
             val profileDir = withContext(Dispatchers.IO) {
-                LauncherPaths.newProfile(instance.id.toString()).root
+                com.moddy.moddylauncher.core.config.InstancePaths.profileDirectory(instance).root
             }
             val stats = instanceStatsRepository.getStats(instance.id)
             val targetFilter = VersionType.fromName(instance.versionFilter)
@@ -465,7 +465,7 @@ class InstanceDetailViewModel(
 
     fun openLogsFolder() {
         val instance = _uiState.value.instance ?: return
-        val profile = LauncherPaths.newProfile(instance.id.toString())
+        val profile = com.moddy.moddylauncher.core.config.InstancePaths.profileDirectory(instance)
         val selected = _uiState.value.logFiles.find { it.path == _uiState.value.selectedLogPath }
         openDirectoryInOs(if (selected?.isCrashReport == true) profile.crashReports else profile.logs)
     }
@@ -493,7 +493,7 @@ class InstanceDetailViewModel(
 
     fun openScreenshotsFolder() {
         val instance = _uiState.value.instance ?: return
-        openDirectoryInOs(LauncherPaths.newProfile(instance.id.toString()).screenshots)
+        openDirectoryInOs(com.moddy.moddylauncher.core.config.InstancePaths.profileDirectory(instance).screenshots)
     }
 
     // ==============================
@@ -763,7 +763,7 @@ class InstanceDetailViewModel(
 
     fun openCurrentResourceFolder() {
         val instance = _uiState.value.instance ?: return
-        val profile = LauncherPaths.newProfile(instance.id.toString())
+        val profile = com.moddy.moddylauncher.core.config.InstancePaths.profileDirectory(instance)
         val folder = when (_uiState.value.resourceCategory) {
             InstanceResourceCategory.MODS -> profile.mods
             InstanceResourceCategory.SHADERS -> profile.shaderpacks

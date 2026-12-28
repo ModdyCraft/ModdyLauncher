@@ -58,7 +58,8 @@ class MinecraftLauncherImpl(
             }
         }
 
-        val profileDir = LauncherPaths.newProfile(instance.id.toString()).root.apply { mkdirs() }
+        val profileFolderName = com.moddy.moddylauncher.core.config.InstancePaths.relativeFolderName(instance)
+        val profileDir = com.moddy.moddylauncher.core.config.InstancePaths.resolveProfileDir(instance).apply { mkdirs() }
         val resolvedProfileName = profileVersionName.ifBlank { version.id }
 
         // Apply selected local/bundled skin into the instance (prioritized over official account skin)
@@ -83,7 +84,7 @@ class MinecraftLauncherImpl(
                 assetIndex = version.assetIndex.id,
                 versionId = resolvedProfileName,
                 versionType = version.type,
-                directory = instance.id.toString(),
+                directory = profileFolderName,
                 width = width,
                 height = height,
                 auth = resolvedAuth,
@@ -94,7 +95,7 @@ class MinecraftLauncherImpl(
                 assetIndex = version.assetIndex.id,
                 versionId = resolvedProfileName,
                 versionType = version.type,
-                directory = instance.id.toString(),
+                directory = profileFolderName,
                 width = width,
                 height = height,
                 auth = resolvedAuth,

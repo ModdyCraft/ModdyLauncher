@@ -639,6 +639,7 @@ fun InstanceDetailPanelContent(
             when (uiState.activeTab) {
                 InstanceDetailTab.FILES -> InstanceFilesBrowser(
                     instanceId = instance.id,
+                    instanceFolderPath = uiState.instanceFolderPath,
                     modifier = Modifier.fillMaxSize().padding(20.dp),
                 )
 

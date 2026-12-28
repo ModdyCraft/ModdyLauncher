@@ -250,7 +250,7 @@ class GetRecentWorldsUseCase {
     ): List<RecentWorldInfo> {
         val worlds = mutableListOf<RecentWorldInfo>()
         for (instance in instances) {
-            val savesDir = File(File(profilesDir, instance.id.toString()), "saves")
+            val savesDir = File(com.moddy.moddylauncher.core.config.InstancePaths.resolveProfileDir(instance, profilesDir), "saves")
             if (!savesDir.exists() || !savesDir.isDirectory) continue
 
             savesDir.listFiles()
@@ -285,7 +285,7 @@ class GetInstanceWorldsUseCase {
         instance: InstanceData,
         profilesDir: File = LauncherPaths.profiles,
     ): List<InstanceWorldInfo> {
-        val savesDir = File(File(profilesDir, instance.id.toString()), "saves")
+        val savesDir = File(com.moddy.moddylauncher.core.config.InstancePaths.resolveProfileDir(instance, profilesDir), "saves")
         if (!savesDir.exists() || !savesDir.isDirectory) return emptyList()
 
         return savesDir.listFiles()
@@ -312,7 +312,7 @@ class DeleteInstanceWorldUseCase {
         worldFolderName: String,
         profilesDir: File = LauncherPaths.profiles,
     ): Boolean {
-        val savesDir = File(File(profilesDir, instance.id.toString()), "saves").canonicalFile
+        val savesDir = File(com.moddy.moddylauncher.core.config.InstancePaths.resolveProfileDir(instance, profilesDir), "saves").canonicalFile
         val target = File(savesDir, worldFolderName).canonicalFile
         if (!target.path.startsWith(savesDir.path + File.separator)) return false
         return if (target.exists() && target.isDirectory) target.deleteRecursively() else false
@@ -328,7 +328,7 @@ class GetInstanceDiskSummaryUseCase {
         profilesDir: File = LauncherPaths.profiles,
     ): Map<Int, InstanceDiskSummary> {
         return instances.associate { instance ->
-            val root = File(profilesDir, instance.id.toString())
+            val root = com.moddy.moddylauncher.core.config.InstancePaths.resolveProfileDir(instance, profilesDir)
             val size = if (root.exists()) computeDirectorySize(root) else 0L
             val modsDir = File(root, "mods")
             val modCount = if (modsDir.exists()) {

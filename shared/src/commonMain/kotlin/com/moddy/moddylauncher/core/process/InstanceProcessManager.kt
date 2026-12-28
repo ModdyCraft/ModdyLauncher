@@ -181,7 +181,7 @@ class InstanceProcessManager(
                 }
                 val diagnosis = exitCode?.takeIf { it != 0 }?.let { code ->
                     val currentLines = _sessions.value[instanceId]?.lines?.map { it.text }.orEmpty()
-                    val profileDir = com.moddy.moddylauncher.core.config.LauncherPaths.newProfile(instanceId.toString()).root
+                    val profileDir = com.moddy.moddylauncher.core.config.InstancePaths.resolveProfileDir(instance)
                     CrashReportAnalyzer.analyze(
                         exitCode = code,
                         consoleLines = currentLines,

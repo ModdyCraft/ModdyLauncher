@@ -11,7 +11,6 @@ fun initKoin(config: KoinAppDeclaration? = null) {
         config?.invoke(this)
         modules(
             NetworkModule,
-            DatabaseModule,
             RepositoryModule,
             UseCaseModule,
             ViewModelModule,

@@ -1,9 +1,12 @@
 package com.moddy.moddylauncher.di
 
+import com.moddy.moddylauncher.core.config.LauncherPaths
 import com.moddy.moddylauncher.data.download.DownloadRepositoryImpl
 import com.moddy.moddylauncher.data.download.DownloadStateTrackerImpl
+import com.moddy.moddylauncher.data.local.AccountBackedUserRepository
 import com.moddy.moddylauncher.data.local.AccountRepositoryImpl
 import com.moddy.moddylauncher.data.local.AdoptiumRepositoryImpl
+import com.moddy.moddylauncher.data.local.FileSystemInstanceRepository
 import com.moddy.moddylauncher.data.local.InstanceStatsRepositoryImpl
 import com.moddy.moddylauncher.data.local.MinecraftLauncherImpl
 import com.moddy.moddylauncher.data.local.MinecraftRepositoryImpl
@@ -21,6 +24,7 @@ import com.moddy.moddylauncher.domain.repository.AdoptiumRepository
 import com.moddy.moddylauncher.domain.repository.AppUpdaterRepository
 import com.moddy.moddylauncher.domain.repository.DownloadRepository
 import com.moddy.moddylauncher.domain.repository.DownloadStateTracker
+import com.moddy.moddylauncher.domain.repository.InstanceRepository
 import com.moddy.moddylauncher.domain.repository.InstanceStatsRepository
 import com.moddy.moddylauncher.domain.repository.MicrosoftAuthRepository
 import com.moddy.moddylauncher.domain.repository.MinecraftApi
@@ -30,6 +34,7 @@ import com.moddy.moddylauncher.domain.repository.ModCatalogRepository
 import com.moddy.moddylauncher.domain.repository.ModLoaderRepository
 import com.moddy.moddylauncher.domain.repository.SettingsRepository
 import com.moddy.moddylauncher.domain.repository.TranslationRepository
+import com.moddy.moddylauncher.domain.repository.UserRepository
 import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.bind
 import org.koin.dsl.module
@@ -38,8 +43,22 @@ val RepositoryModule = module {
     single<SettingsRepository> { SettingsRepositoryImpl(get()) }
     single<TranslationRepository> { TranslationRepositoryImpl(get()) }
     single<InstanceStatsRepository> { InstanceStatsRepositoryImpl(get()) }
+    single<InstanceRepository> {
+        FileSystemInstanceRepository(
+            profilesDir = LauncherPaths.profiles,
+            json = get(),
+            settingsRepository = get(),
+        )
+    }
     singleOf(::MicrosoftAuthRepositoryImpl) bind MicrosoftAuthRepository::class
-    single<AccountRepository> { AccountRepositoryImpl(get(), get(), get()) }
+    single<AccountRepository> {
+        AccountRepositoryImpl(
+            userRepository = null,
+            microsoftAuthRepository = get(),
+            json = get(),
+        )
+    }
+    single<UserRepository> { AccountBackedUserRepository(get()) }
     singleOf(::DownloadStateTrackerImpl) bind DownloadStateTracker::class
     singleOf(::MinecraftApiImpl) bind MinecraftApi::class
     singleOf(::AdoptiumApiImpl) bind AdoptiumApi::class

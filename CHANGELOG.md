@@ -2,6 +2,14 @@
 
 All notable changes to ModdyLauncher are documented in this file.
 
+## [1.2.15] - 2026-12-30
+
+### Removed & Simplified
+- **Removed SQLite & SQLDelight Completely:**
+  - Replaced SQLite-backed `UserRepositoryImpl` with `AccountBackedUserRepository` backed directly by `accounts.json` (`AccountRepository`) with reactive `StateFlow` updates and zero duplicate user storage.
+  - Deleted `DatabaseFactory.kt`, `DatabaseModule.kt`, `InstanceRepositoryImpl.kt`, `InstanceMapper.kt`, `UserRepositoryImpl.kt`, `User.sq`, and `Instance.sq`, and removed legacy SQLite migration logic from `FileSystemInstanceRepository.kt`.
+  - Removed the `sqldelight` Gradle plugin, `sqldelight-runtime`, `sqldelight-driver`, and `sqlite-jdbc` dependencies from `shared/build.gradle.kts` and `gradle/libs.versions.toml`, and removed the `java.sql` module from `desktopApp/build.gradle.kts` `nativeDistributions` (reducing packaged app size by ~10+ MB).
+
 ## [1.2.14] - 2026-12-30
 
 ### Fixed & Improved

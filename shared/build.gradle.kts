@@ -5,7 +5,6 @@ plugins {
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.serialization)
-    alias(libs.plugins.sqldelight)
 }
 
 val generatedVersionDir = layout.buildDirectory.dir("generated/moddyVersion")
@@ -103,9 +102,6 @@ kotlin {
             implementation(libs.koin.compose)
             implementation(libs.koin.compose.viewmodel)
 
-            implementation(libs.sqldelight.runtime)
-            implementation(libs.sqlite.jdbc)
-
             implementation(libs.navigation.compose)
 
             implementation(libs.touchlab.kermit)
@@ -118,17 +114,7 @@ kotlin {
         jvmMain.dependencies {
             implementation(libs.ktor.client.cio)
 
-            implementation(libs.sqldelight.driver)
-
             implementation(libs.slf4j.simple)
-        }
-    }
-}
-
-sqldelight {
-    databases {
-        create("AppDatabase") {
-            packageName.set("com.moddy.moddylauncher.cache")
         }
     }
 }

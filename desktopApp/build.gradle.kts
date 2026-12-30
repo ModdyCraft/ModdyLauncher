@@ -47,7 +47,6 @@ compose.desktop {
             vendor = "ModdyCraft"
 
             modules(
-                "java.sql",
                 "java.xml",
                 "java.desktop",
                 "java.naming",

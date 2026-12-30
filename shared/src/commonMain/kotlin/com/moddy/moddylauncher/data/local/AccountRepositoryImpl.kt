@@ -21,7 +21,7 @@ import java.nio.file.StandardCopyOption
 import java.util.UUID
 
 class AccountRepositoryImpl(
-    private val userRepository: UserRepository,
+    private val userRepository: UserRepository? = null,
     private val microsoftAuthRepository: MicrosoftAuthRepository,
     private val json: Json,
     private val file: File = LauncherPaths.accountsFile,
@@ -142,8 +142,8 @@ class AccountRepositoryImpl(
                 return
             }
 
-            // Seamless migration from legacy SQLite single offline user
-            val legacyUser = runCatching { userRepository.getUser() }.getOrNull()
+            // Fallback migration if an injected legacy UserRepository holds a profile
+            val legacyUser = runCatching { userRepository?.getUser() }.getOrNull()
             if (legacyUser != null) {
                 val migrated = MinecraftAccount(
                     id = legacyUser.uuid,
@@ -185,11 +185,12 @@ class AccountRepositoryImpl(
     }
 
     private fun syncLegacyUserRepo(active: MinecraftAccount?) {
+        val repo = userRepository ?: return
         runCatching {
             if (active != null) {
-                userRepository.saveUser(active.toUserData())
+                repo.saveUser(active.toUserData())
             } else {
-                userRepository.deleteUser()
+                repo.deleteUser()
             }
         }
     }

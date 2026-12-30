@@ -149,82 +149,89 @@ class FileSystemInstanceStorageTest {
     }
 
     @Test
-    fun legacyTestIsOnlyCreatedOnceAndNeverRegeneratedAfterDeletion() {
+    fun initialSetupFlagPersistsAndDeletedInstancesAreNeverRegenerated() {
         val tempDir = Files.createTempDirectory("moddy-legacy-once-test").toFile()
         val profilesDir = File(tempDir, "profiles").apply { mkdirs() }
         val settingsFile = File(tempDir, "settings.json")
-        val dbFile = File(tempDir, "db.db")
-        val driver = app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver(
-            url = "jdbc:sqlite:${dbFile.absolutePath}",
-            schema = com.moddy.moddylauncher.cache.AppDatabase.Schema,
-        )
         try {
-            val db = com.moddy.moddylauncher.cache.AppDatabase(driver)
-            db.instanceQueries.insertInstance(
-                instanceName = "Legacy Test",
-                versionFilter = "release",
-                version = "1.21.4",
-                directory = "",
-                JVMARGS = "",
-                width = 0L,
-                height = 0L,
-                fullWindow = 0L,
-                javaExecutable = "Default",
-                clienteFIlter = "vanilla",
-                iconKey = "default",
-                loaderVersion = "",
-                sandboxEnabled = 0L,
-            )
-
             val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; prettyPrint = true; encodeDefaults = true }
             val settingsRepo = com.moddy.moddylauncher.data.local.SettingsRepositoryImpl(json = json, file = settingsFile)
             assertFalse(settingsRepo.getSettings().hasCreatedLegacyTest)
 
-            // First launch: migrates "Legacy Test" and persists hasCreatedLegacyTest = true
             val firstLaunchRepo = FileSystemInstanceRepository(
                 profilesDir = profilesDir,
                 json = json,
-                legacyDatabase = db,
                 settingsRepository = settingsRepo,
             )
-            val firstList = firstLaunchRepo.getAll()
-            assertEquals(1, firstList.size)
-            assertEquals("Legacy Test", firstList.first().instanceName)
+            assertEquals(0, firstLaunchRepo.getAll().size)
             assertTrue(settingsRepo.getSettings().hasCreatedLegacyTest)
 
-            // User deletes "Legacy Test"
+            val save = SaveInstanceUseCase(firstLaunchRepo)
+            val created = save(
+                InstanceData(
+                    instanceName = "Legacy Test",
+                    versionFilter = VersionType.release.name,
+                    clientFilter = ClientType.vanilla.name,
+                    version = "1.21.4",
+                ),
+            )
+            assertEquals(1, firstLaunchRepo.getAll().size)
+
             val deleteUseCase = DeleteInstanceUseCase(firstLaunchRepo, profilesRoot = profilesDir)
-            deleteUseCase(firstList.first().id)
+            deleteUseCase(created.id)
             assertEquals(0, firstLaunchRepo.getAll().size)
 
-            // Simulate app restart with reloaded settings and even if the legacy row were still in DB
-            db.instanceQueries.insertInstance(
-                instanceName = "Legacy Test",
-                versionFilter = "release",
-                version = "1.21.4",
-                directory = "",
-                JVMARGS = "",
-                width = 0L,
-                height = 0L,
-                fullWindow = 0L,
-                javaExecutable = "Default",
-                clienteFIlter = "vanilla",
-                iconKey = "default",
-                loaderVersion = "",
-                sandboxEnabled = 0L,
-            )
             val reloadedSettingsRepo = com.moddy.moddylauncher.data.local.SettingsRepositoryImpl(json = json, file = settingsFile)
             assertTrue(reloadedSettingsRepo.getSettings().hasCreatedLegacyTest)
 
             val secondLaunchRepo = FileSystemInstanceRepository(
                 profilesDir = profilesDir,
                 json = json,
-                legacyDatabase = db,
                 settingsRepository = reloadedSettingsRepo,
             )
-            assertEquals(0, secondLaunchRepo.getAll().size, "Legacy Test must never be recreated on subsequent launches")
+            assertEquals(0, secondLaunchRepo.getAll().size)
         } finally {
-            runCatching { driver.close() }
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun accountBackedUserRepositoryReadsAndWritesViaAccountsJson() {
+        val tempDir = Files.createTempDirectory("moddy-user-repo-test").toFile()
+        try {
+            val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; prettyPrint = true; encodeDefaults = true }
+            val fakeMs = object : com.moddy.moddylauncher.domain.repository.MicrosoftAuthRepository {
+                override suspend fun requestDeviceCode() = error("unused")
+                override suspend fun completeDeviceCodeLogin(
+                    codeInfo: com.moddy.moddylauncher.domain.model.MicrosoftDeviceCodeInfo,
+                    onStep: (com.moddy.moddylauncher.domain.model.MicrosoftAuthStep) -> Unit,
+                ) = error("unused")
+                override suspend fun refreshAccount(account: com.moddy.moddylauncher.domain.model.MinecraftAccount) = account
+                override suspend fun applySkinToProfile(
+                    account: com.moddy.moddylauncher.domain.model.MinecraftAccount,
+                    skinPngBytes: ByteArray,
+                    variant: String,
+                ) = account
+            }
+            val accountsFile = File(tempDir, "accounts.json")
+            val accountRepo = com.moddy.moddylauncher.data.local.AccountRepositoryImpl(
+                userRepository = null,
+                microsoftAuthRepository = fakeMs,
+                json = json,
+                file = accountsFile,
+            )
+            val userRepo = com.moddy.moddylauncher.data.local.AccountBackedUserRepository(accountRepo)
+
+            assertEquals(null, userRepo.getUser())
+            userRepo.saveUser(com.moddy.moddylauncher.domain.model.UserData(uuid = "u-123", username = "Steve"))
+            assertEquals("Steve", userRepo.getUser()?.username)
+            assertEquals("Steve", accountRepo.observeActiveAccount().value?.username)
+            assertTrue(accountsFile.isFile)
+
+            userRepo.deleteUser()
+            assertEquals(null, userRepo.getUser())
+            assertEquals(null, accountRepo.observeActiveAccount().value)
+        } finally {
             tempDir.deleteRecursively()
         }
     }

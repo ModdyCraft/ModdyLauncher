@@ -1,10 +1,8 @@
 package com.moddy.moddylauncher.data.local
 
 import co.touchlab.kermit.Logger
-import com.moddy.moddylauncher.cache.AppDatabase
 import com.moddy.moddylauncher.core.config.InstancePaths
 import com.moddy.moddylauncher.core.config.LauncherPaths
-import com.moddy.moddylauncher.data.local.database.toDomain
 import com.moddy.moddylauncher.domain.model.ClientType
 import com.moddy.moddylauncher.domain.model.InstanceData
 import com.moddy.moddylauncher.domain.model.InstanceIcon
@@ -75,10 +73,9 @@ data class InstanceManifest(
  * Folder-autonomous [InstanceRepository] backed directly by `profiles/<folder>/instance.json`.
  *
  * Key guarantees:
- * - Each instance folder is self-contained and portable (no external `.db` needed as source of truth).
+ * - Each instance folder is self-contained and portable (no external database needed).
  * - New instances get clean, sanitized folder names (`my-survival`, `my-survival-2`).
- * - Legacy SQLite records from `db.db` are migrated once into `instance.json` without losing data.
- * - Any valid Minecraft instance folder on disk (even legacy `profiles/2` missing from the old DB)
+ * - Any valid Minecraft instance folder on disk (e.g. `profiles/2`, copied Prism/Modrinth folders)
  *   is automatically discovered, assigned a generated `instance.json`, and surfaced in the launcher.
  */
 class FileSystemInstanceRepository(
@@ -89,17 +86,16 @@ class FileSystemInstanceRepository(
         encodeDefaults = true
         isLenient = true
     },
-    private val legacyDatabase: AppDatabase? = null,
     private val settingsRepository: SettingsRepository? = null,
 ) : InstanceRepository {
 
     private val lock = Any()
     private val logger = Logger.withTag("FileSystemInstanceRepository")
-    private var legacyMigrated = false
+    private var initialSetupRecorded = false
 
     override fun getAll(): List<InstanceData> = synchronized(lock) {
         profilesDir.mkdirs()
-        migrateLegacyDatabaseOnce()
+        markInitialSetupCompletedOnce()
         scanAndDiscoverInstances()
     }
 
@@ -111,7 +107,7 @@ class FileSystemInstanceRepository(
     override fun insert(instance: InstanceData) {
         synchronized(lock) {
             profilesDir.mkdirs()
-            migrateLegacyDatabaseOnce()
+            markInitialSetupCompletedOnce()
             val existing = scanAndDiscoverInstances()
             val assignedId = if (instance.id > 0 && existing.none { it.id == instance.id }) {
                 instance.id
@@ -155,72 +151,21 @@ class FileSystemInstanceRepository(
             if (manifestFile.exists()) {
                 runCatching { manifestFile.delete() }
             }
-            // Also clean up legacy DB row if present so it won't be re-migrated
-            runCatching { legacyDatabase?.instanceQueries?.deleteInstance(id.toLong()) }
         }
     }
 
     /**
-     * One-time non-destructive migration of any rows from the legacy SQLite `db.db`
-     * into self-contained `instance.json` files inside each instance folder.
-     *
-     * Guarded by the persisted `LauncherSettings.hasCreatedLegacyTest` flag so that
-     * once initial setup/migration has run on first launch, deleted legacy instances
-     * (such as "Legacy Test") are never recreated on subsequent restarts.
+     * Records the persisted first-run setup flag (`hasCreatedLegacyTest`) once.
      */
-    private fun migrateLegacyDatabaseOnce() {
-        if (legacyMigrated) return
-        legacyMigrated = true
-
-        if (settingsRepository?.getSettings()?.hasCreatedLegacyTest == true) {
-            return
-        }
-
-        val db = legacyDatabase
-        if (db != null) {
-            val legacyRows = runCatching {
-                db.instanceQueries.getInstances().executeAsList().map { it.toDomain() }
-            }.getOrElse { err ->
-                logger.w(err) { "Unable to read legacy SQLite instances during migration" }
-                emptyList()
-            }
-
-            legacyRows.forEach { row ->
-                val targetDir = resolveLegacyTargetDir(row)
-                val manifestFile = File(targetDir, InstancePaths.MANIFEST_FILE_NAME)
-                if (!manifestFile.exists()) {
-                    targetDir.mkdirs()
-                    val migrated = row.copy(directory = targetDir.name)
-                    writeManifestAtomic(targetDir, InstanceManifest.fromDomain(migrated))
-                    logger.i { "Migrated legacy instance #${row.id} ('${row.instanceName}') -> ${targetDir.name}/instance.json" }
-                }
-                // Remove migrated row from legacy DB so it can never be re-imported
-                runCatching { db.instanceQueries.deleteInstance(row.id.toLong()) }
-            }
-        }
-
-        // Persist the first-run flag immediately so subsequent launches never recreate legacy instances
+    private fun markInitialSetupCompletedOnce() {
+        if (initialSetupRecorded) return
+        initialSetupRecorded = true
+        if (settingsRepository?.getSettings()?.hasCreatedLegacyTest == true) return
         runCatching {
             settingsRepository?.updateSettings { current ->
                 if (current.hasCreatedLegacyTest) current else current.copy(hasCreatedLegacyTest = true)
             }
         }
-    }
-
-    private fun resolveLegacyTargetDir(legacy: InstanceData): File {
-        val numericDir = File(profilesDir, legacy.id.toString())
-        if (numericDir.isDirectory) return numericDir
-
-        val explicitDir = legacy.directory.trim()
-        if (explicitDir.isNotBlank()) {
-            val candidate = File(explicitDir)
-            val resolved = if (candidate.isAbsolute) candidate else File(profilesDir, explicitDir)
-            if (resolved.isDirectory) return resolved
-        }
-
-        // Folder did not exist yet on disk: give it a clean readable folder name
-        val slug = InstancePaths.allocateUniqueFolderName(legacy.instanceName, profilesDir)
-        return File(profilesDir, slug)
     }
 
     /**

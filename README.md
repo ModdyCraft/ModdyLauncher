@@ -1,4 +1,4 @@
-# ModdyLauncher `v1.2.14`
+# ModdyLauncher `v1.2.15`
 
 An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin Multiplatform** and **Compose Multiplatform** for **Windows**, **Linux**, and **macOS** — featuring a clean Modrinth-inspired interface, `#FF7719` orange accent with `System` / `Light` / `Dark` themes, modern modloader tooling, optional sandboxed launches, Discord Rich Presence, and a 3D skin library.
 
@@ -10,7 +10,13 @@ An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin M
 
 ---
 
-## What's New in `v1.2.14`
+## What's New in `v1.2.15`
+
+### SQLite / SQLDelight Removal & Lean JSON Storage
+- **Zero SQL Dependencies:** Completely removed SQLDelight, `sqlite-jdbc`, `db.db`, and the `java.sql` runtime module from packaged desktop builds (~10+ MB smaller distributions).
+- **Unified Account-Backed `UserRepository`:** `AccountBackedUserRepository` now reads and writes active user state directly through `accounts.json` (`AccountRepository`), eliminating duplicate storage.
+
+### Highlights from `v1.2.14`
 
 ### First-Run Legacy Persistence, Global RAM Slider & Login Discord Link
 - **One-Time Legacy Setup (`hasCreatedLegacyTest`):** Persisted a first-run flag in `settings.json` so deleted legacy instances (such as `"Legacy Test"`) are never recreated on restart.

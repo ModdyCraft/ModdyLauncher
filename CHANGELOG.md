@@ -2,6 +2,14 @@
 
 All notable changes to ModdyLauncher are documented in this file.
 
+## [1.2.24] - 2026-12-30
+
+### Redesigned
+- **Single-Page Unified New Instance Screen (`InstanceEditorPanel`):**
+  - Removed the cluttered internal left sidebar and multi-tab switching (`General & Identity` / `Version & Loader` / `Java & Memory`) so all essential controls are visible on one clean, flat, scrollable page matching the Instance Detail visual language.
+  - Merged the clickable Instance Icon (`Edit` badge toggling an inline icon picker) alongside the Instance Name input and compact live summary (`Loader Version • X GB`).
+  - Added horizontal `#FF7719`-accented Mod Loader pills (`Vanilla`, `Fabric`, `Forge`, `NeoForge`, `Quilt`), Minecraft Version & Loader Version selectors, the shared safe-capped `RamAllocationSlider`, a collapsed-by-default **Advanced (Java Executable / JVM Args / Window)** accordion, and a clean sticky footer bar.
+
 ## [1.2.23] - 2026-12-30
 
 ### Fixed

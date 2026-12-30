@@ -47,6 +47,7 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun SplashScreen(
     onNavigate: (Route) -> Unit,
+    onExitForUpdate: () -> Unit = {},
     viewModel: SplashViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -55,18 +56,22 @@ fun SplashScreen(
         uiState.destination?.let(onNavigate)
     }
 
+    LaunchedEffect(uiState.readyToExitForUpdate) {
+        if (uiState.readyToExitForUpdate) {
+            onExitForUpdate()
+        }
+    }
+
     SplashScreenContent(
         uiState = uiState,
-        onInstallUpdate = viewModel::installUpdateNow,
-        onSkipUpdate = viewModel::skipUpdate,
+        onRetryUpdate = viewModel::installUpdateNow,
     )
 }
 
 @Composable
 fun SplashScreenContent(
     uiState: SplashUiState,
-    onInstallUpdate: () -> Unit = {},
-    onSkipUpdate: () -> Unit = {},
+    onRetryUpdate: () -> Unit = {},
 ) {
     val animatedProgress by animateFloatAsState(
         targetValue = uiState.progress,
@@ -119,52 +124,60 @@ fun SplashScreenContent(
 
                 Spacer(Modifier.height(26.dp))
 
-                // Discord-style Update Card when a newer GitHub Release is detected
+                // Mandatory Auto-Update Card (no skip/cancel allowed once a newer release is detected)
                 uiState.availableUpdate?.let { update ->
+                    val pct = (animatedProgress.coerceIn(0f, 1f) * 100).toInt()
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(3.dp))
-                            .background(ModdyColors.PanelBg.copy(alpha = 0.90f))
-                            .border(1.dp, ModdyColors.Accent.copy(alpha = 0.7f), RoundedCornerShape(3.dp))
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(ModdyColors.PanelBg.copy(alpha = 0.92f))
+                            .border(1.dp, ModdyColors.Accent.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
                             .padding(16.dp),
                     ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                text = tr("splash.mandatory_update_title", update.latestVersion).uppercase(),
+                                color = ModdyColors.AccentBright,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 1.4.sp,
+                            )
+                            Text(
+                                text = "$pct%",
+                                color = ModdyColors.TextPrimary,
+                                fontSize = 11.sp,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                        Spacer(Modifier.height(6.dp))
                         Text(
-                            text = tr("updates.banner_available", update.latestVersion).uppercase(),
-                            color = ModdyColors.AccentBright,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 1.6.sp,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = update.releaseNotes.take(200),
+                            text = update.releaseNotes.take(180),
                             color = ModdyColors.TextMenuIdle,
                             fontSize = 12.sp,
                             lineHeight = 17.sp,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
                         )
                         if (!uiState.updateError.isNullOrBlank()) {
-                            Spacer(Modifier.height(6.dp))
+                            Spacer(Modifier.height(8.dp))
                             Text(
                                 text = uiState.updateError,
                                 color = ModdyColors.DangerBright,
-                                fontSize = 11.sp,
+                                fontSize = 11.5.sp,
                             )
-                        }
-                        Spacer(Modifier.height(14.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Spacer(Modifier.height(10.dp))
                             ModdyButton(
-                                text = if (uiState.isDownloadingUpdate) tr("common.downloading") else tr("updates.install_now"),
-                                icon = ModdyIcons.Download,
+                                text = tr("splash.retry_update"),
+                                icon = ModdyIcons.Refresh,
                                 variant = ModdyButtonVariant.Primary,
                                 enabled = !uiState.isDownloadingUpdate,
-                                onClick = onInstallUpdate,
-                            )
-                            ModdyButton(
-                                text = tr("common.cancel"),
-                                variant = ModdyButtonVariant.Secondary,
-                                enabled = !uiState.isDownloadingUpdate,
-                                onClick = onSkipUpdate,
+                                onClick = onRetryUpdate,
                             )
                         }
                     }

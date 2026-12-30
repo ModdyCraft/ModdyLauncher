@@ -701,4 +701,7 @@
     <string name="splash.offline_mode">Modo sin conexión — usando caché local</string>
     <string name="splash.welcome">Bienvenido, %s</string>
     <string name="splash.preparing_access">Preparando acceso...</string>
+    <string name="splash.mandatory_update_title">Actualización obligatoria: v%s</string>
+    <string name="splash.handoff_updater">Aplicando actualización y reiniciando...</string>
+    <string name="splash.retry_update">Reintentar descarga</string>
 </resources>

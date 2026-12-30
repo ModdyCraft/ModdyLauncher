@@ -49,7 +49,7 @@ class GitHubUpdaterRepositoryImpl(
                 return UpdateCheckResult.UpToDate(AppConfig.APP_VERSION)
             }
 
-            val asset = selectPlatformAsset(release.assets)
+            val asset = selectPortableAsset(release.assets) ?: selectPlatformAsset(release.assets)
             UpdateCheckResult.UpdateAvailable(
                 UpdateInfo(
                     currentVersion = AppConfig.APP_VERSION,
@@ -104,17 +104,27 @@ class GitHubUpdaterRepositoryImpl(
             onProgress = { downloaded, total ->
                 val expectedTotal = if (total > 0) total else info.assetSizeBytes
                 val ratio = if (expectedTotal > 0) downloaded.toFloat() / expectedTotal else 0.5f
+                val pct = (ratio.coerceIn(0f, 1f) * 100).toInt()
                 val detail = if (expectedTotal > 0) {
-                    "${ByteFormatter.format(downloaded)} / ${ByteFormatter.format(expectedTotal)}"
+                    "${ByteFormatter.format(downloaded)} / ${ByteFormatter.format(expectedTotal)} ($pct%)"
                 } else {
                     ByteFormatter.format(downloaded)
                 }
-                onProgress(ratio.coerceIn(0.02f, 0.98f), detail)
+                onProgress(ratio.coerceIn(0.02f, 0.96f), detail)
             },
         )
 
-        onProgress(1f, "Ejecutando instalador...")
-        launchInstaller(destination)
+        require(destination.exists() && destination.isFile && destination.length() > 0L) {
+            "Downloaded update file is missing or empty."
+        }
+
+        onProgress(0.98f, "Verifying & handing off to autoupdater...")
+        if (com.moddy.moddylauncher.core.updater.AutoUpdaterManager.isPortableArchive(destination)) {
+            com.moddy.moddylauncher.core.updater.AutoUpdaterManager.launchDetachedUpdater(destination)
+        } else {
+            launchInstaller(destination)
+        }
+        onProgress(1f, "Updater launched")
         return destination
     }
 
@@ -155,6 +165,49 @@ class GitHubUpdaterRepositoryImpl(
     }
 
     companion object {
+        /**
+         * Prefers portable archives (`.zip` on Windows, `.tar.gz`/`.tgz`/`.zip` on Linux/macOS)
+         * matching the current OS and CPU architecture for the two-step `autoupdater` flow.
+         */
+        fun selectPortableAsset(
+            assets: List<GitHubReleaseAsset>,
+            isWindows: Boolean = LauncherPaths.isWindows,
+            isMac: Boolean = LauncherPaths.isMac,
+            osArch: String = System.getProperty("os.arch").orEmpty().lowercase(),
+        ): GitHubReleaseAsset? {
+            if (assets.isEmpty()) return null
+            val portableExts = if (isWindows) listOf(".zip") else listOf(".tar.gz", ".tgz", ".zip")
+            val osHints = when {
+                isWindows -> listOf("windows", "win")
+                isMac -> listOf("macos", "mac", "osx", "darwin")
+                else -> listOf("linux")
+            }
+            val oppositeHints = when {
+                isWindows -> listOf("linux", "mac", "osx", "darwin")
+                isMac -> listOf("win", "windows", "linux")
+                else -> listOf("win", "windows", "mac", "osx", "darwin")
+            }
+            val isArm64 = osArch.contains("aarch64") || osArch.contains("arm64")
+            val preferredArchHints = if (isArm64) listOf("arm64", "aarch64") else listOf("x64", "amd64", "x86_64")
+
+            fun String.hasAny(tokens: List<String>): Boolean {
+                val lower = lowercase()
+                return tokens.any { lower.contains(it) }
+            }
+
+            for (ext in portableExts) {
+                val matches = assets.filter { it.name.endsWith(ext, ignoreCase = true) }
+                if (matches.isEmpty()) continue
+                val osMatches = matches.filter { it.name.hasAny(osHints) }
+                val archMatch = osMatches.firstOrNull { it.name.hasAny(preferredArchHints) }
+                if (archMatch != null) return archMatch
+                if (osMatches.isNotEmpty()) return osMatches.first()
+                val neutral = matches.firstOrNull { !it.name.hasAny(oppositeHints) }
+                if (neutral != null) return neutral
+            }
+            return null
+        }
+
         fun selectPlatformAsset(
             assets: List<GitHubReleaseAsset>,
             isWindows: Boolean = LauncherPaths.isWindows,

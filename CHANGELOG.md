@@ -2,6 +2,16 @@
 
 All notable changes to ModdyLauncher are documented in this file.
 
+## [1.2.27] - 2026-12-30
+
+### Added
+- **Mandatory JetBrains-Style Two-Step Auto-Updater (`:autoupdater`, `AutoUpdaterManager`, `SplashViewModel`, `SplashScreen`):**
+  - Created standalone console helper module `:autoupdater` (`AutoUpdaterMain.kt`) built as a runnable `autoupdater.jar` with embedded Kotlin stdlib.
+  - Embedded `autoupdater.jar` + SHA-256 hash into `shared` resources via Gradle `embedAutoUpdater` task; `AutoUpdaterManager.syncBundledUpdater()` self-updates the on-disk helper on every startup when outdated/missing (preserving `+x` permissions on Linux/macOS).
+  - Updated Splash startup flow to **automatically download** the OS/architecture-matching portable archive whenever a newer GitHub Release is detected, locking the screen (no skip/cancel) with localized progress, spawning `autoupdater` detached (`--archive`, `--install-dir`, `--relaunch`, `--pid`, `--log-file`, `--sha256`), and exiting immediately.
+  - `autoupdater` waits for parent PID exit, verifies SHA-256, stages extraction to a temp folder, replaces app files while preserving all user data (`profiles/`, `settings.json`, `accounts.json`, `languages/`, `cache/`, etc.), deletes the downloaded update archive + temp folder on success, logs to `.ModdyLauncher/logs/updater.log`, and relaunches ModdyLauncher.
+  - Preserved offline resilience: if offline or GitHub API times out (`4s`), boots straight into offline mode as before.
+
 ## [1.2.26] - 2026-12-30
 
 ### Redesigned

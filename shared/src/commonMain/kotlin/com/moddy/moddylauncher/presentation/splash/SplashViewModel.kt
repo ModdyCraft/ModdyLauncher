@@ -40,6 +40,7 @@ data class SplashUiState(
     val availableUpdate: UpdateInfo? = null,
     val isDownloadingUpdate: Boolean = false,
     val updateError: String? = null,
+    val readyToExitForUpdate: Boolean = false,
     val destination: Route? = null,
 )
 
@@ -174,18 +175,19 @@ class SplashViewModel(
                 update
             }
 
-            // Pause on splash ONLY when a newer release is available and awaiting user choice
+            // Mandatory update: lock splash and automatically begin downloading immediately (no skip)
             if (updateResult is UpdateCheckResult.UpdateAvailable) {
                 _uiState.update {
                     it.copy(
                         statusKey = "splash.update_available",
                         statusArg = updateResult.info.latestVersion,
-                        detailKey = null,
-                        detailRaw = updateResult.info.releaseName,
-                        progress = 0.92f,
+                        detailKey = "splash.preparing_download",
+                        detailRaw = "",
+                        progress = 0.05f,
                         availableUpdate = updateResult.info,
                     )
                 }
+                installUpdateNow()
                 return@launch
             }
 
@@ -228,11 +230,12 @@ class SplashViewModel(
                 _uiState.update {
                     it.copy(
                         isDownloadingUpdate = false,
-                        statusKey = "splash.installer_started",
+                        statusKey = "splash.handoff_updater",
                         statusArg = null,
                         detailKey = "splash.installer_detail",
                         detailRaw = "",
                         progress = 1f,
+                        readyToExitForUpdate = true,
                     )
                 }
             } else {
@@ -245,19 +248,6 @@ class SplashViewModel(
                     )
                 }
             }
-        }
-    }
-
-    fun skipUpdate() {
-        _uiState.update {
-            it.copy(
-                availableUpdate = null,
-                isDownloadingUpdate = false,
-                updateError = null,
-            )
-        }
-        viewModelScope.launch {
-            finishBootNavigation()
         }
     }
 

@@ -1,3 +1,4 @@
+import java.security.MessageDigest
 import java.util.Properties
 
 plugins {
@@ -10,6 +11,7 @@ plugins {
 val generatedVersionDir = layout.buildDirectory.dir("generated/moddyVersion")
 val generatedSkinsIndexDir = layout.buildDirectory.dir("generated/moddySkinsIndex")
 val generatedSecretsDir = layout.buildDirectory.dir("generated/moddySecrets")
+val generatedAutoUpdaterDir = layout.buildDirectory.dir("generated/moddyAutoUpdater")
 val appVersionProvider = providers.gradleProperty("appVersion")
 
 val curseForgeApiKeyProvider: Provider<String> = providers
@@ -72,6 +74,34 @@ val generateSkinsIndex by tasks.registering {
     }
 }
 
+val embedAutoUpdater by tasks.registering {
+    val updaterJarTask = project(":autoupdater").tasks.named("fatJar")
+    dependsOn(updaterJarTask)
+    val jarFile = project(":autoupdater").layout.buildDirectory.file("libs/autoupdater.jar")
+    val outDir = generatedAutoUpdaterDir
+    inputs.file(jarFile)
+    outputs.dir(outDir)
+    doLast {
+        val src = jarFile.get().asFile
+        val targetDir = outDir.get().asFile.resolve("autoupdater")
+        targetDir.mkdirs()
+        val dst = targetDir.resolve("autoupdater.jar")
+        src.copyTo(dst, overwrite = true)
+
+        val digest = MessageDigest.getInstance("SHA-256")
+        dst.inputStream().buffered().use { input ->
+            val buf = ByteArray(16 * 1024)
+            while (true) {
+                val n = input.read(buf)
+                if (n <= 0) break
+                digest.update(buf, 0, n)
+            }
+        }
+        val sha256 = digest.digest().joinToString("") { "%02x".format(it) }
+        targetDir.resolve("autoupdater.sha256").writeText(sha256, Charsets.UTF_8)
+    }
+}
+
 kotlin {
     jvm()
 
@@ -80,6 +110,7 @@ kotlin {
             resources.srcDir(generateVersionResource.map { generatedVersionDir.get() })
             resources.srcDir(generateBuildSecrets.map { generatedSecretsDir.get() })
             resources.srcDir(generateSkinsIndex.map { generatedSkinsIndexDir.get() })
+            resources.srcDir(embedAutoUpdater.map { generatedAutoUpdaterDir.get() })
         }
 
         commonMain.dependencies {

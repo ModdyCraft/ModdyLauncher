@@ -32,6 +32,12 @@ object LauncherPaths {
     /** Carpeta para descargas de actualizaciones del launcher */
     val updatesDir = File(launcher, "updates")
 
+    /** Carpeta donde se instala y auto-actualiza el helper autoupdater */
+    val updaterDir = File(launcher, "updater")
+
+    /** Archivo de registro del proceso autoupdater */
+    val updaterLogFile get() = File(launcherLogs, "updater.log")
+
     /** Carpeta de archivos XML de traducciones del launcher */
     val languagesDir = File(launcher, "languages")
 

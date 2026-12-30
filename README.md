@@ -1,4 +1,4 @@
-# ModdyLauncher `v1.2.26`
+# ModdyLauncher `v1.2.27`
 
 An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin Multiplatform** and **Compose Multiplatform** for **Windows**, **Linux**, and **macOS** — featuring a clean Modrinth-inspired interface, `#FF7719` orange accent with `System` / `Light` / `Dark` themes, modern modloader tooling, optional sandboxed launches, Discord Rich Presence, and a 3D skin library.
 
@@ -10,7 +10,13 @@ An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin M
 
 ---
 
-## What's New in `v1.2.26`
+## What's New in `v1.2.27`
+
+### Mandatory Two-Step Auto-Updater (`:autoupdater`)
+- **Automatic Mandatory Splash Updates:** Detects newer GitHub Releases on startup, automatically downloads the OS/architecture portable archive with localized progress (blocking skip/cancel while still remaining offline-resilient if unreachable), hands off to the detached `autoupdater` helper, and exits cleanly.
+- **Standalone Self-Updating `autoupdater`:** Waits for the launcher PID to exit, verifies SHA-256, stages extraction, replaces app binaries without touching user data (`profiles/`, `settings.json`, `accounts.json`), deletes the downloaded archive on success, logs to `logs/updater.log`, and relaunches ModdyLauncher.
+
+### Highlights from `v1.2.26`
 
 ### Unified Instance & Global Settings Modal Design
 - **Shared Floating-Card Settings Architecture:** Extracted `SettingsModalNavItem` and `SettingsModalCard` so Global Settings and Instance Settings share identical floating rounded sidebar/content cards, `#FF7719` left active indicator bars, equal-width icon action buttons, and clean bottom footer alignment across Light and Dark themes.

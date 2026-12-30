@@ -84,6 +84,14 @@ fun main(args: Array<String>) {
         "STARTUP",
         "ModdyLauncher v${AppConfig.APP_VERSION} started on ${System.getProperty("os.name")} (Java ${System.getProperty("java.version")})",
     )
+    // Self-update the bundled autoupdater.jar on disk (safe at startup when autoupdater is not running)
+    Thread(
+        { com.moddy.moddylauncher.core.updater.AutoUpdaterManager.syncBundledUpdater() },
+        "ModdyLauncher-SyncAutoUpdater",
+    ).apply {
+        isDaemon = true
+        start()
+    }
     initKoin()
     startDiscordRpc()
     Runtime.getRuntime().addShutdownHook(

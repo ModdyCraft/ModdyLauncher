@@ -31,6 +31,7 @@ fun NavGraph(
                         popUpTo<Route.Splash> { inclusive = true }
                     }
                 },
+                onExitForUpdate = onExitApp,
             )
         }
 

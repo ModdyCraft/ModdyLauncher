@@ -28,17 +28,36 @@ class AuditHardeningTest {
     fun systemHardwareMemoryProfileComputesSafeBounds() {
         val gib = 1024L * 1024L * 1024L
 
+        val host4 = SystemHardware.computeMemoryProfile(4L * gib)
+        assertEquals(4, host4.totalPhysicalGb)
+        assertEquals(1, host4.minAllocatableGb)
+        assertEquals(3, host4.maxAllocatableGb)
+        assertEquals(1, host4.reservedForOsGb)
+
         val host8 = SystemHardware.computeMemoryProfile(8L * gib)
         assertEquals(8, host8.totalPhysicalGb)
-        assertEquals(2, host8.minAllocatableGb)
+        assertEquals(1, host8.minAllocatableGb)
         assertEquals(6, host8.maxAllocatableGb)
+        assertEquals(2, host8.reservedForOsGb)
         assertEquals(4, host8.recommendedGb)
+
+        val host16 = SystemHardware.computeMemoryProfile(16L * gib)
+        assertEquals(16, host16.totalPhysicalGb)
+        assertEquals(12, host16.maxAllocatableGb)
+        assertEquals(4, host16.reservedForOsGb)
 
         val host32 = SystemHardware.computeMemoryProfile(32L * gib)
         assertEquals(32, host32.totalPhysicalGb)
-        assertEquals(28, host32.maxAllocatableGb)
+        assertEquals(24, host32.maxAllocatableGb)
+        assertEquals(8, host32.reservedForOsGb)
         assertEquals(8, host32.recommendedGb)
         assertTrue(SystemHardware.ramPresetsForHost(host32).all { it in host32.minAllocatableGb..host32.maxAllocatableGb })
+
+        // Clamping previously saved RAM values & launch JVM flags
+        assertEquals(6, SystemHardware.clampRamGb(16, host8))
+        assertEquals(1, SystemHardware.clampRamGb(0, host8))
+        val clampedArgs = SystemHardware.clampJvmMemoryArgs(listOf("-Xms8G", "-Xmx16G", "-XX:+UseG1GC"), host8)
+        assertEquals(listOf("-Xms6G", "-Xmx6G", "-XX:+UseG1GC"), clampedArgs)
     }
 
     @Test

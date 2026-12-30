@@ -2,6 +2,14 @@
 
 All notable changes to ModdyLauncher are documented in this file.
 
+## [1.2.16] - 2026-12-30
+
+### Improved
+- **OS-Safe Maximum RAM Cap & Launch Clamping (`SystemHardware`, `RamAllocationSlider`, `MinecraftLauncherImpl`):**
+  - Enforced a tiered OS headroom cap across both Global and Per-Instance RAM sliders (`<= 4 GB`: `total - 1 GB`, `5..8 GB`: `total - 2 GB`, `> 8 GB`: `min(total - 3/4 GB, floor(total * 0.75))`, with a `1 GB` minimum) so users can never allocate 100% of physical RAM.
+  - Added `SystemHardware.clampRamGb(...)` and `SystemHardware.clampJvmMemoryArgs(...)` to clamp loaded settings and `-Xmx`/`-Xms` launch flags safely.
+  - Updated slider helper text to clearly display `Safe max: X GB of Y GB total (Z GB reserved for OS • Recommended: R GB)`.
+
 ## [1.2.15] - 2026-12-30
 
 ### Removed & Simplified

@@ -130,11 +130,14 @@ class MinecraftLauncherImpl(
             )
         }
 
-        val userJvmTokens = parseJvmArgs(instance.jvmArgs).ifEmpty {
-            val defaultMaxGb = (settingsRepository?.getSettings()?.defaultRamGb ?: 4).coerceAtLeast(1)
+        val rawUserJvmTokens = parseJvmArgs(instance.jvmArgs).ifEmpty {
+            val defaultMaxGb = com.moddy.moddylauncher.core.system.SystemHardware.clampRamGb(
+                settingsRepository?.getSettings()?.defaultRamGb ?: 4,
+            )
             val defaultMinGb = if (defaultMaxGb >= 4) 2 else 1
             listOf("-Xms${defaultMinGb}G", "-Xmx${defaultMaxGb}G")
         }
+        val userJvmTokens = com.moddy.moddylauncher.core.system.SystemHardware.clampJvmMemoryArgs(rawUserJvmTokens)
         val hasLibraryPath = jvmArgs.any { it.startsWith("-Djava.library.path=") }
 
         val javaCommand = buildList {

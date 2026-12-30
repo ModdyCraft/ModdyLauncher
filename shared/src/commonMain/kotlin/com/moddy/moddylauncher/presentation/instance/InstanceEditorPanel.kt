@@ -867,7 +867,7 @@ internal fun InstanceRamControl(
     val presets = remember(memProfile) { com.moddy.moddylauncher.core.system.SystemHardware.ramPresetsForHost(memProfile) }
     val minGb = memProfile.minAllocatableGb
     val maxGb = memProfile.maxAllocatableGb
-    val clampedRam = ramGb.coerceIn(minGb, maxGb)
+    val clampedRam = com.moddy.moddylauncher.core.system.SystemHardware.clampRamGb(ramGb, memProfile)
     val isHighAllocation = clampedRam > memProfile.warningThresholdGb
 
     Column(
@@ -893,7 +893,7 @@ internal fun InstanceRamControl(
                     letterSpacing = 1.2.sp,
                 )
                 Text(
-                    text = "System: ${memProfile.totalPhysicalGb} GB \u2022 Recommended: ${memProfile.recommendedGb} GB",
+                    text = "Safe max: $maxGb GB of ${memProfile.totalPhysicalGb} GB total \u2022 Recommended: ${memProfile.recommendedGb} GB",
                     color = ModdyColors.TextDim,
                     fontSize = 11.sp,
                 )

@@ -363,10 +363,11 @@ class SettingsViewModel(
     // ---- Instance defaults, Java & Updates ----
 
     fun setDefaultRam(ramGb: Int) {
+        val clamped = com.moddy.moddylauncher.core.system.SystemHardware.clampRamGb(ramGb)
         updateSettings {
             it.copy(
-                defaultRamGb = ramGb,
-                defaultJvmArgs = AppConfig.buildDefaultJvmArgs(ramGb),
+                defaultRamGb = clamped,
+                defaultJvmArgs = AppConfig.buildDefaultJvmArgs(clamped),
             )
         }
     }

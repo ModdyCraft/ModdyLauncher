@@ -38,7 +38,7 @@ fun RamAllocationSlider(
     val memProfile = remember { SystemHardware.memoryProfile }
     val minGb = memProfile.minAllocatableGb
     val maxGb = memProfile.maxAllocatableGb
-    val clampedRam = selectedRamGb.coerceIn(minGb, maxGb)
+    val clampedRam = SystemHardware.clampRamGb(selectedRamGb, memProfile)
     val isHighAllocation = clampedRam > memProfile.warningThresholdGb
 
     Column(
@@ -47,7 +47,7 @@ fun RamAllocationSlider(
     ) {
         if (showSystemHint) {
             Text(
-                text = "Detected ${memProfile.totalPhysicalGb} GB system RAM (recommended ${memProfile.recommendedGb} GB).",
+                text = "Safe max: $maxGb GB of ${memProfile.totalPhysicalGb} GB total (${memProfile.reservedForOsGb} GB reserved for OS \u2022 Recommended: ${memProfile.recommendedGb} GB)",
                 color = ModdyColors.TextSecondary,
                 fontSize = 12.sp,
             )
@@ -59,7 +59,7 @@ fun RamAllocationSlider(
         ) {
             Slider(
                 value = clampedRam.toFloat(),
-                onValueChange = { onSelectRamGb(it.roundToInt().coerceIn(minGb, maxGb)) },
+                onValueChange = { onSelectRamGb(SystemHardware.clampRamGb(it.roundToInt(), memProfile)) },
                 valueRange = minGb.toFloat()..maxGb.toFloat(),
                 steps = (maxGb - minGb - 1).coerceAtLeast(0),
                 colors = SliderDefaults.colors(

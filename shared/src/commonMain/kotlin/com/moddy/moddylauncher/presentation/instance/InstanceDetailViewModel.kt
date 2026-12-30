@@ -289,7 +289,9 @@ class InstanceDetailViewModel(
             }
 
             val effectiveJvmArgs = instance.jvmArgs.ifBlank { globalSettings.defaultJvmArgs }
-            val parsedRam = ResourceCompatibilityMatcher.parseRamGb(effectiveJvmArgs, globalSettings.defaultRamGb)
+            val parsedRam = com.moddy.moddylauncher.core.system.SystemHardware.clampRamGb(
+                ResourceCompatibilityMatcher.parseRamGb(effectiveJvmArgs, globalSettings.defaultRamGb),
+            )
 
             _uiState.update { current ->
                 current.copy(

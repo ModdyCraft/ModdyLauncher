@@ -1,6 +1,7 @@
 ﻿package com.moddy.moddylauncher.presentation.instance
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -62,7 +64,11 @@ import com.moddy.moddylauncher.presentation.components.ModdyButtonVariant
 import com.moddy.moddylauncher.presentation.components.ModdyDropdown
 import com.moddy.moddylauncher.presentation.components.ModdyIcons
 import com.moddy.moddylauncher.presentation.components.ModdyTextField
+import com.moddy.moddylauncher.presentation.components.SettingsModalCard
+import com.moddy.moddylauncher.presentation.components.SettingsModalNavItem
 import com.moddy.moddylauncher.presentation.theme.ModdyColors
+import com.moddy.moddylauncher.presentation.theme.ModdyTheme
+import com.moddy.moddylauncher.presentation.theme.contrastOn
 import com.moddy.moddylauncher.presentation.theme.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -142,7 +148,13 @@ fun InstanceSettingsModal(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
+        val style = ModdyTheme.style
         val modalShape = RoundedCornerShape(14.dp)
+        val panelShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
+        val outerHPad = (28f * style.spacingScale).dp
+        val outerVPad = (20f * style.spacingScale).dp
+        val displayName = uiState.instanceName.ifBlank { instance.instanceName }
+
         Column(
             modifier = Modifier
                 .widthIn(max = 1040.dp)
@@ -152,7 +164,7 @@ fun InstanceSettingsModal(
                 .clip(modalShape)
                 .background(ModdyColors.Background),
         ) {
-            // Top Breadcrumb Header + Circular X Close Button
+            // Top Breadcrumb Header + Circular X Close Button (matches Global Settings modal chrome)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -167,7 +179,7 @@ fun InstanceSettingsModal(
                     modifier = Modifier.weight(1f),
                 ) {
                     Text(
-                        text = uiState.instanceName.ifBlank { instance.instanceName },
+                        text = displayName,
                         color = ModdyColors.TextSecondary,
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.Medium,
@@ -175,11 +187,11 @@ fun InstanceSettingsModal(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Icon(
-                    imageVector = ModdyIcons.ChevronRight,
-                    contentDescription = null,
-                    tint = ModdyColors.TextDim,
-                    modifier = Modifier.size(14.dp),
-                )
+                        imageVector = ModdyIcons.ChevronRight,
+                        contentDescription = null,
+                        tint = ModdyColors.TextDim,
+                        modifier = Modifier.size(14.dp),
+                    )
                     Text(
                         text = tr("detail.tab_config"),
                         color = ModdyColors.TextPrimary,
@@ -206,165 +218,217 @@ fun InstanceSettingsModal(
                 }
             }
 
-            // Body: Left Category Sidebar + Right Flat Content Panel
-            Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                // Left Categorized Sidebar (#1B1E22, fixed width)
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier
-                        .width(224.dp)
-                        .fillMaxHeight()
-                        .background(ModdyColors.InputBg)
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 12.dp, vertical = 12.dp),
-                ) {
-                    SettingsSidebarGroupTitle(tr("inst_settings.group_instance"))
-                    InstanceSettingsCategory.entries.filterNot { it.isGameGroup }.forEach { cat ->
-                        SettingsSidebarNavItem(
-                            label = tr(cat.labelKey),
-                            active = activeCategory == cat,
-                            betaBadge = cat.betaBadge,
-                            onClick = { activeCategory = cat },
-                        )
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    SettingsSidebarGroupTitle(tr("inst_settings.group_game"))
-                    InstanceSettingsCategory.entries.filter { it.isGameGroup }.forEach { cat ->
-                        SettingsSidebarNavItem(
-                            label = tr(cat.labelKey),
-                            active = activeCategory == cat,
-                            betaBadge = cat.betaBadge,
-                            onClick = { activeCategory = cat },
-                        )
-                    }
-                }
+            // Inner Modal Stage (matches Global Settings: Header + Floating Sidebar Card + Floating Content Card)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = outerHPad, vertical = outerVPad),
+            ) {
+                Text(
+                    text = displayName,
+                    color = ModdyColors.TextPrimary,
+                    fontSize = (24f * style.fontScale).sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "${uiState.clientFilter.displayName} ${uiState.version.ifBlank { instance.version }}  \u2022  ${tr(activeCategory.labelKey)}",
+                    color = ModdyColors.TextSecondary,
+                    fontSize = (12.5f * style.fontScale).sp,
+                )
+                Spacer(Modifier.height((18f * style.spacingScale).dp))
 
-                // Right Content Area (#16181C)
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 24.dp, vertical = 20.dp),
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy((20f * style.spacingScale).dp),
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
                 ) {
-                    if (!feedbackBanner.isNullOrBlank()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(ModdyColors.Accent.copy(alpha = 0.16f))
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                        ) {
-                            Text(
-                                text = feedbackBanner!!,
-                                color = ModdyColors.AccentBright,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
+                    // Left Floating Rounded Category Sidebar Card (matches Global Settings)
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(if (style.compactMode) 2.dp else 4.dp),
+                        modifier = Modifier
+                            .width(224.dp)
+                            .fillMaxHeight()
+                            .clip(panelShape)
+                            .background(ModdyColors.InputBg)
+                            .verticalScroll(rememberScrollState())
+                            .padding(10.dp),
+                    ) {
+                        SettingsSidebarGroupTitle(tr("inst_settings.group_instance"))
+                        InstanceSettingsCategory.entries.filterNot { it.isGameGroup }.forEach { cat ->
+                            SettingsModalNavItem(
+                                label = tr(cat.labelKey),
+                                active = activeCategory == cat,
+                                betaBadge = cat.betaBadge,
+                                onClick = { activeCategory = cat },
+                            )
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        SettingsSidebarGroupTitle(tr("inst_settings.group_game"))
+                        InstanceSettingsCategory.entries.filter { it.isGameGroup }.forEach { cat ->
+                            SettingsModalNavItem(
+                                label = tr(cat.labelKey),
+                                active = activeCategory == cat,
+                                betaBadge = cat.betaBadge,
+                                onClick = { activeCategory = cat },
                             )
                         }
                     }
 
-                    // Top "Using default app settings" override banner on GAME categories
-                    if (activeCategory.isGameGroup) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                    // Right Floating Rounded Content Container Card (matches Global Settings)
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(panelShape)
+                            .background(ModdyColors.PanelBg)
+                            .then(
+                                if (style.showBorders) {
+                                    Modifier.border(style.borderWidthDp.dp, ModdyColors.Border, panelShape)
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                    ) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy((14f * style.spacingScale).dp),
                             modifier = Modifier
+                                .weight(1f)
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(ModdyColors.PanelBg)
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                                .verticalScroll(rememberScrollState())
+                                .padding((22f * style.spacingScale).dp),
                         ) {
-                            Text(
-                                text = if (useCustomGameSettings) "Using custom instance settings" else "Using default app settings",
-                                color = ModdyColors.TextPrimary,
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                ModdyButton(
-                                    text = "App settings",
-                                    variant = ModdyButtonVariant.Secondary,
-                                    onClick = {
-                                        onDismiss()
-                                        onOpenGlobalSettings()
-                                    },
-                                )
-                                ModdyButton(
-                                    text = if (useCustomGameSettings) "Use defaults" else "Customize",
-                                    variant = ModdyButtonVariant.Primary,
-                                    onClick = { useCustomGameSettings = !useCustomGameSettings },
-                                )
-                            }
-                        }
-                    }
-
-                    when (activeCategory) {
-                        InstanceSettingsCategory.GENERAL -> {
-                            // Name + Square Icon Preview with Upload / Randomize / Customize
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(18.dp),
-                                verticalAlignment = Alignment.Top,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Column(
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                                    modifier = Modifier.weight(1f),
+                            if (!feedbackBanner.isNullOrBlank()) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(style.inputCornerRadiusDp.dp))
+                                        .background(ModdyColors.Accent.copy(alpha = 0.16f))
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
                                 ) {
-                                    Text("Name", color = ModdyColors.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                    ModdyTextField(
-                                        value = uiState.instanceName,
-                                        onValueChange = onNameChange,
-                                        label = "",
-                                        placeholder = "Instance name",
-                                        modifier = Modifier.fillMaxWidth(),
+                                    Text(
+                                        text = feedbackBanner!!,
+                                        color = ModdyColors.AccentBright,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
                                     )
                                 }
+                            }
+
+                            // Top "Using default app settings" override banner on GAME categories
+                            if (activeCategory.isGameGroup) {
                                 Row(
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(style.inputCornerRadiusDp.dp))
+                                        .background(ModdyColors.InputBg)
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
                                 ) {
-                                    InstanceIconImage(
-                                        iconKey = uiState.iconKey,
-                                        contentDescription = uiState.instanceName,
-                                        modifier = Modifier
-                                            .size(84.dp)
-                                            .clip(RoundedCornerShape(14.dp)),
+                                    Text(
+                                        text = if (useCustomGameSettings) "Using custom instance settings" else "Using default app settings",
+                                        color = ModdyColors.TextPrimary,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
                                     )
-                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         ModdyButton(
-                                            text = "Upload",
-                                            icon = ModdyIcons.Upload,
+                                            text = "App settings",
                                             variant = ModdyButtonVariant.Secondary,
                                             onClick = {
-                                                scope.launch {
-                                                    val chosen = FilePickerController.pick(
-                                                        mode = FilePickerMode.OPEN_FILE,
-                                                        title = "Choose Instance Icon",
-                                                        filters = listOf(FilePickerFilter("Images (*.png, *.jpg)", listOf("png", "jpg", "jpeg", "webp"))),
-                                                    ) ?: return@launch
-                                                    val importedKey = withContext(Dispatchers.IO) {
-                                                        InstanceIconManager.importCustomIconFromFile(chosen).getOrNull()
-                                                    }
-                                                    if (importedKey != null) {
-                                                        onIconSelect(importedKey)
-                                                    }
-                                                }
+                                                onDismiss()
+                                                onOpenGlobalSettings()
                                             },
                                         )
                                         ModdyButton(
-                                            text = "Randomize",
-                                            icon = ModdyIcons.Refresh,
-                                            variant = ModdyButtonVariant.Secondary,
-                                            onClick = {
-                                                val randomIcon = InstanceIcon.entries.random()
-                                                onIconSelect(randomIcon.key)
-                                            },
+                                            text = if (useCustomGameSettings) "Use defaults" else "Customize",
+                                            variant = ModdyButtonVariant.Primary,
+                                            onClick = { useCustomGameSettings = !useCustomGameSettings },
                                         )
                                     }
                                 }
                             }
+
+                            when (activeCategory) {
+                                InstanceSettingsCategory.GENERAL -> {
+                                    // Identity Card: Name + Icon + Equal-width Upload / Randomize buttons
+                                    SettingsModalCard {
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(18.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) {
+                                            Column(
+                                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                                modifier = Modifier.weight(1f),
+                                            ) {
+                                                Text(
+                                                    text = "Name",
+                                                    color = ModdyColors.TextPrimary,
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                )
+                                                ModdyTextField(
+                                                    value = uiState.instanceName,
+                                                    onValueChange = onNameChange,
+                                                    label = "",
+                                                    placeholder = "Instance name",
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                )
+                                            }
+                                            Row(
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                InstanceIconImage(
+                                                    iconKey = uiState.iconKey,
+                                                    contentDescription = uiState.instanceName,
+                                                    modifier = Modifier
+                                                        .size(76.dp)
+                                                        .clip(RoundedCornerShape(12.dp)),
+                                                )
+                                                Column(
+                                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                                    modifier = Modifier.width(126.dp),
+                                                ) {
+                                                    ModdyButton(
+                                                        text = "Upload",
+                                                        icon = ModdyIcons.Upload,
+                                                        variant = ModdyButtonVariant.Secondary,
+                                                        onClick = {
+                                                            scope.launch {
+                                                                val chosen = FilePickerController.pick(
+                                                                    mode = FilePickerMode.OPEN_FILE,
+                                                                    title = "Choose Instance Icon",
+                                                                    filters = listOf(FilePickerFilter("Images (*.png, *.jpg)", listOf("png", "jpg", "jpeg", "webp"))),
+                                                                ) ?: return@launch
+                                                                val importedKey = withContext(Dispatchers.IO) {
+                                                                    InstanceIconManager.importCustomIconFromFile(chosen).getOrNull()
+                                                                }
+                                                                if (importedKey != null) {
+                                                                    onIconSelect(importedKey)
+                                                                }
+                                                            }
+                                                        },
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                    )
+                                                    ModdyButton(
+                                                        text = "Randomize",
+                                                        icon = ModdyIcons.Refresh,
+                                                        variant = ModdyButtonVariant.Secondary,
+                                                        onClick = {
+                                                            val randomIcon = InstanceIcon.entries.random()
+                                                            onIconSelect(randomIcon.key)
+                                                        },
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
 
                             // Duplicate section
                             FlatSettingsSection(
@@ -737,34 +801,36 @@ fun InstanceSettingsModal(
                             OrangeSwitchRow("Sync command history", "Share chat & command history.", syncCommandHistory) { syncCommandHistory = it }
                             OrangeSwitchRow("Sync saved creative hotbars", "Share hotbar.nbt creative toolbars.", syncHotbars) { syncHotbars = it }
                         }
+                            }
+                        }
+
+                        // Bottom Action Bar aligned cleanly inside the right floating content card
+                        HorizontalDivider(color = ModdyColors.Border, thickness = 1.dp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.End,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 22.dp, vertical = 14.dp),
+                        ) {
+                            ModdyButton(
+                                text = tr("common.cancel"),
+                                variant = ModdyButtonVariant.Secondary,
+                                onClick = onDismiss,
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            ModdyButton(
+                                text = tr("common.save"),
+                                icon = ModdyIcons.Check,
+                                variant = ModdyButtonVariant.Primary,
+                                onClick = {
+                                    onSaveChanges()
+                                    onDismiss()
+                                },
+                            )
+                        }
                     }
                 }
-            }
-
-            // Bottom Action Bar
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.End,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(ModdyColors.InputBg)
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-            ) {
-                ModdyButton(
-                    text = tr("common.cancel"),
-                    variant = ModdyButtonVariant.Secondary,
-                    onClick = onDismiss,
-                )
-                Spacer(Modifier.width(10.dp))
-                ModdyButton(
-                    text = tr("common.save"),
-                    icon = ModdyIcons.Check,
-                    variant = ModdyButtonVariant.Primary,
-                    onClick = {
-                        onSaveChanges()
-                        onDismiss()
-                    },
-                )
             }
         }
     }
@@ -783,67 +849,25 @@ private fun SettingsSidebarGroupTitle(title: String) {
 }
 
 @Composable
-private fun SettingsSidebarNavItem(
-    label: String,
-    active: Boolean,
-    betaBadge: Boolean,
-    onClick: () -> Unit,
-) {
-    val shape = RoundedCornerShape(8.dp)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(if (active) ModdyColors.Accent.copy(alpha = 0.16f) else Color.Transparent)
-            .clickable(onClick = onClick)
-            .pointerHoverIcon(PointerIcon.Hand)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-    ) {
-        Text(
-            text = label,
-            color = if (active) ModdyColors.Accent else ModdyColors.TextSecondary,
-            fontSize = 12.5.sp,
-            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        if (betaBadge) {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(ModdyColors.Accent.copy(alpha = 0.18f))
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-            ) {
-                Text(
-                    text = "Beta",
-                    color = ModdyColors.Accent,
-                    fontSize = 9.5.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun FlatSettingsSection(
     title: String,
     description: String,
     content: @Composable () -> Unit,
 ) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(ModdyColors.PanelBg)
-            .padding(16.dp),
-    ) {
-        Text(text = title, color = ModdyColors.TextPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
-        Text(text = description, color = ModdyColors.TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
+    val style = ModdyTheme.style
+    SettingsModalCard {
+        Text(
+            text = title,
+            color = ModdyColors.TextPrimary,
+            fontSize = (13.5f * style.fontScale).sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Text(
+            text = description,
+            color = ModdyColors.TextSecondary,
+            fontSize = (12f * style.fontScale).sp,
+            lineHeight = 17.sp,
+        )
         Spacer(Modifier.height(2.dp))
         content()
     }
@@ -867,27 +891,41 @@ private fun OrangeSwitchRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    val style = ModdyTheme.style
+    val rowShape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(ModdyColors.PanelBg)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .clip(rowShape)
+            .background(ModdyColors.InputBg)
+            .clickable { onCheckedChange(!checked) }
+            .pointerHoverIcon(PointerIcon.Hand)
+            .padding(horizontal = 14.dp, vertical = if (style.compactMode) 8.dp else 11.dp),
     ) {
         Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
-            Text(text = title, color = ModdyColors.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            Text(text = description, color = ModdyColors.TextSecondary, fontSize = 11.5.sp)
+            Text(
+                text = title,
+                color = ModdyColors.TextPrimary,
+                fontSize = (13f * style.fontScale).sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = description,
+                color = ModdyColors.TextSecondary,
+                fontSize = (11.5f * style.fontScale).sp,
+            )
         }
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
+                checkedThumbColor = contrastOn(ModdyColors.Accent),
                 checkedTrackColor = ModdyColors.Accent,
                 uncheckedThumbColor = ModdyColors.TextSecondary,
                 uncheckedTrackColor = ModdyColors.SurfaceElevated,
+                uncheckedBorderColor = ModdyColors.BorderStrong,
             ),
         )
     }

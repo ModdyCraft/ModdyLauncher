@@ -1,4 +1,4 @@
-# ModdyLauncher `v1.2.25`
+# ModdyLauncher `v1.2.26`
 
 An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin Multiplatform** and **Compose Multiplatform** for **Windows**, **Linux**, and **macOS** — featuring a clean Modrinth-inspired interface, `#FF7719` orange accent with `System` / `Light` / `Dark` themes, modern modloader tooling, optional sandboxed launches, Discord Rich Presence, and a 3D skin library.
 
@@ -10,7 +10,12 @@ An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin M
 
 ---
 
-## What's New in `v1.2.25`
+## What's New in `v1.2.26`
+
+### Unified Instance & Global Settings Modal Design
+- **Shared Floating-Card Settings Architecture:** Extracted `SettingsModalNavItem` and `SettingsModalCard` so Global Settings and Instance Settings share identical floating rounded sidebar/content cards, `#FF7719` left active indicator bars, equal-width icon action buttons, and clean bottom footer alignment across Light and Dark themes.
+
+### Highlights from `v1.2.25`
 
 ### Flash-Free Sidebar Hover Transitions
 - **Fixed Black Flash on Hover Exit:** Switched all sidebar button hover animations from `Color.Transparent` color interpolation to alpha-only fades (`ModdyColors.SurfaceHover.copy(alpha = hoverAlpha)`), eliminating the dark flash in both Dark and Light themes.

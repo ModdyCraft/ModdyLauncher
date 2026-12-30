@@ -2,6 +2,13 @@
 
 All notable changes to ModdyLauncher are documented in this file.
 
+## [1.2.26] - 2026-12-30
+
+### Redesigned
+- **Unified Global & Instance Settings Modals (`SettingsModalComponents`, `InstanceSettingsModal`, `SettingsPanel`):**
+  - Extracted shared `SettingsModalNavItem` (subtle tinted active state + left vertical `#FF7719` indicator bar + crisp primary text) and `SettingsModalCard` composables reused across both modals in Light and Dark themes.
+  - Redesigned `InstanceSettingsModal` with a clean title/subtitle header above a floating rounded sidebar card (`224.dp`) and floating rounded content container card, equal-width `Upload` and `Randomize` icon buttons in the General tab, and a bottom `Cancel`/`Save` bar aligned cleanly inside the right content card.
+
 ## [1.2.25] - 2026-12-30
 
 ### Fixed

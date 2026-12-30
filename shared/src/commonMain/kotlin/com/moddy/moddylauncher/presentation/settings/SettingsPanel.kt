@@ -214,60 +214,13 @@ fun SettingsPanelContent(
                     .padding(10.dp),
             ) {
                 SettingsTab.entries.forEach { tab ->
-                    val active = tab == uiState.activeTab
-                    val isDangerTab = tab == SettingsTab.ADVANCED
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(itemShape)
-                            .background(
-                                when {
-                                    active && isDangerTab -> ModdyColors.Danger.copy(alpha = 0.16f)
-                                    active -> ModdyColors.Accent.copy(alpha = 0.16f)
-                                    else -> Color.Transparent
-                                },
-                            )
-                            .clickable { onSelectTab(tab) }
-                            .pointerHoverIcon(PointerIcon.Hand)
-                            .padding(horizontal = 10.dp, vertical = if (style.compactMode) 8.dp else 10.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .width(3.dp)
-                                .height(16.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(
-                                    when {
-                                        active && isDangerTab -> ModdyColors.DangerBright
-                                        active -> ModdyColors.Accent
-                                        else -> Color.Transparent
-                                    },
-                                ),
-                        )
-                        Text(
-                            text = tr(tab.titleKey),
-                            color = when {
-                                active && isDangerTab -> ModdyColors.DangerBright
-                                active -> ModdyColors.TextPrimary
-                                else -> ModdyColors.TextSecondary
-                            },
-                            fontSize = (13f * style.fontScale).sp,
-                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (tab == SettingsTab.SANDBOX && uiState.settings.sandboxDefaultEnabled) {
-                            Box(
-                                modifier = Modifier
-                                    .size(7.dp)
-                                    .clip(CircleShape)
-                                    .background(ModdyColors.StatusReady),
-                            )
-                        }
-                    }
+                    com.moddy.moddylauncher.presentation.components.SettingsModalNavItem(
+                        label = tr(tab.titleKey),
+                        active = tab == uiState.activeTab,
+                        isDanger = tab == SettingsTab.ADVANCED,
+                        trailingStatusDot = tab == SettingsTab.SANDBOX && uiState.settings.sandboxDefaultEnabled,
+                        onClick = { onSelectTab(tab) },
+                    )
                 }
 
                 Spacer(Modifier.weight(1f))
@@ -429,22 +382,9 @@ internal fun SettingsCard(
     borderColor: Color = ModdyColors.Border,
     content: @Composable () -> Unit,
 ) {
-    val style = ModdyTheme.style
-    val cardShape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
-    Column(
-        verticalArrangement = Arrangement.spacedBy((10f * style.spacingScale).dp),
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(cardShape)
-            .background(ModdyColors.InputBg)
-            .then(
-                if (style.showBorders || borderColor != ModdyColors.Border) {
-                    Modifier.border(style.borderWidthDp.coerceAtLeast(1f).dp, borderColor, cardShape)
-                } else {
-                    Modifier
-                },
-            )
-            .padding((14f * style.spacingScale).dp),
+    com.moddy.moddylauncher.presentation.components.SettingsModalCard(
+        modifier = modifier,
+        borderColor = borderColor,
     ) {
         content()
     }

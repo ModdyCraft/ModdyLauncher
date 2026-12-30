@@ -10,6 +10,7 @@ class GetInstancesUseCase(
     private val instanceRepository: InstanceRepository,
 ) {
     operator fun invoke(): List<InstanceData> = instanceRepository.getAll()
+    fun getCachedOrLoad(): List<InstanceData> = instanceRepository.getCachedOrLoad()
 }
 
 class GetInstanceByIdUseCase(

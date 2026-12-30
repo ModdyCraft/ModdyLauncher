@@ -689,4 +689,16 @@
     <string name="moddyinst.assoc_desc">Registra o repara la apertura con doble clic y el icono de los archivos .moddyinst para tu usuario (sin requerir permisos de administrador).</string>
     <string name="moddyinst.assoc_button">Registrar .moddyinst</string>
     <string name="auth.join_discord">Únete a la comunidad de ModdyLauncher en Discord</string>
+    <string name="splash.starting">Iniciando ModdyLauncher...</string>
+    <string name="splash.loading_parallel">Cargando instancias y comprobando servicios...</string>
+    <string name="splash.detail_boot">Instancias • Versiones • Actualizaciones</string>
+    <string name="splash.update_available">Actualización disponible: v%s</string>
+    <string name="splash.downloading_update">Descargando actualización v%s...</string>
+    <string name="splash.preparing_download">Preparando descarga...</string>
+    <string name="splash.installer_started">Instalador iniciado</string>
+    <string name="splash.installer_detail">Completa el asistente de instalación o continúa al launcher.</string>
+    <string name="splash.update_failed">No se pudo completar la actualización</string>
+    <string name="splash.offline_mode">Modo sin conexión — usando caché local</string>
+    <string name="splash.welcome">Bienvenido, %s</string>
+    <string name="splash.preparing_access">Preparando acceso...</string>
 </resources>

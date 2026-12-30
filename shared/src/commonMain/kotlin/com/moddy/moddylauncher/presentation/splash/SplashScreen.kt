@@ -192,16 +192,25 @@ fun SplashScreenContent(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
+                    val statusText = if (uiState.statusArg != null) {
+                        tr(uiState.statusKey, uiState.statusArg)
+                    } else {
+                        tr(uiState.statusKey)
+                    }
+                    val detailText = when {
+                        uiState.detailKey != null -> tr(uiState.detailKey)
+                        else -> uiState.detailRaw
+                    }
                     Text(
-                        text = uiState.status.uppercase(),
+                        text = statusText.uppercase(),
                         color = ModdyColors.TextSecondary,
                         fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
                         letterSpacing = 1.3.sp,
                     )
-                    if (uiState.detail.isNotBlank()) {
+                    if (detailText.isNotBlank()) {
                         Text(
-                            text = uiState.detail,
+                            text = detailText,
                             color = ModdyColors.TextDim,
                             fontSize = 11.sp,
                             fontFamily = FontFamily.Monospace,

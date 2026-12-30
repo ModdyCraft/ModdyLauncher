@@ -208,7 +208,15 @@ class HomeViewModel(
     private val processManager: com.moddy.moddylauncher.core.process.InstanceProcessManager,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(HomeUiState())
+    private val _uiState = MutableStateFlow(
+        run {
+            val preloaded = getInstances.getCachedOrLoad()
+            HomeUiState(
+                instances = preloaded,
+                selectedInstanceId = preloaded.firstOrNull()?.id,
+            )
+        },
+    )
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
     private var msLoginJob: Job? = null
@@ -218,7 +226,7 @@ class HomeViewModel(
         observeAccounts()
         observePlayStats()
         observeProcessManager()
-        loadInstances()
+        hydratePreloadedInstances()
         loadFeaturedModpacks()
 
         viewModelScope.launch {
@@ -388,6 +396,37 @@ class HomeViewModel(
 
     fun clearCompletedDownloads() {
         downloadTracker.clearCompleted()
+    }
+
+    private fun hydratePreloadedInstances() {
+        viewModelScope.launch {
+            val list = _uiState.value.instances.ifEmpty {
+                withContext(Dispatchers.IO) { getInstances.getCachedOrLoad() }
+            }
+            val readyIds = withContext(Dispatchers.IO) {
+                list.filter { prepareInstanceUseCase.isReady(it) }.map { it.id }.toSet()
+            }
+            val recent = withContext(Dispatchers.IO) {
+                getRecentWorlds(list, limit = null)
+            }
+            val summaries = withContext(Dispatchers.IO) {
+                getInstanceDiskSummary(list)
+            }
+            _uiState.update { state ->
+                val resolvedSelection = when {
+                    state.selectedInstanceId != null && list.any { it.id == state.selectedInstanceId } -> state.selectedInstanceId
+                    else -> list.firstOrNull()?.id
+                }
+                state.copy(
+                    instances = list,
+                    recentWorlds = recent,
+                    readyInstanceIds = readyIds,
+                    diskSummaries = summaries,
+                    selectedInstanceId = resolvedSelection,
+                    pendingDeleteId = null,
+                )
+            }
+        }
     }
 
     fun loadInstances(selectLatest: Boolean = false, selectId: Int? = null) {

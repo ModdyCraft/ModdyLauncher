@@ -1,4 +1,4 @@
-# ModdyLauncher `v1.2.18`
+# ModdyLauncher `v1.2.19`
 
 An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin Multiplatform** and **Compose Multiplatform** for **Windows**, **Linux**, and **macOS** — featuring a clean Modrinth-inspired interface, `#FF7719` orange accent with `System` / `Light` / `Dark` themes, modern modloader tooling, optional sandboxed launches, Discord Rich Presence, and a 3D skin library.
 
@@ -10,7 +10,13 @@ An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin M
 
 ---
 
-## What's New in `v1.2.18`
+## What's New in `v1.2.19`
+
+### Parallel Offline-Resilient Splash Screen & Instance Preloading
+- **Zero Fake Delays & Parallel Boot:** Removed all cosmetic `delay(...)` calls; the splash screen now preloads local instances, syncs the Mojang manifest, and checks GitHub updates in parallel with a `4s` offline timeout fallback.
+- **Instant Home Library & Localized Boot Status:** `HomeViewModel` immediately reuses the preloaded instance cache without rescanning `profiles/`, and all splash messages now follow the user's selected EN/ES language.
+
+### Highlights from `v1.2.18`
 
 ### Crisp Unblurred Browse Install Modal
 - **Fixed Modal Blur Layering:** Moved the Browse resource/modpack Install modal into a top-level Compose `Dialog` outside the blurred app shell so only the backdrop blurs and the modal itself stays 100% sharp.

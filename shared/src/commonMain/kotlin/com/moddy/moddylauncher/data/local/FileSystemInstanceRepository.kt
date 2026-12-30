@@ -93,10 +93,20 @@ class FileSystemInstanceRepository(
     private val logger = Logger.withTag("FileSystemInstanceRepository")
     private var initialSetupRecorded = false
 
+    @Volatile
+    private var cachedInstances: List<InstanceData>? = null
+
     override fun getAll(): List<InstanceData> = synchronized(lock) {
         profilesDir.mkdirs()
         markInitialSetupCompletedOnce()
-        scanAndDiscoverInstances()
+        val scanned = scanAndDiscoverInstances()
+        cachedInstances = scanned
+        scanned
+    }
+
+    override fun getCachedOrLoad(): List<InstanceData> {
+        cachedInstances?.let { return it }
+        return getAll()
     }
 
     override fun getById(id: Int): InstanceData? = synchronized(lock) {
@@ -125,6 +135,7 @@ class FileSystemInstanceRepository(
                 directory = folderName,
             )
             writeManifestAtomic(instanceDir, InstanceManifest.fromDomain(persisted))
+            cachedInstances = null
         }
     }
 
@@ -140,6 +151,7 @@ class FileSystemInstanceRepository(
             val instanceDir = File(profilesDir, folderName).apply { mkdirs() }
             val updated = instance.copy(directory = folderName)
             writeManifestAtomic(instanceDir, InstanceManifest.fromDomain(updated))
+            cachedInstances = null
         }
     }
 
@@ -175,6 +187,7 @@ class FileSystemInstanceRepository(
                     runCatching { manifestFile.delete() }
                 }
             }
+            cachedInstances = null
         }
     }
 

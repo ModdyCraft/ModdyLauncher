@@ -2,6 +2,16 @@
 
 All notable changes to ModdyLauncher are documented in this file.
 
+## [1.2.19] - 2026-12-30
+
+### Improved
+- **Fast, Parallel, Offline-Resilient Splash Screen (`SplashViewModel`, `SplashScreen`):**
+  - Removed all artificial `delay(160)` / `delay(320)` pauses so progress strictly tracks real completed tasks.
+  - Runs local instance preloading, Mojang version manifest sync, and GitHub update checks **in parallel** on `Dispatchers.IO` with a `4000 ms` per-call timeout (`withTimeoutOrNull`), falling back cleanly to cached local files when offline and pausing only when a newer update is available.
+  - Localized all splash status and detail strings into EN/ES (`splash.*` keys in `strings_en.xml` / `strings_es.xml`).
+- **Preloaded Instance Sharing (`FileSystemInstanceRepository`, `GetInstancesUseCase`, `HomeViewModel`):**
+  - Added an in-memory instance cache populated during the splash screen (`getCachedOrLoad()`), reused immediately by `HomeViewModel` on frame 1 to eliminate duplicate disk scans and post-splash loading flicker.
+
 ## [1.2.18] - 2026-12-30
 
 ### Fixed

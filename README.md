@@ -1,4 +1,4 @@
-# ModdyLauncher `v1.2.17`
+# ModdyLauncher `v1.2.18`
 
 An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin Multiplatform** and **Compose Multiplatform** for **Windows**, **Linux**, and **macOS** — featuring a clean Modrinth-inspired interface, `#FF7719` orange accent with `System` / `Light` / `Dark` themes, modern modloader tooling, optional sandboxed launches, Discord Rich Presence, and a 3D skin library.
 
@@ -10,7 +10,12 @@ An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin M
 
 ---
 
-## What's New in `v1.2.17`
+## What's New in `v1.2.18`
+
+### Crisp Unblurred Browse Install Modal
+- **Fixed Modal Blur Layering:** Moved the Browse resource/modpack Install modal into a top-level Compose `Dialog` outside the blurred app shell so only the backdrop blurs and the modal itself stays 100% sharp.
+
+### Highlights from `v1.2.17`
 
 ### Permanent Instance Deletion Fix & Atomic Settings Persistence
 - **Fixed Instance Resurrection on Delete:** Resolved a bug where deleting any instance with Minecraft files (`mods/`, `saves/`, `options.txt`) only removed `instance.json` before auto-discovery ran, immediately recreating the instance and blocking folder deletion.

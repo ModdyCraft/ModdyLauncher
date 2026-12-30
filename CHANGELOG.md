@@ -2,6 +2,11 @@
 
 All notable changes to ModdyLauncher are documented in this file.
 
+## [1.2.18] - 2026-12-30
+
+### Fixed
+- **Unblurred Browse Install Modal (`ModsPanel`):** Moved the Browse Install modal (`LoadingCompatibilityCard`, `SelectCompatibleInstanceModal`, `CreateModpackInstanceModal`) out of the inline `Box` inside the blurred app shell into a top-level Compose `Dialog`, so only the background content blurs while the Install modal renders 100% sharp and crisp.
+
 ## [1.2.17] - 2026-12-30
 
 ### Fixed

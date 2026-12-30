@@ -205,30 +205,18 @@ fun ModsPanelContent(
         )
 
         // Modal Overlay: Compatibility Check / Instance Picker / Auto Modpack Instance Creation
+        // Rendered inside a top-level Dialog so it stays 100% sharp above the blurred app shell.
         if (uiState.installModal != InstallModalState.Hidden) {
             com.moddy.moddylauncher.presentation.components.RegisterModalBlur()
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.45f))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onDismissModal,
-                    )
-                    .padding(20.dp),
+            androidx.compose.ui.window.Dialog(
+                onDismissRequest = onDismissModal,
+                properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
             ) {
                 Box(
                     modifier = Modifier
                         .widthIn(max = 620.dp)
-                        .heightIn(max = 620.dp)
-                        .fillMaxWidth(0.92f)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = {},
-                        ),
+                        .heightIn(max = 680.dp)
+                        .fillMaxWidth(0.92f),
                 ) {
                     when (val modal = uiState.installModal) {
                         InstallModalState.Hidden -> Unit

@@ -625,12 +625,12 @@ private fun InstanceDefaultsSection(
 ) {
     SectionHeader(title = tr("settings.ram_label"))
 
-    ModdySegmentedChoice(
-        label = tr("settings.ram_label"),
-        options = MemoryRam.entries.map { it.gb.toString() to "${it.gb} GB" },
-        selectedKey = uiState.settings.defaultRamGb.toString(),
-        onSelect = { key -> key.toIntOrNull()?.let(onSelectRam) },
-    )
+    SettingsCard {
+        com.moddy.moddylauncher.presentation.components.RamAllocationSlider(
+            selectedRamGb = uiState.settings.defaultRamGb,
+            onSelectRamGb = onSelectRam,
+        )
+    }
 
     ModdyDropdown(
         label = tr("settings.java_default"),

@@ -704,4 +704,5 @@
     <string name="moddyinst.assoc_title">File Association (.moddyinst)</string>
     <string name="moddyinst.assoc_desc">Register or repair .moddyinst double-click open and icon association for your user account (no admin privileges required).</string>
     <string name="moddyinst.assoc_button">Register .moddyinst</string>
+    <string name="auth.join_discord">Join the ModdyLauncher Discord Community</string>
 </resources>

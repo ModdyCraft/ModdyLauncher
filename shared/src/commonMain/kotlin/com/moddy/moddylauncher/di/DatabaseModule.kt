@@ -8,6 +8,7 @@ import com.moddy.moddylauncher.data.local.database.DatabaseDriverFactory
 import com.moddy.moddylauncher.data.local.database.DatabaseFactory
 import com.moddy.moddylauncher.data.local.database.UserRepositoryImpl
 import com.moddy.moddylauncher.domain.repository.InstanceRepository
+import com.moddy.moddylauncher.domain.repository.SettingsRepository
 import com.moddy.moddylauncher.domain.repository.UserRepository
 import kotlinx.serialization.json.Json
 import org.koin.core.module.dsl.singleOf
@@ -25,6 +26,7 @@ val DatabaseModule = module {
             profilesDir = LauncherPaths.profiles,
             json = get<Json>(),
             legacyDatabase = getOrNull<AppDatabase>(),
+            settingsRepository = getOrNull<SettingsRepository>(),
         )
     }
 }

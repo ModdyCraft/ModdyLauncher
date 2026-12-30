@@ -1,4 +1,4 @@
-# ModdyLauncher `v1.2.13`
+# ModdyLauncher `v1.2.14`
 
 An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin Multiplatform** and **Compose Multiplatform** for **Windows**, **Linux**, and **macOS** — featuring a clean Modrinth-inspired interface, `#FF7719` orange accent with `System` / `Light` / `Dark` themes, modern modloader tooling, optional sandboxed launches, Discord Rich Presence, and a 3D skin library.
 
@@ -10,7 +10,14 @@ An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin M
 
 ---
 
-## What's New in `v1.2.13`
+## What's New in `v1.2.14`
+
+### First-Run Legacy Persistence, Global RAM Slider & Login Discord Link
+- **One-Time Legacy Setup (`hasCreatedLegacyTest`):** Persisted a first-run flag in `settings.json` so deleted legacy instances (such as `"Legacy Test"`) are never recreated on restart.
+- **Unified Global RAM Slider:** Replaced the global RAM selector in Launcher Settings with a shared `RamAllocationSlider` matching Per-Instance Settings (system-aware min/max, steps, warning threshold, and MB readout).
+- **Login Screen Discord Link:** Added a clean footer link to the ModdyLauncher Discord community (`https://discord.gg/fdZdz5Yfc`) on the Sign-In screen.
+
+### Highlights from `v1.2.13`
 
 ### Native `.moddyinst` File Association, Single-Instance IPC & 1-Click Import
 - **Native OS Integration:** Associated `.moddyinst` files (`application/x-moddyinst`) with ModdyLauncher's icon on Windows, Linux, and macOS, plus a user-level **Register `.moddyinst`** button in Settings → Advanced for portable installs (no admin required).

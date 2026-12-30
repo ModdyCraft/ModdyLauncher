@@ -147,4 +147,85 @@ class FileSystemInstanceStorageTest {
             tempProfiles.deleteRecursively()
         }
     }
+
+    @Test
+    fun legacyTestIsOnlyCreatedOnceAndNeverRegeneratedAfterDeletion() {
+        val tempDir = Files.createTempDirectory("moddy-legacy-once-test").toFile()
+        val profilesDir = File(tempDir, "profiles").apply { mkdirs() }
+        val settingsFile = File(tempDir, "settings.json")
+        val dbFile = File(tempDir, "db.db")
+        val driver = app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver(
+            url = "jdbc:sqlite:${dbFile.absolutePath}",
+            schema = com.moddy.moddylauncher.cache.AppDatabase.Schema,
+        )
+        try {
+            val db = com.moddy.moddylauncher.cache.AppDatabase(driver)
+            db.instanceQueries.insertInstance(
+                instanceName = "Legacy Test",
+                versionFilter = "release",
+                version = "1.21.4",
+                directory = "",
+                JVMARGS = "",
+                width = 0L,
+                height = 0L,
+                fullWindow = 0L,
+                javaExecutable = "Default",
+                clienteFIlter = "vanilla",
+                iconKey = "default",
+                loaderVersion = "",
+                sandboxEnabled = 0L,
+            )
+
+            val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; prettyPrint = true; encodeDefaults = true }
+            val settingsRepo = com.moddy.moddylauncher.data.local.SettingsRepositoryImpl(json = json, file = settingsFile)
+            assertFalse(settingsRepo.getSettings().hasCreatedLegacyTest)
+
+            // First launch: migrates "Legacy Test" and persists hasCreatedLegacyTest = true
+            val firstLaunchRepo = FileSystemInstanceRepository(
+                profilesDir = profilesDir,
+                json = json,
+                legacyDatabase = db,
+                settingsRepository = settingsRepo,
+            )
+            val firstList = firstLaunchRepo.getAll()
+            assertEquals(1, firstList.size)
+            assertEquals("Legacy Test", firstList.first().instanceName)
+            assertTrue(settingsRepo.getSettings().hasCreatedLegacyTest)
+
+            // User deletes "Legacy Test"
+            val deleteUseCase = DeleteInstanceUseCase(firstLaunchRepo, profilesRoot = profilesDir)
+            deleteUseCase(firstList.first().id)
+            assertEquals(0, firstLaunchRepo.getAll().size)
+
+            // Simulate app restart with reloaded settings and even if the legacy row were still in DB
+            db.instanceQueries.insertInstance(
+                instanceName = "Legacy Test",
+                versionFilter = "release",
+                version = "1.21.4",
+                directory = "",
+                JVMARGS = "",
+                width = 0L,
+                height = 0L,
+                fullWindow = 0L,
+                javaExecutable = "Default",
+                clienteFIlter = "vanilla",
+                iconKey = "default",
+                loaderVersion = "",
+                sandboxEnabled = 0L,
+            )
+            val reloadedSettingsRepo = com.moddy.moddylauncher.data.local.SettingsRepositoryImpl(json = json, file = settingsFile)
+            assertTrue(reloadedSettingsRepo.getSettings().hasCreatedLegacyTest)
+
+            val secondLaunchRepo = FileSystemInstanceRepository(
+                profilesDir = profilesDir,
+                json = json,
+                legacyDatabase = db,
+                settingsRepository = reloadedSettingsRepo,
+            )
+            assertEquals(0, secondLaunchRepo.getAll().size, "Legacy Test must never be recreated on subsequent launches")
+        } finally {
+            runCatching { driver.close() }
+            tempDir.deleteRecursively()
+        }
+    }
 }

@@ -2,6 +2,13 @@
 
 All notable changes to ModdyLauncher are documented in this file.
 
+## [1.2.14] - 2026-12-30
+
+### Fixed & Improved
+- **One-Time Legacy Instance Initialization (`LauncherSettings`, `FileSystemInstanceRepository`, `DatabaseModule`):** Added persisted `hasCreatedLegacyTest` flag in `settings.json` so legacy SQLite instance migration (including `"Legacy Test"`) runs only once on first launch and never recreates deleted instances on subsequent restarts.
+- **Shared System-Aware Global RAM Slider (`RamAllocationSlider`, `SettingsPanel`, `InstanceSettingsModal`):** Extracted `RamAllocationSlider` and replaced the global RAM segmented buttons in Launcher Settings with the exact same system-aware slider, step increments, warning threshold, and MB readout used in Per-Instance Settings.
+- **Discord Community Link on Login Screen (`AuthScreen`, `strings_en.xml`, `strings_es.xml`):** Added a clean, theme-consistent Discord community link (`https://discord.gg/fdZdz5Yfc`) below the login panel that opens safely in the user's default system browser.
+
 ## [1.2.13] - 2026-12-28
 
 ### Added

@@ -10,6 +10,7 @@ import com.moddy.moddylauncher.domain.model.InstanceData
 import com.moddy.moddylauncher.domain.model.InstanceIcon
 import com.moddy.moddylauncher.domain.model.VersionType
 import com.moddy.moddylauncher.domain.repository.InstanceRepository
+import com.moddy.moddylauncher.domain.repository.SettingsRepository
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -89,6 +90,7 @@ class FileSystemInstanceRepository(
         isLenient = true
     },
     private val legacyDatabase: AppDatabase? = null,
+    private val settingsRepository: SettingsRepository? = null,
 ) : InstanceRepository {
 
     private val lock = Any()
@@ -161,29 +163,46 @@ class FileSystemInstanceRepository(
     /**
      * One-time non-destructive migration of any rows from the legacy SQLite `db.db`
      * into self-contained `instance.json` files inside each instance folder.
+     *
+     * Guarded by the persisted `LauncherSettings.hasCreatedLegacyTest` flag so that
+     * once initial setup/migration has run on first launch, deleted legacy instances
+     * (such as "Legacy Test") are never recreated on subsequent restarts.
      */
     private fun migrateLegacyDatabaseOnce() {
         if (legacyMigrated) return
         legacyMigrated = true
 
-        val db = legacyDatabase ?: return
-        val legacyRows = runCatching {
-            db.instanceQueries.getInstances().executeAsList().map { it.toDomain() }
-        }.getOrElse { err ->
-            logger.w(err) { "Unable to read legacy SQLite instances during migration" }
+        if (settingsRepository?.getSettings()?.hasCreatedLegacyTest == true) {
             return
         }
 
-        if (legacyRows.isEmpty()) return
+        val db = legacyDatabase
+        if (db != null) {
+            val legacyRows = runCatching {
+                db.instanceQueries.getInstances().executeAsList().map { it.toDomain() }
+            }.getOrElse { err ->
+                logger.w(err) { "Unable to read legacy SQLite instances during migration" }
+                emptyList()
+            }
 
-        legacyRows.forEach { row ->
-            val targetDir = resolveLegacyTargetDir(row)
-            val manifestFile = File(targetDir, InstancePaths.MANIFEST_FILE_NAME)
-            if (!manifestFile.exists()) {
-                targetDir.mkdirs()
-                val migrated = row.copy(directory = targetDir.name)
-                writeManifestAtomic(targetDir, InstanceManifest.fromDomain(migrated))
-                logger.i { "Migrated legacy instance #${row.id} ('${row.instanceName}') -> ${targetDir.name}/instance.json" }
+            legacyRows.forEach { row ->
+                val targetDir = resolveLegacyTargetDir(row)
+                val manifestFile = File(targetDir, InstancePaths.MANIFEST_FILE_NAME)
+                if (!manifestFile.exists()) {
+                    targetDir.mkdirs()
+                    val migrated = row.copy(directory = targetDir.name)
+                    writeManifestAtomic(targetDir, InstanceManifest.fromDomain(migrated))
+                    logger.i { "Migrated legacy instance #${row.id} ('${row.instanceName}') -> ${targetDir.name}/instance.json" }
+                }
+                // Remove migrated row from legacy DB so it can never be re-imported
+                runCatching { db.instanceQueries.deleteInstance(row.id.toLong()) }
+            }
+        }
+
+        // Persist the first-run flag immediately so subsequent launches never recreate legacy instances
+        runCatching {
+            settingsRepository?.updateSettings { current ->
+                if (current.hasCreatedLegacyTest) current else current.copy(hasCreatedLegacyTest = true)
             }
         }
     }

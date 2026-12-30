@@ -597,47 +597,14 @@ fun InstanceSettingsModal(
                         }
 
                         InstanceSettingsCategory.JAVA_MEMORY -> {
-                            val memProfile = remember { SystemHardware.memoryProfile }
-                            val minGb = memProfile.minAllocatableGb
-                            val maxGb = memProfile.maxAllocatableGb
-                            val clampedRam = uiState.ramGb.coerceIn(minGb, maxGb)
-
                             FlatSettingsSection(
                                 title = "Memory allocation",
-                                description = "Detected ${memProfile.totalPhysicalGb} GB system RAM (recommended ${memProfile.recommendedGb} GB).",
+                                description = "Adjust the maximum RAM allocated to this Minecraft instance.",
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Slider(
-                                        value = clampedRam.toFloat(),
-                                        onValueChange = { onSelectRamGb(it.roundToInt().coerceIn(minGb, maxGb)) },
-                                        valueRange = minGb.toFloat()..maxGb.toFloat(),
-                                        steps = (maxGb - minGb - 1).coerceAtLeast(0),
-                                        colors = SliderDefaults.colors(
-                                            thumbColor = ModdyColors.Accent,
-                                            activeTrackColor = ModdyColors.Accent,
-                                            inactiveTrackColor = ModdyColors.SurfaceElevated,
-                                        ),
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(ModdyColors.SurfaceElevated)
-                                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                                    ) {
-                                        Text(
-                                            text = "${clampedRam * 1024} MB",
-                                            color = ModdyColors.TextPrimary,
-                                            fontSize = 12.sp,
-                                            fontFamily = FontFamily.Monospace,
-                                            fontWeight = FontWeight.SemiBold,
-                                        )
-                                    }
-                                }
+                                com.moddy.moddylauncher.presentation.components.RamAllocationSlider(
+                                    selectedRamGb = uiState.ramGb,
+                                    onSelectRamGb = onSelectRamGb,
+                                )
                             }
 
                             FlatSettingsSection(

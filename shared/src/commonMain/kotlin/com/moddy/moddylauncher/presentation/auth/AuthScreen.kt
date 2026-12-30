@@ -4,6 +4,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -303,6 +307,50 @@ fun AuthScreenContent(
                         }
                     }
                 }
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            // Unobtrusive Discord community footer link aligned with the login card
+            val discordShape = RoundedCornerShape(ModdyTheme.style.buttonCornerRadiusDp.coerceIn(6f, 12f).dp)
+            val discordInteraction = remember { MutableInteractionSource() }
+            val discordHovered by discordInteraction.collectIsHoveredAsState()
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+                modifier = Modifier
+                    .width(460.dp)
+                    .clip(discordShape)
+                    .background(
+                        if (discordHovered) ModdyColors.SurfaceHover else ModdyColors.PanelBg.copy(alpha = 0.72f),
+                    )
+                    .border(
+                        width = 1.dp,
+                        color = if (discordHovered) ModdyColors.Accent.copy(alpha = 0.65f) else ModdyColors.Border,
+                        shape = discordShape,
+                    )
+                    .hoverable(interactionSource = discordInteraction)
+                    .clickable(
+                        interactionSource = discordInteraction,
+                        indication = null,
+                        onClick = { onOpenMicrosoftLink("https://discord.gg/fdZdz5Yfc") },
+                    )
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
+            ) {
+                Icon(
+                    imageVector = ModdyIcons.Explore,
+                    contentDescription = null,
+                    tint = ModdyColors.Accent,
+                    modifier = Modifier.size(15.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = tr("auth.join_discord"),
+                    color = if (discordHovered) ModdyColors.TextPrimary else ModdyColors.TextSecondary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                )
             }
         }
         }

@@ -224,7 +224,6 @@ private fun TopBarHistoryButton(
             .size(28.dp)
             .clip(shape)
             .background(if (enabled && hovered) ModdyColors.SurfaceHover else Color.Transparent)
-            .hoverable(interactionSource = interaction, enabled = enabled)
             .clickable(enabled = enabled, interactionSource = interaction, indication = null, onClick = onClick)
             .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default),
     ) {
@@ -263,7 +262,6 @@ private fun WindowCaptionButton(
             .width(44.dp)
             .fillMaxHeight()
             .background(bg)
-            .hoverable(interactionSource = interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand),
     ) {

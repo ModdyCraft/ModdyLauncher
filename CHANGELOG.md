@@ -2,6 +2,11 @@
 
 All notable changes to ModdyLauncher are documented in this file.
 
+## [1.2.23] - 2026-12-30
+
+### Fixed
+- **Sidebar Hover Desync & Stuck Highlight Fix (`AppSidebar`, `AppTopBar`, `AuthScreen`):** Removed duplicate `.hoverable(interactionSource)` stacked on `.clickable(interactionSource)` (which emitted duplicate `HoverInteraction.Enter` events on the same `MutableInteractionSource`) and switched all sidebar items to isolated per-item `onPointerEvent(PointerEventType.Enter / Exit)` state with smooth `80ms` `animateColorAsState` background fades strictly clipped to each item's rounded bounds.
+
 ## [1.2.22] - 2026-12-30
 
 ### Fixed

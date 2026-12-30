@@ -329,7 +329,6 @@ fun AuthScreenContent(
                         color = if (discordHovered) ModdyColors.Accent.copy(alpha = 0.65f) else ModdyColors.Border,
                         shape = discordShape,
                     )
-                    .hoverable(interactionSource = discordInteraction)
                     .clickable(
                         interactionSource = discordInteraction,
                         indication = null,

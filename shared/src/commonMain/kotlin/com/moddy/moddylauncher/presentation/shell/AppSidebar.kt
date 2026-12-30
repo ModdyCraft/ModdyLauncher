@@ -8,9 +8,7 @@ import androidx.compose.foundation.TooltipPlacement
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,14 +30,18 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
@@ -77,6 +79,7 @@ enum class AppNavSection {
  * dynamically adapting to Personalization tokens (Standard / Compact / Slim Icons,
  * Compact Mode density, Pure Black OLED, accent color, and Reduce Motion).
  */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun AppSidebar(
     activeSection: AppNavSection,
@@ -125,19 +128,24 @@ fun AppSidebar(
         // Brand Header (draggable in custom window frame)
         chrome.draggableArea {
             val brandShape = RoundedCornerShape(style.buttonCornerRadiusDp.coerceIn(4f, 12f).dp)
-            val brandInteraction = remember { MutableInteractionSource() }
-            val brandHovered by brandInteraction.collectIsHoveredAsState()
+            var brandHovered by remember { mutableStateOf(false) }
+            val brandBg by animateColorAsState(
+                targetValue = if (brandHovered && !navigationLocked) ModdyColors.SurfaceHover else Color.Transparent,
+                animationSpec = tween(style.animMs(80)),
+                label = "sidebar_brand_bg",
+            )
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = if (iconsOnly) Arrangement.Center else Arrangement.Start,
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(brandShape)
-                    .background(if (brandHovered && !navigationLocked) ModdyColors.SurfaceHover else Color.Transparent)
-                    .hoverable(interactionSource = brandInteraction, enabled = !navigationLocked)
+                    .background(brandBg)
+                    .onPointerEvent(PointerEventType.Enter) { brandHovered = true }
+                    .onPointerEvent(PointerEventType.Exit) { brandHovered = false }
                     .clickable(
                         enabled = !navigationLocked,
-                        interactionSource = brandInteraction,
+                        interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = guard(onSelectDiscover),
                     )
@@ -285,8 +293,16 @@ fun AppSidebar(
 
         // Compact Active Account Tile (with tooltip when collapsed to icon-only rail)
         val accountShape = RoundedCornerShape(style.buttonCornerRadiusDp.coerceIn(4f, 12f).dp)
-        val interaction = remember { MutableInteractionSource() }
-        val hovered by interaction.collectIsHoveredAsState()
+        var accountHovered by remember { mutableStateOf(false) }
+        val accountBg by animateColorAsState(
+            targetValue = when {
+                activeSection == AppNavSection.ACCOUNTS -> ModdyColors.Accent.copy(alpha = 0.14f)
+                accountHovered && !navigationLocked -> ModdyColors.SurfaceHover
+                else -> Color.Transparent
+            },
+            animationSpec = tween(style.animMs(80)),
+            label = "sidebar_account_bg",
+        )
         val isOfficial = activeAccount?.isOfficial == true
         SidebarTooltipWrapper(
             tooltipText = "$username (${if (isOfficial) tr("common.official") else tr("common.offline")})",
@@ -298,13 +314,7 @@ fun AppSidebar(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(accountShape)
-                .background(
-                    when {
-                        activeSection == AppNavSection.ACCOUNTS -> ModdyColors.Accent.copy(alpha = 0.14f)
-                        hovered && !navigationLocked -> ModdyColors.SurfaceHover
-                        else -> Color.Transparent
-                    },
-                )
+                .background(accountBg)
                 .then(
                     if (style.showBorders || activeSection == AppNavSection.ACCOUNTS) {
                         Modifier.border(
@@ -316,10 +326,11 @@ fun AppSidebar(
                         Modifier
                     },
                 )
-                .hoverable(interactionSource = interaction, enabled = !navigationLocked)
+                .onPointerEvent(PointerEventType.Enter) { accountHovered = true }
+                .onPointerEvent(PointerEventType.Exit) { accountHovered = false }
                 .clickable(
                     enabled = !navigationLocked,
-                    interactionSource = interaction,
+                    interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = guard(onSelectAccounts),
                 )
@@ -406,6 +417,7 @@ private fun SidebarTooltipWrapper(
     )
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun AppSidebarItem(
     label: String,
@@ -416,8 +428,7 @@ private fun AppSidebarItem(
     onClick: () -> Unit,
 ) {
     val style = ModdyTheme.style
-    val interaction = remember { MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
+    var hovered by remember { mutableStateOf(false) }
     val itemShape = RoundedCornerShape(style.buttonCornerRadiusDp.coerceIn(4f, 12f).dp)
 
     val bgColor by animateColorAsState(
@@ -426,8 +437,8 @@ private fun AppSidebarItem(
             hovered -> ModdyColors.SurfaceHover
             else -> Color.Transparent
         },
-        animationSpec = tween(style.animMs(90)),
-        label = "epic_side_bg",
+        animationSpec = tween(style.animMs(80)),
+        label = "sidebar_item_bg",
     )
     val fgColor by animateColorAsState(
         targetValue = when {
@@ -435,8 +446,8 @@ private fun AppSidebarItem(
             hovered -> ModdyColors.TextPrimary
             else -> ModdyColors.TextSecondary
         },
-        animationSpec = tween(style.animMs(90)),
-        label = "epic_side_fg",
+        animationSpec = tween(style.animMs(80)),
+        label = "sidebar_item_fg",
     )
 
     SidebarTooltipWrapper(
@@ -448,8 +459,13 @@ private fun AppSidebarItem(
                 .fillMaxWidth()
                 .clip(itemShape)
                 .background(bgColor)
-                .hoverable(interactionSource = interaction)
-                .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+                .onPointerEvent(PointerEventType.Enter) { hovered = true }
+                .onPointerEvent(PointerEventType.Exit) { hovered = false }
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onClick,
+                )
                 .pointerHoverIcon(PointerIcon.Hand),
         ) {
             // Crisp #FF7719 active indicator bar aligned to the left edge in both expanded & icon-only modes
@@ -507,6 +523,7 @@ private fun AppSidebarItem(
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun AppSidebarDownloadsItem(
     selected: Boolean,
@@ -516,8 +533,7 @@ private fun AppSidebarDownloadsItem(
     onClick: () -> Unit,
 ) {
     val style = ModdyTheme.style
-    val interaction = remember { MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
+    var hovered by remember { mutableStateOf(false) }
     val itemShape = RoundedCornerShape(style.buttonCornerRadiusDp.coerceIn(4f, 12f).dp)
     val bgColor by animateColorAsState(
         targetValue = when {
@@ -525,8 +541,8 @@ private fun AppSidebarDownloadsItem(
             hovered -> ModdyColors.SurfaceHover
             else -> Color.Transparent
         },
-        animationSpec = tween(style.animMs(90)),
-        label = "epic_dl_bg",
+        animationSpec = tween(style.animMs(80)),
+        label = "sidebar_dl_bg",
     )
     val percent = (downloadState.progress * 100).toInt().coerceIn(0, 100)
 
@@ -539,8 +555,13 @@ private fun AppSidebarDownloadsItem(
             .fillMaxWidth()
             .clip(itemShape)
             .background(bgColor)
-            .hoverable(interactionSource = interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .onPointerEvent(PointerEventType.Enter) { hovered = true }
+            .onPointerEvent(PointerEventType.Exit) { hovered = false }
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            )
             .pointerHoverIcon(PointerIcon.Hand),
     ) {
         if (selected) {
@@ -643,6 +664,7 @@ private fun AppSidebarDownloadsItem(
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun SidebarQuickInstanceItem(
     instance: InstanceData,
@@ -651,9 +673,18 @@ private fun SidebarQuickInstanceItem(
     navigationLocked: Boolean,
     onClick: () -> Unit,
 ) {
+    val style = ModdyTheme.style
     val itemShape = RoundedCornerShape(10.dp)
-    val interaction = remember { MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
+    var hovered by remember(instance.id) { mutableStateOf(false) }
+    val bgColor by animateColorAsState(
+        targetValue = when {
+            isCurrent -> ModdyColors.Accent.copy(alpha = 0.14f)
+            hovered && !navigationLocked -> ModdyColors.SurfaceHover
+            else -> Color.Transparent
+        },
+        animationSpec = tween(style.animMs(80)),
+        label = "sidebar_inst_bg",
+    )
 
     SidebarTooltipWrapper(
         tooltipText = "${instance.instanceName} (${instance.version})",
@@ -665,17 +696,12 @@ private fun SidebarQuickInstanceItem(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(itemShape)
-                .background(
-                    when {
-                        isCurrent -> ModdyColors.Accent.copy(alpha = 0.14f)
-                        hovered && !navigationLocked -> ModdyColors.SurfaceHover
-                        else -> Color.Transparent
-                    },
-                )
-                .hoverable(interactionSource = interaction, enabled = !navigationLocked)
+                .background(bgColor)
+                .onPointerEvent(PointerEventType.Enter) { hovered = true }
+                .onPointerEvent(PointerEventType.Exit) { hovered = false }
                 .clickable(
                     enabled = !navigationLocked,
-                    interactionSource = interaction,
+                    interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = onClick,
                 )
@@ -725,15 +751,21 @@ private fun SidebarQuickInstanceItem(
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun SidebarNewInstanceItem(
     iconsOnly: Boolean,
     navigationLocked: Boolean,
     onClick: () -> Unit,
 ) {
+    val style = ModdyTheme.style
     val addShape = RoundedCornerShape(10.dp)
-    val interaction = remember { MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
+    var hovered by remember { mutableStateOf(false) }
+    val bgColor by animateColorAsState(
+        targetValue = if (hovered && !navigationLocked) ModdyColors.SurfaceHover else Color.Transparent,
+        animationSpec = tween(style.animMs(80)),
+        label = "sidebar_add_bg",
+    )
 
     SidebarTooltipWrapper(
         tooltipText = tr("playhub.new_instance"),
@@ -745,11 +777,12 @@ private fun SidebarNewInstanceItem(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(addShape)
-                .background(if (hovered && !navigationLocked) ModdyColors.SurfaceHover else Color.Transparent)
-                .hoverable(interactionSource = interaction, enabled = !navigationLocked)
+                .background(bgColor)
+                .onPointerEvent(PointerEventType.Enter) { hovered = true }
+                .onPointerEvent(PointerEventType.Exit) { hovered = false }
                 .clickable(
                     enabled = !navigationLocked,
-                    interactionSource = interaction,
+                    interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = onClick,
                 )

@@ -1,4 +1,4 @@
-# ModdyLauncher `v1.2.22`
+# ModdyLauncher `v1.2.23`
 
 An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin Multiplatform** and **Compose Multiplatform** for **Windows**, **Linux**, and **macOS** — featuring a clean Modrinth-inspired interface, `#FF7719` orange accent with `System` / `Light` / `Dark` themes, modern modloader tooling, optional sandboxed launches, Discord Rich Presence, and a 3D skin library.
 
@@ -10,7 +10,12 @@ An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin M
 
 ---
 
-## What's New in `v1.2.22`
+## What's New in `v1.2.23`
+
+### Crisp Per-Item Sidebar Hover Tracking
+- **Fixed Stuck/Lagged Sidebar Hover Highlights:** Removed duplicate `hoverable` + `clickable` `InteractionSource` stacking and switched every sidebar item to isolated `PointerEventType.Enter` / `Exit` state with smooth per-item `animateColorAsState` fades.
+
+### Highlights from `v1.2.22`
 
 ### Splash Screen Status Alignment Fix
 - **Clean Two-Line Boot Status:** Stacked the primary status label and secondary task checklist (`Instances • Worlds • Versions • Updates`) cleanly below the progress bar so they never collide or wrap awkwardly.

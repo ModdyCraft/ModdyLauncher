@@ -175,11 +175,18 @@ class FileSystemInstanceStorageTest {
                     version = "1.21.4",
                 ),
             )
+            // Populate real Minecraft files inside the instance folder to verify auto-discovery
+            // does NOT resurrect the instance during DeleteInstanceUseCase
+            val createdDir = InstancePaths.resolveProfileDir(created, profilesDir)
+            File(createdDir, "options.txt").writeText("fov:90")
+            File(createdDir, "mods").apply { mkdirs(); File(this, "example.jar").writeText("jar") }
+            File(createdDir, "saves/World1").apply { mkdirs(); File(this, "level.dat").writeBytes(byteArrayOf(1, 2, 3)) }
             assertEquals(1, firstLaunchRepo.getAll().size)
 
             val deleteUseCase = DeleteInstanceUseCase(firstLaunchRepo, profilesRoot = profilesDir)
             deleteUseCase(created.id)
-            assertEquals(0, firstLaunchRepo.getAll().size)
+            assertFalse(createdDir.exists(), "Instance directory must be permanently deleted from disk")
+            assertEquals(0, firstLaunchRepo.getAll().size, "Deleted instance must not be resurrected by auto-discovery")
 
             val reloadedSettingsRepo = com.moddy.moddylauncher.data.local.SettingsRepositoryImpl(json = json, file = settingsFile)
             assertTrue(reloadedSettingsRepo.getSettings().hasCreatedLegacyTest)

@@ -1,4 +1,4 @@
-# ModdyLauncher `v1.2.16`
+# ModdyLauncher `v1.2.17`
 
 An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin Multiplatform** and **Compose Multiplatform** for **Windows**, **Linux**, and **macOS** — featuring a clean Modrinth-inspired interface, `#FF7719` orange accent with `System` / `Light` / `Dark` themes, modern modloader tooling, optional sandboxed launches, Discord Rich Presence, and a 3D skin library.
 
@@ -10,7 +10,13 @@ An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin M
 
 ---
 
-## What's New in `v1.2.16`
+## What's New in `v1.2.17`
+
+### Permanent Instance Deletion Fix & Atomic Settings Persistence
+- **Fixed Instance Resurrection on Delete:** Resolved a bug where deleting any instance with Minecraft files (`mods/`, `saves/`, `options.txt`) only removed `instance.json` before auto-discovery ran, immediately recreating the instance and blocking folder deletion.
+- **Atomic `settings.json` Writes:** Hardened `SettingsRepositoryImpl` to use atomic UTF-8 `Files.move` so `hasCreatedLegacyTest` and all preferences persist reliably across restarts.
+
+### Highlights from `v1.2.16`
 
 ### OS-Safe RAM Allocation Cap & Automatic Launch Clamping
 - **Tiered Safe Maximum RAM:** Both Global and Per-Instance RAM sliders now reserve headroom for the OS (1 GB on `<= 4 GB`, 2 GB on `5–8 GB`, and `min(total - 3/4 GB, 75%)` on `> 8 GB` systems) with clear helper labels.

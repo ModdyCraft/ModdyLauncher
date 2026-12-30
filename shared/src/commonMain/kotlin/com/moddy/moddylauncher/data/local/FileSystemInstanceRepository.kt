@@ -145,11 +145,35 @@ class FileSystemInstanceRepository(
 
     override fun delete(id: Int) {
         synchronized(lock) {
-            val target = scanAndDiscoverInstances().firstOrNull { it.id == id } ?: return
+            val all = scanAndDiscoverInstances()
+            val target = all.firstOrNull { it.id == id } ?: return
             val dir = InstancePaths.resolveProfileDir(target, profilesDir)
-            val manifestFile = File(dir, InstancePaths.MANIFEST_FILE_NAME)
-            if (manifestFile.exists()) {
-                runCatching { manifestFile.delete() }
+            val rootCanonical = runCatching { profilesDir.canonicalFile.path }.getOrNull()
+            val dirCanonical = runCatching { dir.canonicalFile.path }.getOrNull()
+            val otherCanonicalDirs = all
+                .filter { it.id != id }
+                .mapNotNull { other -> runCatching { InstancePaths.resolveProfileDir(other, profilesDir).canonicalFile.path }.getOrNull() }
+                .toSet()
+
+            val rootPrefix = rootCanonical?.let { if (it.endsWith(File.separator)) it else "$it${File.separator}" }
+            val isSafeInsideProfiles = rootCanonical != null &&
+                dirCanonical != null &&
+                rootPrefix != null &&
+                dirCanonical.startsWith(rootPrefix) &&
+                dirCanonical != rootCanonical &&
+                dirCanonical !in otherCanonicalDirs
+
+            if (isSafeInsideProfiles && dir.exists()) {
+                val deletedDir = runCatching { dir.deleteRecursively() }.getOrDefault(false)
+                if (!deletedDir && dir.exists()) {
+                    logger.w { "Failed to fully delete instance directory ${dir.absolutePath}; removing manifest" }
+                    runCatching { File(dir, InstancePaths.MANIFEST_FILE_NAME).delete() }
+                }
+            } else {
+                val manifestFile = File(dir, InstancePaths.MANIFEST_FILE_NAME)
+                if (manifestFile.exists()) {
+                    runCatching { manifestFile.delete() }
+                }
             }
         }
     }

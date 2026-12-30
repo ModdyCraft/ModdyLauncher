@@ -38,16 +38,18 @@ class DeleteInstanceUseCase(
     private val profilesRoot: File = LauncherPaths.profiles,
 ) {
     operator fun invoke(id: Int) {
-        val target = instanceRepository.getById(id)
+        val allBefore = instanceRepository.getAll()
+        val target = allBefore.firstOrNull { it.id == id } ?: instanceRepository.getById(id)
+        val remainingCanonicalDirs = allBefore
+            .filter { it.id != id }
+            .flatMap { other -> resolveDirectories(other) }
+            .mapNotNull { it.safeCanonicalPath() }
+            .toSet()
+
         instanceRepository.delete(id)
         instanceStatsRepository?.deleteStats(id)
 
         if (target == null) return
-
-        val remainingCanonicalDirs = instanceRepository.getAll()
-            .flatMap { other -> resolveDirectories(other) }
-            .mapNotNull { it.safeCanonicalPath() }
-            .toSet()
 
         val candidates = resolveDirectories(target)
             .distinctBy { it.safeCanonicalPath() }

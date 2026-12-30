@@ -2,6 +2,14 @@
 
 All notable changes to ModdyLauncher are documented in this file.
 
+## [1.2.17] - 2026-12-30
+
+### Fixed
+- **Permanent Instance Deletion & Auto-Discovery Resurrection Fix (`FileSystemInstanceRepository`, `DeleteInstanceUseCase`):**
+  - Fixed a critical race where `FileSystemInstanceRepository.delete(id)` only removed `instance.json` before `DeleteInstanceUseCase` called `getAll()`, causing `scanAndDiscoverInstances()` to immediately re-discover the still-present Minecraft folder (`mods/`, `saves/`, `options.txt`), regenerate `instance.json`, and block directory deletion.
+  - `FileSystemInstanceRepository.delete(id)` now removes the entire instance directory atomically inside `synchronized(lock)`, and `DeleteInstanceUseCase` computes remaining directories *before* deletion.
+- **Atomic UTF-8 `settings.json` Writes (`SettingsRepositoryImpl`):** Replaced `file.delete() + renameTo()` with `Files.move(..., REPLACE_EXISTING, ATOMIC_MOVE)` in UTF-8 so persisted flags like `hasCreatedLegacyTest` are never lost on Windows.
+
 ## [1.2.16] - 2026-12-30
 
 ### Improved

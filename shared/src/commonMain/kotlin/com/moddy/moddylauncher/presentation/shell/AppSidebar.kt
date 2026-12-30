@@ -1,6 +1,7 @@
 ﻿package com.moddy.moddylauncher.presentation.shell
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.TooltipArea
@@ -129,10 +130,10 @@ fun AppSidebar(
         chrome.draggableArea {
             val brandShape = RoundedCornerShape(style.buttonCornerRadiusDp.coerceIn(4f, 12f).dp)
             var brandHovered by remember { mutableStateOf(false) }
-            val brandBg by animateColorAsState(
-                targetValue = if (brandHovered && !navigationLocked) ModdyColors.SurfaceHover else Color.Transparent,
+            val brandHoverAlpha by animateFloatAsState(
+                targetValue = if (brandHovered && !navigationLocked) 1f else 0f,
                 animationSpec = tween(style.animMs(80)),
-                label = "sidebar_brand_bg",
+                label = "sidebar_brand_alpha",
             )
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -140,7 +141,7 @@ fun AppSidebar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(brandShape)
-                    .background(brandBg)
+                    .background(ModdyColors.SurfaceHover.copy(alpha = brandHoverAlpha))
                     .onPointerEvent(PointerEventType.Enter) { brandHovered = true }
                     .onPointerEvent(PointerEventType.Exit) { brandHovered = false }
                     .clickable(
@@ -294,15 +295,16 @@ fun AppSidebar(
         // Compact Active Account Tile (with tooltip when collapsed to icon-only rail)
         val accountShape = RoundedCornerShape(style.buttonCornerRadiusDp.coerceIn(4f, 12f).dp)
         var accountHovered by remember { mutableStateOf(false) }
-        val accountBg by animateColorAsState(
-            targetValue = when {
-                activeSection == AppNavSection.ACCOUNTS -> ModdyColors.Accent.copy(alpha = 0.14f)
-                accountHovered && !navigationLocked -> ModdyColors.SurfaceHover
-                else -> Color.Transparent
-            },
+        val accountHoverAlpha by animateFloatAsState(
+            targetValue = if (accountHovered && !navigationLocked && activeSection != AppNavSection.ACCOUNTS) 1f else 0f,
             animationSpec = tween(style.animMs(80)),
-            label = "sidebar_account_bg",
+            label = "sidebar_account_alpha",
         )
+        val accountBg = if (activeSection == AppNavSection.ACCOUNTS) {
+            ModdyColors.Accent.copy(alpha = 0.14f)
+        } else {
+            ModdyColors.SurfaceHover.copy(alpha = accountHoverAlpha)
+        }
         val isOfficial = activeAccount?.isOfficial == true
         SidebarTooltipWrapper(
             tooltipText = "$username (${if (isOfficial) tr("common.official") else tr("common.offline")})",
@@ -431,15 +433,16 @@ private fun AppSidebarItem(
     var hovered by remember { mutableStateOf(false) }
     val itemShape = RoundedCornerShape(style.buttonCornerRadiusDp.coerceIn(4f, 12f).dp)
 
-    val bgColor by animateColorAsState(
-        targetValue = when {
-            selected -> ModdyColors.Accent.copy(alpha = 0.14f)
-            hovered -> ModdyColors.SurfaceHover
-            else -> Color.Transparent
-        },
+    val hoverAlpha by animateFloatAsState(
+        targetValue = if (!selected && hovered) 1f else 0f,
         animationSpec = tween(style.animMs(80)),
-        label = "sidebar_item_bg",
+        label = "sidebar_item_alpha",
     )
+    val bgColor = if (selected) {
+        ModdyColors.Accent.copy(alpha = 0.14f)
+    } else {
+        ModdyColors.SurfaceHover.copy(alpha = hoverAlpha)
+    }
     val fgColor by animateColorAsState(
         targetValue = when {
             selected -> ModdyColors.TextPrimary
@@ -535,15 +538,16 @@ private fun AppSidebarDownloadsItem(
     val style = ModdyTheme.style
     var hovered by remember { mutableStateOf(false) }
     val itemShape = RoundedCornerShape(style.buttonCornerRadiusDp.coerceIn(4f, 12f).dp)
-    val bgColor by animateColorAsState(
-        targetValue = when {
-            selected -> ModdyColors.Accent.copy(alpha = 0.14f)
-            hovered -> ModdyColors.SurfaceHover
-            else -> Color.Transparent
-        },
+    val hoverAlpha by animateFloatAsState(
+        targetValue = if (!selected && hovered) 1f else 0f,
         animationSpec = tween(style.animMs(80)),
-        label = "sidebar_dl_bg",
+        label = "sidebar_dl_alpha",
     )
+    val bgColor = if (selected) {
+        ModdyColors.Accent.copy(alpha = 0.14f)
+    } else {
+        ModdyColors.SurfaceHover.copy(alpha = hoverAlpha)
+    }
     val percent = (downloadState.progress * 100).toInt().coerceIn(0, 100)
 
     SidebarTooltipWrapper(
@@ -676,15 +680,16 @@ private fun SidebarQuickInstanceItem(
     val style = ModdyTheme.style
     val itemShape = RoundedCornerShape(10.dp)
     var hovered by remember(instance.id) { mutableStateOf(false) }
-    val bgColor by animateColorAsState(
-        targetValue = when {
-            isCurrent -> ModdyColors.Accent.copy(alpha = 0.14f)
-            hovered && !navigationLocked -> ModdyColors.SurfaceHover
-            else -> Color.Transparent
-        },
+    val hoverAlpha by animateFloatAsState(
+        targetValue = if (!isCurrent && hovered && !navigationLocked) 1f else 0f,
         animationSpec = tween(style.animMs(80)),
-        label = "sidebar_inst_bg",
+        label = "sidebar_inst_alpha",
     )
+    val bgColor = if (isCurrent) {
+        ModdyColors.Accent.copy(alpha = 0.14f)
+    } else {
+        ModdyColors.SurfaceHover.copy(alpha = hoverAlpha)
+    }
 
     SidebarTooltipWrapper(
         tooltipText = "${instance.instanceName} (${instance.version})",
@@ -761,11 +766,12 @@ private fun SidebarNewInstanceItem(
     val style = ModdyTheme.style
     val addShape = RoundedCornerShape(10.dp)
     var hovered by remember { mutableStateOf(false) }
-    val bgColor by animateColorAsState(
-        targetValue = if (hovered && !navigationLocked) ModdyColors.SurfaceHover else Color.Transparent,
+    val hoverAlpha by animateFloatAsState(
+        targetValue = if (hovered && !navigationLocked) 1f else 0f,
         animationSpec = tween(style.animMs(80)),
-        label = "sidebar_add_bg",
+        label = "sidebar_add_alpha",
     )
+    val bgColor = ModdyColors.SurfaceHover.copy(alpha = hoverAlpha)
 
     SidebarTooltipWrapper(
         tooltipText = tr("playhub.new_instance"),

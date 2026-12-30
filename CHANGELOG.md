@@ -2,6 +2,11 @@
 
 All notable changes to ModdyLauncher are documented in this file.
 
+## [1.2.25] - 2026-12-30
+
+### Fixed
+- **Eliminated Black Flash on Sidebar Hover Exit (`AppSidebar`):** Replaced `animateColorAsState` transitions to `Color.Transparent` (`#00000000`, which interpolated RGB channels through black mid-fade) with `animateFloatAsState` alpha fades on `ModdyColors.SurfaceHover.copy(alpha = hoverAlpha)` across all sidebar buttons and the account tile, making hover-exit smooth and flash-free in both Dark and Light themes.
+
 ## [1.2.24] - 2026-12-30
 
 ### Redesigned

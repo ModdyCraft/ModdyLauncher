@@ -2,6 +2,13 @@
 
 All notable changes to ModdyLauncher are documented in this file.
 
+## [1.2.21] - 2026-12-30
+
+### Improved
+- **Parallel Splash Preloading for Worlds, Disk Summaries, Versions & JREs (`StartupPreloadCache`, `SplashViewModel`, `HomeViewModel`, `InstanceEditorViewModel`):**
+  - Added a shared `StartupPreloadCache` singleton populated in parallel during the splash screen on `Dispatchers.IO`: recent worlds/saves across all instances, per-instance worlds map, instance readiness flags, disk summaries, parsed Minecraft release versions, and available Adoptium JRE versions (with `4s` offline timeouts).
+  - `HomeViewModel` now renders the Continue/Worlds strip, readiness badges, and disk summaries on frame 1 with zero redundant scans, and `InstanceEditorViewModel` opens `+ New instance` immediately without waiting on Adoptium/manifest I/O.
+
 ## [1.2.20] - 2026-12-30
 
 ### Removed & Hardened

@@ -1,4 +1,4 @@
-# ModdyLauncher `v1.2.20`
+# ModdyLauncher `v1.2.21`
 
 An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin Multiplatform** and **Compose Multiplatform** for **Windows**, **Linux**, and **macOS** — featuring a clean Modrinth-inspired interface, `#FF7719` orange accent with `System` / `Light` / `Dark` themes, modern modloader tooling, optional sandboxed launches, Discord Rich Presence, and a 3D skin library.
 
@@ -10,7 +10,13 @@ An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin M
 
 ---
 
-## What's New in `v1.2.20`
+## What's New in `v1.2.21`
+
+### Instant Worlds, Versions & JRE Preloading During Splash
+- **Shared `StartupPreloadCache`:** The splash screen now preloads all recent worlds/saves, per-instance world lists, readiness flags, disk summaries, parsed Minecraft release versions, and available JRE runtimes in parallel on `Dispatchers.IO` (offline-safe with `4s` timeouts).
+- **Zero Post-Splash Flicker:** `HomeViewModel` and `InstanceEditorViewModel` consume the cached snapshot immediately on frame 1 without duplicate scans or loading delays.
+
+### Highlights from `v1.2.20`
 
 ### Clean Empty-State Startup & Resurrection-Proof Instance Deletion
 - **Zero Default/Seed Instances:** Removed the unused `hasCreatedLegacyTest` flag and confirmed zero seed/fallback instance creation logic exists anywhere—an empty `profiles/` directory stays empty until you create or import an instance.

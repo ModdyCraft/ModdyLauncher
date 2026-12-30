@@ -206,13 +206,18 @@ class HomeViewModel(
     private val updateSettings: UpdateSettingsUseCase,
     private val downloadTracker: DownloadStateTracker,
     private val processManager: com.moddy.moddylauncher.core.process.InstanceProcessManager,
+    private val startupPreloadCache: com.moddy.moddylauncher.core.cache.StartupPreloadCache,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
         run {
             val preloaded = getInstances.getCachedOrLoad()
+            val snapshot = startupPreloadCache.homeSnapshot
             HomeUiState(
                 instances = preloaded,
+                recentWorlds = snapshot?.recentWorlds.orEmpty(),
+                readyInstanceIds = snapshot?.readyInstanceIds.orEmpty(),
+                diskSummaries = snapshot?.diskSummaries.orEmpty(),
                 selectedInstanceId = preloaded.firstOrNull()?.id,
             )
         },
@@ -399,6 +404,9 @@ class HomeViewModel(
     }
 
     private fun hydratePreloadedInstances() {
+        // If SplashViewModel already preloaded instances, worlds, readiness, and disk summaries,
+        // HomeUiState already has the complete snapshot on frame 1 — skip redundant disk scans.
+        if (startupPreloadCache.homeSnapshot != null) return
         viewModelScope.launch {
             val list = _uiState.value.instances.ifEmpty {
                 withContext(Dispatchers.IO) { getInstances.getCachedOrLoad() }
@@ -412,6 +420,12 @@ class HomeViewModel(
             val summaries = withContext(Dispatchers.IO) {
                 getInstanceDiskSummary(list)
             }
+            startupPreloadCache.updateHomeSnapshot(
+                recentWorlds = recent,
+                worldsByInstanceId = emptyMap(),
+                readyInstanceIds = readyIds,
+                diskSummaries = summaries,
+            )
             _uiState.update { state ->
                 val resolvedSelection = when {
                     state.selectedInstanceId != null && list.any { it.id == state.selectedInstanceId } -> state.selectedInstanceId

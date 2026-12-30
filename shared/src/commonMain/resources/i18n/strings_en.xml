@@ -707,7 +707,7 @@
     <string name="auth.join_discord">Join the ModdyLauncher Discord Community</string>
     <string name="splash.starting">Starting ModdyLauncher...</string>
     <string name="splash.loading_parallel">Loading instances and checking services...</string>
-    <string name="splash.detail_boot">Instances • Versions • Updates</string>
+    <string name="splash.detail_boot">Instances • Worlds • Versions • Updates</string>
     <string name="splash.update_available">Update available: v%s</string>
     <string name="splash.downloading_update">Downloading update v%s...</string>
     <string name="splash.preparing_download">Preparing download...</string>

@@ -40,6 +40,7 @@ import org.koin.dsl.bind
 import org.koin.dsl.module
 
 val RepositoryModule = module {
+    single { com.moddy.moddylauncher.core.cache.StartupPreloadCache() }
     single<SettingsRepository> { SettingsRepositoryImpl(get()) }
     single<TranslationRepository> { TranslationRepositoryImpl(get()) }
     single<InstanceStatsRepository> { InstanceStatsRepositoryImpl(get()) }

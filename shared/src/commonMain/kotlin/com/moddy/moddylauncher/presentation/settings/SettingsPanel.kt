@@ -175,9 +175,9 @@ fun SettingsPanelContent(
     modifier: Modifier = Modifier,
 ) {
     val style = ModdyTheme.style
+    val navScroll = rememberScrollState()
     val scrollState = rememberScrollState()
     val panelShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
-    val itemShape = RoundedCornerShape(style.buttonCornerRadiusDp.dp)
     val outerHPad = (28f * style.spacingScale).dp
     val outerVPad = (20f * style.spacingScale).dp
 
@@ -209,8 +209,10 @@ fun SettingsPanelContent(
                 verticalArrangement = Arrangement.spacedBy(if (style.compactMode) 2.dp else 4.dp),
                 modifier = Modifier
                     .width(224.dp)
+                    .fillMaxHeight()
                     .clip(panelShape)
                     .background(ModdyColors.InputBg)
+                    .verticalScroll(navScroll)
                     .padding(10.dp),
             ) {
                 SettingsTab.entries.forEach { tab ->

@@ -87,8 +87,6 @@ data class LauncherSettings(
     val sandboxDefaultEnabled: Boolean = false,
     val sandboxReadOnlySharedDirs: Boolean = true,
     val sandboxBlockNetwork: Boolean = false,
-    // One-time initial setup / legacy instance migration flag
-    val hasCreatedLegacyTest: Boolean = false,
 ) {
     fun toVisualStyle(): LauncherVisualStyle = LauncherVisualStyle(
         themeMode = themeMode,

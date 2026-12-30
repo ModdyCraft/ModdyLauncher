@@ -149,27 +149,22 @@ class FileSystemInstanceStorageTest {
     }
 
     @Test
-    fun initialSetupFlagPersistsAndDeletedInstancesAreNeverRegenerated() {
-        val tempDir = Files.createTempDirectory("moddy-legacy-once-test").toFile()
+    fun emptyProfilesStayEmptyAndDeletingPopulatedInstanceNeverResurrectsIt() {
+        val tempDir = Files.createTempDirectory("moddy-delete-clean-test").toFile()
         val profilesDir = File(tempDir, "profiles").apply { mkdirs() }
-        val settingsFile = File(tempDir, "settings.json")
         try {
             val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; prettyPrint = true; encodeDefaults = true }
-            val settingsRepo = com.moddy.moddylauncher.data.local.SettingsRepositoryImpl(json = json, file = settingsFile)
-            assertFalse(settingsRepo.getSettings().hasCreatedLegacyTest)
-
             val firstLaunchRepo = FileSystemInstanceRepository(
                 profilesDir = profilesDir,
                 json = json,
-                settingsRepository = settingsRepo,
             )
+            // Empty profiles folder stays completely empty (zero default/seed instances)
             assertEquals(0, firstLaunchRepo.getAll().size)
-            assertTrue(settingsRepo.getSettings().hasCreatedLegacyTest)
 
             val save = SaveInstanceUseCase(firstLaunchRepo)
             val created = save(
                 InstanceData(
-                    instanceName = "Legacy Test",
+                    instanceName = "My Survival",
                     versionFilter = VersionType.release.name,
                     clientFilter = ClientType.vanilla.name,
                     version = "1.21.4",
@@ -188,13 +183,10 @@ class FileSystemInstanceStorageTest {
             assertFalse(createdDir.exists(), "Instance directory must be permanently deleted from disk")
             assertEquals(0, firstLaunchRepo.getAll().size, "Deleted instance must not be resurrected by auto-discovery")
 
-            val reloadedSettingsRepo = com.moddy.moddylauncher.data.local.SettingsRepositoryImpl(json = json, file = settingsFile)
-            assertTrue(reloadedSettingsRepo.getSettings().hasCreatedLegacyTest)
-
+            // Fresh repository instance simulating app restart: still empty
             val secondLaunchRepo = FileSystemInstanceRepository(
                 profilesDir = profilesDir,
                 json = json,
-                settingsRepository = reloadedSettingsRepo,
             )
             assertEquals(0, secondLaunchRepo.getAll().size)
         } finally {

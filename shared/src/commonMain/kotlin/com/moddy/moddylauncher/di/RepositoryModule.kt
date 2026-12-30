@@ -47,7 +47,6 @@ val RepositoryModule = module {
         FileSystemInstanceRepository(
             profilesDir = LauncherPaths.profiles,
             json = get(),
-            settingsRepository = get(),
         )
     }
     singleOf(::MicrosoftAuthRepositoryImpl) bind MicrosoftAuthRepository::class

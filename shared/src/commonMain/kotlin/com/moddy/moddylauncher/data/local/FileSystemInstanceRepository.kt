@@ -8,7 +8,6 @@ import com.moddy.moddylauncher.domain.model.InstanceData
 import com.moddy.moddylauncher.domain.model.InstanceIcon
 import com.moddy.moddylauncher.domain.model.VersionType
 import com.moddy.moddylauncher.domain.repository.InstanceRepository
-import com.moddy.moddylauncher.domain.repository.SettingsRepository
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -86,19 +85,16 @@ class FileSystemInstanceRepository(
         encodeDefaults = true
         isLenient = true
     },
-    private val settingsRepository: SettingsRepository? = null,
 ) : InstanceRepository {
 
     private val lock = Any()
     private val logger = Logger.withTag("FileSystemInstanceRepository")
-    private var initialSetupRecorded = false
 
     @Volatile
     private var cachedInstances: List<InstanceData>? = null
 
     override fun getAll(): List<InstanceData> = synchronized(lock) {
         profilesDir.mkdirs()
-        markInitialSetupCompletedOnce()
         val scanned = scanAndDiscoverInstances()
         cachedInstances = scanned
         scanned
@@ -117,7 +113,6 @@ class FileSystemInstanceRepository(
     override fun insert(instance: InstanceData) {
         synchronized(lock) {
             profilesDir.mkdirs()
-            markInitialSetupCompletedOnce()
             val existing = scanAndDiscoverInstances()
             val assignedId = if (instance.id > 0 && existing.none { it.id == instance.id }) {
                 instance.id
@@ -178,8 +173,16 @@ class FileSystemInstanceRepository(
             if (isSafeInsideProfiles && dir.exists()) {
                 val deletedDir = runCatching { dir.deleteRecursively() }.getOrDefault(false)
                 if (!deletedDir && dir.exists()) {
-                    logger.w { "Failed to fully delete instance directory ${dir.absolutePath}; removing manifest" }
+                    // On Windows, a locked file may prevent immediate removal; hide/mark the folder
+                    // so auto-discovery can never resurrect it on subsequent refreshes or restarts.
+                    logger.w { "Failed to fully delete instance directory ${dir.absolutePath}; quarantining folder" }
                     runCatching { File(dir, InstancePaths.MANIFEST_FILE_NAME).delete() }
+                    val tombstone = File(dir, DELETED_MARKER_FILE)
+                    runCatching { tombstone.writeText("deleted", Charsets.UTF_8) }
+                    val quarantined = File(profilesDir, ".deleted-${System.currentTimeMillis()}-${dir.name}")
+                    if (dir.renameTo(quarantined)) {
+                        runCatching { quarantined.deleteRecursively() }
+                    }
                 }
             } else {
                 val manifestFile = File(dir, InstancePaths.MANIFEST_FILE_NAME)
@@ -188,20 +191,6 @@ class FileSystemInstanceRepository(
                 }
             }
             cachedInstances = null
-        }
-    }
-
-    /**
-     * Records the persisted first-run setup flag (`hasCreatedLegacyTest`) once.
-     */
-    private fun markInitialSetupCompletedOnce() {
-        if (initialSetupRecorded) return
-        initialSetupRecorded = true
-        if (settingsRepository?.getSettings()?.hasCreatedLegacyTest == true) return
-        runCatching {
-            settingsRepository?.updateSettings { current ->
-                if (current.hasCreatedLegacyTest) current else current.copy(hasCreatedLegacyTest = true)
-            }
         }
     }
 
@@ -290,6 +279,7 @@ class FileSystemInstanceRepository(
     }
 
     companion object {
+        private const val DELETED_MARKER_FILE = ".moddy_deleted"
         private val IGNORED_DIR_NAMES = setOf("tmp", "temp", "cache", ".cache", ".trash")
 
         private val MINECRAFT_MARKER_FILES = setOf(
@@ -321,7 +311,8 @@ class FileSystemInstanceRepository(
             return lower.startsWith(".") ||
                 lower.endsWith(".tmp") ||
                 lower.endsWith(".temp") ||
-                lower in IGNORED_DIR_NAMES
+                lower in IGNORED_DIR_NAMES ||
+                File(dir, DELETED_MARKER_FILE).exists()
         }
 
         /**

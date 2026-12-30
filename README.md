@@ -1,4 +1,4 @@
-# ModdyLauncher `v1.2.19`
+# ModdyLauncher `v1.2.20`
 
 An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin Multiplatform** and **Compose Multiplatform** for **Windows**, **Linux**, and **macOS** — featuring a clean Modrinth-inspired interface, `#FF7719` orange accent with `System` / `Light` / `Dark` themes, modern modloader tooling, optional sandboxed launches, Discord Rich Presence, and a 3D skin library.
 
@@ -10,7 +10,13 @@ An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin M
 
 ---
 
-## What's New in `v1.2.19`
+## What's New in `v1.2.20`
+
+### Clean Empty-State Startup & Resurrection-Proof Instance Deletion
+- **Zero Default/Seed Instances:** Removed the unused `hasCreatedLegacyTest` flag and confirmed zero seed/fallback instance creation logic exists anywhere—an empty `profiles/` directory stays empty until you create or import an instance.
+- **Locked-Folder Quarantine on Windows:** If a file inside a deleted instance is momentarily locked on Windows, the folder is tombstoned (`.moddy_deleted`) and quarantined to a hidden `.deleted-*` folder so auto-discovery never resurrects it.
+
+### Highlights from `v1.2.19`
 
 ### Parallel Offline-Resilient Splash Screen & Instance Preloading
 - **Zero Fake Delays & Parallel Boot:** Removed all cosmetic `delay(...)` calls; the splash screen now preloads local instances, syncs the Mojang manifest, and checks GitHub updates in parallel with a `4s` offline timeout fallback.

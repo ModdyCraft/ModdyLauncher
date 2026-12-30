@@ -2,6 +2,12 @@
 
 All notable changes to ModdyLauncher are documented in this file.
 
+## [1.2.20] - 2026-12-30
+
+### Removed & Hardened
+- **Removed `hasCreatedLegacyTest` Flag & All Legacy Test References (`LauncherSettings`, `FileSystemInstanceRepository`, `RepositoryModule`):** Removed the unused `hasCreatedLegacyTest` flag and `markInitialSetupCompletedOnce()` helper; verified zero default/seed instance creation logic exists anywhere in the codebase so an empty `profiles/` folder stays empty.
+- **Resurrection-Proof Deletion on Windows (`FileSystemInstanceRepository`):** If a locked file prevents immediate `deleteRecursively()` on Windows, the instance folder is marked with `.moddy_deleted` and quarantined to a hidden `.deleted-<timestamp>-<name>` directory ignored by `shouldIgnoreDirectory(...)` so auto-discovery can never resurrect it.
+
 ## [1.2.19] - 2026-12-30
 
 ### Improved

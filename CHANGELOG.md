@@ -2,6 +2,33 @@
 
 All notable changes to ModdyLauncher are documented in this file.
 
+## [1.3.0] - 2026-12-30
+
+Major release consolidating all improvements from `v1.2.1` through `v1.2.27`:
+
+### Added
+- **Mandatory Two-Step Auto-Updater (`:autoupdater`):** Standalone console `autoupdater.jar` bundled & SHA-256 self-updating on startup; automatically downloads compatible OS/architecture portable archives on the splash screen (blocking skip/cancel while staying offline-resilient), waits for PID exit, verifies SHA-256, replaces app binaries without touching user data (`profiles/`, `settings.json`, `accounts.json`, `languages/`, `cache/`), deletes the downloaded archive on success, and relaunches ModdyLauncher.
+- **Native `.moddyinst` OS Integration:** Native file associations with the launcher icon on Windows (`.ico`), Linux (`shared-mime-info` + `.desktop`), and macOS (`CFBundleDocumentTypes`), portable user-level registration in Settings (no admin needed), `SingleInstanceBridge` loopback IPC + `main(args)` handling, and a preloaded 1-click `ModdyInstImportModal`.
+- **System / Light / Dark Theme Selector:** Added a full `LightPalette`, real-time OS theme sync, and selectable `System` / `Light` / `Dark` theme cards in Settings.
+- **Full-Page In-App Project Detail Views (`ProjectDetailPage`):** Mods, modpacks, shaders, resource packs, and datapacks open directly inside the app with breadcrumb history, Description, Versions, and Links tabs instead of external windows or popups.
+- **Global Screenshots Gallery & Built-In Instance File Browser:** Added a unified Screenshots gallery with lightbox preview and a profile-rooted **Files** tab inside every instance.
+- **Discord Rich Presence & Community Link:** Added native Discord RPC IPC integration and a Discord community link on the Login screen.
+- **Crash Diagnostics, Backups & Dependency Resolution:** Added `CrashReportAnalyzer` with actionable console banners, safe timestamped instance backups (`.zip` with ZipSlip-safe restore), `JavaRuntimeDetector`, CurseForge required dependency resolution, and EWMA download speed/ETA tracking.
+
+### Changed & Redesigned
+- **Modrinth-Inspired Flat UI with `#FF7719` Orange Accent:** Complete visual overhaul featuring flat charcoal/light surfaces (`#16181C` / `#22252A` / `#2A2E35`), `#FF7719` orange accents, auto-collapsing icon-only sidebar (`< 1100.dp`), navigation history Back/Forward breadcrumbs, Continue recently-played worlds strip, and responsive layouts across all desktop widths.
+- **Unified Floating-Card Settings Modals & Single-Page New Instance:** Unified Global Settings and Instance Settings with shared floating rounded sidebar/content cards (`1040×920.dp`) and toggleable `12.dp` backdrop blur; redesigned **New Instance** into a clean single-page scrollable form without internal tabs.
+- **Zero-SQLite Autonomous Storage:** Completely removed SQLDelight, `sqlite-jdbc`, `db.db`, and `java.sql` (~10+ MB smaller builds); migrated instances to self-contained `profiles/<slug>/instance.json` with readable folder names, automatic on-disk instance discovery, locked-folder deletion quarantine, and `AccountBackedUserRepository` over `accounts.json`.
+- **Fast Parallel Offline-Resilient Splash Preloading:** Removed all artificial `delay(...)` sleeps; preloads instances, recent/per-instance worlds, disk summaries, Minecraft versions, and Adoptium JREs in parallel via `StartupPreloadCache` (`4s` offline timeout) for zero post-splash flicker.
+- **OS-Safe Tiered RAM Allocation:** Shared `RamAllocationSlider` in Global & Per-Instance settings enforcing dynamic OS headroom caps and clamping loaded settings & `-Xmx`/`-Xms` launch arguments.
+- **Clean Architecture & Naming:** Split monolithic screens/stores by SRP, removed dead code, migrated `components/epic` → `shell`, and standardized legacy `L4D*` symbols to `Moddy*`.
+
+### Fixed
+- Eliminated sidebar hover black flash and pointer desync across all sidebar items and account tiles.
+- Fixed unblurred Browse Install modal layering (`Dialog` outside blurred app shell) and Splash screen status line wrapping.
+- Fixed instance auto-discovery resurrection on deletion and hardened atomic UTF-8 `settings.json` writes; removed legacy default/seed instance creation completely.
+- Fixed swapped `Console` / `Logs` tab labels, achieved 100% EN/ES i18n parity, cleaned up UTF-8 mojibake across 18 files, replaced text arrows with vector icons, and enforced `-Dfile.encoding=UTF-8` across builds and runtime.
+
 ## [1.2.27] - 2026-12-30
 
 ### Added

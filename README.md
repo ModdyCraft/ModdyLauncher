@@ -1,4 +1,4 @@
-# ModdyLauncher `v1.2.21`
+# ModdyLauncher `v1.2.22`
 
 An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin Multiplatform** and **Compose Multiplatform** for **Windows**, **Linux**, and **macOS** — featuring a clean Modrinth-inspired interface, `#FF7719` orange accent with `System` / `Light` / `Dark` themes, modern modloader tooling, optional sandboxed launches, Discord Rich Presence, and a 3D skin library.
 
@@ -10,7 +10,12 @@ An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin M
 
 ---
 
-## What's New in `v1.2.21`
+## What's New in `v1.2.22`
+
+### Splash Screen Status Alignment Fix
+- **Clean Two-Line Boot Status:** Stacked the primary status label and secondary task checklist (`Instances • Worlds • Versions • Updates`) cleanly below the progress bar so they never collide or wrap awkwardly.
+
+### Highlights from `v1.2.21`
 
 ### Instant Worlds, Versions & JRE Preloading During Splash
 - **Shared `StartupPreloadCache`:** The splash screen now preloads all recent worlds/saves, per-instance world lists, readiness flags, disk summaries, parsed Minecraft release versions, and available JRE runtimes in parallel on `Dispatchers.IO` (offline-safe with `4s` timeouts).

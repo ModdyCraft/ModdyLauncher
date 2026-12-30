@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moddy.moddylauncher.core.config.AppConfig
@@ -89,7 +90,7 @@ fun SplashScreenContent(
             )
 
             Column(
-                modifier = Modifier.width(500.dp),
+                modifier = Modifier.width(540.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Image(
@@ -188,9 +189,9 @@ fun SplashScreenContent(
 
                 Spacer(Modifier.height(10.dp))
 
-                Row(
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     val statusText = if (uiState.statusArg != null) {
                         tr(uiState.statusKey, uiState.statusArg)
@@ -207,13 +208,18 @@ fun SplashScreenContent(
                         fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
                         letterSpacing = 1.3.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     if (detailText.isNotBlank()) {
                         Text(
                             text = detailText,
                             color = ModdyColors.TextDim,
-                            fontSize = 11.sp,
+                            fontSize = 10.5.sp,
                             fontFamily = FontFamily.Monospace,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }

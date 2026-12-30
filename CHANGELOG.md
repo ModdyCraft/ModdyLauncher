@@ -2,6 +2,11 @@
 
 All notable changes to ModdyLauncher are documented in this file.
 
+## [1.2.22] - 2026-12-30
+
+### Fixed
+- **Splash Screen Status Layout (`SplashScreen`):** Stacked the primary status line and secondary task checklist into a clean `Column` (`4.dp` spacing, `maxLines = 1`, `TextOverflow.Ellipsis`) and widened the container to `540.dp` so status text and detail items never collide or wrap awkwardly.
+
 ## [1.2.21] - 2026-12-30
 
 ### Improved

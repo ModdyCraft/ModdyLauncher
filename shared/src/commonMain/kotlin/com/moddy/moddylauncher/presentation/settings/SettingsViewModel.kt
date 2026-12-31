@@ -30,9 +30,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import com.moddy.moddylauncher.core.platform.PlatformSystemActions
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.awt.Desktop
 import java.io.File
 
 enum class SettingsTab(val titleKey: String) {
@@ -353,9 +353,7 @@ class SettingsViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             runCatching {
                 dir.mkdirs()
-                if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
-                    Desktop.getDesktop().open(dir)
-                }
+                PlatformSystemActions.openFileOrDirectory(dir)
             }
         }
     }
@@ -555,9 +553,7 @@ class SettingsViewModel(
     fun openLogsDirectory() {
         runCatching {
             LauncherPaths.launcherLogs.mkdirs()
-            if (Desktop.isDesktopSupported()) {
-                Desktop.getDesktop().open(LauncherPaths.launcherLogs)
-            }
+            PlatformSystemActions.openFileOrDirectory(LauncherPaths.launcherLogs)
         }
     }
 

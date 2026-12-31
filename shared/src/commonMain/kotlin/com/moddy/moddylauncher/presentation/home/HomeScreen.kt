@@ -1,4 +1,4 @@
-﻿package com.moddy.moddylauncher.presentation.home
+package com.moddy.moddylauncher.presentation.home
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -52,7 +52,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.onPointerEvent
+import com.moddy.moddylauncher.presentation.components.onPlatformPointerEvent
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -402,11 +402,11 @@ fun HomeScreenContent(
                         }
                     }
                     .onGloballyPositioned { rootTopLeft = it.positionInRoot() }
-                    .onPointerEvent(PointerEventType.Move) { event ->
+                    .onPlatformPointerEvent(PointerEventType.Move) { event ->
                         val local = event.changes.firstOrNull()?.position
                         if (local != null) pointerState.positionInRoot = rootTopLeft + local
                     }
-                    .onPointerEvent(PointerEventType.Exit) { pointerState.positionInRoot = null },
+                    .onPlatformPointerEvent(PointerEventType.Exit) { pointerState.positionInRoot = null },
             ) {
                 // Auto-collapse left navigation into a 68dp icon-only rail on narrower desktop windows
                 val autoCollapseSidebar = maxWidth < 1100.dp

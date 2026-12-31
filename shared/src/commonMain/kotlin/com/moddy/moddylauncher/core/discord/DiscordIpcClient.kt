@@ -14,7 +14,6 @@ import java.io.EOFException
 import java.io.IOException
 import java.io.RandomAccessFile
 import java.net.StandardProtocolFamily
-import java.net.UnixDomainSocketAddress
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.channels.SelectionKey
@@ -285,14 +284,22 @@ class UnixDomainSocketIpcTransport private constructor(
         fun tryConnect(socketPath: Path, timeoutMs: Long): UnixDomainSocketIpcTransport? {
             if (!Files.exists(socketPath)) return null
             val channel = try {
-                SocketChannel.open(StandardProtocolFamily.UNIX)
+                val unixFamily = StandardProtocolFamily::class.java.enumConstants
+                    ?.firstOrNull { it.name == "UNIX" } ?: return null
+                val openMethod = SocketChannel::class.java.getMethod(
+                    "open",
+                    java.net.ProtocolFamily::class.java,
+                )
+                openMethod.invoke(null, unixFamily) as? SocketChannel ?: return null
             } catch (_: Throwable) {
                 return null
             }
 
             return try {
                 channel.configureBlocking(false)
-                val address = UnixDomainSocketAddress.of(socketPath)
+                val udsClass = Class.forName("java.net.UnixDomainSocketAddress")
+                val ofMethod = udsClass.getMethod("of", Path::class.java)
+                val address = ofMethod.invoke(null, socketPath) as java.net.SocketAddress
                 if (!channel.connect(address)) {
                     Selector.open().use { selector ->
                         channel.register(selector, SelectionKey.OP_CONNECT)

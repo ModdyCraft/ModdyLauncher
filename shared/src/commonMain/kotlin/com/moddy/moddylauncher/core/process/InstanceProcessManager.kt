@@ -134,7 +134,9 @@ class InstanceProcessManager(
                 }
                 launched = true
                 processes[instanceId] = proc
-                val pid = runCatching { proc.pid() }.getOrNull()
+                val pid = runCatching {
+                    Process::class.java.getMethod("pid").invoke(proc) as? Long
+                }.getOrNull()
                 val playingInfo = PlayingInstanceInfo(
                     instanceId = instance.id,
                     instanceName = instance.instanceName,

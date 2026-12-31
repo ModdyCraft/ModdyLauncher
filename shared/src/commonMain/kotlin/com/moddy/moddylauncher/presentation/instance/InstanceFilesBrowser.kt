@@ -1,4 +1,4 @@
-﻿package com.moddy.moddylauncher.presentation.instance
+package com.moddy.moddylauncher.presentation.instance
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -51,9 +51,9 @@ import com.moddy.moddylauncher.presentation.theme.ModdyColors
 import com.moddy.moddylauncher.presentation.theme.ModdyTheme
 import com.moddy.moddylauncher.presentation.theme.tr
 import kotlinx.coroutines.Dispatchers
+import com.moddy.moddylauncher.core.platform.PlatformSystemActions
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.awt.Desktop
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -193,11 +193,7 @@ fun InstanceFilesBrowser(
                 variant = ModdyButtonVariant.Ghost,
                 onClick = {
                     scope.launch(Dispatchers.IO) {
-                        runCatching {
-                            if (Desktop.isDesktopSupported()) {
-                                Desktop.getDesktop().open(currentDir)
-                            }
-                        }
+                        PlatformSystemActions.openFileOrDirectory(currentDir)
                     }
                 },
             )
@@ -288,11 +284,7 @@ fun InstanceFilesBrowser(
                                         pendingDeletePath = null
                                     } else {
                                         scope.launch(Dispatchers.IO) {
-                                            runCatching {
-                                                if (Desktop.isDesktopSupported()) {
-                                                    Desktop.getDesktop().open(row.file)
-                                                }
-                                            }
+                                            PlatformSystemActions.openFileOrDirectory(row.file)
                                         }
                                     }
                                 }

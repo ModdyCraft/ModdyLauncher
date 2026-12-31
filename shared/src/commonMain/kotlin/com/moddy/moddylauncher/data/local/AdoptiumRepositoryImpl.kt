@@ -13,6 +13,10 @@ class AdoptiumRepositoryImpl(
 ) : AdoptiumRepository {
 
     override suspend fun downloadAdoptium(version: String, output: (String) -> Unit): File {
+        com.moddy.moddylauncher.core.platform.ensurePlatformJavaRuntime(version, output)?.let {
+            return it
+        }
+
         val destination = File(LauncherPaths.javaJRE, "$version-jre")
         val existingJava = LauncherPaths.resolveJavaExecutable(destination)
 

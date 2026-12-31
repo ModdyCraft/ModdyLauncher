@@ -1,4 +1,4 @@
-﻿package com.moddy.moddylauncher.presentation.skins
+package com.moddy.moddylauncher.presentation.skins
 
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -29,7 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.onPointerEvent
+import com.moddy.moddylauncher.presentation.components.onPlatformPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
@@ -136,8 +136,8 @@ fun Skin3DViewport(
             .background(Brush.verticalGradient(listOf(bgTop, bgBottom)))
             .border(1.dp, borderCol, viewportShape)
             .onSizeChanged { viewportSize = it }
-            .onPointerEvent(PointerEventType.Move) { event ->
-                val pos = event.changes.firstOrNull()?.position ?: return@onPointerEvent
+            .onPlatformPointerEvent(PointerEventType.Move) { event ->
+                val pos = event.changes.firstOrNull()?.position ?: return@onPlatformPointerEvent
                 val cx = viewportSize.width * 0.5f
                 val cy = viewportSize.height * 0.36f // Approximate head vertical anchor
                 val nx = ((pos.x - cx) / (viewportSize.width * 0.5f).coerceAtLeast(1f)).coerceIn(-1f, 1f)
@@ -145,7 +145,7 @@ fun Skin3DViewport(
                 targetGazeYaw = nx * 36f
                 targetGazePitch = ny * 24f
             }
-            .onPointerEvent(PointerEventType.Exit) {
+            .onPlatformPointerEvent(PointerEventType.Exit) {
                 targetGazeYaw = 0f
                 targetGazePitch = 0f
             }

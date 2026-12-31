@@ -1,4 +1,4 @@
-﻿package com.moddy.moddylauncher.presentation.home
+package com.moddy.moddylauncher.presentation.home
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -52,7 +52,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot

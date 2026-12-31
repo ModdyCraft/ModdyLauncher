@@ -110,10 +110,7 @@ object FilePickerController {
         current.onResult(null)
     }
 
-    fun defaultStartDirectory(): File {
-        val home = File(System.getProperty("user.home") ?: ".")
-        return home.takeIf { it.exists() && it.isDirectory } ?: File(".")
-    }
+    fun defaultStartDirectory(): File = com.moddy.moddylauncher.core.platform.PlatformPaths.defaultUserHomeDir()
 
     internal fun normalizeSaveExtension(
         file: File,
@@ -136,6 +133,7 @@ object FilePickerController {
         defaultFileName: String?,
         filters: List<FilePickerFilter>,
     ): NativeDialogOutcome {
+        if (LauncherPaths.isAndroid) return NativeDialogOutcome.Unavailable
         return when {
             LauncherPaths.isWindows -> runWindowsNativeDialog(mode, title, initialDirectory, defaultFileName, filters)
             LauncherPaths.isMac -> runMacNativeDialog(mode, title, initialDirectory, defaultFileName)

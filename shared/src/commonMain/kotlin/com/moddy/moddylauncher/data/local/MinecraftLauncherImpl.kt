@@ -140,79 +140,33 @@ class MinecraftLauncherImpl(
         val userJvmTokens = com.moddy.moddylauncher.core.system.SystemHardware.clampJvmMemoryArgs(rawUserJvmTokens)
         val hasLibraryPath = jvmArgs.any { it.startsWith("-Djava.library.path=") }
 
-        val javaCommand = buildList {
-            add(jre.absolutePath)
+        val resolvedJvmArgs = buildList {
             addAll(userJvmTokens)
             if (!hasLibraryPath) {
                 add("-Djava.library.path=${LauncherPaths.nativeDirectory.absolutePath}")
             }
             addAll(jvmArgs)
-            add("-cp")
-            add(classPath)
-            add(version.mainClass)
-            addAll(gameArgs)
-
-            if (instance.fullWindow && !gameArgs.contains("--fullscreen")) {
-                add("--fullscreen")
-            }
         }
-
         val jreRoot = jre.parentFile?.parentFile ?: jre.parentFile ?: LauncherPaths.javaJRE
-        val sandboxSpec = com.moddy.moddylauncher.core.process.SandboxLaunchWrapper.wrapCommand(
-            javaCommand = javaCommand,
-            profileDir = profileDir,
-            jreRoot = jreRoot,
-            metaDir = LauncherPaths.meta,
-            config = sandboxConfig,
+
+        return com.moddy.moddylauncher.core.platform.launchPlatformMinecraft(
+            spec = com.moddy.moddylauncher.core.platform.PlatformLaunchSpec(
+                instanceId = instance.id,
+                instanceName = instance.instanceName,
+                versionId = version.id,
+                mainClass = version.mainClass,
+                jreExecutableOrLib = jre,
+                jreRootDir = jreRoot,
+                profileDir = profileDir,
+                nativesDir = LauncherPaths.nativeDirectory,
+                classpath = classPath,
+                jvmArgs = resolvedJvmArgs,
+                gameArgs = gameArgs,
+                fullWindow = instance.fullWindow,
+                sandboxConfig = sandboxConfig,
+            ),
+            output = output,
         )
-        sandboxSpec.logs.forEach(output)
-
-        output("[LAUNCHING] Java: ${jre.absolutePath}")
-        output("[LAUNCHING] MainClass: ${version.mainClass}")
-        output("[LAUNCHING] GameDir: ${profileDir.absolutePath}")
-        output("[LAUNCHING] Starting Minecraft ${version.id}${if (sandboxConfig.enabled) " [SANDBOX]" else ""}...")
-
-        val process = withContext(Dispatchers.IO) {
-            val pb = ProcessBuilder(sandboxSpec.command)
-                .directory(profileDir)
-                .redirectErrorStream(false)
-            if (sandboxSpec.environmentOverrides.isNotEmpty()) {
-                pb.environment().putAll(sandboxSpec.environmentOverrides)
-            }
-            pb.start()
-        }
-
-        output("[PROCESS] Minecraft started (PID: ${process.pid()})")
-
-        val stdoutThread = thread(isDaemon = true, name = "mc-stdout-${process.pid()}") {
-            runCatching {
-                process.inputStream.bufferedReader().useLines { lines ->
-                    lines.forEach(output)
-                }
-            }
-        }
-
-        val stderrThread = thread(isDaemon = true, name = "mc-stderr-${process.pid()}") {
-            runCatching {
-                process.errorStream.bufferedReader().useLines { lines ->
-                    lines.forEach { line -> output("[STDERR] $line") }
-                }
-            }
-        }
-
-        thread(isDaemon = true, name = "mc-exit-${process.pid()}") {
-            val exitCode = process.waitFor()
-            // Drain stdout & stderr completely before reporting exit so crash stack traces are never truncated
-            runCatching { stdoutThread.join(3_000L) }
-            runCatching { stderrThread.join(3_000L) }
-            if (exitCode == 0) {
-                output("[PROCESS] Minecraft closed normally (exit code 0).")
-            } else {
-                output("[ERROR] Minecraft exited abnormally with code $exitCode. Review error lines above for crash details.")
-            }
-        }
-
-        return process
     }
 
     override fun buildDefaultJvmArgs(

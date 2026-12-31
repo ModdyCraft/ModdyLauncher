@@ -1,4 +1,4 @@
-﻿package com.moddy.moddylauncher.presentation.components
+package com.moddy.moddylauncher.presentation.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -78,7 +78,7 @@ private fun InAppFilePickerDialog(
     var errorMessage by remember(request) { mutableStateOf<String?>(null) }
 
     val quickPlaces = remember {
-        val home = File(System.getProperty("user.home") ?: ".")
+        val home = com.moddy.moddylauncher.core.platform.PlatformPaths.defaultUserHomeDir()
         buildList {
             add("filepicker.place_home" to home)
             File(home, "Desktop").takeIf { it.exists() }?.let { add("filepicker.place_desktop" to it) }

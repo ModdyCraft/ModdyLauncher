@@ -13,9 +13,9 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import com.moddy.moddylauncher.core.platform.PlatformSystemActions
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
-import java.awt.Desktop
 import java.io.File
 import java.net.URI
 
@@ -129,39 +129,11 @@ class GitHubUpdaterRepositoryImpl(
     }
 
     private fun launchInstaller(file: File) {
-        runCatching {
-            when {
-                LauncherPaths.isWindows && file.name.endsWith(".msi", ignoreCase = true) -> {
-                    ProcessBuilder("msiexec", "/i", file.absolutePath).start()
-                }
-
-                LauncherPaths.isWindows && file.name.endsWith(".exe", ignoreCase = true) -> {
-                    ProcessBuilder(file.absolutePath).start()
-                }
-
-                LauncherPaths.isMac && file.name.endsWith(".dmg", ignoreCase = true) -> {
-                    ProcessBuilder("open", file.absolutePath).start()
-                }
-
-                LauncherPaths.isLinux && file.name.endsWith(".AppImage", ignoreCase = true) -> {
-                    file.setExecutable(true)
-                    ProcessBuilder(file.absolutePath).start()
-                }
-
-                Desktop.isDesktopSupported() -> {
-                    Desktop.getDesktop().open(file)
-                }
-            }
-        }
+        PlatformSystemActions.launchInstallerFile(file)
     }
 
     private fun openExternalUrl(url: String) {
-        if (url.isBlank()) return
-        runCatching {
-            if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
-                Desktop.getDesktop().browse(URI(url))
-            }
-        }
+        PlatformSystemActions.openUrl(url)
     }
 
     companion object {

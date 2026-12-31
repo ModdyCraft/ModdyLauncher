@@ -1,4 +1,4 @@
-﻿package com.moddy.moddylauncher.presentation.screenshots
+package com.moddy.moddylauncher.presentation.screenshots
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -51,10 +51,10 @@ import com.moddy.moddylauncher.presentation.components.LocalFileBitmap
 import com.moddy.moddylauncher.presentation.theme.ModdyColors
 import com.moddy.moddylauncher.presentation.theme.ModdyTheme
 import com.moddy.moddylauncher.presentation.theme.tr
+import com.moddy.moddylauncher.core.platform.PlatformSystemActions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.awt.Desktop
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -333,11 +333,7 @@ fun ScreenshotsPanel(
                         variant = ModdyButtonVariant.Secondary,
                         onClick = {
                             scope.launch(Dispatchers.IO) {
-                                runCatching {
-                                    if (Desktop.isDesktopSupported()) {
-                                        Desktop.getDesktop().open(item.file.parentFile)
-                                    }
-                                }
+                                item.file.parentFile?.let { PlatformSystemActions.openFileOrDirectory(it) }
                             }
                         },
                     )

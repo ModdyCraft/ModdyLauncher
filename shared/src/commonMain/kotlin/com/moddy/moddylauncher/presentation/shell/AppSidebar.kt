@@ -1,11 +1,11 @@
-﻿package com.moddy.moddylauncher.presentation.shell
+package com.moddy.moddylauncher.presentation.shell
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.TooltipArea
-import androidx.compose.foundation.TooltipPlacement
+import com.moddy.moddylauncher.presentation.components.PlatformTooltipArea
+import com.moddy.moddylauncher.presentation.components.onPlatformPointerEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,7 +42,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
@@ -142,8 +141,8 @@ fun AppSidebar(
                     .fillMaxWidth()
                     .clip(brandShape)
                     .background(ModdyColors.SurfaceHover.copy(alpha = brandHoverAlpha))
-                    .onPointerEvent(PointerEventType.Enter) { brandHovered = true }
-                    .onPointerEvent(PointerEventType.Exit) { brandHovered = false }
+                    .onPlatformPointerEvent(PointerEventType.Enter) { brandHovered = true }
+                    .onPlatformPointerEvent(PointerEventType.Exit) { brandHovered = false }
                     .clickable(
                         enabled = !navigationLocked,
                         interactionSource = remember { MutableInteractionSource() },
@@ -328,8 +327,8 @@ fun AppSidebar(
                         Modifier
                     },
                 )
-                .onPointerEvent(PointerEventType.Enter) { accountHovered = true }
-                .onPointerEvent(PointerEventType.Exit) { accountHovered = false }
+                .onPlatformPointerEvent(PointerEventType.Enter) { accountHovered = true }
+                .onPlatformPointerEvent(PointerEventType.Exit) { accountHovered = false }
                 .clickable(
                     enabled = !navigationLocked,
                     interactionSource = remember { MutableInteractionSource() },
@@ -390,7 +389,7 @@ private fun SidebarTooltipWrapper(
         return
     }
     val tooltipShape = RoundedCornerShape(6.dp)
-    TooltipArea(
+    PlatformTooltipArea(
         tooltip = {
             Box(
                 modifier = Modifier
@@ -410,11 +409,7 @@ private fun SidebarTooltipWrapper(
             }
         },
         delayMillis = 200,
-        tooltipPlacement = TooltipPlacement.ComponentRect(
-            anchor = Alignment.CenterEnd,
-            alignment = Alignment.CenterEnd,
-            offset = DpOffset(10.dp, 0.dp),
-        ),
+        offset = DpOffset(10.dp, 0.dp),
         content = content,
     )
 }
@@ -462,8 +457,8 @@ private fun AppSidebarItem(
                 .fillMaxWidth()
                 .clip(itemShape)
                 .background(bgColor)
-                .onPointerEvent(PointerEventType.Enter) { hovered = true }
-                .onPointerEvent(PointerEventType.Exit) { hovered = false }
+                .onPlatformPointerEvent(PointerEventType.Enter) { hovered = true }
+                .onPlatformPointerEvent(PointerEventType.Exit) { hovered = false }
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -559,8 +554,8 @@ private fun AppSidebarDownloadsItem(
             .fillMaxWidth()
             .clip(itemShape)
             .background(bgColor)
-            .onPointerEvent(PointerEventType.Enter) { hovered = true }
-            .onPointerEvent(PointerEventType.Exit) { hovered = false }
+            .onPlatformPointerEvent(PointerEventType.Enter) { hovered = true }
+            .onPlatformPointerEvent(PointerEventType.Exit) { hovered = false }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -702,8 +697,8 @@ private fun SidebarQuickInstanceItem(
                 .fillMaxWidth()
                 .clip(itemShape)
                 .background(bgColor)
-                .onPointerEvent(PointerEventType.Enter) { hovered = true }
-                .onPointerEvent(PointerEventType.Exit) { hovered = false }
+                .onPlatformPointerEvent(PointerEventType.Enter) { hovered = true }
+                .onPlatformPointerEvent(PointerEventType.Exit) { hovered = false }
                 .clickable(
                     enabled = !navigationLocked,
                     interactionSource = remember { MutableInteractionSource() },
@@ -784,8 +779,8 @@ private fun SidebarNewInstanceItem(
                 .fillMaxWidth()
                 .clip(addShape)
                 .background(bgColor)
-                .onPointerEvent(PointerEventType.Enter) { hovered = true }
-                .onPointerEvent(PointerEventType.Exit) { hovered = false }
+                .onPlatformPointerEvent(PointerEventType.Enter) { hovered = true }
+                .onPlatformPointerEvent(PointerEventType.Exit) { hovered = false }
                 .clickable(
                     enabled = !navigationLocked,
                     interactionSource = remember { MutableInteractionSource() },

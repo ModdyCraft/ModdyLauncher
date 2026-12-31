@@ -1,4 +1,4 @@
-﻿package com.moddy.moddylauncher.presentation.instance
+package com.moddy.moddylauncher.presentation.instance
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -71,10 +71,9 @@ import com.moddy.moddylauncher.presentation.theme.ModdyTheme
 import com.moddy.moddylauncher.presentation.theme.contrastOn
 import com.moddy.moddylauncher.presentation.theme.tr
 import kotlinx.coroutines.Dispatchers
+import com.moddy.moddylauncher.core.platform.PlatformSystemActions
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.awt.Toolkit
-import java.awt.datatransfer.StringSelection
 import java.io.File
 import java.io.FileOutputStream
 import java.util.zip.ZipEntry
@@ -583,8 +582,7 @@ fun InstanceSettingsModal(
                                                 appendLine("- ${mod.displayName} (${mod.fileName})${if (!mod.enabled) " [disabled]" else ""}")
                                             }
                                         }
-                                        runCatching {
-                                            Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(listText), null)
+                                        if (PlatformSystemActions.copyToClipboard(listText)) {
                                             feedbackBanner = "Copied ${uiState.installedResources.size} items to clipboard."
                                         }
                                     },

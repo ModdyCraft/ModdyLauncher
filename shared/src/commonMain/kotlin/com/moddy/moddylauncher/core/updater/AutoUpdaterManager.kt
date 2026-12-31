@@ -116,10 +116,11 @@ object AutoUpdaterManager {
             "Spawning detached autoupdater for ${archiveFile.name} (pid=$currentPid, installDir=${installDir.absolutePath})",
         )
 
+        val nullFile = File(if (LauncherPaths.isWindows) "NUL" else "/dev/null")
         val pb = ProcessBuilder(command)
             .directory(updaterDir)
-            .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-            .redirectError(ProcessBuilder.Redirect.DISCARD)
+            .redirectOutput(ProcessBuilder.Redirect.to(nullFile))
+            .redirectError(ProcessBuilder.Redirect.to(nullFile))
         pb.start()
         return true
     }

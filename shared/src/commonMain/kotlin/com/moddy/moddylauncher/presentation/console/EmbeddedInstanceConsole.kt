@@ -1,4 +1,4 @@
-﻿package com.moddy.moddylauncher.presentation.console
+package com.moddy.moddylauncher.presentation.console
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -49,11 +49,9 @@ import com.moddy.moddylauncher.presentation.components.ModdyIcons
 import com.moddy.moddylauncher.presentation.theme.ModdyColors
 import com.moddy.moddylauncher.presentation.theme.tr
 import kotlinx.coroutines.Dispatchers
+import com.moddy.moddylauncher.core.platform.PlatformSystemActions
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.awt.Desktop
-import java.awt.Toolkit
-import java.awt.datatransfer.StringSelection
 import java.io.File
 
 private enum class ConsoleLevelFilter {
@@ -196,9 +194,9 @@ fun EmbeddedInstanceConsole(
                 onClick = {
                     runCatching {
                         val fullText = filteredLines.joinToString("\n") { it.text }
-                        Toolkit.getDefaultToolkit().systemClipboard
-                            .setContents(StringSelection(fullText), null)
-                        copiedFeedback = true
+                        if (PlatformSystemActions.copyToClipboard(fullText)) {
+                            copiedFeedback = true
+                        }
                     }
                 },
             )
@@ -276,8 +274,8 @@ fun EmbeddedInstanceConsole(
                             diagnosis.crashReportPath?.let { path ->
                                 scope.launch(Dispatchers.IO) {
                                     val file = File(path)
-                                    if (file.exists() && Desktop.isDesktopSupported()) {
-                                        runCatching { Desktop.getDesktop().open(file) }
+                                    if (file.exists()) {
+                                        PlatformSystemActions.openFileOrDirectory(file)
                                     }
                                 }
                             }

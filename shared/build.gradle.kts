@@ -3,6 +3,7 @@ import java.util.Properties
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
+    alias(libs.plugins.androidKotlinMultiplatformLibrary)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.serialization)
@@ -105,12 +106,18 @@ val embedAutoUpdater by tasks.registering {
 kotlin {
     jvm()
 
+    androidLibrary {
+        namespace = "com.moddy.moddylauncher.shared"
+        compileSdk = 35
+        minSdk = 26
+        androidResources.enable = true
+    }
+
     sourceSets {
         val commonMain by getting {
             resources.srcDir(generateVersionResource.map { generatedVersionDir.get() })
             resources.srcDir(generateBuildSecrets.map { generatedSecretsDir.get() })
             resources.srcDir(generateSkinsIndex.map { generatedSkinsIndexDir.get() })
-            resources.srcDir(embedAutoUpdater.map { generatedAutoUpdaterDir.get() })
         }
 
         commonMain.dependencies {
@@ -142,10 +149,18 @@ kotlin {
             implementation(libs.kotlin.test)
         }
 
-        jvmMain.dependencies {
-            implementation(libs.ktor.client.cio)
+        val jvmMain by getting {
+            resources.srcDir(embedAutoUpdater.map { generatedAutoUpdaterDir.get() })
+            dependencies {
+                implementation(libs.ktor.client.cio)
+                implementation(libs.slf4j.simple)
+            }
+        }
 
-            implementation(libs.slf4j.simple)
+        androidMain.dependencies {
+            implementation(libs.ktor.client.okhttp)
+            implementation(libs.kotlinx.coroutines.android)
+            implementation(libs.androidx.core.ktx)
         }
     }
 }

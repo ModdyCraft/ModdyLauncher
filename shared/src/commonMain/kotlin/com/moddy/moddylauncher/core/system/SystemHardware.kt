@@ -1,6 +1,6 @@
 package com.moddy.moddylauncher.core.system
 
-import java.lang.management.ManagementFactory
+import com.moddy.moddylauncher.core.platform.detectPlatformPhysicalMemoryBytes
 
 /**
  * Hardware capability inspection used to size JVM memory sliders, enforce OS-safe
@@ -25,11 +25,7 @@ object SystemHardware {
     val memoryProfile: MemoryProfile by lazy { detectMemoryProfile() }
 
     fun detectTotalPhysicalMemoryBytes(): Long {
-        val osBean = ManagementFactory.getOperatingSystemMXBean()
-        // JDK 14+ com.sun.management.OperatingSystemMXBean#getTotalMemorySize
-        val total = invokeLongGetter(osBean, "getTotalMemorySize")
-            ?: invokeLongGetter(osBean, "getTotalPhysicalMemorySize")
-            ?: 0L
+        val total = detectPlatformPhysicalMemoryBytes()
         return if (total > 0L) total else FALLBACK_TOTAL_GB.toLong() * BYTES_PER_GIB
     }
 

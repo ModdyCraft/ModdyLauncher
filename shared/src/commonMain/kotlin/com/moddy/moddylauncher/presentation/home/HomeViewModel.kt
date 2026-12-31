@@ -48,10 +48,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import com.moddy.moddylauncher.core.platform.PlatformSystemActions
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.awt.Toolkit
-import java.awt.datatransfer.StringSelection
 
 enum class InstanceSortMode {
     RECENT,
@@ -1183,8 +1182,7 @@ class HomeViewModel(
     }
 
     fun copyMsCode(code: String) {
-        runCatching {
-            Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(code), null)
+        if (PlatformSystemActions.copyToClipboard(code)) {
             _uiState.update { it.copy(msCodeCopied = true) }
         }
     }

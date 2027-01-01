@@ -73,6 +73,43 @@ data class PostLoaderUpdateSummary(
     val error: String? = null,
 )
 
+enum class InstanceSyncOperationMode {
+    VERSION_SYNC,
+    REPAIR,
+}
+
+enum class SyncStepStatus {
+    PENDING,
+    IN_PROGRESS,
+    DONE,
+    WARNING,
+    FAILED,
+}
+
+data class InstanceSyncStep(
+    val id: String,
+    val labelKey: String,
+    val status: SyncStepStatus = SyncStepStatus.PENDING,
+    val detail: String = "",
+)
+
+data class InstanceSyncModalState(
+    val mode: InstanceSyncOperationMode,
+    val instanceName: String,
+    val subtitle: String,
+    val steps: List<InstanceSyncStep>,
+    val currentStatusLine: String = "",
+    val recentLogs: List<String> = emptyList(),
+    val inProgress: Boolean = true,
+    val completed: Boolean = false,
+    val checkedFiles: Int = 0,
+    val repairedFiles: Int = 0,
+    val loaderVerified: Boolean = false,
+    val pendingUpdateCount: Int = 0,
+    val deferredPostLoaderUpdate: PostLoaderUpdateSummary? = null,
+    val error: String? = null,
+)
+
 data class InstanceDetailUiState(
     val instance: InstanceData? = null,
     val activeTab: InstanceDetailTab = InstanceDetailTab.CONFIG,
@@ -126,6 +163,7 @@ data class InstanceDetailUiState(
     // Repair, Sync & Update Loader workflows
     val repairing: Boolean = false,
     val syncingResources: Boolean = false,
+    val syncModalState: InstanceSyncModalState? = null,
     val repairReport: InstanceRepairReport? = null,
     val updatingLoader: Boolean = false,
     val postLoaderUpdate: PostLoaderUpdateSummary? = null,
@@ -793,6 +831,61 @@ class InstanceDetailViewModel(
         }
     }
 
+    fun dismissSyncModal() {
+        val modal = _uiState.value.syncModalState ?: return
+        if (modal.inProgress) return
+        _uiState.update { it.copy(syncModalState = null) }
+    }
+
+    fun openDeferredPostLoaderUpdates() {
+        val modal = _uiState.value.syncModalState ?: return
+        if (modal.inProgress) return
+        _uiState.update {
+            it.copy(
+                syncModalState = null,
+                postLoaderUpdate = modal.deferredPostLoaderUpdate ?: it.postLoaderUpdate,
+            )
+        }
+    }
+
+    private fun updateSyncModalStep(
+        stepId: String,
+        status: SyncStepStatus,
+        detail: String? = null,
+    ) {
+        _uiState.update { current ->
+            val modal = current.syncModalState ?: return@update current
+            current.copy(
+                syncModalState = modal.copy(
+                    steps = modal.steps.map { step ->
+                        if (step.id == stepId) {
+                            step.copy(
+                                status = status,
+                                detail = detail ?: step.detail,
+                            )
+                        } else {
+                            step
+                        }
+                    },
+                ),
+            )
+        }
+    }
+
+    private fun appendSyncModalLog(line: String) {
+        val trimmed = line.trim()
+        if (trimmed.isEmpty()) return
+        _uiState.update { current ->
+            val modal = current.syncModalState ?: return@update current
+            current.copy(
+                syncModalState = modal.copy(
+                    currentStatusLine = trimmed,
+                    recentLogs = (modal.recentLogs + trimmed).takeLast(12),
+                ),
+            )
+        }
+    }
+
     private fun syncInstanceResourcesAfterVersionChange(
         updated: InstanceData,
         previousSummary: String,
@@ -807,24 +900,75 @@ class InstanceDetailViewModel(
             }
         }
 
-        _uiState.update { it.copy(syncingResources = true, error = null) }
-        LauncherToastBus.show(
-            title = updated.instanceName,
-            message = "Syncing $targetSummary & checking resources...",
-            kind = LauncherToastKind.INFO,
+        val initialSteps = listOf(
+            InstanceSyncStep(
+                id = "files",
+                labelKey = "sync_modal.step_files",
+                status = SyncStepStatus.IN_PROGRESS,
+            ),
+            InstanceSyncStep(
+                id = "resources",
+                labelKey = "sync_modal.step_resources",
+                status = SyncStepStatus.PENDING,
+            ),
+            InstanceSyncStep(
+                id = "updates",
+                labelKey = "sync_modal.step_updates",
+                status = SyncStepStatus.PENDING,
+            ),
         )
+
+        _uiState.update {
+            it.copy(
+                syncingResources = true,
+                error = null,
+                syncModalState = InstanceSyncModalState(
+                    mode = InstanceSyncOperationMode.VERSION_SYNC,
+                    instanceName = updated.instanceName,
+                    subtitle = "$previousSummary → $targetSummary",
+                    steps = initialSteps,
+                    inProgress = true,
+                ),
+            )
+        }
 
         viewModelScope.launch {
             val repairResult = runCatching {
                 withContext(Dispatchers.IO) {
                     repairInstanceUseCase(updated) { line ->
                         processManager.appendLine(updated.id, line)
+                        appendSyncModalLog(line)
                     }
                 }
             }
 
-            refreshCurrentResources(updated, _uiState.value.resourceCategory)
+            val report = repairResult.getOrNull()
+            when {
+                repairResult.isFailure -> {
+                    val errMsg = repairResult.exceptionOrNull()?.message ?: "Resource sync failed."
+                    updateSyncModalStep("files", SyncStepStatus.FAILED, errMsg)
+                }
+                report != null && report.errors.isNotEmpty() -> {
+                    updateSyncModalStep(
+                        "files",
+                        SyncStepStatus.WARNING,
+                        "${report.checkedFiles} checked, ${report.repairedFiles} repaired (${report.errors.size} warnings)",
+                    )
+                }
+                report != null -> {
+                    updateSyncModalStep(
+                        "files",
+                        SyncStepStatus.DONE,
+                        "${report.checkedFiles} checked, ${report.repairedFiles} updated",
+                    )
+                }
+            }
 
+            updateSyncModalStep("resources", SyncStepStatus.IN_PROGRESS)
+            refreshCurrentResources(updated, _uiState.value.resourceCategory)
+            updateSyncModalStep("resources", SyncStepStatus.DONE)
+
+            updateSyncModalStep("updates", SyncStepStatus.IN_PROGRESS)
             val pendingUpdates = runCatching {
                 withContext(Dispatchers.IO) {
                     checkInstalledResourceUpdatesUseCase(
@@ -843,30 +987,53 @@ class InstanceDetailViewModel(
                 }
             }.getOrDefault(emptyList())
 
+            updateSyncModalStep(
+                "updates",
+                SyncStepStatus.DONE,
+                if (pendingUpdates.isNotEmpty()) "${pendingUpdates.size} updates found" else "Up to date",
+            )
+
+            val deferredSummary = if (pendingUpdates.isNotEmpty()) {
+                PostLoaderUpdateSummary(
+                    loaderName = if (loader == ClientType.Vanilla) "Minecraft" else loader.displayName,
+                    previousVersion = previousSummary,
+                    newVersion = targetSummary,
+                    checkingResources = false,
+                    pendingUpdates = pendingUpdates,
+                )
+            } else {
+                null
+            }
+
+            val errorText = when {
+                repairResult.isFailure -> repairResult.exceptionOrNull()?.message
+                    ?: "Resource sync failed for $targetSummary."
+                report != null && report.errors.isNotEmpty() -> report.errors.first()
+                else -> null
+            }
+
             _uiState.update { current ->
                 current.copy(
                     syncingResources = false,
-                    repairReport = repairResult.getOrNull() ?: current.repairReport,
-                    postLoaderUpdate = if (pendingUpdates.isNotEmpty()) {
-                        PostLoaderUpdateSummary(
-                            loaderName = if (loader == ClientType.Vanilla) "Minecraft" else loader.displayName,
-                            previousVersion = previousSummary,
-                            newVersion = targetSummary,
-                            checkingResources = false,
-                            pendingUpdates = pendingUpdates,
-                        )
-                    } else {
-                        current.postLoaderUpdate
-                    },
+                    repairReport = report ?: current.repairReport,
+                    syncModalState = current.syncModalState?.copy(
+                        inProgress = false,
+                        completed = true,
+                        checkedFiles = report?.checkedFiles ?: 0,
+                        repairedFiles = report?.repairedFiles ?: 0,
+                        loaderVerified = report?.loaderRepaired == true,
+                        pendingUpdateCount = pendingUpdates.size,
+                        deferredPostLoaderUpdate = deferredSummary,
+                        error = errorText,
+                    ),
                 )
             }
 
-            val report = repairResult.getOrNull()
             when {
                 repairResult.isFailure -> {
                     LauncherToastBus.show(
                         title = updated.instanceName,
-                        message = repairResult.exceptionOrNull()?.message ?: "Resource sync failed for $targetSummary.",
+                        message = errorText ?: "Resource sync failed.",
                         kind = LauncherToastKind.ERROR,
                     )
                 }
@@ -1281,7 +1448,28 @@ class InstanceDetailViewModel(
     fun repairCurrentInstance(onRepaired: () -> Unit) {
         val state = _uiState.value
         val instance = state.instance ?: return
-        if (state.repairing || state.updatingLoader || state.consoleSession?.isRunning == true) return
+        if (state.repairing || state.syncingResources || state.updatingLoader || state.consoleSession?.isRunning == true) return
+
+        val loader = ClientType.fromName(instance.clientFilter)
+        val subtitle = buildString {
+            append("MC ${instance.version}")
+            if (loader != ClientType.Vanilla) {
+                append(" • ${loader.displayName}")
+                if (instance.loaderVersion.isNotBlank()) append(" ${instance.loaderVersion}")
+            }
+        }
+        val initialSteps = listOf(
+            InstanceSyncStep(
+                id = "files",
+                labelKey = "sync_modal.step_repair_files",
+                status = SyncStepStatus.IN_PROGRESS,
+            ),
+            InstanceSyncStep(
+                id = "resources",
+                labelKey = "sync_modal.step_resources",
+                status = SyncStepStatus.PENDING,
+            ),
+        )
 
         _uiState.update {
             it.copy(
@@ -1289,6 +1477,13 @@ class InstanceDetailViewModel(
                 repairReport = null,
                 error = null,
                 statusMessage = null,
+                syncModalState = InstanceSyncModalState(
+                    mode = InstanceSyncOperationMode.REPAIR,
+                    instanceName = instance.instanceName,
+                    subtitle = subtitle,
+                    steps = initialSteps,
+                    inProgress = true,
+                ),
             )
         }
         viewModelScope.launch {
@@ -1296,10 +1491,28 @@ class InstanceDetailViewModel(
                 withContext(Dispatchers.IO) {
                     repairInstanceUseCase(instance) { line ->
                         processManager.appendLine(instance.id, line)
+                        appendSyncModalLog(line)
                     }
                 }
             }
             result.onSuccess { report ->
+                if (report.errors.isNotEmpty()) {
+                    updateSyncModalStep(
+                        "files",
+                        SyncStepStatus.WARNING,
+                        "${report.checkedFiles} checked, ${report.repairedFiles} repaired (${report.errors.size} warnings)",
+                    )
+                } else {
+                    updateSyncModalStep(
+                        "files",
+                        SyncStepStatus.DONE,
+                        "${report.checkedFiles} checked, ${report.repairedFiles} repaired",
+                    )
+                }
+                updateSyncModalStep("resources", SyncStepStatus.IN_PROGRESS)
+                refreshCurrentResources(instance, _uiState.value.resourceCategory)
+                updateSyncModalStep("resources", SyncStepStatus.DONE)
+
                 val summary = buildString {
                     append("Repair complete: ${report.checkedFiles} checked, ${report.repairedFiles} repaired")
                     if (report.loaderRepaired) append(", loader verified")
@@ -1311,6 +1524,14 @@ class InstanceDetailViewModel(
                         repairReport = report,
                         statusMessage = null,
                         error = if (report.errors.isNotEmpty()) "$summary — ${report.errors.first()}" else null,
+                        syncModalState = it.syncModalState?.copy(
+                            inProgress = false,
+                            completed = true,
+                            checkedFiles = report.checkedFiles,
+                            repairedFiles = report.repairedFiles,
+                            loaderVerified = report.loaderRepaired,
+                            error = report.errors.firstOrNull(),
+                        ),
                     )
                 }
                 if (report.errors.isEmpty()) {
@@ -1322,10 +1543,17 @@ class InstanceDetailViewModel(
                 }
                 onRepaired()
             }.onFailure { err ->
+                val errMsg = err.message ?: "Failed to repair instance."
+                updateSyncModalStep("files", SyncStepStatus.FAILED, errMsg)
                 _uiState.update {
                     it.copy(
                         repairing = false,
-                        error = err.message ?: "Failed to repair instance.",
+                        error = errMsg,
+                        syncModalState = it.syncModalState?.copy(
+                            inProgress = false,
+                            completed = true,
+                            error = errMsg,
+                        ),
                     )
                 }
             }

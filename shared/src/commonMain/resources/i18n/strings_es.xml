@@ -723,4 +723,14 @@
     <string name="settings.unsaved_tab_warning">Los cambios aún no se han aplicado. Haz clic en Aplicar o Descartar antes de cambiar de pestaña.</string>
     <string name="inst_settings.syncing_resources">Sincronizando archivos y recursos...</string>
     <string name="inst_settings.save_update_sync">Guardar, actualizar y sincronizar</string>
+    <string name="sync_modal.title_sync">Actualizando y sincronizando instancia</string>
+    <string name="sync_modal.title_repair">Reparando instancia</string>
+    <string name="sync_modal.step_files">Sincronizando archivos de Minecraft y mod loader</string>
+    <string name="sync_modal.step_repair_files">Verificando y reparando archivos del juego y loader</string>
+    <string name="sync_modal.step_resources">Actualizando mods y recursos instalados</string>
+    <string name="sync_modal.step_updates">Buscando actualizaciones compatibles de mods y recursos</string>
+    <string name="sync_modal.complete_sync">Instancia actualizada y sincronizada correctamente.</string>
+    <string name="sync_modal.complete_repair">Reparación de instancia completada correctamente.</string>
+    <string name="sync_modal.in_progress_hint">Sincronización en curso — por favor espera...</string>
+    <string name="sync_modal.review_updates">Revisar actualizaciones (%d)</string>
 </resources>

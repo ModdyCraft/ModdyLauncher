@@ -2067,6 +2067,16 @@ class SharedLogicDesktopTest {
                 "settings.unsaved_tab_warning",
                 "inst_settings.syncing_resources",
                 "inst_settings.save_update_sync",
+                "sync_modal.title_sync",
+                "sync_modal.title_repair",
+                "sync_modal.step_files",
+                "sync_modal.step_repair_files",
+                "sync_modal.step_resources",
+                "sync_modal.step_updates",
+                "sync_modal.complete_sync",
+                "sync_modal.complete_repair",
+                "sync_modal.in_progress_hint",
+                "sync_modal.review_updates",
             )
             translationRepo.setLanguage("en")
             val enCatalog = translationRepo.getCurrentCatalog()

@@ -94,6 +94,7 @@ fun InstanceSettingsModal(
     val scope = rememberCoroutineScope()
     var activeCategory by remember { mutableStateOf(InstanceSettingsCategory.GENERAL) }
     var unsavedTabWarning by remember { mutableStateOf<String?>(null) }
+    var skipDiscardOnClose by remember { mutableStateOf(false) }
     var updateChannel by remember { mutableStateOf("Stable") }
     var useCustomGameSettings by remember { mutableStateOf(true) }
     var sandboxNetwork by remember { mutableStateOf(true) }
@@ -140,7 +141,9 @@ fun InstanceSettingsModal(
 
     SettingsModalShell(
         onDismiss = {
-            onDiscardChanges()
+            if (!skipDiscardOnClose) {
+                onDiscardChanges()
+            }
             onDismiss()
         },
         headerContent = {
@@ -631,8 +634,11 @@ fun InstanceSettingsModal(
                                             text = if (uiState.repairing) tr("repair.in_progress") else "Repair instance",
                                             icon = ModdyIcons.Refresh,
                                             variant = ModdyButtonVariant.Secondary,
-                                            enabled = !isRunning && !isDownloading && !uiState.repairing,
-                                            onClick = onRepairInstance,
+                                            enabled = !isRunning && !isDownloading && !uiState.repairing && !uiState.syncingResources,
+                                            onClick = {
+                                                onRepairInstance()
+                                                requestClose()
+                                            },
                                         )
                                     }
                                 }
@@ -1030,8 +1036,10 @@ fun InstanceSettingsModal(
                                     variant = ModdyButtonVariant.Primary,
                                     enabled = canSave,
                                     onClick = {
+                                        skipDiscardOnClose = true
                                         unsavedTabWarning = null
                                         onSaveChanges()
+                                        requestClose()
                                     },
                                 )
                             } else {

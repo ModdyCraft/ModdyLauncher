@@ -111,6 +111,8 @@ fun InstanceDetailPanel(
         onApplyPendingResourceUpdate = viewModel::applyPendingResourceUpdate,
         onApplyAllPendingResourceUpdates = viewModel::applyAllPendingResourceUpdates,
         onDismissPostLoaderUpdate = viewModel::dismissPostLoaderUpdate,
+        onDismissSyncModal = viewModel::dismissSyncModal,
+        onOpenSyncPostUpdates = viewModel::openDeferredPostLoaderUpdates,
         onStopGame = viewModel::stopRunningGame,
         onClearConsole = viewModel::clearEmbeddedConsole,
         onSaveChanges = { viewModel.saveChanges(onInstanceUpdated) },
@@ -179,6 +181,8 @@ fun InstanceDetailPanelContent(
     onApplyPendingResourceUpdate: (PendingResourceUpdate) -> Unit = {},
     onApplyAllPendingResourceUpdates: () -> Unit = {},
     onDismissPostLoaderUpdate: () -> Unit = {},
+    onDismissSyncModal: () -> Unit = {},
+    onOpenSyncPostUpdates: () -> Unit = {},
     onStopGame: () -> Unit = {},
     onClearConsole: () -> Unit = {},
     onSaveChanges: () -> Unit,
@@ -773,6 +777,14 @@ fun InstanceDetailPanelContent(
                 }
             }
         }
+    }
+
+    uiState.syncModalState?.let { syncState ->
+        InstanceSyncProgressModal(
+            state = syncState,
+            onOpenPostUpdates = onOpenSyncPostUpdates,
+            onDismiss = onDismissSyncModal,
+        )
     }
 
     uiState.postLoaderUpdate?.let { summary ->

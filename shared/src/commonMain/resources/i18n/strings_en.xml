@@ -739,4 +739,14 @@
     <string name="settings.unsaved_tab_warning">Changes have not been applied yet. Click Apply or Discard before switching tabs.</string>
     <string name="inst_settings.syncing_resources">Syncing instance files &amp; resources...</string>
     <string name="inst_settings.save_update_sync">Save, Update &amp; Sync</string>
+    <string name="sync_modal.title_sync">Updating &amp; Syncing Instance</string>
+    <string name="sync_modal.title_repair">Repairing Instance</string>
+    <string name="sync_modal.step_files">Syncing Minecraft &amp; mod loader files</string>
+    <string name="sync_modal.step_repair_files">Verifying &amp; repairing game and loader files</string>
+    <string name="sync_modal.step_resources">Refreshing installed mods &amp; resources</string>
+    <string name="sync_modal.step_updates">Checking compatible mod &amp; resource updates</string>
+    <string name="sync_modal.complete_sync">Instance updated and synchronized successfully.</string>
+    <string name="sync_modal.complete_repair">Instance repair completed successfully.</string>
+    <string name="sync_modal.in_progress_hint">Sync in progress — please wait...</string>
+    <string name="sync_modal.review_updates">Review Updates (%d)</string>
 </resources>

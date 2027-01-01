@@ -2,172 +2,201 @@ package com.moddy.moddylauncher.core.config
 
 import java.io.File
 
+/**
+ * Centralized, cached Desktop path definitions for Windows, Linux, and macOS.
+ * All OS flags and directory paths are resolved once at startup using OS-native
+ * file separators.
+ */
 object LauncherPaths {
 
-    val os: String = System.getProperty("os.name").lowercase()
-    val osVersion: String = System.getProperty("os.version") ?: ""
+    val os: String = System.getProperty("os.name").orEmpty().lowercase()
+    val osVersion: String = System.getProperty("os.version").orEmpty()
 
-    val isWindows: Boolean get() = os.contains("win")
-    val isMac: Boolean get() = os.contains("mac")
-    val isLinux: Boolean get() = !isWindows && !isMac
+    val isWindows: Boolean = os.contains("win")
+    val isMac: Boolean = os.contains("mac") || os.contains("darwin")
+    val isLinux: Boolean = !isWindows && !isMac
 
-    private val baseDir: String = when {
-        isWindows -> System.getenv("APPDATA") ?: "${System.getProperty("user.home")}\\AppData\\Roaming"
-        isMac -> "${System.getProperty("user.home")}/Library/Application Support"
-        else -> System.getenv("XDG_CONFIG_HOME") ?: "${System.getProperty("user.home")}/.config"
-    }
-
-    /** Carpeta raiz del launcher */
-    val launcher = File(baseDir, ".ModdyLauncher")
-
-    /** Archivo de configuracion global del launcher */
-    val settingsFile = File(launcher, "settings.json")
-
-    /** Archivo de cuentas (Microsoft oficiales y Offline) */
-    val accountsFile = File(launcher, "accounts.json")
-
-    /** Estadisticas de uso (tiempo jugado y ultimo lanzamiento) por instancia */
-    val instanceStatsFile = File(launcher, "instance_stats.json")
-
-    /** Carpeta para descargas de actualizaciones del launcher */
-    val updatesDir = File(launcher, "updates")
-
-    /** Carpeta donde se instala y auto-actualiza el helper autoupdater */
-    val updaterDir = File(launcher, "updater")
-
-    /** Archivo de registro del proceso autoupdater */
-    val updaterLogFile get() = File(updaterDir, "update.log")
-
-    /** Carpeta de archivos XML de traducciones del launcher */
-    val languagesDir = File(launcher, "languages")
-
-    /** Carpeta gestionada de iconos personalizados y de modpacks (redimensionados a PNG) */
-    val iconsDir = File(launcher, "icons")
-
-    /** Carpeta de cache en disco para imagenes remotas (logos de mods, modpacks, etc.) */
-    val imageCacheDir = File(File(launcher, "cache"), "images")
-
-    /** Carpeta de skins guardadas para el editor/visor 3D */
-    val skinsDir = File(launcher, "skins")
-
-    /** Archivo oculto opcional que permite usar cuentas offline sin iniciar sesion oficial */
-    val offlineBypassFile = File(launcher, ".offline_bypass")
-
-    /** Carpeta de runtimes JRE gestionados */
-    val javaJRE = File(launcher, "jre")
-
-    /** Carpeta de logs del launcher */
-    val launcherLogs = File(launcher, "logs")
-
-    /** Carpeta de metadatos y archivos compartidos del juego */
-    val meta = File(launcher, "meta")
-
-    /** Cache local del manifest de versiones de Mojang */
-    val manifestCache = File(meta, "version_manifest_v2.json")
-
-    /** Carpeta de los assets del juego */
-    val assets = File(meta, "assets")
-
-    /** Carpeta de los natives de Minecraft */
-    val nativeDirectory = File(meta, "native_directory")
-
-    /** Carpeta donde se guardan los indices de assets */
-    val index = File(assets, "indexes")
-
-    /** Carpeta donde se guardan los objetos de assets */
-    val objects = File(assets, "objects")
-
-    /** Carpeta de dependencias del juego */
-    val libraries = File(meta, "libraries")
-
-    /** Carpeta de configuraciones de logs */
-    val logConfigs = File(meta, "log_configs")
-
-    /** Carpeta de versiones del juego */
-    val versions = File(meta, "versions")
-
-    /** Carpeta de perfiles/instancias creados */
-    val profiles = File(launcher, "profiles")
-
-    /** Nombre del sistema operativo en formato Mojang ("windows", "osx", "linux"). */
-    fun currentMojangOs(): String = when {
+    private val mojangOs: String = when {
         isWindows -> "windows"
         isMac -> "osx"
         else -> "linux"
     }
 
-    /** Resuelve el ejecutable de Java adecuado para el SO actual dentro de un JRE. */
-    fun resolveJavaExecutable(jreRoot: File): File {
-        val candidates = when {
-            isWindows -> listOf(
-                jreRoot.resolve("bin").resolve("javaw.exe"),
-                jreRoot.resolve("bin").resolve("java.exe"),
-            )
+    private val baseDir: File = run {
+        val userHome = File(System.getProperty("user.home").orEmpty().ifBlank { "." })
+        when {
+            isWindows -> {
+                val appData = System.getenv("APPDATA")?.trim()?.takeIf { it.isNotEmpty() }
+                if (appData != null) File(appData) else File(File(userHome, "AppData"), "Roaming")
+            }
 
-            isMac -> listOf(
-                jreRoot.resolve("Contents").resolve("Home").resolve("bin").resolve("java"),
-                jreRoot.resolve("bin").resolve("java"),
-            )
+            isMac -> File(File(userHome, "Library"), "Application Support")
 
-            else -> listOf(
-                jreRoot.resolve("bin").resolve("java"),
-            )
+            else -> {
+                val xdgConfig = System.getenv("XDG_CONFIG_HOME")?.trim()?.takeIf { it.isNotEmpty() }
+                if (xdgConfig != null) File(xdgConfig) else File(userHome, ".config")
+            }
         }
-        return candidates.firstOrNull { it.exists() } ?: candidates.first()
     }
 
-    /** Verifica si un JRE gestionado por el launcher (ej. 8, 17, 21) esta instalado localmente. */
+    /** Root launcher data directory (`.ModdyLauncher`). */
+    val launcher: File = File(baseDir, ".ModdyLauncher")
+
+    /** Global launcher settings JSON file. */
+    val settingsFile: File = File(launcher, "settings.json")
+
+    /** Saved accounts file (official Microsoft and offline profiles). */
+    val accountsFile: File = File(launcher, "accounts.json")
+
+    /** Per-instance playtime and last-played statistics file. */
+    val instanceStatsFile: File = File(launcher, "instance_stats.json")
+
+    /** Directory for downloaded launcher update archives. */
+    val updatesDir: File = File(launcher, "updates")
+
+    /** Directory for the standalone auto-updater helper and scripts. */
+    val updaterDir: File = File(launcher, "updater")
+
+    /** Auto-updater execution log file (`.ModdyLauncher/updater/update.log`). */
+    val updaterLogFile: File = File(updaterDir, "update.log")
+
+    /** Directory for XML translation catalogs. */
+    val languagesDir: File = File(launcher, "languages")
+
+    /** Directory for managed custom and modpack instance icons. */
+    val iconsDir: File = File(launcher, "icons")
+
+    /** Root disk cache directory. */
+    val cacheDir: File = File(launcher, "cache")
+
+    /** Disk cache directory for remote images (mod/modpack logos). */
+    val imageCacheDir: File = File(cacheDir, "images")
+
+    /** Directory for saved user skins. */
+    val skinsDir: File = File(launcher, "skins")
+
+    /** Persisted per-skin Classic/Slim arm-model metadata file (`.ModdyLauncher/skins/skin_models.json`). */
+    val skinModelsFile: File = File(skinsDir, "skin_models.json")
+
+    /** Optional hidden marker file allowing offline accounts without prior official sign-in. */
+    val offlineBypassFile: File = File(launcher, ".offline_bypass")
+
+    /** Directory for launcher-managed Adoptium JRE runtimes. */
+    val javaJRE: File = File(launcher, "jre")
+
+    /** Directory for daily rotating launcher activity logs. */
+    val launcherLogs: File = File(launcher, "logs")
+
+    /** Shared Minecraft metadata, assets, libraries, and versions directory. */
+    val meta: File = File(launcher, "meta")
+
+    /** Cached Mojang version manifest file. */
+    val manifestCache: File = File(meta, "version_manifest_v2.json")
+
+    /** Shared Minecraft assets directory. */
+    val assets: File = File(meta, "assets")
+
+    /** Extracted Minecraft native libraries directory. */
+    val nativeDirectory: File = File(meta, "native_directory")
+
+    /** Minecraft asset index files directory. */
+    val index: File = File(assets, "indexes")
+
+    /** Minecraft hashed asset objects directory. */
+    val objects: File = File(assets, "objects")
+
+    /** Shared Minecraft libraries directory. */
+    val libraries: File = File(meta, "libraries")
+
+    /** Shared Minecraft version jars and manifests directory. */
+    val versions: File = File(meta, "versions")
+
+    /** Root directory containing all user instance profiles. */
+    val profiles: File = File(launcher, "profiles")
+
+    /** Leaf directories whose creation guarantees the full base directory tree exists. */
+    private val baseLeafDirectories: List<File> = listOf(
+        updatesDir,
+        updaterDir,
+        languagesDir,
+        iconsDir,
+        imageCacheDir,
+        skinsDir,
+        javaJRE,
+        launcherLogs,
+        nativeDirectory,
+        libraries,
+        versions,
+        profiles,
+        index,
+        objects,
+    )
+
+    /** Returns the current OS identifier in Mojang manifest format (`"windows"`, `"osx"`, `"linux"`). */
+    fun currentMojangOs(): String = mojangOs
+
+    /** Resolves the Java executable for the current OS inside [jreRoot]. */
+    fun resolveJavaExecutable(jreRoot: File): File = when {
+        isWindows -> {
+            val binDir = File(jreRoot, "bin")
+            val javaw = File(binDir, "javaw.exe")
+            if (javaw.isFile) {
+                javaw
+            } else {
+                val java = File(binDir, "java.exe")
+                if (java.isFile) java else javaw
+            }
+        }
+
+        isMac -> {
+            val bundleJava = File(File(File(File(jreRoot, "Contents"), "Home"), "bin"), "java")
+            if (bundleJava.isFile) {
+                bundleJava
+            } else {
+                val directJava = File(File(jreRoot, "bin"), "java")
+                if (directJava.isFile) directJava else bundleJava
+            }
+        }
+
+        else -> File(File(jreRoot, "bin"), "java")
+    }
+
+    /** Returns `true` if a launcher-managed JRE (e.g. 8, 17, 21, 25) is installed locally. */
     fun isManagedJreInstalled(majorVersion: Int): Boolean {
         val dir = File(javaJRE, "$majorVersion-jre")
-        return dir.exists() && resolveJavaExecutable(dir).exists()
+        return dir.isDirectory && resolveJavaExecutable(dir).isFile
     }
 
     class ProfileDirectory(val root: File) {
-        val dataPacks = File(root, "datapacks")
-        val crashReports = File(root, "crash-reports")
-        val logs = File(root, "logs")
-        val mods = File(root, "mods")
-        val resourcepacks = File(root, "resourcepacks")
-        val saves = File(root, "saves")
-        val screenshots = File(root, "screenshots")
-        val shaderpacks = File(root, "shaderpacks")
+        val dataPacks: File = File(root, "datapacks")
+        val crashReports: File = File(root, "crash-reports")
+        val logs: File = File(root, "logs")
+        val mods: File = File(root, "mods")
+        val resourcepacks: File = File(root, "resourcepacks")
+        val saves: File = File(root, "saves")
+        val screenshots: File = File(root, "screenshots")
+        val shaderpacks: File = File(root, "shaderpacks")
 
         init {
-            listOf(root, dataPacks, crashReports, logs, mods, resourcepacks, saves, screenshots, shaderpacks)
+            arrayOf(dataPacks, crashReports, logs, mods, resourcepacks, saves, screenshots, shaderpacks)
                 .forEach { folder ->
-                    if (!folder.exists()) {
+                    if (!folder.isDirectory) {
                         folder.mkdirs()
                     }
                 }
         }
     }
 
-    /** Inicializa y devuelve la estructura completa de un perfil en disco. */
-    fun newProfile(profileName: String): ProfileDirectory {
-        return ProfileDirectory(File(profiles, profileName))
-    }
+    /** Initializes and returns the full directory structure for a profile on disk. */
+    fun newProfile(profileName: String): ProfileDirectory =
+        ProfileDirectory(File(profiles, profileName))
 
-    /** Asegura que toda la estructura base del launcher exista en disco. */
+    /** Ensures the full base directory tree of ModdyLauncher exists on disk. */
     fun initBaseStructure() {
-        val baseFolders = listOf(
-            launcher,
-            updatesDir,
-            updaterDir,
-            languagesDir,
-            iconsDir,
-            skinsDir,
-            javaJRE,
-            launcherLogs,
-            meta,
-            assets,
-            nativeDirectory,
-            libraries,
-            logConfigs,
-            versions,
-            profiles,
-            index,
-            objects,
-        )
-        baseFolders.forEach { if (!it.exists()) it.mkdirs() }
+        baseLeafDirectories.forEach { dir ->
+            if (!dir.isDirectory) {
+                dir.mkdirs()
+            }
+        }
     }
 }

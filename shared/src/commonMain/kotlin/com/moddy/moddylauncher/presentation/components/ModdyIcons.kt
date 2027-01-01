@@ -559,29 +559,6 @@ object ModdyIcons {
         }
     }
 
-    val Power: ImageVector by lazy {
-        icon("power") {
-            moveTo(13f, 3f)
-            horizontalLineTo(11f)
-            verticalLineTo(13f)
-            horizontalLineTo(13f)
-            verticalLineTo(3f)
-            close()
-            moveTo(17.83f, 5.17f)
-            lineTo(16.41f, 6.59f)
-            curveTo(17.99f, 7.86f, 19f, 9.81f, 19f, 12f)
-            curveTo(19f, 15.87f, 15.87f, 19f, 12f, 19f)
-            curveTo(8.13f, 19f, 5f, 15.87f, 5f, 12f)
-            curveTo(5f, 9.81f, 6.01f, 7.86f, 7.58f, 6.58f)
-            lineTo(6.17f, 5.17f)
-            curveTo(4.23f, 6.82f, 3f, 9.26f, 3f, 12f)
-            curveTo(3f, 16.97f, 7.03f, 21f, 12f, 21f)
-            curveTo(16.97f, 21f, 21f, 16.97f, 21f, 12f)
-            curveTo(21f, 9.26f, 19.77f, 6.82f, 17.83f, 5.17f)
-            close()
-        }
-    }
-
     val Home: ImageVector by lazy {
         icon("home") {
             moveTo(10f, 20f)
@@ -743,47 +720,6 @@ object ModdyIcons {
             lineTo(9.5f, 14.5f)
             lineTo(2f, 12f)
             lineTo(9.5f, 9.5f)
-            close()
-        }
-    }
-
-    val BarChart: ImageVector by lazy {
-        icon("bar_chart") {
-            moveTo(4f, 19f)
-            horizontalLineTo(8f)
-            verticalLineTo(11f)
-            horizontalLineTo(4f)
-            close()
-            moveTo(10f, 19f)
-            horizontalLineTo(14f)
-            verticalLineTo(5f)
-            horizontalLineTo(10f)
-            close()
-            moveTo(16f, 19f)
-            horizontalLineTo(20f)
-            verticalLineTo(14f)
-            horizontalLineTo(16f)
-            close()
-        }
-    }
-
-    val Info: ImageVector by lazy {
-        icon("info") {
-            moveTo(12f, 2f)
-            curveTo(6.48f, 2f, 2f, 6.48f, 2f, 12f)
-            curveTo(2f, 17.52f, 6.48f, 22f, 12f, 22f)
-            curveTo(17.52f, 22f, 22f, 17.52f, 22f, 12f)
-            curveTo(22f, 6.48f, 17.52f, 2f, 12f, 2f)
-            close()
-            moveTo(13f, 17f)
-            horizontalLineTo(11f)
-            verticalLineTo(11f)
-            horizontalLineTo(13f)
-            close()
-            moveTo(13f, 9f)
-            horizontalLineTo(11f)
-            verticalLineTo(7f)
-            horizontalLineTo(13f)
             close()
         }
     }

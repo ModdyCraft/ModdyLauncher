@@ -103,21 +103,4 @@ object InstancePaths {
         profilesDir: File = LauncherPaths.profiles,
     ): LauncherPaths.ProfileDirectory =
         LauncherPaths.ProfileDirectory(resolveProfileDir(instance, profilesDir))
-
-    /**
-     * Resolves an instance's root directory by [instanceId] when only the ID is available,
-     * falling back to `profiles/<instanceId>` if not found in [knownInstances].
-     */
-    fun resolveProfileDirById(
-        instanceId: Int,
-        knownInstances: List<InstanceData>,
-        profilesDir: File = LauncherPaths.profiles,
-    ): File {
-        val match = knownInstances.firstOrNull { it.id == instanceId }
-        return if (match != null) {
-            resolveProfileDir(match, profilesDir)
-        } else {
-            File(profilesDir, instanceId.toString())
-        }
-    }
 }

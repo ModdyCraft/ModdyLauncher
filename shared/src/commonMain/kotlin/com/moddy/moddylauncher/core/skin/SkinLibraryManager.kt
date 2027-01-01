@@ -49,14 +49,16 @@ object SkinLibraryManager {
     const val SKIN_SIZE = 64
     private const val BUNDLED_SKINS_RESOURCE_DIR = "skins"
     private const val BUNDLED_SKINS_INDEX = "$BUNDLED_SKINS_RESOURCE_DIR/skins_index.txt"
-    private const val SKIN_MODELS_METADATA_FILE = "skin_models.json"
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true }
+
+    private fun resolveSkinModelsFile(dir: File): File =
+        if (dir == LauncherPaths.skinsDir) LauncherPaths.skinModelsFile else File(dir, LauncherPaths.skinModelsFile.name)
 
     /**
      * Loads persisted per-skin model overrides (`skinId -> CLASSIC|SLIM`) from `skin_models.json`.
      */
     fun loadSkinModelOverrides(dir: File = LauncherPaths.skinsDir): Map<String, SkinModelType> {
-        val metaFile = File(dir, SKIN_MODELS_METADATA_FILE)
+        val metaFile = resolveSkinModelsFile(dir)
         if (!metaFile.isFile) return emptyMap()
         return runCatching {
             val raw = json.decodeFromString<Map<String, String>>(metaFile.readText(Charsets.UTF_8))
@@ -69,7 +71,7 @@ object SkinLibraryManager {
     private fun saveSkinModelOverrides(overrides: Map<String, SkinModelType>, dir: File = LauncherPaths.skinsDir) {
         runCatching {
             dir.mkdirs()
-            val metaFile = File(dir, SKIN_MODELS_METADATA_FILE)
+            val metaFile = resolveSkinModelsFile(dir)
             val serialized = json.encodeToString(overrides.mapValues { it.value.name })
             metaFile.writeText(serialized, Charsets.UTF_8)
         }.onFailure { err ->
@@ -132,9 +134,6 @@ object SkinLibraryManager {
             }
             .toList()
     }
-
-    /** Backwards-compatible alias for [loadBundledSkins]. */
-    fun builtInPresets(): List<SkinEntry> = loadBundledSkins()
 
     fun loadLocalSkins(dir: File = LauncherPaths.skinsDir): List<SkinEntry> {
         if (!dir.exists() || !dir.isDirectory) return emptyList()

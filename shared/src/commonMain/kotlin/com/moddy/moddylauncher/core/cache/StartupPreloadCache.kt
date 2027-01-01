@@ -56,8 +56,4 @@ class StartupPreloadCache {
             jreVersions = jres
         }
     }
-
-    fun invalidateHomeSnapshot() {
-        homeSnapshot = null
-    }
 }

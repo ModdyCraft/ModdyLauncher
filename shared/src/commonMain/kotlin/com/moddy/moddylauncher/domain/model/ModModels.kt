@@ -412,13 +412,6 @@ data class CatalogFilterPreset(
     val initialQuery: String = "",
 )
 
-data class BulkUpdateSummary(
-    val checked: Int,
-    val updated: Int,
-    val upToDate: Int,
-    val failed: Int,
-)
-
 // ==============================
 // CurseForge API v1 DTOs
 // ==============================

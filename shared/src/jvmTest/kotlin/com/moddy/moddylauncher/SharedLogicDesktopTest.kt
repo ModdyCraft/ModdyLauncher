@@ -1783,7 +1783,7 @@ class SharedLogicDesktopTest {
         assertEquals("1.21.1 Fabric", com.moddy.moddylauncher.presentation.instance.InstanceEditorViewModel.defaultInstanceName("1.21.1", ClientType.fabric))
         assertEquals("1.21.1 NeoForge", com.moddy.moddylauncher.presentation.instance.InstanceEditorViewModel.defaultInstanceName("1.21.1", ClientType.neo_forge))
         assertEquals("1.20.4 Quilt", com.moddy.moddylauncher.presentation.instance.InstanceEditorViewModel.defaultInstanceName("1.20.4", ClientType.quilt))
-        assertTrue(com.moddy.moddylauncher.domain.model.InstanceIcon.entries.size >= 13)
+        assertTrue(com.moddy.moddylauncher.domain.model.InstanceIcon.entries.size >= 16)
     }
 
     private class FakeMicrosoftAuthRepository : MicrosoftAuthRepository {

@@ -115,6 +115,9 @@ enum class InstanceIcon(val key: String, val label: String) {
     ENCHANTED("enchanted", "Enchanted"),
     OCEAN("ocean", "Ocean"),
     CHERRY("cherry", "Cherry"),
+    SNOW("snow", "Snow"),
+    AMETHYST("amethyst", "Amethyst"),
+    SCULK("sculk", "Sculk"),
     ;
 
     companion object {

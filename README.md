@@ -1,4 +1,4 @@
-# ModdyLauncher `v1.3.1`
+# ModdyLauncher `v1.3.2`
 
 An open-source, lightweight **Desktop-only Minecraft Launcher** built with **Kotlin** and **Compose Multiplatform (JVM Desktop)** exclusively for **Windows**, **Linux**, and **macOS** — featuring a clean Modrinth-inspired interface, `#FF7719` orange accent with `System` / `Light` / `Dark` themes, mandatory two-step auto-updates, autonomous JSON storage, native `.moddyinst` OS integration, modern modloader tooling, optional sandboxed launches, Discord Rich Presence, and a 3D skin library.
 

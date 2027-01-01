@@ -16,6 +16,7 @@ data class UpdaterArgs(
     val parentPid: Long,
     val logFile: File,
     val expectedSha256: String? = null,
+    val skipRelaunch: Boolean = false,
 )
 
 /**
@@ -56,10 +57,14 @@ object AutoUpdaterEngine {
 
     fun parseArgs(args: Array<String>): UpdaterArgs {
         val map = mutableMapOf<String, String>()
+        var skipRelaunch = false
         var i = 0
         while (i < args.size) {
             val key = args[i]
-            if (key.startsWith("--") && i + 1 < args.size) {
+            if (key == "--skip-relaunch") {
+                skipRelaunch = true
+                i++
+            } else if (key.startsWith("--") && i + 1 < args.size) {
                 map[key] = args[i + 1]
                 i += 2
             } else {
@@ -74,7 +79,7 @@ object AutoUpdaterEngine {
             ?: error("Missing required argument --relaunch")
         val pid = map["--pid"]?.toLongOrNull() ?: -1L
         val logFile = map["--log-file"]?.takeIf { it.isNotBlank() }?.let(::File)
-            ?: File(installDir, "updater.log")
+            ?: File(installDir, "update.log")
         val sha256 = map["--sha256"]?.trim()?.lowercase()?.takeIf { it.isNotBlank() }
 
         return UpdaterArgs(
@@ -84,6 +89,7 @@ object AutoUpdaterEngine {
             parentPid = pid,
             logFile = logFile,
             expectedSha256 = sha256,
+            skipRelaunch = skipRelaunch,
         )
     }
 
@@ -145,7 +151,7 @@ object AutoUpdaterEngine {
             stagingDir = null
 
             // 7. Relaunch updated ModdyLauncher
-            if (!skipRelaunch) {
+            if (!skipRelaunch && !config.skipRelaunch) {
                 relaunchLauncher(config.relaunchExe, config.installDir, log)
             }
 
@@ -172,8 +178,8 @@ object AutoUpdaterEngine {
         if (handle.isAlive) {
             log.info("Parent PID $pid still alive after ${timeoutMillis}ms; proceeding with retry-protected copy.")
         } else {
-            // Brief grace period for Windows to release file handles
-            Thread.sleep(if (isWindows) 500L else 150L)
+            // Brief grace period for Windows to release DLL/exe file handles
+            Thread.sleep(if (isWindows) 1_000L else 200L)
             log.info("Parent PID $pid exited cleanly.")
         }
     }

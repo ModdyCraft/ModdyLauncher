@@ -36,7 +36,7 @@ object LauncherPaths {
     val updaterDir = File(launcher, "updater")
 
     /** Archivo de registro del proceso autoupdater */
-    val updaterLogFile get() = File(launcherLogs, "updater.log")
+    val updaterLogFile get() = File(updaterDir, "update.log")
 
     /** Carpeta de archivos XML de traducciones del launcher */
     val languagesDir = File(launcher, "languages")

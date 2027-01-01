@@ -105,20 +105,19 @@ class AutoUpdaterSystemTest {
     }
 
     @Test
-    fun windowsNativePowerShellFallbackAppliesPortableZipAndPreservesUserData() {
+    fun windowsVisibleRunnerAppliesPortableZipWithSpacesInPathsAndPreservesUserData() {
         if (!LauncherPaths.isWindows) return
-        val tempDir = Files.createTempDirectory("moddy-ps-updater-e2e").toFile()
+        val tempDir = Files.createTempDirectory("moddy ps updater e2e").toFile()
         try {
-            val updaterDir = File(tempDir, "updater").apply { mkdirs() }
-            val scriptFile = AutoUpdaterManager.writeWindowsNativeUpdaterScript(updaterDir)
-            assertTrue(scriptFile.isFile)
-
-            val installDir = File(tempDir, "install").apply { mkdirs() }
+            val updaterDir = File(tempDir, "updater dir").apply { mkdirs() }
+            val installDir = File(tempDir, "Program Files Mock/Moddy Launcher").apply { mkdirs() }
             File(installDir, "app/ModdyLauncher.jar").apply { parentFile.mkdirs(); writeText("old-v1") }
             File(installDir, "settings.json").writeText("""{"language":"es"}""")
             File(installDir, "profiles/my-world/instance.json").apply { parentFile.mkdirs(); writeText("""{"id":1}""") }
 
-            val archiveZip = File(tempDir, "ModdyLauncher-1.3.1-windows-x64.zip")
+            val archiveZip = File(tempDir, "updates folder/ModdyLauncher-1.3.2-windows-x64.zip").apply {
+                parentFile.mkdirs()
+            }
             ZipOutputStream(FileOutputStream(archiveZip)).use { zos ->
                 zos.putNextEntry(ZipEntry("ModdyLauncher/app/ModdyLauncher.jar"))
                 zos.write("new-v2".toByteArray(Charsets.UTF_8))
@@ -128,8 +127,25 @@ class AutoUpdaterSystemTest {
                 zos.closeEntry()
             }
             val archiveSha = AutoUpdaterManager.sha256Hex(archiveZip)
-            val logFile = File(tempDir, "logs/updater.log")
+            val logFile = File(updaterDir, "update.log")
 
+            val scriptFile = AutoUpdaterManager.writeWindowsUpdateRunnerScript(
+                updaterDir = updaterDir,
+                archiveFile = archiveZip,
+                installDir = installDir,
+                relaunchExe = File(installDir, "NonExistentForTest.exe"),
+                parentPid = -1L,
+                logFile = logFile,
+                expectedSha256 = archiveSha,
+                javaExe = null,
+                updaterJar = null,
+                isElevated = false,
+                skipRelaunch = true,
+                pauseOnError = false,
+            )
+            assertTrue(scriptFile.isFile)
+
+            // Simulate UAC resetting WorkingDirectory to System32
             val proc = ProcessBuilder(
                 "powershell.exe",
                 "-NoProfile",
@@ -138,24 +154,14 @@ class AutoUpdaterSystemTest {
                 "Bypass",
                 "-File",
                 scriptFile.absolutePath,
-                "-Archive",
-                archiveZip.absolutePath,
-                "-InstallDir",
-                installDir.absolutePath,
-                "-Relaunch",
-                File(installDir, "NonExistentForTest.exe").absolutePath,
-                "-ParentPid",
-                "-1",
-                "-LogFile",
-                logFile.absolutePath,
-                "-ExpectedSha256",
-                archiveSha,
-                "-SkipRelaunch",
-            ).redirectErrorStream(true).start()
+            )
+                .directory(File(System.getenv("SystemRoot") ?: "C:\\Windows", "System32"))
+                .redirectErrorStream(true)
+                .start()
 
             val output = proc.inputStream.bufferedReader().readText()
             val exitCode = proc.waitFor()
-            assertEquals(0, exitCode, "PowerShell native updater must exit 0. Output:\n$output\nLog:\n${logFile.takeIf { it.exists() }?.readText().orEmpty()}")
+            assertEquals(0, exitCode, "Windows visible runner must exit 0. Output:\n$output\nLog:\n${logFile.takeIf { it.exists() }?.readText().orEmpty()}")
 
             assertEquals("new-v2", File(installDir, "app/ModdyLauncher.jar").readText(Charsets.UTF_8))
             assertEquals("""{"language":"es"}""", File(installDir, "settings.json").readText(Charsets.UTF_8))

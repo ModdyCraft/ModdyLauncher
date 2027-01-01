@@ -157,6 +157,16 @@ data class InstanceDetailUiState(
     val hasUnsavedConfigChanges: Boolean
         get() = configBaseline != null && currentConfigSnapshot != configBaseline
 
+    val hasVersionOrLoaderChange: Boolean
+        get() {
+            val base = configBaseline ?: return false
+            val current = currentConfigSnapshot
+            return current.versionFilter != base.versionFilter ||
+                current.version != base.version ||
+                current.clientFilter != base.clientFilter ||
+                current.loaderVersion != base.loaderVersion
+        }
+
     val visibleLoaderEntries: List<ModLoaderVersion>
         get() = if (showUnstableLoaders) {
             loaderVersionEntries

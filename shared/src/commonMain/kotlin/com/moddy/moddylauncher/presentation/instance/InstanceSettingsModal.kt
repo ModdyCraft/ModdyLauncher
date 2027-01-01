@@ -1014,24 +1014,6 @@ fun InstanceSettingsModal(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            if (uiState.hasUnsavedConfigChanges) {
-                                ModdyButton(
-                                    text = tr("settings.discard"),
-                                    variant = ModdyButtonVariant.Ghost,
-                                    onClick = {
-                                        unsavedTabWarning = null
-                                        onDiscardChanges()
-                                    },
-                                )
-                            }
-                            ModdyButton(
-                                text = tr("common.close"),
-                                variant = ModdyButtonVariant.Secondary,
-                                onClick = {
-                                    onDiscardChanges()
-                                    requestClose()
-                                },
-                            )
                             val canSave = !uiState.loading &&
                                 !uiState.loadingLoaderVersions &&
                                 !uiState.saving &&
@@ -1040,16 +1022,48 @@ fun InstanceSettingsModal(
                                 uiState.hasUnsavedConfigChanges &&
                                 uiState.version.isNotBlank() &&
                                 (!uiState.needsLoaderVersion || uiState.loaderVersion.isNotBlank())
-                            ModdyButton(
-                                text = tr("settings.apply"),
-                                icon = ModdyIcons.Check,
-                                variant = ModdyButtonVariant.Primary,
-                                enabled = canSave,
-                                onClick = {
-                                    unsavedTabWarning = null
-                                    onSaveChanges()
-                                },
-                            )
+
+                            if (uiState.hasVersionOrLoaderChange) {
+                                ModdyButton(
+                                    text = tr("inst_settings.save_update_sync"),
+                                    icon = ModdyIcons.Refresh,
+                                    variant = ModdyButtonVariant.Primary,
+                                    enabled = canSave,
+                                    onClick = {
+                                        unsavedTabWarning = null
+                                        onSaveChanges()
+                                    },
+                                )
+                            } else {
+                                if (uiState.hasUnsavedConfigChanges) {
+                                    ModdyButton(
+                                        text = tr("settings.discard"),
+                                        variant = ModdyButtonVariant.Ghost,
+                                        onClick = {
+                                            unsavedTabWarning = null
+                                            onDiscardChanges()
+                                        },
+                                    )
+                                }
+                                ModdyButton(
+                                    text = tr("common.close"),
+                                    variant = ModdyButtonVariant.Secondary,
+                                    onClick = {
+                                        onDiscardChanges()
+                                        requestClose()
+                                    },
+                                )
+                                ModdyButton(
+                                    text = tr("settings.apply"),
+                                    icon = ModdyIcons.Check,
+                                    variant = ModdyButtonVariant.Primary,
+                                    enabled = canSave,
+                                    onClick = {
+                                        unsavedTabWarning = null
+                                        onSaveChanges()
+                                    },
+                                )
+                            }
                         }
                     }
                 }

@@ -722,4 +722,5 @@
     <string name="settings.unsaved_changes_label">Tienes cambios sin guardar</string>
     <string name="settings.unsaved_tab_warning">Los cambios aún no se han aplicado. Haz clic en Aplicar o Descartar antes de cambiar de pestaña.</string>
     <string name="inst_settings.syncing_resources">Sincronizando archivos y recursos...</string>
+    <string name="inst_settings.save_update_sync">Guardar, actualizar y sincronizar</string>
 </resources>

@@ -2045,8 +2045,13 @@ class SharedLogicDesktopTest {
             sandboxEnabled = false,
         )
         assertFalse(cleanInst.hasUnsavedConfigChanges)
+        assertFalse(cleanInst.hasVersionOrLoaderChange)
         assertTrue(cleanInst.copy(version = "1.21.5").hasUnsavedConfigChanges)
+        assertTrue(cleanInst.copy(version = "1.21.5").hasVersionOrLoaderChange)
+        assertTrue(cleanInst.copy(loaderVersion = "0.16.12").hasVersionOrLoaderChange)
+        assertTrue(cleanInst.copy(clientFilter = ClientType.NeoForge).hasVersionOrLoaderChange)
         assertTrue(cleanInst.copy(sandboxEnabled = true).hasUnsavedConfigChanges)
+        assertFalse(cleanInst.copy(sandboxEnabled = true).hasVersionOrLoaderChange)
         assertFalse(cleanInst.copy(version = "1.21.5").copy(version = "1.21.4").hasUnsavedConfigChanges)
 
         // 3. New EN & ES settings modal localization keys exist
@@ -2061,6 +2066,7 @@ class SharedLogicDesktopTest {
                 "settings.unsaved_changes_label",
                 "settings.unsaved_tab_warning",
                 "inst_settings.syncing_resources",
+                "inst_settings.save_update_sync",
             )
             translationRepo.setLanguage("en")
             val enCatalog = translationRepo.getCurrentCatalog()

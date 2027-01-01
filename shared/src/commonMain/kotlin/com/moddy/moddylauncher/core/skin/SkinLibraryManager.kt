@@ -2,6 +2,8 @@ package com.moddy.moddylauncher.core.skin
 
 import com.moddy.moddylauncher.core.config.LauncherPaths
 import com.moddy.moddylauncher.core.logging.LauncherActivityLogger
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -47,12 +49,58 @@ object SkinLibraryManager {
     const val SKIN_SIZE = 64
     private const val BUNDLED_SKINS_RESOURCE_DIR = "skins"
     private const val BUNDLED_SKINS_INDEX = "$BUNDLED_SKINS_RESOURCE_DIR/skins_index.txt"
+    private val json = Json { prettyPrint = true; ignoreUnknownKeys = true }
+
+    private fun resolveSkinModelsFile(dir: File): File =
+        if (dir == LauncherPaths.skinsDir) LauncherPaths.skinModelsFile else File(dir, LauncherPaths.skinModelsFile.name)
+
+    /**
+     * Loads persisted per-skin model overrides (`skinId -> CLASSIC|SLIM`) from `skin_models.json`.
+     */
+    fun loadSkinModelOverrides(dir: File = LauncherPaths.skinsDir): Map<String, SkinModelType> {
+        val metaFile = resolveSkinModelsFile(dir)
+        if (!metaFile.isFile) return emptyMap()
+        return runCatching {
+            val raw = json.decodeFromString<Map<String, String>>(metaFile.readText(Charsets.UTF_8))
+            raw.mapNotNull { (key, value) ->
+                runCatching { key to SkinModelType.valueOf(value.uppercase()) }.getOrNull()
+            }.toMap()
+        }.getOrDefault(emptyMap())
+    }
+
+    private fun saveSkinModelOverrides(overrides: Map<String, SkinModelType>, dir: File = LauncherPaths.skinsDir) {
+        runCatching {
+            dir.mkdirs()
+            val metaFile = resolveSkinModelsFile(dir)
+            val serialized = json.encodeToString(overrides.mapValues { it.value.name })
+            metaFile.writeText(serialized, Charsets.UTF_8)
+        }.onFailure { err ->
+            LauncherActivityLogger.warn("SKIN", "Failed to save skin model metadata: ${err.message}")
+        }
+    }
+
+    /**
+     * Persists a manual `CLASSIC` (4px) or `SLIM` (3px) arm-model choice for [entry]
+     * so it survives launcher restarts, skin switching, and in-game launch injection.
+     */
+    fun setSkinModelType(
+        entry: SkinEntry,
+        modelType: SkinModelType,
+        dir: File = LauncherPaths.skinsDir,
+    ): SkinEntry {
+        val current = loadSkinModelOverrides(dir).toMutableMap()
+        current[entry.id] = modelType
+        saveSkinModelOverrides(current, dir)
+        LauncherActivityLogger.info("SKIN", "Saved modelType=${modelType.name} for skin '${entry.name}' (${entry.id})")
+        return entry.copy(modelType = modelType)
+    }
 
     /**
      * Loads all default skins bundled inside `shared/src/commonMain/resources/skins/`.
      * Uses `skins_index.txt` so discovery works identically in dev runs and packaged JARs.
      */
-    fun loadBundledSkins(): List<SkinEntry> {
+    fun loadBundledSkins(metadataDir: File = LauncherPaths.skinsDir): List<SkinEntry> {
+        val overrides = loadSkinModelOverrides(metadataDir)
         val loader = SkinLibraryManager::class.java.classLoader
         val indexText = loader?.getResourceAsStream(BUNDLED_SKINS_INDEX)
             ?.bufferedReader(Charsets.UTF_8)
@@ -69,6 +117,7 @@ object SkinLibraryManager {
                 val pixels = runCatching { decodeSkinBytes(bytes) }.getOrNull() ?: return@mapNotNull null
                 val baseName = fileName.substringBeforeLast('.')
                 val isSlim = baseName.endsWith("_slim", ignoreCase = true)
+                val id = "bundled_$fileName"
                 val displayName = baseName
                     .removeSuffix("_slim")
                     .replace('_', ' ')
@@ -76,9 +125,9 @@ object SkinLibraryManager {
                     .filter { it.isNotBlank() }
                     .joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } }
                 SkinEntry(
-                    id = "bundled_$fileName",
+                    id = id,
                     name = displayName.ifBlank { baseName },
-                    modelType = if (isSlim) SkinModelType.SLIM else SkinModelType.CLASSIC,
+                    modelType = overrides[id] ?: if (isSlim) SkinModelType.SLIM else SkinModelType.CLASSIC,
                     builtIn = true,
                     pixels64x64 = pixels,
                 )
@@ -86,11 +135,9 @@ object SkinLibraryManager {
             .toList()
     }
 
-    /** Backwards-compatible alias for [loadBundledSkins]. */
-    fun builtInPresets(): List<SkinEntry> = loadBundledSkins()
-
     fun loadLocalSkins(dir: File = LauncherPaths.skinsDir): List<SkinEntry> {
         if (!dir.exists() || !dir.isDirectory) return emptyList()
+        val overrides = loadSkinModelOverrides(dir)
         return dir.listFiles()
             .orEmpty()
             .filter { it.isFile && it.extension.equals("png", ignoreCase = true) }
@@ -98,10 +145,11 @@ object SkinLibraryManager {
             .mapNotNull { file ->
                 val pixels = runCatching { decodeSkinFile(file) }.getOrNull() ?: return@mapNotNull null
                 val slim = file.nameWithoutExtension.endsWith("_slim", ignoreCase = true)
+                val id = "local_${file.name}"
                 SkinEntry(
-                    id = "local_${file.name}",
+                    id = id,
                     name = file.nameWithoutExtension.removeSuffix("_slim").replace('_', ' '),
-                    modelType = if (slim) SkinModelType.SLIM else SkinModelType.CLASSIC,
+                    modelType = overrides[id] ?: if (slim) SkinModelType.SLIM else SkinModelType.CLASSIC,
                     builtIn = false,
                     filePath = file.absolutePath,
                     pixels64x64 = pixels,
@@ -202,9 +250,16 @@ object SkinLibraryManager {
         }
 
         val displayName = dest.nameWithoutExtension.removeSuffix("_slim").replace('_', ' ')
+        val newId = "local_${dest.name}"
+        val overrides = loadSkinModelOverrides(parentDir).toMutableMap()
+        val prevOverride = overrides.remove(entry.id)
+        if (prevOverride != null || entry.modelType == SkinModelType.SLIM) {
+            overrides[newId] = prevOverride ?: entry.modelType
+            saveSkinModelOverrides(overrides, parentDir)
+        }
         LauncherActivityLogger.info("SKIN", "Renamed local skin '${sourceFile.name}' -> '${dest.name}'")
         entry.copy(
-            id = "local_${dest.name}",
+            id = newId,
             name = displayName.ifBlank { cleaned },
             filePath = dest.absolutePath,
         )
@@ -216,13 +271,18 @@ object SkinLibraryManager {
     ): SkinEntry? {
         if (skinId.isBlank() || skinId.startsWith("account_")) return null
         return loadLocalSkins(localDir).firstOrNull { it.id == skinId }
-            ?: loadBundledSkins().firstOrNull { it.id == skinId }
+            ?: loadBundledSkins(localDir).firstOrNull { it.id == skinId }
     }
 
-    fun deleteLocalSkin(entry: SkinEntry) {
+    fun deleteLocalSkin(entry: SkinEntry, dir: File = LauncherPaths.skinsDir) {
         if (entry.builtIn) return
         val path = entry.filePath ?: return
         runCatching { File(path).delete() }
+        val parentDir = File(path).parentFile ?: dir
+        val overrides = loadSkinModelOverrides(parentDir).toMutableMap()
+        if (overrides.remove(entry.id) != null) {
+            saveSkinModelOverrides(overrides, parentDir)
+        }
     }
 
     fun decodeSkinFile(file: File): IntArray = decodeSkinBytes(file.readBytes())

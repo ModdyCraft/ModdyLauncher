@@ -5,7 +5,6 @@ pluginManagement {
         google {
             mavenContent {
                 includeGroupAndSubgroups("androidx")
-                includeGroupAndSubgroups("com.android")
                 includeGroupAndSubgroups("com.google")
             }
         }
@@ -19,7 +18,6 @@ dependencyResolutionManagement {
         google {
             mavenContent {
                 includeGroupAndSubgroups("androidx")
-                includeGroupAndSubgroups("com.android")
                 includeGroupAndSubgroups("com.google")
             }
         }
@@ -31,5 +29,6 @@ plugins {
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 
+include(":autoupdater")
 include(":desktopApp")
 include(":shared")

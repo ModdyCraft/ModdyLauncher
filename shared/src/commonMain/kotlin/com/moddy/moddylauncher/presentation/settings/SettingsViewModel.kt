@@ -6,12 +6,12 @@ import com.moddy.moddylauncher.core.config.AppConfig
 import com.moddy.moddylauncher.core.config.LauncherPaths
 import com.moddy.moddylauncher.core.process.SandboxEnvironmentInfo
 import com.moddy.moddylauncher.core.process.SandboxLaunchWrapper
-import com.moddy.moddylauncher.core.util.ColorHexUtil
 import com.moddy.moddylauncher.domain.model.BorderIntensity
 import com.moddy.moddylauncher.domain.model.CornerRadiusPreset
 import com.moddy.moddylauncher.domain.model.JavaRequirementInfo
 import com.moddy.moddylauncher.domain.model.LauncherSettings
 import com.moddy.moddylauncher.domain.model.SidebarStyle
+import com.moddy.moddylauncher.domain.model.ThemeMode
 import com.moddy.moddylauncher.domain.model.UiScalePreset
 import com.moddy.moddylauncher.domain.model.UpdateCheckResult
 import com.moddy.moddylauncher.domain.model.UpdateInfo
@@ -50,9 +50,7 @@ data class SettingsUiState(
     val settings: LauncherSettings = LauncherSettings(),
     val availableLanguages: List<LanguageInfo> = emptyList(),
     val languageFeedback: String? = null,
-    // Personalization custom hex input
-    val customAccentInput: String = LauncherSettings().accentColorHex,
-    val customAccentError: Boolean = false,
+    // Personalization feedback
     val personalizationFeedback: String? = null,
     // Sandbox environment detection
     val sandboxEnvironment: SandboxEnvironmentInfo = SandboxLaunchWrapper.detectEnvironment(),
@@ -77,6 +75,10 @@ data class SettingsUiState(
     val exportingLogs: Boolean = false,
     val logsExportMessage: String? = null,
     val logsExportError: Boolean = false,
+    // Portable .moddyinst OS File Association
+    val registeringAssociation: Boolean = false,
+    val associationMessage: String? = null,
+    val associationError: Boolean = false,
 )
 
 class SettingsViewModel(
@@ -99,22 +101,28 @@ class SettingsViewModel(
         _uiState.update {
             it.copy(
                 settings = current,
-                customAccentInput = current.accentColorHex,
                 availableLanguages = translationRepository.observeAvailableLanguages().value,
                 widthInput = current.defaultWidth.takeIf { w -> w > 0 }?.toString().orEmpty(),
                 heightInput = current.defaultHeight.takeIf { h -> h > 0 }?.toString().orEmpty(),
-                javaRequirements = getJavaRequirements(),
-                sandboxEnvironment = SandboxLaunchWrapper.detectEnvironment(),
             )
+        }
+
+        viewModelScope.launch {
+            val (reqs, sandboxEnv) = withContext(Dispatchers.IO) {
+                getJavaRequirements() to SandboxLaunchWrapper.detectEnvironment()
+            }
+            _uiState.update {
+                it.copy(
+                    javaRequirements = reqs,
+                    sandboxEnvironment = sandboxEnv,
+                )
+            }
         }
 
         viewModelScope.launch {
             observeSettings().collect { latest ->
                 _uiState.update { state ->
-                    state.copy(
-                        settings = latest,
-                        customAccentInput = if (!state.customAccentError) latest.accentColorHex else state.customAccentInput,
-                    )
+                    state.copy(settings = latest)
                 }
             }
         }
@@ -130,13 +138,20 @@ class SettingsViewModel(
 
     private fun loadAvailableJres() {
         viewModelScope.launch {
-            val remoteJres = runCatching {
-                withContext(Dispatchers.IO) { getJreList() }
-            }.getOrDefault(listOf(8, 17, 21, 25))
+            val (remoteJres, systemJres) = withContext(Dispatchers.IO) {
+                val remote = runCatching { getJreList() }.getOrDefault(listOf(8, 17, 21, 25))
+                val detected = runCatching {
+                    com.moddy.moddylauncher.core.java.JavaRuntimeDetector.detectAll()
+                        .filterNot { it.isManaged }
+                        .map { it.executablePath }
+                }.getOrDefault(emptyList())
+                remote to detected
+            }
 
             val options = buildList {
                 add("Default")
                 addAll(remoteJres.ifEmpty { listOf(8, 17, 21, 25) }.map { it.toString() })
+                addAll(systemJres)
             }.distinct()
 
             _uiState.update { it.copy(jreOptions = options) }
@@ -156,51 +171,9 @@ class SettingsViewModel(
 
     // ---- Personalization ----
 
-    fun selectAccentColorPreset(hex: String) {
-        val normalized = normalizeHex(hex) ?: return
-        _uiState.update {
-            it.copy(
-                customAccentInput = normalized,
-                customAccentError = false,
-                personalizationFeedback = null,
-            )
-        }
-        updateSettings { it.copy(accentColorHex = normalized) }
-    }
-
-    fun confirmCustomAccentColor(hex: String) {
-        val normalized = normalizeHex(hex) ?: return
-        _uiState.update {
-            it.copy(
-                customAccentInput = normalized,
-                customAccentError = false,
-                personalizationFeedback = null,
-            )
-        }
-        updateSettings { it.withCustomAccentColor(normalized) }
-    }
-
-    fun onCustomAccentInputChange(raw: String) {
-        val cleaned = raw.trim().take(7)
-        val parsed = ColorHexUtil.parseHexColor(cleaned)
-        if (parsed != null) {
-            val formatted = ColorHexUtil.toHex(parsed)
-            _uiState.update {
-                it.copy(
-                    customAccentInput = cleaned,
-                    customAccentError = false,
-                    personalizationFeedback = null,
-                )
-            }
-            updateSettings { it.copy(accentColorHex = formatted) }
-        } else {
-            _uiState.update {
-                it.copy(
-                    customAccentInput = cleaned,
-                    customAccentError = cleaned.isNotBlank(),
-                )
-            }
-        }
+    fun setThemeMode(mode: ThemeMode) {
+        updateSettings { it.copy(themeMode = mode) }
+        _uiState.update { it.copy(personalizationFeedback = null) }
     }
 
     fun setCornerRadiusPreset(preset: CornerRadiusPreset) {
@@ -210,6 +183,11 @@ class SettingsViewModel(
 
     fun setBorderIntensity(intensity: BorderIntensity) {
         updateSettings { it.copy(borderIntensity = intensity) }
+        _uiState.update { it.copy(personalizationFeedback = null) }
+    }
+
+    fun setEnableModalBlur(enabled: Boolean) {
+        updateSettings { it.copy(enableModalBlur = enabled) }
         _uiState.update { it.copy(personalizationFeedback = null) }
     }
 
@@ -238,14 +216,15 @@ class SettingsViewModel(
         _uiState.update { it.copy(personalizationFeedback = null) }
     }
 
+    fun toggleDiscordRichPresence(enabled: Boolean) {
+        updateSettings { it.copy(discordRichPresenceEnabled = enabled) }
+        _uiState.update { it.copy(personalizationFeedback = null) }
+    }
+
     fun resetPersonalization() {
-        val updated = updateSettings { it.resetPersonalization() }
+        updateSettings { it.resetPersonalization() }
         _uiState.update {
-            it.copy(
-                customAccentInput = updated.accentColorHex,
-                customAccentError = false,
-                personalizationFeedback = "personalization.reset_done",
-            )
+            it.copy(personalizationFeedback = "personalization.reset_done")
         }
     }
 
@@ -384,10 +363,11 @@ class SettingsViewModel(
     // ---- Instance defaults, Java & Updates ----
 
     fun setDefaultRam(ramGb: Int) {
+        val clamped = com.moddy.moddylauncher.core.system.SystemHardware.clampRamGb(ramGb)
         updateSettings {
             it.copy(
-                defaultRamGb = ramGb,
-                defaultJvmArgs = AppConfig.buildDefaultJvmArgs(ramGb),
+                defaultRamGb = clamped,
+                defaultJvmArgs = AppConfig.buildDefaultJvmArgs(clamped),
             )
         }
     }
@@ -581,8 +561,26 @@ class SettingsViewModel(
         }
     }
 
-    private fun normalizeHex(raw: String): String? {
-        val parsed = ColorHexUtil.parseHexColor(raw) ?: return null
-        return ColorHexUtil.toHex(parsed)
+    fun registerFileAssociation() {
+        if (_uiState.value.registeringAssociation) return
+        _uiState.update {
+            it.copy(
+                registeringAssociation = true,
+                associationMessage = null,
+                associationError = false,
+            )
+        }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                com.moddy.moddylauncher.core.system.FileAssociationManager.registerUserAssociation()
+            }
+            _uiState.update {
+                it.copy(
+                    registeringAssociation = false,
+                    associationMessage = result.message,
+                    associationError = !result.success,
+                )
+            }
+        }
     }
 }

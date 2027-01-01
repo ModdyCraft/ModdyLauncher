@@ -29,6 +29,7 @@
     <string name="common.no">No</string>
     <string name="common.back">Back</string>
     <string name="common.refresh">Refresh</string>
+    <string name="common.retry">Retry</string>
     <string name="common.folder">Folder</string>
     <string name="common.add">Add</string>
     <string name="common.copy">Copy</string>
@@ -45,6 +46,7 @@
     <string name="common.console">Console</string>
     <string name="common.official">Official</string>
     <string name="common.offline">Offline</string>
+    <string name="common.open_folder">Open Folder</string>
     <string name="common.active">Active</string>
     <string name="common.ready">Ready</string>
     <string name="common.pending">Pending</string>
@@ -188,9 +190,11 @@
     <!-- Instance Detail -->
     <string name="detail.title_fallback">Instance detail</string>
     <string name="detail.loading">Loading instance...</string>
+    <string name="detail.delete_confirm_prompt">Are you sure you want to permanently delete "%1$s"? All worlds, mods, configs, and files in this instance will be permanently removed from disk.</string>
     <string name="detail.tab_config">Settings</string>
     <string name="detail.tab_resources">Resources</string>
     <string name="detail.tab_console">Console</string>
+    <string name="instance.tab_console">Console</string>
     <string name="detail.tab_logs">Logs</string>
     <string name="detail.tab_screenshots">Screenshots</string>
     <string name="detail.cat_mods">Mods</string>
@@ -397,10 +401,14 @@
     <string name="personalization.obsidian_badge">Obsidian</string>
     <string name="personalization.oled_badge">Pure Black OLED</string>
     <string name="personalization.compact_badge">Compact</string>
-    <string name="personalization.accent_title">Accent Color</string>
-    <string name="personalization.accent_desc">Updates primary action buttons, active indicators, progress bars, and focus rings.</string>
-    <string name="personalization.accent_custom_label">Custom Hex Color (#RRGGBB)</string>
-    <string name="personalization.accent_invalid_hex">Enter a valid 6-digit hex color (e.g. #FF7719).</string>
+    <string name="personalization.theme_title">Theme</string>
+    <string name="personalization.theme_desc">Choose how ModdyLauncher looks across all windows.</string>
+    <string name="personalization.theme_system">System</string>
+    <string name="personalization.theme_system_desc">Follow OS theme</string>
+    <string name="personalization.theme_light">Light</string>
+    <string name="personalization.theme_light_desc">Bright daylight look</string>
+    <string name="personalization.theme_dark">Dark</string>
+    <string name="personalization.theme_dark_desc">Low-glare charcoal</string>
     <string name="personalization.surfaces_title">Borders &amp; Corners</string>
     <string name="personalization.corner_radius_label">Corner Radius</string>
     <string name="personalization.radius_sharp">Sharp</string>
@@ -567,7 +575,7 @@
     <string name="instance_io.export_continue">Choose Destination &amp; Export</string>
     <string name="instance_io.import_sandbox_default_hint">For your safety, Sandbox Mode will be enabled by default for this imported instance.</string>
     <string name="instance_io.import_sandbox_notice_title">Sandbox Mode Enabled by Default</string>
-    <string name="instance_io.import_sandbox_notice_body">"%1$s" was imported with Sandbox Mode enabled automatically to protect your PC from untrusted mods or configs. You can adjust this anytime in the instance's Config tab.</string>
+    <string name="instance_io.import_sandbox_notice_body">"%1$s" was imported with Sandbox Mode enabled automatically to protect your PC from untrusted mods or configs. You can adjust this anytime in the instance's Settings.</string>
 
     <!-- 3D Skin Editor / Viewer -->
     <string name="skins.title">3D Skin Library</string>
@@ -613,4 +621,106 @@
     <string name="filepicker.open">Open</string>
     <string name="filepicker.save">Save</string>
     <string name="filepicker.select_folder">Select Folder</string>
+
+    <!-- Discord Rich Presence -->
+    <string name="personalization.discord_section_title">Discord Integration</string>
+    <string name="personalization.discord_rpc_title">Discord Rich Presence</string>
+    <string name="personalization.discord_rpc_desc">Show ModdyLauncher and your active Minecraft instance on your Discord profile.</string>
+    <string name="discord.presence_in_launcher">In the launcher</string>
+    <string name="discord.presence_playing">Playing %1$s</string>
+
+    <!-- Embedded Console Polish & Crash Diagnostics -->
+    <string name="console.open_logs">Open Logs</string>
+    <string name="console.exported">Exported</string>
+    <string name="console.export">Export</string>
+    <string name="console.export_title">Export Console Log</string>
+    <string name="console.restore_window">Restore</string>
+    <string name="console.full_window">Full Window</string>
+    <string name="console.exit_console">Exit Console</string>
+    <string name="console.search_placeholder">Search logs...</string>
+    <string name="console.jump_bottom">Jump to Bottom</string>
+    <string name="console.copy_crash">Copy Crash Summary</string>
+    <string name="console.open_crash_report">Open Crash Report</string>
+
+    <!-- Catalog Sort & Category Labels -->
+    <string name="catalog.sort_relevance">Relevance</string>
+    <string name="catalog.sort_downloads">Downloads</string>
+    <string name="catalog.sort_updated">Updated</string>
+    <string name="catalog.sort_newest">Newest</string>
+    <string name="catalog.cat_all">All</string>
+    <string name="catalog.cat_optimization">Optimization</string>
+    <string name="catalog.cat_adventure">Adventure</string>
+    <string name="catalog.cat_magic">Magic</string>
+    <string name="catalog.cat_technology">Technology</string>
+    <string name="catalog.cat_decoration">Decoration</string>
+    <string name="catalog.cat_utility">Utility</string>
+    <string name="catalog.cat_equipment">Equipment</string>
+    <string name="catalog.cat_mobs">Mobs</string>
+    <string name="catalog.cat_worldgen">World Generation</string>
+    <string name="catalog.cat_storage">Storage</string>
+    <string name="catalog.cat_transportation">Transportation</string>
+    <string name="catalog.no_results">No results found for %1$s</string>
+
+    <!-- Modrinth-Style Shell, Screenshots, Files & Continue -->
+    <string name="screenshots.title">Screenshots</string>
+    <string name="screenshots.subtitle">Browse screenshots captured across all your Minecraft instances.</string>
+    <string name="screenshots.empty_title">No screenshots yet</string>
+    <string name="screenshots.empty_subtitle">Press F2 inside Minecraft to capture screenshots from your instances.</string>
+    <string name="sidebar.quick_instances">Instances</string>
+    <string name="topbar.no_instances_running">No instances running</string>
+    <string name="topbar.running_instance">Running: %1$s</string>
+    <string name="home.continue_section">Continue</string>
+    <string name="detail.tab_files">Files</string>
+    <string name="files.upload">Upload files</string>
+    <string name="files.search_placeholder">Filter files in current folder...</string>
+    <string name="files.col_name">Name</string>
+    <string name="files.col_size">Size</string>
+    <string name="files.col_modified">Modified</string>
+    <string name="files.col_actions">Actions</string>
+
+    <!-- Backdrop Blur & Project Detail Tabs -->
+    <string name="personalization.blur_title">Modal Backdrop Blur</string>
+    <string name="personalization.blur_desc">Apply a smooth blur behind Settings and confirmation modals. Disable on low-end GPUs for extra performance.</string>
+    <string name="project.tab_description">Description</string>
+    <string name="project.tab_versions">Versions</string>
+    <string name="project.tab_links">Links</string>
+    <string name="inst_settings.group_instance">INSTANCE</string>
+    <string name="inst_settings.group_game">GAME</string>
+    <string name="inst_settings.cat_general">General</string>
+    <string name="inst_settings.cat_installation">Installation</string>
+    <string name="inst_settings.cat_troubleshooting">Troubleshooting</string>
+    <string name="inst_settings.cat_sandbox">Isolation / Sandbox</string>
+    <string name="inst_settings.cat_java">Java &amp; Memory</string>
+    <string name="inst_settings.cat_window">Window</string>
+    <string name="inst_settings.cat_hooks">Launch Hooks</string>
+    <string name="inst_settings.cat_sync">Synchronization</string>
+    <string name="moddyinst.import_title">Import ModdyLauncher Instance</string>
+    <string name="moddyinst.instance_name_label">Instance Name</string>
+    <string name="moddyinst.mc_version">Minecraft Version</string>
+    <string name="moddyinst.loader">Mod Loader</string>
+    <string name="moddyinst.size">Package Size</string>
+    <string name="moddyinst.est_size">~%s extracted</string>
+    <string name="moddyinst.contents">Contents</string>
+    <string name="moddyinst.includes_worlds">Includes saves</string>
+    <string name="moddyinst.sandbox_note">Imported instances start with Sandbox Mode enabled by default for extra safety.</string>
+    <string name="moddyinst.import_button">Import Instance</string>
+    <string name="moddyinst.assoc_title">File Association (.moddyinst)</string>
+    <string name="moddyinst.assoc_desc">Register or repair .moddyinst double-click open and icon association for your user account (no admin privileges required).</string>
+    <string name="moddyinst.assoc_button">Register .moddyinst</string>
+    <string name="auth.join_discord">Join the ModdyLauncher Discord Community</string>
+    <string name="splash.starting">Starting ModdyLauncher...</string>
+    <string name="splash.loading_parallel">Loading instances and checking services...</string>
+    <string name="splash.detail_boot">Instances • Worlds • Versions • Updates</string>
+    <string name="splash.update_available">Update available: v%s</string>
+    <string name="splash.downloading_update">Downloading update v%s...</string>
+    <string name="splash.preparing_download">Preparing download...</string>
+    <string name="splash.installer_started">Installer launched</string>
+    <string name="splash.installer_detail">Complete the setup wizard or continue to the launcher.</string>
+    <string name="splash.update_failed">Could not complete update</string>
+    <string name="splash.offline_mode">Offline mode — using local cache</string>
+    <string name="splash.welcome">Welcome, %s</string>
+    <string name="splash.preparing_access">Preparing sign-in...</string>
+    <string name="splash.mandatory_update_title">Required Update: v%s</string>
+    <string name="splash.handoff_updater">Applying update &amp; restarting...</string>
+    <string name="splash.retry_update">Retry Download</string>
 </resources>

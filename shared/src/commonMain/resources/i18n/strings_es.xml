@@ -13,6 +13,7 @@
     <string name="common.no">No</string>
     <string name="common.back">Volver</string>
     <string name="common.refresh">Recargar</string>
+    <string name="common.retry">Reintentar</string>
     <string name="common.folder">Carpeta</string>
     <string name="common.add">Añadir</string>
     <string name="common.copy">Copiar</string>
@@ -28,12 +29,13 @@
     <string name="common.play">Jugar</string>
     <string name="common.console">Consola</string>
     <string name="common.official">Oficial</string>
-    <string name="common.offline">Sin conexion</string>
+    <string name="common.offline">Sin conexión</string>
+    <string name="common.open_folder">Abrir carpeta</string>
     <string name="common.active">Activo</string>
     <string name="common.ready">Listo</string>
     <string name="common.pending">Pendiente</string>
     <string name="common.not_downloaded">Sin descargar</string>
-    <string name="common.running">En ejecucion</string>
+    <string name="common.running">En ejecución</string>
     <string name="common.disabled">Desactivado</string>
     <string name="common.enabled">Activado</string>
     <string name="common.update">Actualizar</string>
@@ -44,20 +46,20 @@
     <string name="splash.preparing">Preparando launcher...</string>
 
     <!-- Pantalla de inicio de sesion -->
-    <string name="auth.title">Iniciar sesion</string>
-    <string name="auth.subtitle">Cuenta oficial de Microsoft / Minecraft o modo sin conexion.</string>
+    <string name="auth.title">Iniciar sesión</string>
+    <string name="auth.subtitle">Cuenta oficial de Microsoft / Minecraft o modo sin conexión.</string>
     <string name="auth.tab_official">Cuenta oficial</string>
-    <string name="auth.tab_offline">Sin conexion</string>
-    <string name="auth.ms_intro">Inicia sesion con tu cuenta Microsoft para jugar en servidores oficiales con tu skin real, UUID y sesion de Xbox Live.</string>
+    <string name="auth.tab_offline">Sin conexión</string>
+    <string name="auth.ms_intro">Inicia sesión con tu cuenta Microsoft para jugar en servidores oficiales con tu skin real, UUID y sesión de Xbox Live.</string>
     <string name="auth.ms_button">Iniciar con Microsoft</string>
-    <string name="auth.ms_step1">1. Copia este codigo e ingresalo en Microsoft</string>
-    <string name="auth.ms_step2">2. Abre %1$s en tu navegador y autoriza ModdyLauncher. Esperando confirmacion...</string>
+    <string name="auth.ms_step1">1. Copia este código e ingrésalo en Microsoft</string>
+    <string name="auth.ms_step2">2. Abre %1$s en tu navegador y autoriza ModdyLauncher. Esperando confirmación...</string>
     <string name="auth.ms_open_browser">Abrir navegador</string>
-    <string name="auth.ms_requesting">Solicitando codigo a Microsoft...</string>
+    <string name="auth.ms_requesting">Solicitando código a Microsoft...</string>
     <string name="auth.ms_exchanging">Verificando Xbox Live y licencia de Minecraft...</string>
     <string name="auth.offline_label">Nombre de jugador</string>
     <string name="auth.offline_placeholder">Hasta 16 caracteres</string>
-    <string name="auth.offline_hint">El modo sin conexion permite jugar mundos locales y servidores no-premium sin cuenta Microsoft.</string>
+    <string name="auth.offline_hint">El modo sin conexión permite jugar mundos locales y servidores no-premium sin cuenta Microsoft.</string>
     <string name="auth.offline_enter">Entrar al launcher</string>
 
     <!-- Menu principal -->
@@ -68,10 +70,10 @@
     <string name="menu.additional_content_sub">Mods, modpacks, shaders y packs</string>
     <string name="menu.downloads">Descargas</string>
     <string name="menu.downloads_active">%1$d activas</string>
-    <string name="menu.settings">Configuracion</string>
+    <string name="menu.settings">Configuración</string>
     <string name="menu.accounts">Cuentas</string>
     <string name="menu.console">Consola del juego</string>
-    <string name="menu.console_running">Minecraft en ejecucion</string>
+    <string name="menu.console_running">Minecraft en ejecución</string>
     <string name="menu.exit">Salir</string>
     <string name="footer.player">Jugador: %1$s</string>
     <string name="account.microsoft_official">Microsoft Oficial</string>
@@ -172,9 +174,11 @@
     <!-- Detalle de instancia -->
     <string name="detail.title_fallback">Detalle de instancia</string>
     <string name="detail.loading">Cargando instancia...</string>
-    <string name="detail.tab_config">Configuracion</string>
+    <string name="detail.delete_confirm_prompt">¿Seguro que quieres eliminar permanentemente "%1$s"? Todos los mundos, mods, configuraciones y archivos de esta instancia se borrarán del disco.</string>
+    <string name="detail.tab_config">Configuración</string>
     <string name="detail.tab_resources">Recursos</string>
     <string name="detail.tab_console">Consola</string>
+    <string name="instance.tab_console">Consola</string>
     <string name="detail.tab_logs">Registros</string>
     <string name="detail.tab_screenshots">Capturas</string>
     <string name="detail.cat_mods">Mods</string>
@@ -315,7 +319,7 @@
     <string name="catalog.create_modpack_title">Crear instancia desde Modpack</string>
 
     <!-- Configuracion -->
-    <string name="settings.title">Configuracion</string>
+    <string name="settings.title">Configuración</string>
     <string name="settings.subtitle">Ajustes globales del launcher, temas oficiales, idioma, addons, Java y actualizaciones.</string>
     <string name="settings.tab_general">General</string>
     <string name="settings.tab_instances">Instancias</string>
@@ -347,11 +351,11 @@
     <string name="java.section_title">Runtimes de Java Requeridos</string>
     <string name="java.installed">Instalado</string>
     <string name="java.install">Instalar JRE</string>
-    <string name="updates.section_title">Actualizador automatico GitHub</string>
-    <string name="updates.current_version">Version actual: v%1$s</string>
+    <string name="updates.section_title">Actualizador automático de GitHub</string>
+    <string name="updates.current_version">Versión actual: v%1$s</string>
     <string name="updates.check_now">Buscar actualizaciones</string>
-    <string name="updates.install_now">Descargar e instalar actualizacion</string>
-    <string name="updates.banner_available">Actualizacion disponible: v%1$s</string>
+    <string name="updates.install_now">Descargar e instalar actualización</string>
+    <string name="updates.banner_available">Actualización disponible: v%1$s</string>
 
     <!-- Personalization, Factory Reset, Modpack Picker, Scoped Search & Sandbox Mode -->
     <string name="common.edit">Editar</string>
@@ -381,10 +385,14 @@
     <string name="personalization.obsidian_badge">Obsidiana</string>
     <string name="personalization.oled_badge">Negro Puro OLED</string>
     <string name="personalization.compact_badge">Compacto</string>
-    <string name="personalization.accent_title">Color de acento</string>
-    <string name="personalization.accent_desc">Actualiza botones principales, indicadores activos, barras de progreso y bordes de enfoque.</string>
-    <string name="personalization.accent_custom_label">Color hexadecimal personalizado (#RRGGBB)</string>
-    <string name="personalization.accent_invalid_hex">Introduce un color hex válido de 6 dígitos (ej. #FF7719).</string>
+    <string name="personalization.theme_title">Tema</string>
+    <string name="personalization.theme_desc">Elige cómo se ve ModdyLauncher en todas las ventanas.</string>
+    <string name="personalization.theme_system">Sistema</string>
+    <string name="personalization.theme_system_desc">Seguir tema del sistema</string>
+    <string name="personalization.theme_light">Claro</string>
+    <string name="personalization.theme_light_desc">Interfaz clara y luminosa</string>
+    <string name="personalization.theme_dark">Oscuro</string>
+    <string name="personalization.theme_dark_desc">Superficie oscura mate</string>
     <string name="personalization.surfaces_title">Bordes y esquinas</string>
     <string name="personalization.corner_radius_label">Radio de esquinas</string>
     <string name="personalization.radius_sharp">Afilado</string>
@@ -597,4 +605,106 @@
     <string name="filepicker.open">Abrir</string>
     <string name="filepicker.save">Guardar</string>
     <string name="filepicker.select_folder">Elegir carpeta</string>
+
+    <!-- Discord Rich Presence -->
+    <string name="personalization.discord_section_title">Integración con Discord</string>
+    <string name="personalization.discord_rpc_title">Discord Rich Presence</string>
+    <string name="personalization.discord_rpc_desc">Muestra ModdyLauncher y tu instancia activa de Minecraft en tu perfil de Discord.</string>
+    <string name="discord.presence_in_launcher">En el launcher</string>
+    <string name="discord.presence_playing">Jugando %1$s</string>
+
+    <!-- Consola embebida y diagnóstico de errores -->
+    <string name="console.open_logs">Abrir logs</string>
+    <string name="console.exported">Exportado</string>
+    <string name="console.export">Exportar</string>
+    <string name="console.export_title">Exportar registro de consola</string>
+    <string name="console.restore_window">Restaurar</string>
+    <string name="console.full_window">Ventana completa</string>
+    <string name="console.exit_console">Salir de consola</string>
+    <string name="console.search_placeholder">Buscar en logs...</string>
+    <string name="console.jump_bottom">Ir al final</string>
+    <string name="console.copy_crash">Copiar resumen</string>
+    <string name="console.open_crash_report">Abrir crash report</string>
+
+    <!-- Orden y categorías del catálogo -->
+    <string name="catalog.sort_relevance">Relevancia</string>
+    <string name="catalog.sort_downloads">Descargas</string>
+    <string name="catalog.sort_updated">Actualizados</string>
+    <string name="catalog.sort_newest">Más recientes</string>
+    <string name="catalog.cat_all">Todas</string>
+    <string name="catalog.cat_optimization">Optimización</string>
+    <string name="catalog.cat_adventure">Aventura</string>
+    <string name="catalog.cat_magic">Magia</string>
+    <string name="catalog.cat_technology">Tecnología</string>
+    <string name="catalog.cat_decoration">Decoración</string>
+    <string name="catalog.cat_utility">Utilidad</string>
+    <string name="catalog.cat_equipment">Equipamiento</string>
+    <string name="catalog.cat_mobs">Mobs</string>
+    <string name="catalog.cat_worldgen">Generación de mundo</string>
+    <string name="catalog.cat_storage">Almacenamiento</string>
+    <string name="catalog.cat_transportation">Transporte</string>
+    <string name="catalog.no_results">Sin resultados para %1$s</string>
+
+    <!-- Shell estilo Modrinth, Capturas, Archivos y Continuar -->
+    <string name="screenshots.title">Capturas</string>
+    <string name="screenshots.subtitle">Explora las capturas guardadas en todas tus instancias de Minecraft.</string>
+    <string name="screenshots.empty_title">Aún no hay capturas</string>
+    <string name="screenshots.empty_subtitle">Presiona F2 dentro de Minecraft para tomar capturas en tus instancias.</string>
+    <string name="sidebar.quick_instances">Instancias</string>
+    <string name="topbar.no_instances_running">Sin instancias activas</string>
+    <string name="topbar.running_instance">Jugando: %1$s</string>
+    <string name="home.continue_section">Continuar</string>
+    <string name="detail.tab_files">Archivos</string>
+    <string name="files.upload">Subir archivos</string>
+    <string name="files.search_placeholder">Filtrar archivos en esta carpeta...</string>
+    <string name="files.col_name">Nombre</string>
+    <string name="files.col_size">Tamaño</string>
+    <string name="files.col_modified">Modificado</string>
+    <string name="files.col_actions">Acciones</string>
+
+    <!-- Desenfoque de fondo y pestañas de proyecto -->
+    <string name="personalization.blur_title">Desenfoque en modales</string>
+    <string name="personalization.blur_desc">Aplica un desenfoque suave detrás de Configuración y diálogos. Desactívalo en GPUs de bajos recursos para mejor rendimiento.</string>
+    <string name="project.tab_description">Descripción</string>
+    <string name="project.tab_versions">Versiones</string>
+    <string name="project.tab_links">Enlaces</string>
+    <string name="inst_settings.group_instance">INSTANCIA</string>
+    <string name="inst_settings.group_game">JUEGO</string>
+    <string name="inst_settings.cat_general">General</string>
+    <string name="inst_settings.cat_installation">Instalación</string>
+    <string name="inst_settings.cat_troubleshooting">Diagnóstico</string>
+    <string name="inst_settings.cat_sandbox">Aislamiento / Sandbox</string>
+    <string name="inst_settings.cat_java">Java y memoria</string>
+    <string name="inst_settings.cat_window">Ventana</string>
+    <string name="inst_settings.cat_hooks">Hooks de lanzamiento</string>
+    <string name="inst_settings.cat_sync">Sincronización</string>
+    <string name="moddyinst.import_title">Importar instancia de ModdyLauncher</string>
+    <string name="moddyinst.instance_name_label">Nombre de la instancia</string>
+    <string name="moddyinst.mc_version">Versión de Minecraft</string>
+    <string name="moddyinst.loader">Mod Loader</string>
+    <string name="moddyinst.size">Tamaño del paquete</string>
+    <string name="moddyinst.est_size">~%s descomprimido</string>
+    <string name="moddyinst.contents">Contenido</string>
+    <string name="moddyinst.includes_worlds">Incluye mundos</string>
+    <string name="moddyinst.sandbox_note">Las instancias importadas se crean con el Modo Sandbox activado por defecto para mayor seguridad.</string>
+    <string name="moddyinst.import_button">Importar instancia</string>
+    <string name="moddyinst.assoc_title">Asociación de archivos (.moddyinst)</string>
+    <string name="moddyinst.assoc_desc">Registra o repara la apertura con doble clic y el icono de los archivos .moddyinst para tu usuario (sin requerir permisos de administrador).</string>
+    <string name="moddyinst.assoc_button">Registrar .moddyinst</string>
+    <string name="auth.join_discord">Únete a la comunidad de ModdyLauncher en Discord</string>
+    <string name="splash.starting">Iniciando ModdyLauncher...</string>
+    <string name="splash.loading_parallel">Cargando instancias y comprobando servicios...</string>
+    <string name="splash.detail_boot">Instancias • Mundos • Versiones • Actualizaciones</string>
+    <string name="splash.update_available">Actualización disponible: v%s</string>
+    <string name="splash.downloading_update">Descargando actualización v%s...</string>
+    <string name="splash.preparing_download">Preparando descarga...</string>
+    <string name="splash.installer_started">Instalador iniciado</string>
+    <string name="splash.installer_detail">Completa el asistente de instalación o continúa al launcher.</string>
+    <string name="splash.update_failed">No se pudo completar la actualización</string>
+    <string name="splash.offline_mode">Modo sin conexión — usando caché local</string>
+    <string name="splash.welcome">Bienvenido, %s</string>
+    <string name="splash.preparing_access">Preparando acceso...</string>
+    <string name="splash.mandatory_update_title">Actualización obligatoria: v%s</string>
+    <string name="splash.handoff_updater">Aplicando actualización y reiniciando...</string>
+    <string name="splash.retry_update">Reintentar descarga</string>
 </resources>

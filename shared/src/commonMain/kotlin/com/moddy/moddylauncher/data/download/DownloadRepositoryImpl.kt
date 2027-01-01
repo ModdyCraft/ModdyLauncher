@@ -3,6 +3,7 @@ package com.moddy.moddylauncher.data.download
 import com.moddy.moddylauncher.core.util.ByteFormatter
 import com.moddy.moddylauncher.domain.repository.DownloadRepository
 import io.ktor.client.HttpClient
+import io.ktor.client.request.header
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.HttpHeaders
@@ -19,9 +20,12 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
+import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.coroutineContext
 
@@ -35,16 +39,24 @@ class DownloadRepositoryImpl(
         output: (String) -> Unit,
         onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit,
         forceRedownload: Boolean,
+        expectedSha1: String?,
+        expectedSha256: String?,
     ) {
         destination.parentFile?.mkdirs()
 
         if (!forceRedownload && destination.exists() && destination.length() > 0L) {
-            val size = destination.length()
-            onProgress(size, size)
-            return
+            val checksumOk = verifyChecksum(destination, expectedSha1, expectedSha256)
+            if (checksumOk) {
+                val size = destination.length()
+                onProgress(size, size)
+                return
+            } else {
+                output("[DOWNLOAD] Checksum mismatch on cached ${destination.name}, re-downloading...")
+            }
         }
 
-        val tempFile = File(destination.parentFile, "${destination.name}.part")
+        // Unique per-transfer temp file prevents concurrent downloads of the same target from colliding
+        val tempFile = File(destination.parentFile, "${destination.name}.${UUID.randomUUID().toString().take(8)}.part")
         var attempt = 0
         var lastError: Throwable? = null
 
@@ -52,15 +64,23 @@ class DownloadRepositoryImpl(
             coroutineContext.ensureActive()
             attempt++
 
+            val existingPartBytes = if (tempFile.exists() && tempFile.length() > 0L) tempFile.length() else 0L
+
             if (attempt == 1) {
                 output("[DOWNLOAD] ${destination.name} (0%)")
                 onProgress(0L, -1L)
+            } else if (existingPartBytes > 0L) {
+                output("[DOWNLOAD] Resuming ${destination.name} from ${ByteFormatter.format(existingPartBytes)} (attempt $attempt/$MAX_RETRIES)...")
             } else {
                 output("[DOWNLOAD] Retrying ${destination.name} (attempt $attempt/$MAX_RETRIES)...")
             }
 
             try {
-                client.prepareGet(url).execute { response ->
+                client.prepareGet(url) {
+                    if (existingPartBytes > 0L) {
+                        header(HttpHeaders.Range, "bytes=$existingPartBytes-")
+                    }
+                }.execute { response ->
                     val status = response.status
                     if (status == HttpStatusCode.TooManyRequests) {
                         val headerSec = response.headers[HttpHeaders.RetryAfter]?.trim()?.toLongOrNull()
@@ -70,21 +90,32 @@ class DownloadRepositoryImpl(
                             waitMs,
                         )
                     }
+                    if (status == HttpStatusCode.RequestedRangeNotSatisfiable && existingPartBytes > 0L) {
+                        tempFile.delete()
+                        throw IOException("Range not satisfiable for ${destination.name}; restarting from byte 0")
+                    }
                     if (!status.isSuccess()) {
                         val retryable = status.value >= 500 || status.value == 408
                         val msg = "HTTP ${status.value} ${status.description} while downloading ${destination.name}"
                         if (retryable) throw IOException(msg) else throw NonRetryableDownloadException(msg)
                     }
 
-                    val totalBytes = response.contentLength() ?: -1L
-                    verifyDiskSpace(destination.parentFile, totalBytes)
+                    val isResuming = existingPartBytes > 0L && status == HttpStatusCode.PartialContent
+                    val responseLength = response.contentLength() ?: -1L
+                    val totalBytes = when {
+                        isResuming && responseLength > 0L -> existingPartBytes + responseLength
+                        !isResuming -> responseLength
+                        else -> -1L
+                    }
+                    val remainingBytes = if (isResuming && responseLength > 0L) responseLength else totalBytes
+                    verifyDiskSpace(destination.parentFile, remainingBytes)
 
-                    var downloadedBytes = 0L
-                    var lastReportedPercent = 0
+                    var downloadedBytes = if (isResuming) existingPartBytes else 0L
+                    var lastReportedPercent = if (totalBytes > 0L) ((downloadedBytes * 100) / totalBytes).toInt() else 0
                     var lastCallbackTime = 0L
                     var lastCallbackPercent = -1
 
-                    tempFile.outputStream().buffered().use { fileOutput ->
+                    FileOutputStream(tempFile, isResuming).buffered().use { fileOutput ->
                         val channel = response.bodyAsChannel()
                         val buffer = ByteArray(16 * 1024)
 
@@ -128,6 +159,12 @@ class DownloadRepositoryImpl(
                     }
                 }
 
+                // Checksum verification before committing the temp file
+                if (!verifyChecksum(tempFile, expectedSha1, expectedSha256)) {
+                    tempFile.delete()
+                    throw IOException("Checksum verification failed for ${destination.name}")
+                }
+
                 moveAtomically(tempFile, destination)
 
                 val finalSize = destination.length()
@@ -144,22 +181,25 @@ class DownloadRepositoryImpl(
                 if (tempFile.exists()) tempFile.delete()
                 throw e
             } catch (e: RateLimitException) {
-                if (tempFile.exists()) tempFile.delete()
                 lastError = e
                 if (attempt < MAX_RETRIES) {
                     output("[DOWNLOAD] Rate limited on ${destination.name}; waiting ${e.waitMillis / 1000}s...")
                     delay(e.waitMillis)
+                } else if (tempFile.exists()) {
+                    tempFile.delete()
                 }
             } catch (e: Exception) {
-                if (tempFile.exists()) tempFile.delete()
                 lastError = e
                 if (attempt < MAX_RETRIES) {
                     val backoffMs = (1000L * attempt).coerceAtMost(4000L)
                     delay(backoffMs)
+                } else if (tempFile.exists()) {
+                    tempFile.delete()
                 }
             }
         }
 
+        if (tempFile.exists()) tempFile.delete()
         val reason = lastError?.message ?: "Unknown network error"
         throw IOException("Failed to download ${destination.name} after $MAX_RETRIES attempts: $reason", lastError)
     }
@@ -212,6 +252,32 @@ class DownloadRepositoryImpl(
     companion object {
         private const val MAX_RETRIES = 3
         private const val MIN_FREE_BUFFER_BYTES = 16L * 1024L * 1024L
+
+        fun verifyChecksum(file: File, expectedSha1: String?, expectedSha256: String?): Boolean {
+            if (!file.exists() || file.length() == 0L) return false
+            if (!expectedSha256.isNullOrBlank()) {
+                val actual = computeDigestHex(file, "SHA-256")
+                if (!actual.equals(expectedSha256.trim(), ignoreCase = true)) return false
+            }
+            if (!expectedSha1.isNullOrBlank()) {
+                val actual = computeDigestHex(file, "SHA-1")
+                if (!actual.equals(expectedSha1.trim(), ignoreCase = true)) return false
+            }
+            return true
+        }
+
+        fun computeDigestHex(file: File, algorithm: String): String {
+            val digest = MessageDigest.getInstance(algorithm)
+            file.inputStream().buffered().use { input ->
+                val buf = ByteArray(16 * 1024)
+                while (true) {
+                    val read = input.read(buf)
+                    if (read <= 0) break
+                    digest.update(buf, 0, read)
+                }
+            }
+            return digest.digest().joinToString("") { "%02x".format(it) }
+        }
 
         fun verifyDiskSpace(targetDir: File?, requiredBytes: Long) {
             val dir = targetDir ?: return

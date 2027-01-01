@@ -54,7 +54,7 @@ class MicrosoftAuthRepositoryImpl(
         val parsed = runCatching { json.decodeFromString<MsDeviceCodeResponse>(raw) }.getOrNull()
         if (!response.status.isSuccess() || parsed == null || parsed.userCode.isBlank()) {
             val detail = parsed?.errorDescription ?: parsed?.error ?: "HTTP ${response.status.value}"
-            error("No se pudo iniciar el inicio de sesion Microsoft: $detail")
+            error("Could not start Microsoft sign-in: $detail")
         }
 
         return MicrosoftDeviceCodeInfo(
@@ -76,16 +76,27 @@ class MicrosoftAuthRepositoryImpl(
         var pollIntervalMs = codeInfo.intervalSeconds * 1000L
 
         var msToken: MsTokenResponse? = null
+        var consecutiveNetworkErrors = 0
         while (System.currentTimeMillis() < deadlineMs) {
             delay(pollIntervalMs)
-            val response = httpClient.submitForm(
-                url = "https://login.microsoftonline.com/consumers/oauth2/v2.0/token",
-                formParameters = Parameters.build {
-                    append("grant_type", "urn:ietf:params:oauth:grant-type:device_code")
-                    append("client_id", clientId)
-                    append("device_code", codeInfo.deviceCode)
-                },
-            )
+            val response = try {
+                val res = httpClient.submitForm(
+                    url = "https://login.microsoftonline.com/consumers/oauth2/v2.0/token",
+                    formParameters = Parameters.build {
+                        append("grant_type", "urn:ietf:params:oauth:grant-type:device_code")
+                        append("client_id", clientId)
+                        append("device_code", codeInfo.deviceCode)
+                    },
+                )
+                consecutiveNetworkErrors = 0
+                res
+            } catch (e: Exception) {
+                consecutiveNetworkErrors++
+                if (consecutiveNetworkErrors >= 4) {
+                    throw e
+                }
+                continue
+            }
             val body = runCatching { json.decodeFromString<MsTokenResponse>(response.bodyAsText()) }.getOrNull()
 
             if (response.status.isSuccess() && body != null && body.accessToken.isNotBlank()) {
@@ -129,7 +140,13 @@ class MicrosoftAuthRepositoryImpl(
         )
         val body = runCatching { json.decodeFromString<MsTokenResponse>(response.bodyAsText()) }.getOrNull()
         if (!response.status.isSuccess() || body == null || body.accessToken.isBlank()) {
-            error("Tu sesion oficial de Microsoft expiro. Vuelve a iniciar sesion en Perfil.")
+            val isExpired = body?.error.equals("invalid_grant", ignoreCase = true) ||
+                response.status == HttpStatusCode.Unauthorized ||
+                response.status == HttpStatusCode.BadRequest
+            if (isExpired) {
+                throw SessionExpiredException("Your Microsoft session expired. Please sign in again in Profile.")
+            }
+            error("Microsoft authentication service returned HTTP ${response.status.value}. Please try again later.")
         }
 
         return exchangeMicrosoftTokenForAccount(
@@ -171,7 +188,7 @@ class MicrosoftAuthRepositoryImpl(
         val xbl = xblResp.body<XboxAuthResponse>()
         val uhs = xbl.displayClaims?.xui?.firstOrNull()?.uhs.orEmpty()
         if (xbl.token.isBlank() || uhs.isBlank()) {
-            error("Xbox Live no devolvio un token valido.")
+            error("Xbox Live did not return a valid token.")
         }
 
         // 2. XSTS Token
@@ -215,7 +232,7 @@ class MicrosoftAuthRepositoryImpl(
         }
         val mcLogin = mcLoginResp.body<McLoginWithXboxResponse>()
         if (mcLogin.accessToken.isBlank()) {
-            error("Minecraft Services no devolvio un token de acceso.")
+            error("Minecraft Services did not return an access token.")
         }
 
         // 4. Fetch Official Minecraft Profile (verifies Java Edition ownership + UUID + Username + Skin)
@@ -227,7 +244,7 @@ class MicrosoftAuthRepositoryImpl(
             error("Esta cuenta Microsoft no posee Minecraft Java Edition (o no ha creado perfil de jugador).")
         }
         if (!profileResp.status.isSuccess()) {
-            error("No se pudo obtener tu perfil oficial de Minecraft (HTTP ${profileResp.status.value}).")
+            error("Could not fetch your official Minecraft profile (HTTP ${profileResp.status.value}).")
         }
 
         val profile = profileResp.body<McProfileResponse>()
@@ -337,6 +354,8 @@ class MicrosoftAuthRepositoryImpl(
         return AppConfig.DEFAULT_MICROSOFT_CLIENT_ID
     }
 
+    class SessionExpiredException(message: String) : IllegalStateException(message)
+
     companion object {
         fun formatUuid(raw: String): String {
             val clean = raw.replace("-", "").trim()
@@ -349,7 +368,7 @@ class MicrosoftAuthRepositoryImpl(
             2148916235L -> "Xbox Live no esta disponible en tu pais o region."
             2148916236L, 2148916237L -> "La cuenta requiere verificacion de adulto en Xbox Live."
             2148916238L -> "Cuenta de menor de edad: un adulto debe agregarla a un grupo familiar de Microsoft."
-            else -> fallback?.takeIf { it.isNotBlank() } ?: "Error al autorizar con Xbox Live (XSTS)."
+            else -> fallback?.takeIf { it.isNotBlank() } ?: "Failed to authorize with Xbox Live (XSTS)."
         }
     }
 }

@@ -1,4 +1,4 @@
-package com.moddy.moddylauncher.presentation.components
+﻿package com.moddy.moddylauncher.presentation.components
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -50,8 +50,8 @@ import com.moddy.moddylauncher.core.icon.IconImportErrorCode
 import com.moddy.moddylauncher.core.icon.IconImportException
 import com.moddy.moddylauncher.core.icon.InstanceIconManager
 import com.moddy.moddylauncher.domain.model.InstanceIcon
-import com.moddy.moddylauncher.presentation.theme.L4DColors
-import com.moddy.moddylauncher.presentation.theme.L4DTheme
+import com.moddy.moddylauncher.presentation.theme.ModdyColors
+import com.moddy.moddylauncher.presentation.theme.ModdyTheme
 import com.moddy.moddylauncher.presentation.theme.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -157,7 +157,7 @@ fun InstanceIconPicker(
     previewSize: Dp = 64.dp,
     enabled: Boolean = true,
 ) {
-    val style = L4DTheme.style
+    val style = ModdyTheme.style
     val cardShape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
     val previewShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
     var showPickerModal by remember { mutableStateOf(false) }
@@ -185,8 +185,8 @@ fun InstanceIconPicker(
         modifier = modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .background(L4DColors.SurfaceElevated)
-            .border(1.dp, L4DColors.Border, cardShape)
+            .background(ModdyColors.SurfaceElevated)
+            .border(1.dp, ModdyColors.Border, cardShape)
             .padding(12.dp),
     ) {
         // Clickable rounded preview with subtle hover overlay
@@ -194,10 +194,10 @@ fun InstanceIconPicker(
             modifier = Modifier
                 .size(previewSize)
                 .clip(previewShape)
-                .background(L4DColors.InputBg)
+                .background(ModdyColors.InputBg)
                 .border(
                     width = if (previewHovered && enabled) 1.5.dp else 1.dp,
-                    color = if (previewHovered && enabled) L4DColors.Accent else L4DColors.BorderStrong,
+                    color = if (previewHovered && enabled) ModdyColors.Accent else ModdyColors.BorderStrong,
                     shape = previewShape,
                 )
                 .hoverable(previewInteraction)
@@ -214,12 +214,12 @@ fun InstanceIconPicker(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(L4DColors.Background.copy(alpha = 0.62f)),
+                        .background(ModdyColors.Background.copy(alpha = 0.62f)),
                 ) {
                     Icon(
-                        imageVector = L4DIcons.Edit,
+                        imageVector = ModdyIcons.Edit,
                         contentDescription = tr("icon.change_button"),
-                        tint = L4DColors.TextPrimary,
+                        tint = ModdyColors.TextPrimary,
                         modifier = Modifier.size(20.dp),
                     )
                 }
@@ -232,7 +232,7 @@ fun InstanceIconPicker(
         ) {
             Text(
                 text = tr("icon.section_label").uppercase(),
-                color = L4DColors.TextSecondary,
+                color = ModdyColors.TextSecondary,
                 fontSize = 10.5.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.2.sp,
@@ -243,30 +243,30 @@ fun InstanceIconPicker(
             ) {
                 Text(
                     text = activeLabel ?: tr("icon.custom_label"),
-                    color = L4DColors.TextPrimary,
+                    color = ModdyColors.TextPrimary,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                L4DBadge(
+                ModdyBadge(
                     text = if (isCustom) tr("icon.custom_badge") else tr("icon.builtin_badge"),
-                    accentColor = if (isCustom) L4DColors.Info else L4DColors.Accent,
+                    accentColor = if (isCustom) ModdyColors.Info else ModdyColors.Accent,
                 )
             }
             Text(
                 text = tr("icon.picker_hint"),
-                color = L4DColors.TextDim,
+                color = ModdyColors.TextDim,
                 fontSize = 11.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
 
-        L4DButton(
+        ModdyButton(
             text = tr("icon.change_button"),
-            icon = L4DIcons.Edit,
-            variant = L4DButtonVariant.Secondary,
+            icon = ModdyIcons.Edit,
+            variant = ModdyButtonVariant.Secondary,
             enabled = enabled,
             onClick = { showPickerModal = true },
         )
@@ -292,7 +292,7 @@ private fun InstanceIconPickerModal(
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val style = L4DTheme.style
+    val style = ModdyTheme.style
     val modalShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
     val itemShape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
     val scope = rememberCoroutineScope()
@@ -325,8 +325,8 @@ private fun InstanceIconPickerModal(
                 .widthIn(min = 440.dp, max = 560.dp)
                 .heightIn(max = 600.dp)
                 .clip(modalShape)
-                .background(L4DColors.PanelBg)
-                .border(1.dp, L4DColors.BorderStrong, modalShape)
+                .background(ModdyColors.PanelBg)
+                .border(1.dp, ModdyColors.BorderStrong, modalShape)
                 .padding(20.dp),
         ) {
             // Modal header
@@ -338,14 +338,14 @@ private fun InstanceIconPickerModal(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = tr("icon.modal_title"),
-                        color = L4DColors.TextPrimary,
+                        color = ModdyColors.TextPrimary,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = tr("icon.modal_subtitle"),
-                        color = L4DColors.TextSecondary,
+                        color = ModdyColors.TextSecondary,
                         fontSize = 12.sp,
                     )
                 }
@@ -354,27 +354,27 @@ private fun InstanceIconPickerModal(
                     modifier = Modifier
                         .size(30.dp)
                         .clip(RoundedCornerShape(6.dp))
-                        .background(L4DColors.SurfaceElevated)
+                        .background(ModdyColors.SurfaceElevated)
                         .clickable(enabled = !importing, onClick = onDismiss)
                         .pointerHoverIcon(if (importing) PointerIcon.Default else PointerIcon.Hand),
                 ) {
                     Icon(
-                        imageVector = L4DIcons.Close,
+                        imageVector = ModdyIcons.Close,
                         contentDescription = tr("common.close"),
-                        tint = L4DColors.TextSecondary,
+                        tint = ModdyColors.TextSecondary,
                         modifier = Modifier.size(16.dp),
                     )
                 }
             }
 
             Spacer(Modifier.height(14.dp))
-            HorizontalDivider(thickness = 1.dp, color = L4DColors.Border)
+            HorizontalDivider(thickness = 1.dp, color = ModdyColors.Border)
             Spacer(Modifier.height(14.dp))
 
             if (importing) {
                 LinearProgressIndicator(
-                    color = L4DColors.Accent,
-                    trackColor = L4DColors.SurfaceElevated,
+                    color = ModdyColors.Accent,
+                    trackColor = ModdyColors.SurfaceElevated,
                     modifier = Modifier.fillMaxWidth().height(2.dp),
                 )
                 Spacer(Modifier.height(10.dp))
@@ -387,19 +387,19 @@ private fun InstanceIconPickerModal(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(itemShape)
-                        .background(L4DColors.Danger.copy(alpha = 0.14f))
-                        .border(1.dp, L4DColors.Danger.copy(alpha = 0.55f), itemShape)
+                        .background(ModdyColors.Danger.copy(alpha = 0.14f))
+                        .border(1.dp, ModdyColors.Danger.copy(alpha = 0.55f), itemShape)
                         .padding(horizontal = 12.dp, vertical = 9.dp),
                 ) {
                     Icon(
-                        imageVector = L4DIcons.Warning,
+                        imageVector = ModdyIcons.Warning,
                         contentDescription = null,
-                        tint = L4DColors.DangerBright,
+                        tint = ModdyColors.DangerBright,
                         modifier = Modifier.size(16.dp),
                     )
                     Text(
                         text = importError!!,
-                        color = L4DColors.DangerBright,
+                        color = ModdyColors.DangerBright,
                         fontSize = 12.sp,
                         modifier = Modifier.weight(1f),
                     )
@@ -414,29 +414,29 @@ private fun InstanceIconPickerModal(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(itemShape)
-                    .background(L4DColors.SurfaceElevated)
-                    .border(1.dp, L4DColors.Border, itemShape)
+                    .background(ModdyColors.SurfaceElevated)
+                    .border(1.dp, ModdyColors.Border, itemShape)
                     .padding(12.dp),
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = tr("icon.custom_section_title"),
-                        color = L4DColors.TextPrimary,
+                        color = ModdyColors.TextPrimary,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = tr("icon.custom_formats_hint"),
-                        color = L4DColors.TextSecondary,
+                        color = ModdyColors.TextSecondary,
                         fontSize = 11.sp,
                     )
                 }
                 Spacer(Modifier.width(12.dp))
-                L4DButton(
+                ModdyButton(
                     text = if (importing) tr("common.loading") else tr("icon.add_custom_button"),
-                    icon = L4DIcons.Upload,
-                    variant = L4DButtonVariant.Primary,
+                    icon = ModdyIcons.Upload,
+                    variant = ModdyButtonVariant.Primary,
                     enabled = !importing,
                     onClick = {
                         importError = null
@@ -473,14 +473,14 @@ private fun InstanceIconPickerModal(
             ) {
                 Text(
                     text = tr("icon.builtin_section_title").uppercase(),
-                    color = L4DColors.TextSecondary,
+                    color = ModdyColors.TextSecondary,
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.2.sp,
                 )
                 Text(
                     text = "${builtInIcons.size}",
-                    color = L4DColors.TextDim,
+                    color = ModdyColors.TextDim,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -517,17 +517,17 @@ private fun InstanceIconPickerModal(
                                     .clip(itemShape)
                                     .background(
                                         when {
-                                            selected -> L4DColors.Accent.copy(alpha = 0.16f)
-                                            hovered -> L4DColors.SurfaceHover
-                                            else -> L4DColors.SurfaceElevated
+                                            selected -> ModdyColors.Accent.copy(alpha = 0.16f)
+                                            hovered -> ModdyColors.SurfaceHover
+                                            else -> ModdyColors.SurfaceElevated
                                         },
                                     )
                                     .border(
                                         width = if (selected) 1.5.dp else 1.dp,
                                         color = when {
-                                            selected -> L4DColors.Accent
-                                            hovered -> L4DColors.BorderStrong
-                                            else -> L4DColors.Border
+                                            selected -> ModdyColors.Accent
+                                            hovered -> ModdyColors.BorderStrong
+                                            else -> ModdyColors.Border
                                         },
                                         shape = itemShape,
                                     )
@@ -553,12 +553,12 @@ private fun InstanceIconPickerModal(
                                                 .align(Alignment.TopEnd)
                                                 .padding(2.dp)
                                                 .clip(CircleShape)
-                                                .background(L4DColors.Accent),
+                                                .background(ModdyColors.Accent),
                                         ) {
                                             Icon(
-                                                imageVector = L4DIcons.Check,
+                                                imageVector = ModdyIcons.Check,
                                                 contentDescription = null,
-                                                tint = L4DColors.TextPrimary,
+                                                tint = ModdyColors.TextPrimary,
                                                 modifier = Modifier.size(11.dp),
                                             )
                                         }
@@ -566,7 +566,7 @@ private fun InstanceIconPickerModal(
                                 }
                                 Text(
                                     text = option.label,
-                                    color = if (selected) L4DColors.TextPrimary else L4DColors.TextSecondary,
+                                    color = if (selected) ModdyColors.TextPrimary else ModdyColors.TextSecondary,
                                     fontSize = 11.sp,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                     maxLines = 1,
@@ -586,9 +586,9 @@ private fun InstanceIconPickerModal(
                 horizontalArrangement = Arrangement.End,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                L4DButton(
+                ModdyButton(
                     text = tr("common.close"),
-                    variant = L4DButtonVariant.Secondary,
+                    variant = ModdyButtonVariant.Secondary,
                     enabled = !importing,
                     onClick = onDismiss,
                 )

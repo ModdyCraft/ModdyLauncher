@@ -11,19 +11,24 @@ import com.moddy.moddylauncher.domain.usecase.CreateUserUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.UUID
 
 class AccountRepositoryImpl(
-    private val userRepository: UserRepository,
+    private val userRepository: UserRepository? = null,
     private val microsoftAuthRepository: MicrosoftAuthRepository,
     private val json: Json,
     private val file: File = LauncherPaths.accountsFile,
 ) : AccountRepository {
 
     private val lock = Any()
+    private val refreshMutex = Mutex()
     private val _accounts = MutableStateFlow<List<MinecraftAccount>>(emptyList())
     private val _activeAccount = MutableStateFlow<MinecraftAccount?>(null)
 
@@ -101,16 +106,23 @@ class AccountRepositoryImpl(
         }
     }
 
-    override suspend fun ensureFreshActiveAccount(): MinecraftAccount? {
-        val current = getActiveAccount() ?: return null
+    override suspend fun ensureFreshActiveAccount(): MinecraftAccount? = refreshMutex.withLock {
+        val current = getActiveAccount() ?: return@withLock null
         if (!current.isOfficial || !current.isTokenExpired()) {
-            return current
+            return@withLock current
         }
-        return runCatching {
+        return@withLock try {
             val refreshed = microsoftAuthRepository.refreshAccount(current)
             saveAccount(refreshed, makeActive = true)
-        }.getOrElse {
-            throw it
+        } catch (e: com.moddy.moddylauncher.data.remote.MicrosoftAuthRepositoryImpl.SessionExpiredException) {
+            throw e
+        } catch (e: Exception) {
+            // Transient network/offline failure: allow launching singleplayer with cached official profile
+            com.moddy.moddylauncher.core.logging.LauncherActivityLogger.warn(
+                "ACCOUNT",
+                "Could not refresh Microsoft token (network/service error: ${e.message}); falling back to cached profile for '${current.username}'",
+            )
+            current
         }
     }
 
@@ -130,8 +142,8 @@ class AccountRepositoryImpl(
                 return
             }
 
-            // Seamless migration from legacy SQLite single offline user
-            val legacyUser = runCatching { userRepository.getUser() }.getOrNull()
+            // Fallback migration if an injected legacy UserRepository holds a profile
+            val legacyUser = runCatching { userRepository?.getUser() }.getOrNull()
             if (legacyUser != null) {
                 val migrated = MinecraftAccount(
                     id = legacyUser.uuid,
@@ -151,23 +163,34 @@ class AccountRepositoryImpl(
 
         runCatching {
             file.parentFile?.mkdirs()
-            file.writeText(
-                json.encodeToString(
-                    AccountsStore(
-                        accounts = accounts,
-                        activeAccountId = resolvedActive?.id,
-                    ),
+            val payload = json.encodeToString(
+                AccountsStore(
+                    accounts = accounts,
+                    activeAccountId = resolvedActive?.id,
                 ),
             )
+            val tmp = File(file.parentFile, "${file.name}.tmp")
+            tmp.writeText(payload)
+            try {
+                Files.move(
+                    tmp.toPath(),
+                    file.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE,
+                )
+            } catch (_: Exception) {
+                Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
         }
     }
 
     private fun syncLegacyUserRepo(active: MinecraftAccount?) {
+        val repo = userRepository ?: return
         runCatching {
             if (active != null) {
-                userRepository.saveUser(active.toUserData())
+                repo.saveUser(active.toUserData())
             } else {
-                userRepository.deleteUser()
+                repo.deleteUser()
             }
         }
     }

@@ -103,9 +103,20 @@ class DownloadStateTrackerImpl : DownloadStateTracker {
                     speedBytesPerSec >= 0L -> speedBytesPerSec
                     downloadedBytes > task.downloadedBytes -> {
                         val elapsedMs = (now - task.updatedAtMillis).coerceAtLeast(100L)
-                        ((downloadedBytes - task.downloadedBytes) * 1000L) / elapsedMs
+                        val instantSpeed = ((downloadedBytes - task.downloadedBytes) * 1000L) / elapsedMs
+                        // Exponentially weighted moving average for smooth speed & ETA display
+                        if (task.speedBytesPerSec > 0L) {
+                            ((task.speedBytesPerSec * 7L) + (instantSpeed * 3L)) / 10L
+                        } else {
+                            instantSpeed
+                        }
                     }
                     else -> task.speedBytesPerSec
+                }
+                val resolvedEta = if (resolvedTotal > 0L && resolvedDownloaded in 0L until resolvedTotal && resolvedSpeed > 0L) {
+                    ((resolvedTotal - resolvedDownloaded) / resolvedSpeed).coerceAtLeast(1L)
+                } else {
+                    null
                 }
 
                 task.copy(
@@ -115,6 +126,7 @@ class DownloadStateTrackerImpl : DownloadStateTracker {
                     downloadedBytes = resolvedDownloaded,
                     totalBytes = resolvedTotal,
                     speedBytesPerSec = resolvedSpeed,
+                    etaSeconds = resolvedEta,
                     status = DownloadTaskStatus.RUNNING,
                     error = null,
                     canCancel = cancelHandlers.containsKey(taskId),
@@ -349,6 +361,7 @@ class DownloadStateTrackerImpl : DownloadStateTracker {
             downloadedBytes = featured.downloadedBytes,
             totalBytes = featured.totalBytes,
             speedBytesPerSec = featured.speedBytesPerSec,
+            etaSeconds = featured.etaSeconds,
             activeCount = activeCount,
             completed = featured.status == DownloadTaskStatus.COMPLETED,
             error = featured.error,

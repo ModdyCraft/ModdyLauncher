@@ -34,16 +34,28 @@ class AdoptiumRepositoryImpl(
             url = packageInfo.link,
             destination = archiveFile,
             output = output,
+            expectedSha256 = packageInfo.checksum.takeIf { it.isNotBlank() },
         )
 
         output("[JRE] Extracting ${archiveFile.name}...")
 
+        val stagingDir = File(LauncherPaths.javaJRE, "$version-jre.staging-${System.currentTimeMillis()}")
         try {
             if (archiveFile.name.endsWith(".zip", ignoreCase = true)) {
-                extractZip(archiveFile, destination)
+                extractZip(archiveFile, stagingDir)
             } else {
-                extractTarGz(archiveFile, destination)
+                extractTarGz(archiveFile, stagingDir)
             }
+            if (destination.exists()) {
+                destination.deleteRecursively()
+            }
+            if (!stagingDir.renameTo(destination)) {
+                stagingDir.copyRecursively(destination, overwrite = true)
+                stagingDir.deleteRecursively()
+            }
+        } catch (e: Exception) {
+            stagingDir.deleteRecursively()
+            throw e
         } finally {
             archiveFile.delete()
         }
@@ -93,9 +105,11 @@ class AdoptiumRepositoryImpl(
             "tar", "-xzf", archiveFile.absolutePath, "--strip-components=1", "-C", destination.absolutePath
         ).redirectErrorStream(true).start()
 
+        // Drain merged stdout/stderr so tar can never deadlock on a full pipe buffer
+        val tarOutput = runCatching { process.inputStream.bufferedReader().use { it.readText() } }.getOrDefault("")
         val exitCode = process.waitFor()
         if (exitCode != 0) {
-            error("Error extrayendo JRE (${archiveFile.name}), exit code: $exitCode")
+            error("Error extracting JRE (${archiveFile.name}), exit code: $exitCode${if (tarOutput.isNotBlank()) " — ${tarOutput.take(300)}" else ""}")
         }
     }
 

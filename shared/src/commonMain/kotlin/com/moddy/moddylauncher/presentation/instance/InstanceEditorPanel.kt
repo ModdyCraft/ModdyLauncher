@@ -1,4 +1,4 @@
-package com.moddy.moddylauncher.presentation.instance
+﻿package com.moddy.moddylauncher.presentation.instance
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -59,16 +59,16 @@ import com.moddy.moddylauncher.domain.model.LoaderVersionStability
 import com.moddy.moddylauncher.domain.model.ModLoaderVersion
 import com.moddy.moddylauncher.presentation.components.InstanceIconImage
 import com.moddy.moddylauncher.presentation.components.InstanceIconPicker
-import com.moddy.moddylauncher.presentation.components.L4DBadge
-import com.moddy.moddylauncher.presentation.components.L4DButton
-import com.moddy.moddylauncher.presentation.components.L4DButtonVariant
-import com.moddy.moddylauncher.presentation.components.L4DDropdown
-import com.moddy.moddylauncher.presentation.components.L4DIcons
-import com.moddy.moddylauncher.presentation.components.L4DSegmentedChoice
-import com.moddy.moddylauncher.presentation.components.L4DTextField
+import com.moddy.moddylauncher.presentation.components.ModdyBadge
+import com.moddy.moddylauncher.presentation.components.ModdyButton
+import com.moddy.moddylauncher.presentation.components.ModdyButtonVariant
+import com.moddy.moddylauncher.presentation.components.ModdyDropdown
+import com.moddy.moddylauncher.presentation.components.ModdyIcons
+import com.moddy.moddylauncher.presentation.components.ModdySegmentedChoice
+import com.moddy.moddylauncher.presentation.components.ModdyTextField
 import com.moddy.moddylauncher.presentation.components.loaderAccentColor
-import com.moddy.moddylauncher.presentation.theme.L4DColors
-import com.moddy.moddylauncher.presentation.theme.L4DTheme
+import com.moddy.moddylauncher.presentation.theme.ModdyColors
+import com.moddy.moddylauncher.presentation.theme.ModdyTheme
 import com.moddy.moddylauncher.presentation.theme.tr
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.math.roundToInt
@@ -148,11 +148,11 @@ fun InstanceEditorPanelContent(
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val style = L4DTheme.style
-    val containerShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
-    var activeSection by remember { mutableStateOf(InstanceEditorSection.IDENTITY) }
+    val cardShape = RoundedCornerShape(12.dp)
+    val iconShape = RoundedCornerShape(12.dp)
+    var showIconPicker by remember { mutableStateOf(false) }
+    var showAdvanced by remember { mutableStateOf(false) }
 
-    val loaderAccent = loaderAccentColor(uiState.clientFilter)
     val effectiveName = uiState.instanceName.trim().ifBlank { uiState.instanceNamePlaceholder }
     val versionSummary = uiState.version.ifBlank { "..." }
     val loaderSummary = if (uiState.needsLoaderVersion && uiState.loaderVersion.isNotBlank()) {
@@ -161,334 +161,205 @@ fun InstanceEditorPanelContent(
         uiState.clientFilter.displayName
     }
 
-    val canSave = !uiState.loading &&
-        !uiState.loadingLoaderVersions &&
+    val isVersionLocked = uiState.loading || uiState.loadingLoaderVersions
+    val canSave = !isVersionLocked &&
         uiState.version.isNotBlank() &&
         (!uiState.needsLoaderVersion || uiState.loaderVersion.isNotBlank())
 
     Column(
         modifier = modifier
-            .widthIn(max = 940.dp)
-            .fillMaxSize()
-            .clip(containerShape)
-            .background(L4DColors.PanelBg)
-            .border(1.dp, L4DColors.Border, containerShape),
+            .widthIn(max = 920.dp)
+            .fillMaxSize(),
     ) {
-        // 1. Sleek Top Identity Header
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(L4DColors.SurfaceElevated)
-                .padding(horizontal = 22.dp, vertical = 16.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                modifier = Modifier.weight(1f),
-            ) {
-                val iconShape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
-                InstanceIconImage(
-                    iconKey = uiState.iconKey,
-                    contentDescription = effectiveName,
-                    modifier = Modifier
-                        .size(46.dp)
-                        .clip(iconShape)
-                        .border(1.dp, L4DColors.BorderStrong, iconShape),
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(
-                        text = if (uiState.isEditing) tr("editor.edit_title") else tr("editor.new_title"),
-                        color = L4DColors.TextPrimary,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        L4DBadge(text = "MC $versionSummary", accentColor = L4DColors.Accent)
-                        L4DBadge(text = loaderSummary, accentColor = loaderAccent)
-                        L4DBadge(text = "${uiState.ramGb} GB", accentColor = L4DColors.Info)
-                    }
-                }
-            }
-
-            val closeShape = RoundedCornerShape(style.buttonCornerRadiusDp.dp)
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(closeShape)
-                    .background(L4DColors.PanelBg)
-                    .border(1.dp, L4DColors.Border, closeShape)
-                    .clickable(onClick = onCancel)
-                    .pointerHoverIcon(PointerIcon.Hand),
-            ) {
-                Icon(
-                    imageVector = L4DIcons.Close,
-                    contentDescription = tr("common.close"),
-                    tint = L4DColors.TextSecondary,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-        }
-
         if (uiState.loading || uiState.loadingLoaderVersions) {
             LinearProgressIndicator(
-                color = L4DColors.Accent,
-                trackColor = L4DColors.SurfaceElevated,
-                modifier = Modifier.fillMaxWidth().height(2.dp),
+                color = ModdyColors.Accent,
+                trackColor = ModdyColors.SurfaceElevated,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.dp)
+                    .clip(RoundedCornerShape(2.dp)),
             )
-        } else {
-            HorizontalDivider(thickness = 1.dp, color = L4DColors.Border)
+            Spacer(Modifier.height(10.dp))
         }
 
-        // 2. Main Body: Two-Column Rail
-        run {
-            Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                // Left Section Rail
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier
-                        .width(220.dp)
-                        .fillMaxHeight()
-                        .background(L4DColors.Background.copy(alpha = 0.45f))
-                        .padding(14.dp),
+        // Scrollable single-page unified layout (no internal sidebar or tabs)
+        Column(
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = 16.dp),
+        ) {
+            if (!uiState.error.isNullOrBlank()) {
+                EditorInlineErrorBanner(uiState.error)
+            }
+
+            // 1. Top Header: Clickable Instance Icon + Instance Name + Compact Live Summary
+            Column(
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(cardShape)
+                    .background(ModdyColors.PanelBg)
+                    .border(1.dp, ModdyColors.Border, cardShape)
+                    .padding(18.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text(
-                        text = tr("editor.sections_header").uppercase(),
-                        color = L4DColors.TextDim,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.2.sp,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    )
-                    InstanceEditorSection.entries.forEach { section ->
-                        EditorNavRailItem(
-                            title = tr(section.titleKey),
-                            subtitle = tr(section.subtitleKey),
-                            icon = when (section) {
-                                InstanceEditorSection.IDENTITY -> L4DIcons.Edit
-                                InstanceEditorSection.VERSION -> L4DIcons.Library
-                                InstanceEditorSection.JAVA -> L4DIcons.Settings
-                            },
-                            active = section == activeSection,
-                            onClick = { activeSection = section },
+                    // Clickable Instance Icon with subtle Change Icon badge
+                    Box(
+                        modifier = Modifier
+                            .size(68.dp)
+                            .clip(iconShape)
+                            .border(
+                                width = if (showIconPicker) 2.dp else 1.dp,
+                                color = if (showIconPicker) ModdyColors.Accent else ModdyColors.BorderStrong,
+                                shape = iconShape,
+                            )
+                            .clickable { showIconPicker = !showIconPicker }
+                            .pointerHoverIcon(PointerIcon.Hand),
+                    ) {
+                        InstanceIconImage(
+                            iconKey = uiState.iconKey,
+                            contentDescription = effectiveName,
+                            modifier = Modifier.fillMaxSize(),
                         )
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .background(Color.Black.copy(alpha = 0.62f))
+                                .padding(vertical = 2.dp),
+                        ) {
+                            Text(
+                                text = tr("common.edit"),
+                                color = Color.White,
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
                     }
 
-                    Spacer(Modifier.weight(1f))
-
-                    // Compact live preview card at bottom of rail
                     Column(
                         verticalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(L4DColors.SurfaceElevated)
-                            .border(1.dp, L4DColors.Border, RoundedCornerShape(8.dp))
-                            .padding(12.dp),
+                        modifier = Modifier.weight(1f),
                     ) {
-                        Text(
-                            text = tr("editor.live_preview").uppercase(),
-                            color = L4DColors.TextDim,
-                            fontSize = 9.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.1.sp,
+                        ModdyTextField(
+                            value = uiState.instanceName,
+                            onValueChange = onNameChange,
+                            label = tr("detail.instance_name"),
+                            placeholder = uiState.instanceNamePlaceholder,
+                            modifier = Modifier.fillMaxWidth(),
                         )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            InstanceIconImage(
-                                iconKey = uiState.iconKey,
-                                contentDescription = effectiveName,
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .border(1.dp, L4DColors.BorderStrong, RoundedCornerShape(6.dp)),
+                            Text(
+                                text = "$loaderSummary $versionSummary  \u2022  ${uiState.ramGb} GB",
+                                color = ModdyColors.TextSecondary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
                             )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = effectiveName,
-                                    color = L4DColors.TextPrimary,
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = "$versionSummary • ${uiState.clientFilter.displayName}",
-                                    color = L4DColors.TextSecondary,
-                                    fontSize = 10.5.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
                         }
                     }
                 }
 
-                Box(
-                    modifier = Modifier
-                        .width(1.dp)
-                        .fillMaxHeight()
-                        .background(L4DColors.Border),
-                )
-
-                // Right Section Content Pane
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .verticalScroll(rememberScrollState())
-                        .padding(22.dp),
-                ) {
-                    if (!uiState.error.isNullOrBlank()) {
-                        EditorInlineErrorBanner(uiState.error)
-                    }
-                    EditorSectionContent(
-                        section = activeSection,
-                        uiState = uiState,
-                        onNameChange = onNameChange,
-                        onIconSelect = onIconSelect,
-                        onClientFilterChange = onClientFilterChange,
-                        onLoaderVersionChange = onLoaderVersionChange,
-                        onToggleUnstableLoaders = onToggleUnstableLoaders,
-                        onVersionFilterChange = onVersionFilterChange,
-                        onVersionChange = onVersionChange,
-                        onRamChange = onRamChange,
-                        onJavaChange = onJavaChange,
-                        onJvmArgsChange = onJvmArgsChange,
-                        onWidthChange = onWidthChange,
-                        onHeightChange = onHeightChange,
-                        onToggleFullWindow = onToggleFullWindow,
+                if (showIconPicker) {
+                    HorizontalDivider(color = ModdyColors.Border, thickness = 1.dp)
+                    InstanceIconPicker(
+                        selectedKey = uiState.iconKey,
+                        onSelect = { key ->
+                            onIconSelect(key)
+                            showIconPicker = false
+                        },
+                        previewSize = 54.dp,
                     )
                 }
             }
-        }
 
-        // 3. Sticky Action Footer (Validation Hint + Cancel / Save)
-        HorizontalDivider(thickness = 1.dp, color = L4DColors.Border)
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(L4DColors.SurfaceElevated)
-                .padding(horizontal = 22.dp, vertical = 14.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.weight(1f),
+            // 2. Section 1 — Version & Loader
+            Column(
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(cardShape)
+                    .background(ModdyColors.PanelBg)
+                    .border(1.dp, ModdyColors.Border, cardShape)
+                    .padding(18.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(if (canSave) L4DColors.StatusReady else L4DColors.Accent),
-                )
-                Text(
-                    text = when {
-                        uiState.loading || uiState.loadingLoaderVersions -> tr("common.loading")
-                        !canSave -> tr("editor.validation_incomplete")
-                        else -> "$effectiveName • MC $versionSummary • $loaderSummary"
-                    },
-                    color = L4DColors.TextSecondary,
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = tr("editor.section_version"),
+                        color = ModdyColors.TextPrimary,
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = tr("editor.section_version_desc"),
+                        color = ModdyColors.TextSecondary,
+                        fontSize = 12.sp,
+                    )
+                }
 
-            Spacer(Modifier.width(12.dp))
+                // Horizontal Mod Loader Pill Bar (matching Instance Detail style)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    SupportedModLoaders.forEach { loader ->
+                        val active = uiState.clientFilter == loader
+                        val pillShape = RoundedCornerShape(8.dp)
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(pillShape)
+                                .background(
+                                    if (active) ModdyColors.Accent.copy(alpha = 0.16f) else ModdyColors.InputBg,
+                                )
+                                .border(
+                                    width = if (active) 1.5.dp else 1.dp,
+                                    color = if (active) ModdyColors.Accent else ModdyColors.Border,
+                                    shape = pillShape,
+                                )
+                                .clickable(enabled = !isVersionLocked) { onClientFilterChange(loader.name) }
+                                .pointerHoverIcon(if (isVersionLocked) PointerIcon.Default else PointerIcon.Hand)
+                                .padding(horizontal = 8.dp, vertical = 10.dp),
+                        ) {
+                            Text(
+                                text = loader.displayName,
+                                color = if (active) ModdyColors.Accent else ModdyColors.TextPrimary,
+                                fontSize = 12.5.sp,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                L4DButton(
-                    text = tr("common.cancel"),
-                    variant = L4DButtonVariant.Secondary,
-                    onClick = onCancel,
-                )
-                L4DButton(
-                    text = if (uiState.isEditing) tr("common.save_changes") else tr("editor.create_button"),
-                    icon = L4DIcons.Check,
-                    variant = L4DButtonVariant.Primary,
-                    enabled = canSave,
-                    onClick = onSave,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun EditorSectionContent(
-    section: InstanceEditorSection,
-    uiState: InstanceEditorUiState,
-    onNameChange: (String) -> Unit,
-    onIconSelect: (String) -> Unit,
-    onClientFilterChange: (String) -> Unit,
-    onLoaderVersionChange: (String) -> Unit,
-    onToggleUnstableLoaders: (Boolean) -> Unit,
-    onVersionFilterChange: (String) -> Unit,
-    onVersionChange: (String) -> Unit,
-    onRamChange: (Int) -> Unit,
-    onJavaChange: (String) -> Unit,
-    onJvmArgsChange: (String) -> Unit,
-    onWidthChange: (String) -> Unit,
-    onHeightChange: (String) -> Unit,
-    onToggleFullWindow: (Boolean) -> Unit,
-) {
-    when (section) {
-        InstanceEditorSection.IDENTITY -> {
-            InstanceSectionCard(
-                title = tr("editor.section_identity"),
-                description = tr("editor.section_identity_desc"),
-            ) {
-                InstanceIconPicker(
-                    selectedKey = uiState.iconKey,
-                    onSelect = onIconSelect,
-                    previewSize = 68.dp,
-                )
-                L4DTextField(
-                    value = uiState.instanceName,
-                    onValueChange = onNameChange,
-                    label = tr("detail.instance_name"),
-                    placeholder = uiState.instanceNamePlaceholder,
-                )
-            }
-        }
-
-        InstanceEditorSection.VERSION -> {
-            val isVersionLocked = uiState.loading || uiState.loadingLoaderVersions
-            InstanceSectionCard(
-                title = tr("editor.section_version"),
-                description = tr("editor.section_version_desc"),
-            ) {
-                ModLoaderCardSelector(
-                    selectedLoader = uiState.clientFilter,
-                    enabled = !isVersionLocked,
-                    onSelect = onClientFilterChange,
-                )
-
-                L4DSegmentedChoice(
-                    label = tr("detail.version_filter"),
-                    options = uiState.availableVersionTypes.map { it.name to it.displayName },
-                    selectedKey = uiState.versionFilter.name,
-                    onSelect = { if (!isVersionLocked) onVersionFilterChange(it) },
-                )
+                if (uiState.availableVersionTypes.size > 1) {
+                    ModdySegmentedChoice(
+                        label = tr("detail.version_filter"),
+                        options = uiState.availableVersionTypes.map { it.name to it.displayName },
+                        selectedKey = uiState.versionFilter.name,
+                        onSelect = { if (!isVersionLocked) onVersionFilterChange(it) },
+                    )
+                }
 
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    L4DDropdown(
+                    ModdyDropdown(
                         label = tr("editor.mc_version"),
                         options = uiState.versions,
                         selectedOption = uiState.version,
@@ -512,92 +383,190 @@ private fun EditorSectionContent(
                     }
                 }
             }
-        }
 
-        InstanceEditorSection.JAVA -> {
-            InstanceSectionCard(
-                title = tr("editor.section_java"),
-                description = tr("editor.section_java_desc"),
+            // 3. Section 2 — Memory & Java (RAM Slider visible + Collapsible Advanced)
+            Column(
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(cardShape)
+                    .background(ModdyColors.PanelBg)
+                    .border(1.dp, ModdyColors.Border, cardShape)
+                    .padding(18.dp),
             ) {
-                InstanceRamControl(
-                    ramGb = uiState.ramGb,
-                    onSelectRamGb = onRamChange,
-                )
-
-                L4DDropdown(
-                    label = tr("detail.java_exec"),
-                    options = uiState.jreList,
-                    selectedOption = uiState.javaExecutable,
-                    onSelect = onJavaChange,
-                )
-
-                L4DTextField(
-                    value = uiState.jvmArgs,
-                    onValueChange = onJvmArgsChange,
-                    label = tr("detail.jvm_args"),
-                    monospace = true,
-                )
-            }
-
-            InstanceSectionCard(
-                title = tr("editor.section_window"),
-                description = tr("editor.section_window_desc"),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    L4DTextField(
-                        value = uiState.width,
-                        onValueChange = onWidthChange,
-                        label = "${tr("detail.resolution")} (W)",
-                        placeholder = "Auto",
-                        enabled = !uiState.fullWindow,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f),
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = tr("editor.section_java"),
+                        color = ModdyColors.TextPrimary,
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Bold,
                     )
-                    L4DTextField(
-                        value = uiState.height,
-                        onValueChange = onHeightChange,
-                        label = "${tr("detail.resolution")} (H)",
-                        placeholder = "Auto",
-                        enabled = !uiState.fullWindow,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f),
+                    Text(
+                        text = tr("editor.section_java_desc"),
+                        color = ModdyColors.TextSecondary,
+                        fontSize = 12.sp,
                     )
                 }
 
+                com.moddy.moddylauncher.presentation.components.RamAllocationSlider(
+                    selectedRamGb = uiState.ramGb,
+                    onSelectRamGb = onRamChange,
+                )
+
+                HorizontalDivider(color = ModdyColors.Border, thickness = 1.dp)
+
+                // Collapsible Advanced (Java Executable, JVM Args & Window)
+                val advRowShape = RoundedCornerShape(8.dp)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp))
-                        .background(L4DColors.InputBg)
-                        .border(1.dp, L4DColors.Border, RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp))
-                        .clickable { onToggleFullWindow(!uiState.fullWindow) }
+                        .clip(advRowShape)
+                        .background(ModdyColors.InputBg)
+                        .clickable { showAdvanced = !showAdvanced }
                         .pointerHoverIcon(PointerIcon.Hand)
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
                 ) {
                     Text(
-                        text = tr("detail.fullscreen"),
-                        color = L4DColors.TextPrimary,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
+                        text = "Advanced (Java Executable / JVM Args / Window)",
+                        color = ModdyColors.TextPrimary,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
                     )
-                    Switch(
-                        checked = uiState.fullWindow,
-                        onCheckedChange = onToggleFullWindow,
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = L4DColors.TextPrimary,
-                            checkedTrackColor = L4DColors.Accent,
-                            uncheckedThumbColor = L4DColors.TextSecondary,
-                            uncheckedTrackColor = L4DColors.SurfaceElevated,
-                            uncheckedBorderColor = L4DColors.BorderStrong,
-                        ),
+                    Icon(
+                        imageVector = if (showAdvanced) ModdyIcons.ChevronUp else ModdyIcons.ChevronDown,
+                        contentDescription = null,
+                        tint = ModdyColors.TextSecondary,
+                        modifier = Modifier.size(16.dp),
                     )
                 }
+
+                if (showAdvanced) {
+                    ModdyDropdown(
+                        label = tr("detail.java_exec"),
+                        options = uiState.jreList,
+                        selectedOption = uiState.javaExecutable,
+                        onSelect = onJavaChange,
+                    )
+
+                    ModdyTextField(
+                        value = uiState.jvmArgs,
+                        onValueChange = onJvmArgsChange,
+                        label = tr("detail.jvm_args"),
+                        monospace = true,
+                    )
+
+                    Row(
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        ModdyTextField(
+                            value = uiState.width,
+                            onValueChange = onWidthChange,
+                            label = "${tr("detail.resolution")} (W)",
+                            placeholder = "Auto",
+                            enabled = !uiState.fullWindow,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(1f),
+                        )
+                        ModdyTextField(
+                            value = uiState.height,
+                            onValueChange = onHeightChange,
+                            label = "${tr("detail.resolution")} (H)",
+                            placeholder = "Auto",
+                            enabled = !uiState.fullWindow,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(ModdyColors.InputBg)
+                            .border(1.dp, ModdyColors.Border, RoundedCornerShape(8.dp))
+                            .clickable { onToggleFullWindow(!uiState.fullWindow) }
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                    ) {
+                        Text(
+                            text = tr("detail.fullscreen"),
+                            color = ModdyColors.TextPrimary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Switch(
+                            checked = uiState.fullWindow,
+                            onCheckedChange = onToggleFullWindow,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = ModdyColors.TextPrimary,
+                                checkedTrackColor = ModdyColors.Accent,
+                                uncheckedThumbColor = ModdyColors.TextSecondary,
+                                uncheckedTrackColor = ModdyColors.SurfaceElevated,
+                                uncheckedBorderColor = ModdyColors.BorderStrong,
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+
+        // 4. Sticky Footer Bar
+        val footerShape = RoundedCornerShape(12.dp)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(footerShape)
+                .background(ModdyColors.PanelBg)
+                .border(1.dp, ModdyColors.Border, footerShape)
+                .padding(horizontal = 18.dp, vertical = 12.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(if (canSave) ModdyColors.StatusReady else ModdyColors.Accent),
+                )
+                Text(
+                    text = when {
+                        isVersionLocked -> tr("common.loading")
+                        !canSave -> tr("editor.validation_incomplete")
+                        else -> "$effectiveName \u2022 MC $versionSummary \u2022 $loaderSummary \u2022 ${uiState.ramGb} GB"
+                    },
+                    color = ModdyColors.TextSecondary,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            Spacer(Modifier.width(12.dp))
+
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ModdyButton(
+                    text = tr("common.cancel"),
+                    variant = ModdyButtonVariant.Secondary,
+                    onClick = onCancel,
+                )
+                ModdyButton(
+                    text = if (uiState.isEditing) tr("common.save_changes") else tr("editor.create_button"),
+                    icon = ModdyIcons.Check,
+                    variant = ModdyButtonVariant.Primary,
+                    enabled = canSave,
+                    onClick = onSave,
+                )
             }
         }
     }
@@ -610,32 +579,32 @@ internal fun InstanceSectionCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
+    val shape = RoundedCornerShape(ModdyTheme.style.inputCornerRadiusDp.dp)
     Column(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(L4DColors.SurfaceElevated.copy(alpha = 0.65f))
-            .border(1.dp, L4DColors.Border, shape)
+            .background(ModdyColors.SurfaceElevated.copy(alpha = 0.65f))
+            .border(1.dp, ModdyColors.Border, shape)
             .padding(16.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = title,
-                color = L4DColors.TextPrimary,
+                color = ModdyColors.TextPrimary,
                 fontSize = 14.5.sp,
                 fontWeight = FontWeight.Bold,
             )
             if (!description.isNullOrBlank()) {
                 Text(
                     text = description,
-                    color = L4DColors.TextSecondary,
+                    color = ModdyColors.TextSecondary,
                     fontSize = 12.sp,
                 )
             }
         }
-        HorizontalDivider(thickness = 1.dp, color = L4DColors.Border.copy(alpha = 0.75f))
+        HorizontalDivider(thickness = 1.dp, color = ModdyColors.Border.copy(alpha = 0.75f))
         content()
     }
 }
@@ -646,11 +615,11 @@ internal fun ModLoaderCardSelector(
     onSelect: (String) -> Unit,
     enabled: Boolean = true,
 ) {
-    val cardShape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
+    val cardShape = RoundedCornerShape(ModdyTheme.style.inputCornerRadiusDp.dp)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = tr("detail.modloader").uppercase(),
-            color = L4DColors.TextSecondary,
+            color = ModdyColors.TextSecondary,
             fontSize = 10.5.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.2.sp,
@@ -673,16 +642,16 @@ internal fun ModLoaderCardSelector(
                         .background(
                             when {
                                 active -> accent.copy(alpha = if (enabled) 0.16f else 0.08f)
-                                hovered && enabled -> L4DColors.SurfaceHover
-                                else -> L4DColors.InputBg
+                                hovered && enabled -> ModdyColors.SurfaceHover
+                                else -> ModdyColors.InputBg
                             },
                         )
                         .border(
                             width = if (active) 1.5.dp else 1.dp,
                             color = when {
                                 active -> if (enabled) accent else accent.copy(alpha = 0.45f)
-                                hovered && enabled -> L4DColors.BorderStrong
-                                else -> L4DColors.Border
+                                hovered && enabled -> ModdyColors.BorderStrong
+                                else -> ModdyColors.Border
                             },
                             shape = cardShape,
                         )
@@ -699,7 +668,7 @@ internal fun ModLoaderCardSelector(
                     )
                     Text(
                         text = loader.displayName,
-                        color = if (active) L4DColors.TextPrimary else L4DColors.TextSecondary,
+                        color = if (active) ModdyColors.TextPrimary else ModdyColors.TextSecondary,
                         fontSize = 11.5.sp,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 1,
@@ -756,7 +725,7 @@ internal fun LoaderVersionSelectorBlock(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = modifier) {
-        L4DDropdown(
+        ModdyDropdown(
             label = tr("editor.loader_version", loader.displayName),
             options = dropdownOptions,
             selectedOption = selectedDisplay,
@@ -775,11 +744,11 @@ internal fun LoaderVersionSelectorBlock(
         ) {
             selectedEntry?.let { entry ->
                 val (badgeText, badgeColor) = when (entry.stability) {
-                    LoaderVersionStability.RELEASE -> releaseTag to L4DColors.StatusReady
-                    LoaderVersionStability.BETA -> betaTag to L4DColors.AccentBright
-                    LoaderVersionStability.ALPHA -> alphaTag to L4DColors.DangerBright
+                    LoaderVersionStability.RELEASE -> releaseTag to ModdyColors.StatusReady
+                    LoaderVersionStability.BETA -> betaTag to ModdyColors.AccentBright
+                    LoaderVersionStability.ALPHA -> alphaTag to ModdyColors.DangerBright
                 }
-                L4DBadge(text = badgeText, accentColor = badgeColor)
+                ModdyBadge(text = badgeText, accentColor = badgeColor)
             } ?: Spacer(Modifier.width(1.dp))
 
             if (hasUnstableBuilds || entries.any { it.stability != LoaderVersionStability.RELEASE }) {
@@ -796,11 +765,11 @@ internal fun LoaderVersionSelectorBlock(
                         modifier = Modifier
                             .size(7.dp)
                             .clip(CircleShape)
-                            .background(if (showUnstable) L4DColors.AccentBright else L4DColors.TextDim),
+                            .background(if (showUnstable) ModdyColors.AccentBright else ModdyColors.TextDim),
                     )
                     Text(
                         text = tr("loader.show_beta_toggle"),
-                        color = if (showUnstable) L4DColors.TextPrimary else L4DColors.TextSecondary,
+                        color = if (showUnstable) ModdyColors.TextPrimary else ModdyColors.TextSecondary,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
                     )
@@ -816,15 +785,15 @@ internal fun VersionLockedBanner(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
 ) {
-    val shape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
+    val shape = RoundedCornerShape(ModdyTheme.style.inputCornerRadiusDp.dp)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(L4DColors.Accent.copy(alpha = 0.10f))
-            .border(1.dp, L4DColors.Accent.copy(alpha = 0.45f), shape)
+            .background(ModdyColors.Accent.copy(alpha = 0.10f))
+            .border(1.dp, ModdyColors.Accent.copy(alpha = 0.45f), shape)
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         Row(
@@ -833,22 +802,22 @@ internal fun VersionLockedBanner(
             modifier = Modifier.weight(1f),
         ) {
             Icon(
-                imageVector = L4DIcons.Warning,
+                imageVector = ModdyIcons.Warning,
                 contentDescription = null,
-                tint = L4DColors.AccentBright,
+                tint = ModdyColors.AccentBright,
                 modifier = Modifier.size(15.dp),
             )
             Text(
                 text = reason,
-                color = L4DColors.TextPrimary,
+                color = ModdyColors.TextPrimary,
                 fontSize = 11.5.sp,
             )
         }
         if (actionLabel != null && onAction != null) {
             Spacer(Modifier.width(10.dp))
-            L4DButton(
+            ModdyButton(
                 text = actionLabel,
-                variant = L4DButtonVariant.Secondary,
+                variant = ModdyButtonVariant.Secondary,
                 onClick = onAction,
             )
         }
@@ -860,15 +829,23 @@ internal fun InstanceRamControl(
     ramGb: Int,
     onSelectRamGb: (Int) -> Unit,
 ) {
-    val boxShape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
-    val pillShape = RoundedCornerShape(L4DTheme.style.badgeCornerRadiusDp.dp)
+    val style = ModdyTheme.style
+    val boxShape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
+    val pillShape = RoundedCornerShape(style.badgeCornerRadiusDp.dp)
+    val memProfile = remember { com.moddy.moddylauncher.core.system.SystemHardware.memoryProfile }
+    val presets = remember(memProfile) { com.moddy.moddylauncher.core.system.SystemHardware.ramPresetsForHost(memProfile) }
+    val minGb = memProfile.minAllocatableGb
+    val maxGb = memProfile.maxAllocatableGb
+    val clampedRam = com.moddy.moddylauncher.core.system.SystemHardware.clampRamGb(ramGb, memProfile)
+    val isHighAllocation = clampedRam > memProfile.warningThresholdGb
+
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier
             .fillMaxWidth()
             .clip(boxShape)
-            .background(L4DColors.InputBg)
-            .border(1.dp, L4DColors.Border, boxShape)
+            .background(ModdyColors.InputBg)
+            .border(1.dp, if (isHighAllocation) ModdyColors.AccentBright.copy(alpha = 0.6f) else ModdyColors.Border, boxShape)
             .padding(14.dp),
     ) {
         Row(
@@ -876,47 +853,64 @@ internal fun InstanceRamControl(
             horizontalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text(
-                text = tr("epic.settings_ram_slider").uppercase(),
-                color = L4DColors.TextSecondary,
-                fontSize = 10.5.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.2.sp,
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = tr("epic.settings_ram_slider").uppercase(),
+                    color = ModdyColors.TextSecondary,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.2.sp,
+                )
+                Text(
+                    text = "Safe max: $maxGb GB of ${memProfile.totalPhysicalGb} GB total \u2022 Recommended: ${memProfile.recommendedGb} GB",
+                    color = ModdyColors.TextDim,
+                    fontSize = 11.sp,
+                )
+            }
+            ModdyBadge(
+                text = "$clampedRam GB",
+                accentColor = if (isHighAllocation) ModdyColors.DangerBright else ModdyColors.Accent,
             )
-            L4DBadge(text = "$ramGb GB", accentColor = L4DColors.Accent)
         }
         Slider(
-            value = ramGb.coerceIn(2, 16).toFloat(),
-            onValueChange = { onSelectRamGb(it.roundToInt().coerceIn(2, 16)) },
-            valueRange = 2f..16f,
-            steps = 13,
+            value = clampedRam.toFloat(),
+            onValueChange = { onSelectRamGb(it.roundToInt().coerceIn(minGb, maxGb)) },
+            valueRange = minGb.toFloat()..maxGb.toFloat(),
+            steps = (maxGb - minGb - 1).coerceAtLeast(0),
             colors = SliderDefaults.colors(
-                thumbColor = L4DColors.Accent,
-                activeTrackColor = L4DColors.Accent,
-                inactiveTrackColor = L4DColors.Border,
+                thumbColor = ModdyColors.Accent,
+                activeTrackColor = if (isHighAllocation) ModdyColors.DangerBright else ModdyColors.Accent,
+                inactiveTrackColor = ModdyColors.Border,
             ),
             modifier = Modifier.fillMaxWidth(),
         )
+        if (isHighAllocation) {
+            Text(
+                text = "Allocating more than ${memProfile.warningThresholdGb} GB on a ${memProfile.totalPhysicalGb} GB system may cause OS stuttering.",
+                color = ModdyColors.AccentBright,
+                fontSize = 11.sp,
+            )
+        }
         Row(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            EditorRamPresets.forEach { gb ->
-                val active = ramGb == gb
+            presets.forEach { gb ->
+                val active = clampedRam == gb
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .weight(1f)
                         .clip(pillShape)
-                        .background(if (active) L4DColors.Accent.copy(alpha = 0.22f) else L4DColors.SurfaceElevated)
-                        .border(1.dp, if (active) L4DColors.Accent else L4DColors.Border, pillShape)
+                        .background(if (active) ModdyColors.Accent.copy(alpha = 0.22f) else ModdyColors.SurfaceElevated)
+                        .border(1.dp, if (active) ModdyColors.Accent else ModdyColors.Border, pillShape)
                         .clickable { onSelectRamGb(gb) }
                         .pointerHoverIcon(PointerIcon.Hand)
                         .padding(vertical = 6.dp),
                 ) {
                     Text(
                         text = "${gb}G",
-                        color = if (active) L4DColors.TextPrimary else L4DColors.TextSecondary,
+                        color = if (active) ModdyColors.TextPrimary else ModdyColors.TextSecondary,
                         fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
@@ -947,8 +941,8 @@ internal fun EditorNavRailItem(
             .clip(shape)
             .background(
                 when {
-                    active -> L4DColors.SurfaceElevated
-                    hovered -> L4DColors.SurfaceHover.copy(alpha = 0.65f)
+                    active -> ModdyColors.SurfaceElevated
+                    hovered -> ModdyColors.SurfaceHover.copy(alpha = 0.65f)
                     else -> Color.Transparent
                 },
             )
@@ -962,18 +956,18 @@ internal fun EditorNavRailItem(
                 .width(3.dp)
                 .height(22.dp)
                 .clip(RoundedCornerShape(2.dp))
-                .background(if (active) L4DColors.Accent else Color.Transparent),
+                .background(if (active) ModdyColors.Accent else Color.Transparent),
         )
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = if (active) L4DColors.AccentBright else L4DColors.TextSecondary,
+            tint = if (active) ModdyColors.AccentBright else ModdyColors.TextSecondary,
             modifier = Modifier.size(16.dp),
         )
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                color = if (active) L4DColors.TextPrimary else L4DColors.TextMenuIdle,
+                color = if (active) ModdyColors.TextPrimary else ModdyColors.TextMenuIdle,
                 fontSize = 12.5.sp,
                 fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1,
@@ -981,7 +975,7 @@ internal fun EditorNavRailItem(
             )
             Text(
                 text = subtitle,
-                color = L4DColors.TextDim,
+                color = ModdyColors.TextDim,
                 fontSize = 10.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -992,26 +986,26 @@ internal fun EditorNavRailItem(
 
 @Composable
 internal fun EditorInlineErrorBanner(message: String) {
-    val shape = RoundedCornerShape(L4DTheme.style.inputCornerRadiusDp.dp)
+    val shape = RoundedCornerShape(ModdyTheme.style.inputCornerRadiusDp.dp)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(L4DColors.Danger.copy(alpha = 0.14f))
-            .border(1.dp, L4DColors.Danger.copy(alpha = 0.55f), shape)
+            .background(ModdyColors.Danger.copy(alpha = 0.14f))
+            .border(1.dp, ModdyColors.Danger.copy(alpha = 0.55f), shape)
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         Icon(
-            imageVector = L4DIcons.Warning,
+            imageVector = ModdyIcons.Warning,
             contentDescription = null,
-            tint = L4DColors.DangerBright,
+            tint = ModdyColors.DangerBright,
             modifier = Modifier.size(16.dp),
         )
         Text(
             text = message,
-            color = L4DColors.DangerBright,
+            color = ModdyColors.DangerBright,
             fontSize = 12.sp,
             modifier = Modifier.weight(1f),
         )

@@ -1,4 +1,4 @@
-package com.moddy.moddylauncher.presentation.components
+﻿package com.moddy.moddylauncher.presentation.components
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -23,7 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moddy.moddylauncher.core.config.LauncherPaths
-import com.moddy.moddylauncher.presentation.theme.L4DColors
+import com.moddy.moddylauncher.presentation.theme.ModdyColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.skia.Image as SkiaImage
@@ -220,8 +220,8 @@ fun RemoteResourceLogo(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .clip(RoundedCornerShape(3.dp))
-            .background(L4DColors.SurfaceElevated)
-            .border(1.dp, L4DColors.Border, RoundedCornerShape(3.dp)),
+            .background(ModdyColors.SurfaceElevated)
+            .border(1.dp, ModdyColors.Border, RoundedCornerShape(3.dp)),
     ) {
         val current = bitmap
         if (current != null) {
@@ -234,7 +234,7 @@ fun RemoteResourceLogo(
         } else {
             Text(
                 text = fallbackLetter.take(2).uppercase(),
-                color = L4DColors.AccentBright,
+                color = ModdyColors.AccentBright,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.ExtraBold,
             )

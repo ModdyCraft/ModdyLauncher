@@ -70,6 +70,7 @@ sealed interface MenuPanel {
     data object Overview : MenuPanel
     data object Play : MenuPanel
     data object Skins : MenuPanel
+    data object Screenshots : MenuPanel
     data object Statistics : MenuPanel
     data object Downloads : MenuPanel
     data class InstanceDetail(val instanceId: Int, val openConsole: Boolean = false) : MenuPanel
@@ -101,7 +102,10 @@ data class HomeUiState(
     val instanceStatusFilter: InstanceStatusFilter = InstanceStatusFilter.ALL,
     val instanceSortMode: InstanceSortMode = InstanceSortMode.RECENT,
     val selectedInstanceId: Int? = null,
-    val activePanel: MenuPanel = MenuPanel.Overview,
+    val activePanel: MenuPanel = MenuPanel.Play,
+    val backStack: List<MenuPanel> = emptyList(),
+    val forwardStack: List<MenuPanel> = emptyList(),
+    val settingsModalOpen: Boolean = false,
     val consoleInstanceId: Int? = null,
     val pendingDeleteId: Int? = null,
     val downloadState: DownloadNotificationState = DownloadNotificationState(),
@@ -119,6 +123,10 @@ data class HomeUiState(
     val pendingMrpackImport: com.moddy.moddylauncher.domain.usecase.MrpackPreviewInfo? = null,
     val mrpackImportName: String = "",
     val mrpackImportMcVersion: String = "",
+    val pendingArchiveImport: com.moddy.moddylauncher.domain.usecase.InstanceArchivePreview? = null,
+    val archiveImportName: String = "",
+    val importingArchive: Boolean = false,
+    val archiveImportError: String? = null,
     val importedSandboxNoticeInstanceName: String? = null,
 ) {
     val username: String get() = activeAccount?.username ?: "Player"
@@ -198,9 +206,22 @@ class HomeViewModel(
     private val updateSettings: UpdateSettingsUseCase,
     private val downloadTracker: DownloadStateTracker,
     private val processManager: com.moddy.moddylauncher.core.process.InstanceProcessManager,
+    private val startupPreloadCache: com.moddy.moddylauncher.core.cache.StartupPreloadCache,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(HomeUiState())
+    private val _uiState = MutableStateFlow(
+        run {
+            val preloaded = getInstances.getCachedOrLoad()
+            val snapshot = startupPreloadCache.homeSnapshot
+            HomeUiState(
+                instances = preloaded,
+                recentWorlds = snapshot?.recentWorlds.orEmpty(),
+                readyInstanceIds = snapshot?.readyInstanceIds.orEmpty(),
+                diskSummaries = snapshot?.diskSummaries.orEmpty(),
+                selectedInstanceId = preloaded.firstOrNull()?.id,
+            )
+        },
+    )
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
     private var msLoginJob: Job? = null
@@ -210,8 +231,17 @@ class HomeViewModel(
         observeAccounts()
         observePlayStats()
         observeProcessManager()
-        loadInstances()
+        hydratePreloadedInstances()
         loadFeaturedModpacks()
+
+        viewModelScope.launch {
+            com.moddy.moddylauncher.core.system.PendingFileImportBus.pendingArchive.collect { incoming ->
+                if (incoming != null) {
+                    com.moddy.moddylauncher.core.system.PendingFileImportBus.clear()
+                    inspectInstanceArchiveFile(incoming)
+                }
+            }
+        }
         observeDownloads()
         observeViewModePreference()
     }
@@ -373,6 +403,46 @@ class HomeViewModel(
         downloadTracker.clearCompleted()
     }
 
+    private fun hydratePreloadedInstances() {
+        // If SplashViewModel already preloaded instances, worlds, readiness, and disk summaries,
+        // HomeUiState already has the complete snapshot on frame 1 — skip redundant disk scans.
+        if (startupPreloadCache.homeSnapshot != null) return
+        viewModelScope.launch {
+            val list = _uiState.value.instances.ifEmpty {
+                withContext(Dispatchers.IO) { getInstances.getCachedOrLoad() }
+            }
+            val readyIds = withContext(Dispatchers.IO) {
+                list.filter { prepareInstanceUseCase.isReady(it) }.map { it.id }.toSet()
+            }
+            val recent = withContext(Dispatchers.IO) {
+                getRecentWorlds(list, limit = null)
+            }
+            val summaries = withContext(Dispatchers.IO) {
+                getInstanceDiskSummary(list)
+            }
+            startupPreloadCache.updateHomeSnapshot(
+                recentWorlds = recent,
+                worldsByInstanceId = emptyMap(),
+                readyInstanceIds = readyIds,
+                diskSummaries = summaries,
+            )
+            _uiState.update { state ->
+                val resolvedSelection = when {
+                    state.selectedInstanceId != null && list.any { it.id == state.selectedInstanceId } -> state.selectedInstanceId
+                    else -> list.firstOrNull()?.id
+                }
+                state.copy(
+                    instances = list,
+                    recentWorlds = recent,
+                    readyInstanceIds = readyIds,
+                    diskSummaries = summaries,
+                    selectedInstanceId = resolvedSelection,
+                    pendingDeleteId = null,
+                )
+            }
+        }
+    }
+
     fun loadInstances(selectLatest: Boolean = false, selectId: Int? = null) {
         viewModelScope.launch {
             val list = withContext(Dispatchers.IO) { getInstances() }
@@ -435,74 +505,94 @@ class HomeViewModel(
     }
 
     fun openPanel(panel: MenuPanel) {
+        if (panel == MenuPanel.Settings) {
+            openSettingsModal()
+            return
+        }
         if (panel != MenuPanel.Profile) {
             cancelMicrosoftLogin()
         }
-        _uiState.update {
-            val samePanel = it.activePanel::class == panel::class &&
-                panel !is MenuPanel.InstanceDetail &&
-                panel !is MenuPanel.CreateInstance &&
-                (panel !is MenuPanel.Resources || panel.filterPreset == null)
-            it.copy(
-                activePanel = if (samePanel && panel != MenuPanel.Overview) MenuPanel.Overview else panel,
-                pendingDeleteId = null,
-                profileError = null,
-                profileSavedMessage = null,
-                hubStatusMessage = null,
-            )
-        }
+        navigateToPanel(panel)
         if (panel == MenuPanel.Play) {
             loadInstances()
         }
     }
 
-    fun openResourcesWithPreset(preset: CatalogFilterPreset?) {
-        _uiState.update {
-            it.copy(
-                activePanel = MenuPanel.Resources(preset),
+    fun openSettingsModal() {
+        _uiState.update { it.copy(settingsModalOpen = true) }
+    }
+
+    fun closeSettingsModal() {
+        _uiState.update { it.copy(settingsModalOpen = false) }
+    }
+
+    private fun navigateToPanel(target: MenuPanel) {
+        _uiState.update { state ->
+            if (state.activePanel == target) {
+                state.copy(pendingDeleteId = null)
+            } else {
+                state.copy(
+                    activePanel = target,
+                    backStack = (state.backStack + state.activePanel).takeLast(20),
+                    forwardStack = emptyList(),
+                    pendingDeleteId = null,
+                    profileError = null,
+                    profileSavedMessage = null,
+                    hubStatusMessage = null,
+                )
+            }
+        }
+    }
+
+    fun navigateBack() {
+        _uiState.update { state ->
+            val previous = state.backStack.lastOrNull() ?: return@update state
+            state.copy(
+                activePanel = previous,
+                backStack = state.backStack.dropLast(1),
+                forwardStack = (listOf(state.activePanel) + state.forwardStack).take(20),
                 pendingDeleteId = null,
             )
         }
+    }
+
+    fun navigateForward() {
+        _uiState.update { state ->
+            val next = state.forwardStack.firstOrNull() ?: return@update state
+            state.copy(
+                activePanel = next,
+                backStack = (state.backStack + state.activePanel).takeLast(20),
+                forwardStack = state.forwardStack.drop(1),
+                pendingDeleteId = null,
+            )
+        }
+    }
+
+    fun openResourcesWithPreset(preset: CatalogFilterPreset?) {
+        navigateToPanel(MenuPanel.Resources(preset))
     }
 
     fun openInstanceDetail(instanceId: Int) {
-        _uiState.update {
-            it.copy(
-                selectedInstanceId = instanceId,
-                activePanel = MenuPanel.InstanceDetail(instanceId),
-                pendingDeleteId = null,
-                hubStatusMessage = null,
-            )
-        }
+        _uiState.update { it.copy(selectedInstanceId = instanceId) }
+        navigateToPanel(MenuPanel.InstanceDetail(instanceId))
     }
 
     fun openCreateInstance(preset: InstanceCreatePreset? = null) {
-        _uiState.update {
-            it.copy(
-                activePanel = MenuPanel.CreateInstance(preset),
-                pendingDeleteId = null,
-            )
-        }
+        navigateToPanel(MenuPanel.CreateInstance(preset))
     }
 
     fun backToPlayHub() {
-        _uiState.update {
-            it.copy(
-                activePanel = MenuPanel.Play,
-                pendingDeleteId = null,
-            )
-        }
+        navigateToPanel(MenuPanel.Play)
         loadInstances()
     }
 
     fun closePanel() {
         cancelMicrosoftLogin()
-        _uiState.update {
-            it.copy(
-                activePanel = MenuPanel.Overview,
-                pendingDeleteId = null,
-            )
+        if (_uiState.value.settingsModalOpen) {
+            closeSettingsModal()
+            return
         }
+        navigateToPanel(MenuPanel.Play)
     }
 
     fun dismissOfficialAccountDialog() {
@@ -677,22 +767,77 @@ class HomeViewModel(
                 }.getOrDefault(false)
             }
             if (isModdyArchive || file.extension.equals("moddyinst", ignoreCase = true)) {
-                importInstanceArchiveFile(file)
+                inspectInstanceArchiveFile(file)
             } else {
                 inspectLocalMrpack(file)
             }
         }
     }
 
-    private fun importInstanceArchiveFile(file: java.io.File) {
+    fun inspectInstanceArchiveFile(file: java.io.File) {
+        viewModelScope.launch {
+            val previewRes = runCatching {
+                withContext(Dispatchers.IO) {
+                    com.moddy.moddylauncher.domain.usecase.InspectInstanceArchiveUseCase()(file)
+                }
+            }
+            previewRes.onSuccess { preview ->
+                _uiState.update {
+                    it.copy(
+                        pendingArchiveImport = preview,
+                        archiveImportName = preview.instanceName,
+                        importingArchive = false,
+                        archiveImportError = null,
+                    )
+                }
+            }.onFailure { err ->
+                val msg = err.message ?: "Failed to read .moddyinst archive."
+                LauncherActivityLogger.error("INSTANCE", "Inspection failed for ${file.name}", err)
+                _uiState.update { it.copy(hubStatusMessage = msg) }
+            }
+        }
+    }
+
+    fun onArchiveImportNameChange(value: String) {
+        _uiState.update { it.copy(archiveImportName = value, archiveImportError = null) }
+    }
+
+    fun dismissArchiveImportDialog() {
+        if (_uiState.value.importingArchive) return
+        _uiState.update {
+            it.copy(
+                pendingArchiveImport = null,
+                archiveImportName = "",
+                archiveImportError = null,
+            )
+        }
+    }
+
+    fun confirmArchiveImport() {
+        val state = _uiState.value
+        val preview = state.pendingArchiveImport ?: return
+        if (state.importingArchive) return
+        val chosenName = state.archiveImportName.trim().ifBlank { preview.instanceName }
+
+        _uiState.update { it.copy(importingArchive = true, archiveImportError = null) }
+
         viewModelScope.launch {
             val result = runCatching {
-                withContext(Dispatchers.IO) { importInstanceArchiveUseCase(file) }
+                withContext(Dispatchers.IO) {
+                    importInstanceArchiveUseCase(
+                        archiveFile = preview.archiveFile,
+                        customName = chosenName,
+                    )
+                }
             }
             result.onSuccess { imported ->
                 loadInstances(selectId = imported.id)
                 _uiState.update {
                     it.copy(
+                        pendingArchiveImport = null,
+                        archiveImportName = "",
+                        importingArchive = false,
+                        archiveImportError = null,
                         activePanel = MenuPanel.InstanceDetail(imported.id),
                         importedSandboxNoticeInstanceName = imported.instanceName,
                         hubStatusMessage = "Imported '${imported.instanceName}' with Sandbox Mode enabled by default.",
@@ -700,8 +845,13 @@ class HomeViewModel(
                 }
             }.onFailure { err ->
                 val msg = err.message ?: "Failed to import instance archive."
-                LauncherActivityLogger.error("INSTANCE", "Import failed for ${file.name}", err)
-                _uiState.update { it.copy(hubStatusMessage = msg) }
+                LauncherActivityLogger.error("INSTANCE", "Import failed for ${preview.archiveFile.name}", err)
+                _uiState.update {
+                    it.copy(
+                        importingArchive = false,
+                        archiveImportError = msg,
+                    )
+                }
             }
         }
     }
@@ -1021,7 +1171,7 @@ class HomeViewModel(
                     )
                 }
             } catch (e: Exception) {
-                val msg = e.message ?: "Error conectando con Microsoft."
+                val msg = e.message ?: "Error connecting to Microsoft."
                 _uiState.update {
                     it.copy(
                         msAuthStep = MicrosoftAuthStep.Error(msg),

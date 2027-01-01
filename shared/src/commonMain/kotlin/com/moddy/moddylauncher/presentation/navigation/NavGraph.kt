@@ -1,5 +1,7 @@
 package com.moddy.moddylauncher.presentation.navigation
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.runtime.Composable
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -17,6 +19,10 @@ fun NavGraph(
     NavHost(
         navController = navController,
         startDestination = Route.Splash,
+        enterTransition = { EnterTransition.None },
+        exitTransition = { ExitTransition.None },
+        popEnterTransition = { EnterTransition.None },
+        popExitTransition = { ExitTransition.None },
     ) {
         composable<Route.Splash> {
             SplashScreen(
@@ -25,6 +31,7 @@ fun NavGraph(
                         popUpTo<Route.Splash> { inclusive = true }
                     }
                 },
+                onExitForUpdate = onExitApp,
             )
         }
 

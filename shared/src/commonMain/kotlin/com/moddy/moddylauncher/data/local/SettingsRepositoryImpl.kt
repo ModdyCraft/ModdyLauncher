@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 class SettingsRepositoryImpl(
     private val json: Json,
@@ -29,7 +31,7 @@ class SettingsRepositoryImpl(
     private fun loadFromDisk(): LauncherSettings {
         if (!file.exists()) return LauncherSettings()
         return runCatching {
-            json.decodeFromString<LauncherSettings>(file.readText())
+            json.decodeFromString<LauncherSettings>(file.readText(Charsets.UTF_8))
         }.getOrDefault(LauncherSettings())
     }
 
@@ -37,9 +39,12 @@ class SettingsRepositoryImpl(
         runCatching {
             file.parentFile?.mkdirs()
             val tmp = File(file.parentFile, "${file.name}.tmp")
-            tmp.writeText(json.encodeToString(value))
-            if (file.exists()) file.delete()
-            tmp.renameTo(file)
+            tmp.writeText(json.encodeToString(value), Charsets.UTF_8)
+            try {
+                Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            } catch (_: Exception) {
+                Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
         }
     }
 }

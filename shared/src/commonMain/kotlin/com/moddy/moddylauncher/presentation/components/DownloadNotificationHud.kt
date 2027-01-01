@@ -1,4 +1,4 @@
-package com.moddy.moddylauncher.presentation.components
+﻿package com.moddy.moddylauncher.presentation.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -38,8 +38,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moddy.moddylauncher.core.util.ByteFormatter
 import com.moddy.moddylauncher.domain.model.DownloadNotificationState
-import com.moddy.moddylauncher.presentation.theme.L4DColors
-import com.moddy.moddylauncher.presentation.theme.L4DTheme
+import com.moddy.moddylauncher.presentation.theme.ModdyColors
+import com.moddy.moddylauncher.presentation.theme.ModdyTheme
 import com.moddy.moddylauncher.presentation.theme.tr
 
 /**
@@ -54,7 +54,7 @@ fun DownloadNotificationHud(
     onOpenDownloads: () -> Unit = {},
 ) {
     val visible = state.isActive || state.completed || !state.error.isNullOrBlank()
-    val style = L4DTheme.style
+    val style = ModdyTheme.style
     androidx.compose.runtime.LaunchedEffect(state.completed, state.isActive, state.taskId) {
         if (state.completed && !state.isActive && state.error.isNullOrBlank()) {
             kotlinx.coroutines.delay(1400L)
@@ -74,9 +74,9 @@ fun DownloadNotificationHud(
         modifier = modifier,
     ) {
         val statusColor = when {
-            !state.error.isNullOrBlank() -> L4DColors.DangerBright
-            state.completed -> L4DColors.StatusReady
-            else -> L4DColors.Accent
+            !state.error.isNullOrBlank() -> ModdyColors.DangerBright
+            state.completed -> ModdyColors.StatusReady
+            else -> ModdyColors.Accent
         }
         val cardShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
         val percent = (animatedProgress * 100).toInt().coerceIn(0, 100)
@@ -86,10 +86,10 @@ fun DownloadNotificationHud(
             modifier = Modifier
                 .width(360.dp)
                 .clip(cardShape)
-                .background(L4DColors.SurfaceElevated)
+                .background(ModdyColors.SurfaceElevated)
                 .then(
                     if (style.showBorders) {
-                        Modifier.border(style.borderWidthDp.dp, L4DColors.BorderStrong, cardShape)
+                        Modifier.border(style.borderWidthDp.dp, ModdyColors.BorderStrong, cardShape)
                     } else {
                         Modifier
                     },
@@ -120,9 +120,9 @@ fun DownloadNotificationHud(
                     ) {
                         Icon(
                             imageVector = when {
-                                !state.error.isNullOrBlank() -> L4DIcons.Warning
-                                state.completed -> L4DIcons.Check
-                                else -> L4DIcons.Download
+                                !state.error.isNullOrBlank() -> ModdyIcons.Warning
+                                state.completed -> ModdyIcons.Check
+                                else -> ModdyIcons.Download
                             },
                             contentDescription = null,
                             tint = statusColor,
@@ -131,7 +131,7 @@ fun DownloadNotificationHud(
                         Spacer(Modifier.width(7.dp))
                         Text(
                             text = state.title.ifBlank { tr("downloads.title") },
-                            color = L4DColors.TextPrimary,
+                            color = ModdyColors.TextPrimary,
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -140,7 +140,7 @@ fun DownloadNotificationHud(
                         )
                         if (state.activeCount > 1) {
                             Spacer(Modifier.width(6.dp))
-                            L4DBadge(text = "+${state.activeCount - 1}", accentColor = L4DColors.AccentBright)
+                            ModdyBadge(text = "+${state.activeCount - 1}", accentColor = ModdyColors.AccentBright)
                         }
                     }
 
@@ -152,7 +152,7 @@ fun DownloadNotificationHud(
                             if (speedText.isNotBlank()) {
                                 Text(
                                     text = speedText,
-                                    color = L4DColors.TextSecondary,
+                                    color = ModdyColors.TextSecondary,
                                     fontSize = 10.sp,
                                     fontFamily = FontFamily.Monospace,
                                 )
@@ -167,9 +167,9 @@ fun DownloadNotificationHud(
                         }
                     } else {
                         Icon(
-                            imageVector = L4DIcons.Close,
+                            imageVector = ModdyIcons.Close,
                             contentDescription = tr("common.close"),
-                            tint = L4DColors.TextSecondary,
+                            tint = ModdyColors.TextSecondary,
                             modifier = Modifier
                                 .size(15.dp)
                                 .clickable(onClick = onDismiss)
@@ -182,7 +182,7 @@ fun DownloadNotificationHud(
 
                 Text(
                     text = state.stage,
-                    color = L4DColors.TextMenuIdle,
+                    color = ModdyColors.TextMenuIdle,
                     fontSize = 11.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -191,7 +191,7 @@ fun DownloadNotificationHud(
                 if (state.detail.isNotBlank()) {
                     Text(
                         text = state.detail,
-                        color = if (!state.error.isNullOrBlank()) L4DColors.DangerBright else L4DColors.TextDim,
+                        color = if (!state.error.isNullOrBlank()) ModdyColors.DangerBright else ModdyColors.TextDim,
                         fontSize = 10.5.sp,
                         fontFamily = FontFamily.Monospace,
                         maxLines = 1,
@@ -207,7 +207,7 @@ fun DownloadNotificationHud(
                             .fillMaxWidth()
                             .height(4.dp)
                             .clip(barShape)
-                            .background(L4DColors.Border),
+                            .background(ModdyColors.Border),
                     ) {
                         Box(
                             modifier = Modifier

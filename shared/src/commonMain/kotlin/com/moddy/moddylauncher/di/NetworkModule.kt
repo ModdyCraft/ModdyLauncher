@@ -39,9 +39,9 @@ val NetworkModule = module {
 
             install(HttpRequestRetry) {
                 maxRetries = 3
-                retryIf { _, response -> response.status.value in 500..599 }
+                retryIf { _, response -> response.status.value == 429 || response.status.value in 500..599 }
                 retryOnExceptionIf { _, cause -> cause is IOException }
-                exponentialDelay()
+                exponentialDelay(respectRetryAfterHeader = true)
             }
 
             install(HttpRedirect) {

@@ -32,6 +32,67 @@ data class ExportedInstanceManifest(
     val exportedAtMillis: Long = System.currentTimeMillis(),
 )
 
+data class InstanceArchivePreview(
+    val archiveFile: File,
+    val instanceName: String,
+    val minecraftVersion: String,
+    val loaderName: String,
+    val loaderVersion: String,
+    val archiveSizeBytes: Long,
+    val estimatedUncompressedBytes: Long,
+    val modCount: Int,
+    val includesSaves: Boolean,
+)
+
+/**
+ * Inspects a `.moddyinst` archive without extracting it, returning readable metadata
+ * for the preloaded Import Instance confirmation modal.
+ */
+class InspectInstanceArchiveUseCase(
+    private val json: Json = Json { ignoreUnknownKeys = true; isLenient = true },
+) {
+    operator fun invoke(archiveFile: File): InstanceArchivePreview {
+        require(archiveFile.exists() && archiveFile.isFile) { "Instance archive not found." }
+        var modCount = 0
+        var includesSaves = false
+        var uncompressedTotal = 0L
+
+        val manifest = ZipFile(archiveFile).use { zip ->
+            val entry = zip.getEntry(ExportInstanceArchiveUseCase.MANIFEST_ENTRY)
+                ?: error("Archive does not contain a valid ${ExportInstanceArchiveUseCase.MANIFEST_ENTRY}.")
+            val parsed = json.decodeFromString<ExportedInstanceManifest>(
+                zip.getInputStream(entry).bufferedReader(Charsets.UTF_8).readText(),
+            )
+            val entries = zip.entries()
+            while (entries.hasMoreElements()) {
+                val e = entries.nextElement()
+                if (e.isDirectory) continue
+                if (e.size > 0L) uncompressedTotal += e.size
+                if (e.name.startsWith("files/mods/") && e.name.endsWith(".jar", ignoreCase = true)) {
+                    modCount++
+                }
+                if (e.name.startsWith("files/saves/")) {
+                    includesSaves = true
+                }
+            }
+            parsed
+        }
+
+        val resolvedLoader = com.moddy.moddylauncher.domain.model.ClientType.fromName(manifest.clientFilter)
+        return InstanceArchivePreview(
+            archiveFile = archiveFile,
+            instanceName = manifest.instanceName.ifBlank { archiveFile.nameWithoutExtension },
+            minecraftVersion = manifest.version.ifBlank { "Unknown" },
+            loaderName = resolvedLoader.displayName,
+            loaderVersion = manifest.loaderVersion,
+            archiveSizeBytes = archiveFile.length(),
+            estimatedUncompressedBytes = uncompressedTotal.coerceAtLeast(archiveFile.length()),
+            modCount = modCount,
+            includesSaves = includesSaves,
+        )
+    }
+}
+
 /**
  * Exports a complete ModdyLauncher instance archive (`.moddyinst` / `.zip`) containing
  * `moddy_instance.json`, custom icon if present, and profile contents (`mods`, `config`,
@@ -70,7 +131,7 @@ class ExportInstanceArchiveUseCase(
             iconKey = if (InstanceIconManager.isCustomIconKey(instance.iconKey)) InstanceIcon.DEFAULT.key else instance.iconKey,
         )
 
-        val sourceRoot = File(profilesDir, instance.id.toString())
+        val sourceRoot = com.moddy.moddylauncher.core.config.InstancePaths.resolveProfileDir(instance, profilesDir)
         val folders = buildList {
             add("mods")
             add("config")
@@ -178,7 +239,7 @@ class ImportInstanceArchiveUseCase(
             ),
         )
 
-        val profileRoot = File(profilesDir, created.id.toString()).apply { mkdirs() }.canonicalFile
+        val profileRoot = com.moddy.moddylauncher.core.config.InstancePaths.resolveProfileDir(created, profilesDir).apply { mkdirs() }.canonicalFile
         ZipFile(archiveFile).use { zip ->
             val entries = zip.entries()
             while (entries.hasMoreElements()) {

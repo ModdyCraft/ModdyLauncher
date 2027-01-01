@@ -2,6 +2,7 @@ package com.moddy.moddylauncher.di
 
 import com.moddy.moddylauncher.domain.usecase.CheckForUpdatesUseCase
 import com.moddy.moddylauncher.domain.usecase.CheckInstalledResourceUpdatesUseCase
+import com.moddy.moddylauncher.domain.usecase.CreateInstanceBackupUseCase
 import com.moddy.moddylauncher.domain.usecase.CreateUserUseCase
 import com.moddy.moddylauncher.domain.usecase.DeleteInstalledResourceUseCase
 import com.moddy.moddylauncher.domain.usecase.DeleteInstanceScreenshotUseCase
@@ -13,6 +14,8 @@ import com.moddy.moddylauncher.domain.usecase.DuplicateInstanceUseCase
 import com.moddy.moddylauncher.domain.usecase.ExportInstanceArchiveUseCase
 import com.moddy.moddylauncher.domain.usecase.ExportMrpackUseCase
 import com.moddy.moddylauncher.domain.usecase.ImportInstanceArchiveUseCase
+import com.moddy.moddylauncher.domain.usecase.ListInstanceBackupsUseCase
+import com.moddy.moddylauncher.domain.usecase.RestoreInstanceBackupUseCase
 import com.moddy.moddylauncher.domain.usecase.GetInstalledResourcesUseCase
 import com.moddy.moddylauncher.domain.usecase.GetInstanceByIdUseCase
 import com.moddy.moddylauncher.domain.usecase.GetInstanceDiskSummaryUseCase
@@ -63,6 +66,9 @@ val UseCaseModule = module {
     factoryOf(::GetInstanceScreenshotsUseCase)
     factoryOf(::DeleteInstanceScreenshotUseCase)
     factoryOf(::DuplicateInstanceUseCase)
+    factoryOf(::CreateInstanceBackupUseCase)
+    factoryOf(::ListInstanceBackupsUseCase)
+    factoryOf(::RestoreInstanceBackupUseCase)
     factoryOf(::ExportMrpackUseCase)
     factoryOf(::ImportMrpackUseCase)
     factoryOf(::ExportInstanceArchiveUseCase)

@@ -83,6 +83,7 @@ class InstanceEditorViewModel(
     private val getInstanceById: GetInstanceByIdUseCase,
     private val saveInstance: SaveInstanceUseCase,
     private val observeSettings: ObserveSettingsUseCase,
+    private val startupPreloadCache: com.moddy.moddylauncher.core.cache.StartupPreloadCache,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(InstanceEditorUiState())
@@ -121,20 +122,25 @@ class InstanceEditorViewModel(
                 ?: preset?.loader
                 ?: ClientType.vanilla
 
-            val jres = runCatching {
+            val jres = startupPreloadCache.jreVersions ?: runCatching {
                 withContext(Dispatchers.IO) { getJreList() }
-            }.getOrDefault(emptyList())
+            }.getOrDefault(emptyList()).also { startupPreloadCache.updateJreVersions(it) }
 
             val jreOptions = buildList {
                 add("Default")
                 addAll(jres.map { it.toString() })
             }.distinct()
 
-            val versionsResult = runCatching {
-                withContext(Dispatchers.IO) { getVersions(targetFilter).map { it.id } }
+            val cachedReleaseIds = if (targetFilter == VersionType.release) {
+                startupPreloadCache.releaseVersionIds
+            } else {
+                null
             }
-
-            val versionIds = versionsResult.getOrDefault(emptyList())
+            val versionIds = cachedReleaseIds ?: runCatching {
+                withContext(Dispatchers.IO) { getVersions(targetFilter).map { it.id } }
+            }.getOrDefault(emptyList()).also { ids ->
+                if (targetFilter == VersionType.release) startupPreloadCache.updateReleaseVersions(ids)
+            }
             val presetVersion = preset?.minecraftVersion?.takeIf { it.isNotBlank() }
             val selectedVersion = existing?.version?.takeIf { it.isNotBlank() }
                 ?: presetVersion?.takeIf { it in versionIds || versionIds.isEmpty() }
@@ -150,7 +156,9 @@ class InstanceEditorViewModel(
 
             val effectiveJvmArgs = existing?.jvmArgs?.ifBlank { globalSettings.defaultJvmArgs }
                 ?: globalSettings.defaultJvmArgs
-            val parsedRam = ResourceCompatibilityMatcher.parseRamGb(effectiveJvmArgs, globalSettings.defaultRamGb)
+            val parsedRam = com.moddy.moddylauncher.core.system.SystemHardware.clampRamGb(
+                ResourceCompatibilityMatcher.parseRamGb(effectiveJvmArgs, globalSettings.defaultRamGb),
+            )
 
             _uiState.update {
                 it.copy(
@@ -175,7 +183,7 @@ class InstanceEditorViewModel(
                         ?: globalSettings.defaultHeight.takeIf { h -> h > 0 }?.toString().orEmpty(),
                     fullWindow = existing?.fullWindow ?: globalSettings.defaultFullWindow,
                     loading = false,
-                    error = if (versionsResult.isFailure && versionIds.isEmpty()) {
+                    error = if (versionIds.isEmpty()) {
                         "Could not load Minecraft versions. Check your internet connection."
                     } else {
                         null

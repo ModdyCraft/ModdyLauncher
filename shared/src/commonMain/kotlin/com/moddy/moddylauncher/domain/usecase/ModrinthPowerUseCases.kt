@@ -33,13 +33,14 @@ class DuplicateInstanceUseCase(
         val created = saveInstance(
             source.copy(
                 id = 0,
+                directory = "",
                 instanceName = newName.trim().ifBlank { "${source.instanceName} (Copia)" },
             ),
         )
-        val sourceRoot = File(profilesDir, source.id.toString())
-        val targetRoot = File(profilesDir, created.id.toString()).apply { mkdirs() }
+        val sourceRoot = com.moddy.moddylauncher.core.config.InstancePaths.resolveProfileDir(source, profilesDir)
+        val targetRoot = com.moddy.moddylauncher.core.config.InstancePaths.resolveProfileDir(created, profilesDir).apply { mkdirs() }
 
-        val foldersToCopy = listOf("mods", "config", "shaderpacks", "resourcepacks", "datapacks")
+        val foldersToCopy = listOf("mods", "config", "defaultconfigs", "shaderpacks", "resourcepacks", "datapacks", "saves", "kubejs")
         foldersToCopy.forEach { folderName ->
             val src = File(sourceRoot, folderName)
             val dst = File(targetRoot, folderName)
@@ -47,9 +48,11 @@ class DuplicateInstanceUseCase(
                 src.copyRecursively(dst, overwrite = true)
             }
         }
-        val optionsSrc = File(sourceRoot, "options.txt")
-        if (optionsSrc.exists() && optionsSrc.isFile) {
-            optionsSrc.copyTo(File(targetRoot, "options.txt"), overwrite = true)
+        listOf("options.txt", "servers.dat", ".moddy_resources.json").forEach { fileName ->
+            val src = File(sourceRoot, fileName)
+            if (src.exists() && src.isFile) {
+                src.copyTo(File(targetRoot, fileName), overwrite = true)
+            }
         }
         return created
     }
@@ -96,7 +99,7 @@ class ExportMrpackUseCase(
             files = emptyList(),
         )
 
-        val sourceRoot = File(profilesDir, instance.id.toString())
+        val sourceRoot = com.moddy.moddylauncher.core.config.InstancePaths.resolveProfileDir(instance, profilesDir)
         val overrideFolders = listOf("mods", "config", "shaderpacks", "resourcepacks", "datapacks")
 
         ZipOutputStream(FileOutputStream(outFile).buffered()).use { zip ->
@@ -157,10 +160,10 @@ class ImportMrpackUseCase(
     private val json: Json,
 ) {
     fun inspect(mrpackFile: File): MrpackPreviewInfo {
-        require(mrpackFile.exists() && mrpackFile.isFile) { "Archivo .mrpack no encontrado." }
+        require(mrpackFile.exists() && mrpackFile.isFile) { "Modpack (.mrpack) file not found." }
         val parsedIndex = ZipFile(mrpackFile).use { zip ->
             val entry = zip.getEntry("modrinth.index.json")
-                ?: error("El archivo .mrpack no contiene modrinth.index.json valido.")
+                ?: error("The .mrpack file does not contain a valid modrinth.index.json.")
             json.decodeFromString<ModrinthModpackIndex>(zip.getInputStream(entry).bufferedReader().readText())
         }
         val deps = parsedIndex.dependencies
@@ -185,11 +188,11 @@ class ImportMrpackUseCase(
         profilesDir: File = LauncherPaths.profiles,
         iconsDir: File = LauncherPaths.iconsDir,
     ): InstanceData {
-        require(mrpackFile.exists() && mrpackFile.isFile) { "Archivo .mrpack no encontrado." }
+        require(mrpackFile.exists() && mrpackFile.isFile) { "Modpack (.mrpack) file not found." }
 
         val parsedIndex = ZipFile(mrpackFile).use { zip ->
             val entry = zip.getEntry("modrinth.index.json")
-                ?: error("El archivo .mrpack no contiene modrinth.index.json valido.")
+                ?: error("The .mrpack file does not contain a valid modrinth.index.json.")
             json.decodeFromString<ModrinthModpackIndex>(zip.getInputStream(entry).bufferedReader().readText())
         }
 
@@ -224,11 +227,11 @@ class ImportMrpackUseCase(
             ),
         )
 
-        val profileRoot = File(profilesDir, created.id.toString()).apply { mkdirs() }.canonicalFile
+        val profileRoot = com.moddy.moddylauncher.core.config.InstancePaths.resolveProfileDir(created, profilesDir).apply { mkdirs() }.canonicalFile
         downloadTracker.start(
             instanceId = created.id,
             title = created.instanceName,
-            stage = "Extrayendo overrides de ${mrpackFile.name}...",
+            stage = "Extracting overrides from ${mrpackFile.name}...",
         )
 
         try {
@@ -264,7 +267,7 @@ class ImportMrpackUseCase(
 
             if (filesToDownload.isNotEmpty()) {
                 downloadTracker.updateProgress(
-                    stage = "Descargando archivos de ${created.instanceName}...",
+                    stage = "Downloading files for ${created.instanceName}...",
                     detail = "0 / ${filesToDownload.size}",
                     progress = 0.25f,
                 )
@@ -274,8 +277,8 @@ class ImportMrpackUseCase(
                     onBatchProgress = { done, total ->
                         val ratio = if (total > 0) done.toFloat() / total else 1f
                         downloadTracker.updateProgress(
-                            stage = "Descargando archivos de ${created.instanceName}...",
-                            detail = "$done / $total archivos",
+                            stage = "Downloading files for ${created.instanceName}...",
+                            detail = "$done / $total files",
                             progress = 0.25f + ratio * 0.72f,
                         )
                     },
@@ -306,7 +309,7 @@ class GetInstanceLogsUseCase {
         instance: InstanceData,
         profilesDir: File = LauncherPaths.profiles,
     ): List<InstanceLogFileInfo> {
-        val root = File(profilesDir, instance.id.toString())
+        val root = com.moddy.moddylauncher.core.config.InstancePaths.resolveProfileDir(instance, profilesDir)
         val items = mutableListOf<InstanceLogFileInfo>()
 
         val latestLog = File(root, "logs/latest.log")
@@ -342,7 +345,7 @@ class GetInstanceLogsUseCase {
 
     fun readTail(filePath: String, maxLines: Int = 500): String {
         val file = File(filePath)
-        if (!file.exists() || !file.isFile) return "Archivo de registro no encontrado."
+        if (!file.exists() || !file.isFile) return "Log file not found."
         return runCatching {
             val all = file.readLines()
             if (all.size > maxLines) {
@@ -351,7 +354,7 @@ class GetInstanceLogsUseCase {
             } else {
                 all.joinToString("\n")
             }
-        }.getOrElse { "No se pudo leer el archivo: ${it.message}" }
+        }.getOrElse { "Could not read file: ${it.message}" }
     }
 }
 
@@ -360,7 +363,7 @@ class GetInstanceScreenshotsUseCase {
         instance: InstanceData,
         profilesDir: File = LauncherPaths.profiles,
     ): List<InstanceScreenshotInfo> {
-        val dir = File(File(profilesDir, instance.id.toString()), "screenshots")
+        val dir = File(com.moddy.moddylauncher.core.config.InstancePaths.resolveProfileDir(instance, profilesDir), "screenshots")
         if (!dir.exists() || !dir.isDirectory) return emptyList()
         return dir.listFiles()
             .orEmpty()
@@ -385,7 +388,7 @@ class DeleteInstanceScreenshotUseCase {
         fileName: String,
         profilesDir: File = LauncherPaths.profiles,
     ): Boolean {
-        val dir = File(File(profilesDir, instance.id.toString()), "screenshots").canonicalFile
+        val dir = File(com.moddy.moddylauncher.core.config.InstancePaths.resolveProfileDir(instance, profilesDir), "screenshots").canonicalFile
         val target = File(dir, fileName).canonicalFile
         if (!target.path.startsWith(dir.path + File.separator)) return false
         return target.exists() && target.isFile && target.delete()

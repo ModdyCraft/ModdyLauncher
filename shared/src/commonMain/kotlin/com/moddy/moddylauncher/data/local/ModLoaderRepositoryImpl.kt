@@ -388,7 +388,12 @@ class ModLoaderRepositoryImpl(
             }
         }
 
-        val exitCode = process.waitFor()
+        val finished = process.waitFor(5L, java.util.concurrent.TimeUnit.MINUTES)
+        if (!finished) {
+            process.destroyForcibly()
+            error("Modloader installer timed out after 5 minutes.")
+        }
+        val exitCode = process.exitValue()
         if (exitCode != 0) {
             val detail = tailLines.lastOrNull { it.contains("error", ignoreCase = true) || it.contains("exception", ignoreCase = true) }
                 ?: tailLines.lastOrNull()

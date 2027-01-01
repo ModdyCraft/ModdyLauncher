@@ -31,6 +31,14 @@ data class EmbeddedConsoleLine(
     val level: ConsoleLogLevel,
 )
 
+data class PlayingInstanceInfo(
+    val instanceId: Int,
+    val instanceName: String,
+    val version: String,
+    val clientFilter: String,
+    val startedAtEpochSeconds: Long,
+)
+
 data class InstanceConsoleSession(
     val instanceId: Int,
     val instanceName: String = "",
@@ -39,6 +47,7 @@ data class InstanceConsoleSession(
     val pid: Long? = null,
     val lastExitCode: Int? = null,
     val lines: List<EmbeddedConsoleLine> = emptyList(),
+    val lastCrashDiagnosis: CrashDiagnosis? = null,
 )
 
 /**
@@ -54,6 +63,7 @@ class InstanceProcessManager(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val processes = ConcurrentHashMap<Int, Process>()
     private val launchJobs = ConcurrentHashMap<Int, Job>()
+    private val playingInstances = ConcurrentHashMap<Int, PlayingInstanceInfo>()
     private val nextLineId = AtomicLong(0L)
 
     private val _sessions = MutableStateFlow<Map<Int, InstanceConsoleSession>>(emptyMap())
@@ -61,6 +71,9 @@ class InstanceProcessManager(
 
     private val _runningInstanceId = MutableStateFlow<Int?>(null)
     val runningInstanceId: StateFlow<Int?> = _runningInstanceId.asStateFlow()
+
+    private val _activePlayingInstance = MutableStateFlow<PlayingInstanceInfo?>(null)
+    val activePlayingInstance: StateFlow<PlayingInstanceInfo?> = _activePlayingInstance.asStateFlow()
 
     fun isRunning(instanceId: Int): Boolean =
         _sessions.value[instanceId]?.isRunning == true
@@ -122,6 +135,15 @@ class InstanceProcessManager(
                 launched = true
                 processes[instanceId] = proc
                 val pid = runCatching { proc.pid() }.getOrNull()
+                val playingInfo = PlayingInstanceInfo(
+                    instanceId = instance.id,
+                    instanceName = instance.instanceName,
+                    version = instance.version,
+                    clientFilter = instance.clientFilter,
+                    startedAtEpochSeconds = System.currentTimeMillis() / 1000L,
+                )
+                playingInstances[instanceId] = playingInfo
+                _activePlayingInstance.value = playingInfo
                 _sessions.update { map ->
                     val cur = map[instanceId] ?: InstanceConsoleSession(instanceId)
                     map + (instanceId to cur.copy(pid = pid))
@@ -131,6 +153,8 @@ class InstanceProcessManager(
                     "Minecraft process started for '${instance.instanceName}' (pid=${pid ?: "unknown"})",
                 )
                 exitCode = withContext(Dispatchers.IO) { proc.waitFor() }
+                // Give stdout/stderr reader threads a brief moment to flush trailing crash stack traces
+                kotlinx.coroutines.delay(200L)
                 com.moddy.moddylauncher.core.logging.LauncherActivityLogger.info(
                     "LAUNCH",
                     "Minecraft process exited for '${instance.instanceName}' (exitCode=$exitCode)",
@@ -155,9 +179,22 @@ class InstanceProcessManager(
                         "Recorded play session for '${instance.instanceName}' (${elapsedSeconds}s)",
                     )
                 }
+                val diagnosis = exitCode?.takeIf { it != 0 }?.let { code ->
+                    val currentLines = _sessions.value[instanceId]?.lines?.map { it.text }.orEmpty()
+                    val profileDir = com.moddy.moddylauncher.core.config.InstancePaths.resolveProfileDir(instance)
+                    CrashReportAnalyzer.analyze(
+                        exitCode = code,
+                        consoleLines = currentLines,
+                        profileDir = profileDir,
+                        sessionStartedAtMillis = startedAtMillis,
+                    )
+                }
+                if (diagnosis != null) {
+                    appendLine(instanceId, "[ERROR] Crash hint: ${diagnosis.title} — ${diagnosis.summary}")
+                }
                 processes.remove(instanceId)
                 launchJobs.remove(instanceId)
-                markStopped(instanceId, exitCode = exitCode)
+                markStopped(instanceId, exitCode = exitCode, crashDiagnosis = diagnosis)
             }
         }
         launchJobs[instanceId] = job
@@ -173,20 +210,36 @@ class InstanceProcessManager(
                 "LAUNCH",
                 "Stop signal sent to instance #$instanceId",
             )
+            // Escalate to force-kill if the JVM ignores SIGTERM / hangs during shutdown
+            scope.launch {
+                val exited = runCatching {
+                    proc.waitFor(3L, java.util.concurrent.TimeUnit.SECONDS)
+                }.getOrDefault(false)
+                if (!exited && proc.isAlive) {
+                    runCatching { proc.destroyForcibly() }
+                    appendLine(instanceId, "[PROCESS] Force-terminated unresponsive Minecraft process.")
+                    com.moddy.moddylauncher.core.logging.LauncherActivityLogger.warn(
+                        "LAUNCH",
+                        "Force-killed unresponsive process for instance #$instanceId",
+                    )
+                }
+            }
         }
-        markStopped(instanceId, exitCode = null)
+        markStopped(instanceId, exitCode = null, crashDiagnosis = null)
     }
 
     fun clearConsole(instanceId: Int) {
         _sessions.update { map ->
             val cur = map[instanceId] ?: return@update map
-            map + (instanceId to cur.copy(lines = emptyList()))
+            map + (instanceId to cur.copy(lines = emptyList(), lastCrashDiagnosis = null))
         }
     }
 
     fun stopAll() {
         val ids = (processes.keys + launchJobs.keys).toSet()
         ids.forEach { stopInstance(it) }
+        playingInstances.clear()
+        _activePlayingInstance.value = null
         _sessions.value = emptyMap()
         _runningInstanceId.value = null
     }
@@ -230,7 +283,15 @@ class InstanceProcessManager(
     }
 
     /** Marks a session stopped and trims retained log lines to [MAX_STOPPED_LOG_LINES]. */
-    private fun markStopped(instanceId: Int, exitCode: Int?) {
+    private fun markStopped(
+        instanceId: Int,
+        exitCode: Int?,
+        crashDiagnosis: CrashDiagnosis? = null,
+    ) {
+        playingInstances.remove(instanceId)
+        if (_activePlayingInstance.value?.instanceId == instanceId) {
+            _activePlayingInstance.value = playingInstances.values.maxByOrNull { it.startedAtEpochSeconds }
+        }
         _sessions.update { map ->
             val cur = map[instanceId] ?: return@update map
             val trimmed = if (cur.lines.size > MAX_STOPPED_LOG_LINES) {
@@ -238,7 +299,15 @@ class InstanceProcessManager(
             } else {
                 cur.lines
             }
-            map + (instanceId to cur.copy(isRunning = false, pid = null, lastExitCode = exitCode, lines = trimmed))
+            map + (
+                instanceId to cur.copy(
+                    isRunning = false,
+                    pid = null,
+                    lastExitCode = exitCode,
+                    lines = trimmed,
+                    lastCrashDiagnosis = crashDiagnosis,
+                )
+                )
         }
         if (_runningInstanceId.value == instanceId) {
             _runningInstanceId.value = _sessions.value.values.firstOrNull { it.isRunning }?.instanceId

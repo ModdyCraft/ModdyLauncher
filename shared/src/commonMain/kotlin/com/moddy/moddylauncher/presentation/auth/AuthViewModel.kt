@@ -147,7 +147,7 @@ class AuthViewModel(
                 }
                 onSuccess()
             } catch (e: Exception) {
-                val msg = e.message ?: "No se pudo completar el inicio de sesion con Microsoft."
+                val msg = e.message ?: "Could not complete Microsoft sign-in."
                 _uiState.update {
                     it.copy(
                         loading = false,

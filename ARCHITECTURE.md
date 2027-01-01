@@ -1,6 +1,6 @@
 # Architecture Overview
 
-ModdyLauncher is a **Kotlin Multiplatform + Compose Multiplatform** desktop launcher targeting **Windows**, **Linux**, and **macOS**.
+ModdyLauncher is a **Desktop-only** Minecraft launcher built with **Kotlin** and **Compose Multiplatform (JVM Desktop)** targeting **Windows**, **Linux**, and **macOS** exclusively.
 
 ## Module Structure
 

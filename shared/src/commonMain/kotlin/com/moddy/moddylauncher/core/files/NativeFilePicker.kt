@@ -104,12 +104,6 @@ object FilePickerController {
         return deferred.await()
     }
 
-    fun dismissActive() {
-        val current = _activeRequest.value ?: return
-        _activeRequest.value = null
-        current.onResult(null)
-    }
-
     fun defaultStartDirectory(): File {
         val home = File(System.getProperty("user.home") ?: ".")
         return home.takeIf { it.exists() && it.isDirectory } ?: File(".")

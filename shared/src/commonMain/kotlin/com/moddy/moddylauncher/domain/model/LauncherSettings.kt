@@ -10,33 +10,16 @@ enum class InstanceViewMode {
     GRID,
 }
 
-data class AccentColorPreset(
-    val id: String,
-    val label: String,
-    val hex: String,
-) {
-    companion object {
-        const val DEFAULT_HEX = "#FF7719"
-
-        val Presets: List<AccentColorPreset> = listOf(
-            AccentColorPreset("orange", "Orange", "#FF7719"),
-            AccentColorPreset("epic_blue", "Blue", "#0074E4"),
-            AccentColorPreset("emerald", "Emerald", "#10B981"),
-            AccentColorPreset("violet", "Violet", "#8B5CF6"),
-            AccentColorPreset("crimson", "Crimson", "#EF4444"),
-            AccentColorPreset("cyan", "Cyan", "#06B6D4"),
-        )
-    }
-}
-
 @Immutable
 data class LauncherVisualStyle(
+    val themeMode: ThemeMode = ThemeMode.DARK,
     val cornerRadius: CornerRadiusPreset = CornerRadiusPreset.BALANCED,
-    val borderIntensity: BorderIntensity = BorderIntensity.SUBTLE,
+    val borderIntensity: BorderIntensity = BorderIntensity.BORDERLESS,
     val pureBlackOled: Boolean = false,
     val compactMode: Boolean = false,
     val uiScale: UiScalePreset = UiScalePreset.NORMAL,
     val reduceMotion: Boolean = false,
+    val enableModalBlur: Boolean = true,
     val sidebarStyle: SidebarStyle = SidebarStyle.STANDARD,
 ) {
     val buttonCornerRadiusDp: Float get() = cornerRadius.buttonDp
@@ -59,16 +42,17 @@ data class LauncherVisualStyle(
 
 @Serializable
 data class LauncherSettings(
-    // Personalization (Modern Epic Games-inspired design system)
-    val accentColorHex: String = AccentColorPreset.DEFAULT_HEX,
-    val recentAccentColors: List<String> = emptyList(),
+    // Personalization & Theme
+    val themeMode: ThemeMode = ThemeMode.DARK,
     val cornerRadiusPreset: CornerRadiusPreset = CornerRadiusPreset.BALANCED,
-    val borderIntensity: BorderIntensity = BorderIntensity.SUBTLE,
+    val borderIntensity: BorderIntensity = BorderIntensity.BORDERLESS,
     val pureBlackOled: Boolean = false,
     val compactMode: Boolean = false,
     val uiScale: UiScalePreset = UiScalePreset.NORMAL,
     val reduceMotion: Boolean = false,
+    val enableModalBlur: Boolean = true,
     val sidebarStyle: SidebarStyle = SidebarStyle.STANDARD,
+    val discordRichPresenceEnabled: Boolean = true,
     // Localization
     val language: String = "en",
     // Default instance settings
@@ -84,8 +68,18 @@ data class LauncherSettings(
     // Integrations
     val curseForgeApiKey: String = "",
     val microsoftClientId: String = "",
-    // Library view mode
+    // Library view mode & persisted sort/filter preferences
     val instanceViewMode: InstanceViewMode = InstanceViewMode.LIST,
+    val librarySortMode: String = "RECENTLY_PLAYED",
+    val libraryLoaderFilter: String = "",
+    val libraryVersionFilter: String = "",
+    val libraryStatusFilter: String = "ALL",
+    // Persisted desktop window geometry
+    val windowX: Int? = null,
+    val windowY: Int? = null,
+    val windowWidth: Int = 1260,
+    val windowHeight: Int = 780,
+    val windowMaximized: Boolean = false,
     // Skins (persisted selection)
     val selectedSkinId: String = "",
     val selectedSkinModel: String = "CLASSIC",
@@ -95,53 +89,29 @@ data class LauncherSettings(
     val sandboxBlockNetwork: Boolean = false,
 ) {
     fun toVisualStyle(): LauncherVisualStyle = LauncherVisualStyle(
+        themeMode = themeMode,
         cornerRadius = cornerRadiusPreset,
         borderIntensity = borderIntensity,
         pureBlackOled = pureBlackOled,
         compactMode = compactMode,
         uiScale = uiScale,
         reduceMotion = reduceMotion,
+        enableModalBlur = enableModalBlur,
         sidebarStyle = sidebarStyle,
     )
 
-    /**
-     * Applies a confirmed custom accent color and records it in [recentAccentColors]
-     * with a hard FIFO cap of [maxRecent] (3 by default) — adding a 4th drops the oldest.
-     * Built-in preset hexes are applied without duplicating into [recentAccentColors].
-     */
-    fun withCustomAccentColor(
-        hex: String,
-        maxRecent: Int = MAX_RECENT_ACCENT_COLORS,
-    ): LauncherSettings {
-        val normalized = hex.trim().uppercase().let { if (it.startsWith("#")) it else "#$it" }
-        val isBuiltInPreset = AccentColorPreset.Presets.any { it.hex.equals(normalized, ignoreCase = true) }
-        val updatedRecents = if (isBuiltInPreset) {
-            recentAccentColors.takeLast(maxRecent)
-        } else {
-            (recentAccentColors.filterNot { it.equals(normalized, ignoreCase = true) } + normalized)
-                .takeLast(maxRecent)
-        }
-        return copy(
-            accentColorHex = normalized,
-            recentAccentColors = updatedRecents,
-        )
-    }
-
     fun resetPersonalization(): LauncherSettings = copy(
-        accentColorHex = AccentColorPreset.DEFAULT_HEX,
-        recentAccentColors = emptyList(),
+        themeMode = ThemeMode.DARK,
         cornerRadiusPreset = CornerRadiusPreset.BALANCED,
-        borderIntensity = BorderIntensity.SUBTLE,
+        borderIntensity = BorderIntensity.BORDERLESS,
         pureBlackOled = false,
         compactMode = false,
         uiScale = UiScalePreset.NORMAL,
         reduceMotion = false,
+        enableModalBlur = true,
         sidebarStyle = SidebarStyle.STANDARD,
+        discordRichPresenceEnabled = true,
     )
-
-    companion object {
-        const val MAX_RECENT_ACCENT_COLORS = 3
-    }
 }
 
 data class JavaRequirementInfo(

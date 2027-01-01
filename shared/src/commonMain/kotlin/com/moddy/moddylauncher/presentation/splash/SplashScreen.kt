@@ -1,4 +1,4 @@
-package com.moddy.moddylauncher.presentation.splash
+﻿package com.moddy.moddylauncher.presentation.splash
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -28,15 +28,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moddy.moddylauncher.core.config.AppConfig
-import com.moddy.moddylauncher.presentation.components.L4DBackground
-import com.moddy.moddylauncher.presentation.components.L4DButton
-import com.moddy.moddylauncher.presentation.components.L4DButtonVariant
-import com.moddy.moddylauncher.presentation.components.L4DIcons
+import com.moddy.moddylauncher.presentation.components.ModdyBackground
+import com.moddy.moddylauncher.presentation.components.ModdyButton
+import com.moddy.moddylauncher.presentation.components.ModdyButtonVariant
+import com.moddy.moddylauncher.presentation.components.ModdyIcons
 import com.moddy.moddylauncher.presentation.navigation.Route
-import com.moddy.moddylauncher.presentation.theme.L4DColors
+import com.moddy.moddylauncher.presentation.theme.ModdyColors
 import com.moddy.moddylauncher.presentation.theme.tr
 import moddylauncher.shared.generated.resources.INSTANCE_DEFAULT
 import moddylauncher.shared.generated.resources.Res
@@ -46,6 +47,7 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun SplashScreen(
     onNavigate: (Route) -> Unit,
+    onExitForUpdate: () -> Unit = {},
     viewModel: SplashViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -54,18 +56,22 @@ fun SplashScreen(
         uiState.destination?.let(onNavigate)
     }
 
+    LaunchedEffect(uiState.readyToExitForUpdate) {
+        if (uiState.readyToExitForUpdate) {
+            onExitForUpdate()
+        }
+    }
+
     SplashScreenContent(
         uiState = uiState,
-        onInstallUpdate = viewModel::installUpdateNow,
-        onSkipUpdate = viewModel::skipUpdate,
+        onRetryUpdate = viewModel::installUpdateNow,
     )
 }
 
 @Composable
 fun SplashScreenContent(
     uiState: SplashUiState,
-    onInstallUpdate: () -> Unit = {},
-    onSkipUpdate: () -> Unit = {},
+    onRetryUpdate: () -> Unit = {},
 ) {
     val animatedProgress by animateFloatAsState(
         targetValue = uiState.progress,
@@ -73,7 +79,7 @@ fun SplashScreenContent(
         label = "splash_progress",
     )
 
-    L4DBackground(showMascotSilhouette = true) {
+    ModdyBackground(showMascotSilhouette = true) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -82,14 +88,14 @@ fun SplashScreenContent(
         ) {
             Text(
                 text = "v${AppConfig.APP_VERSION}".uppercase(),
-                color = L4DColors.TextDim,
+                color = ModdyColors.TextDim,
                 fontSize = 11.sp,
                 fontFamily = FontFamily.Monospace,
                 letterSpacing = 2.sp,
             )
 
             Column(
-                modifier = Modifier.width(500.dp),
+                modifier = Modifier.width(540.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Image(
@@ -101,14 +107,14 @@ fun SplashScreenContent(
                     Column {
                         Text(
                             text = tr("app.brand"),
-                            color = L4DColors.TextPrimary,
+                            color = ModdyColors.TextPrimary,
                             fontSize = 34.sp,
                             fontWeight = FontWeight.Black,
                             letterSpacing = 5.sp,
                         )
                         Text(
                             text = tr("app.brand_sub"),
-                            color = L4DColors.Accent,
+                            color = ModdyColors.Accent,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.ExtraBold,
                             letterSpacing = 6.sp,
@@ -118,52 +124,60 @@ fun SplashScreenContent(
 
                 Spacer(Modifier.height(26.dp))
 
-                // Discord-style Update Card when a newer GitHub Release is detected
+                // Mandatory Auto-Update Card (no skip/cancel allowed once a newer release is detected)
                 uiState.availableUpdate?.let { update ->
+                    val pct = (animatedProgress.coerceIn(0f, 1f) * 100).toInt()
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(3.dp))
-                            .background(L4DColors.PanelBg.copy(alpha = 0.90f))
-                            .border(1.dp, L4DColors.Accent.copy(alpha = 0.7f), RoundedCornerShape(3.dp))
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(ModdyColors.PanelBg.copy(alpha = 0.92f))
+                            .border(1.dp, ModdyColors.Accent.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
                             .padding(16.dp),
                     ) {
-                        Text(
-                            text = tr("updates.banner_available", update.latestVersion).uppercase(),
-                            color = L4DColors.AccentBright,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 1.6.sp,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = update.releaseNotes.take(200),
-                            color = L4DColors.TextMenuIdle,
-                            fontSize = 12.sp,
-                            lineHeight = 17.sp,
-                        )
-                        if (!uiState.updateError.isNullOrBlank()) {
-                            Spacer(Modifier.height(6.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
                             Text(
-                                text = uiState.updateError,
-                                color = L4DColors.DangerBright,
+                                text = tr("splash.mandatory_update_title", update.latestVersion).uppercase(),
+                                color = ModdyColors.AccentBright,
                                 fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 1.4.sp,
+                            )
+                            Text(
+                                text = "$pct%",
+                                color = ModdyColors.TextPrimary,
+                                fontSize = 11.sp,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
                             )
                         }
-                        Spacer(Modifier.height(14.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            L4DButton(
-                                text = if (uiState.isDownloadingUpdate) tr("common.downloading") else tr("updates.install_now"),
-                                icon = L4DIcons.Download,
-                                variant = L4DButtonVariant.Primary,
-                                enabled = !uiState.isDownloadingUpdate,
-                                onClick = onInstallUpdate,
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = update.releaseNotes.take(180),
+                            color = ModdyColors.TextMenuIdle,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (!uiState.updateError.isNullOrBlank()) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = uiState.updateError,
+                                color = ModdyColors.DangerBright,
+                                fontSize = 11.5.sp,
                             )
-                            L4DButton(
-                                text = tr("common.cancel"),
-                                variant = L4DButtonVariant.Secondary,
+                            Spacer(Modifier.height(10.dp))
+                            ModdyButton(
+                                text = tr("splash.retry_update"),
+                                icon = ModdyIcons.Refresh,
+                                variant = ModdyButtonVariant.Primary,
                                 enabled = !uiState.isDownloadingUpdate,
-                                onClick = onSkipUpdate,
+                                onClick = onRetryUpdate,
                             )
                         }
                     }
@@ -176,35 +190,49 @@ fun SplashScreenContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(4.dp)
-                        .background(L4DColors.SurfaceElevated),
+                        .background(ModdyColors.SurfaceElevated),
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxHeight()
                             .fillMaxWidth(animatedProgress.coerceIn(0f, 1f))
-                            .background(L4DColors.Accent),
+                            .background(ModdyColors.Accent),
                     )
                 }
 
                 Spacer(Modifier.height(10.dp))
 
-                Row(
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
+                    val statusText = if (uiState.statusArg != null) {
+                        tr(uiState.statusKey, uiState.statusArg)
+                    } else {
+                        tr(uiState.statusKey)
+                    }
+                    val detailText = when {
+                        uiState.detailKey != null -> tr(uiState.detailKey)
+                        else -> uiState.detailRaw
+                    }
                     Text(
-                        text = uiState.status.uppercase(),
-                        color = L4DColors.TextSecondary,
+                        text = statusText.uppercase(),
+                        color = ModdyColors.TextSecondary,
                         fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
                         letterSpacing = 1.3.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
                     )
-                    if (uiState.detail.isNotBlank()) {
+                    if (detailText.isNotBlank()) {
                         Text(
-                            text = uiState.detail,
-                            color = L4DColors.TextDim,
-                            fontSize = 11.sp,
+                            text = detailText,
+                            color = ModdyColors.TextDim,
+                            fontSize = 10.5.sp,
                             fontFamily = FontFamily.Monospace,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }

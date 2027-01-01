@@ -56,8 +56,4 @@ object ColorHexUtil {
         )
         return toHex(mixed)
     }
-
-    fun lighten(hex: String, amount: Float): String = mix(hex, "#FFFFFF", amount.coerceIn(0f, 1f))
-
-    fun darken(hex: String, amount: Float): String = mix(hex, "#000000", amount.coerceIn(0f, 1f))
 }

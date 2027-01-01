@@ -115,6 +115,7 @@ class ModsViewModel(
 
     private val _uiState = MutableStateFlow(ModsUiState())
     val uiState: StateFlow<ModsUiState> = _uiState.asStateFlow()
+    private var searchJob: kotlinx.coroutines.Job? = null
 
     private var initialized = false
 
@@ -219,7 +220,11 @@ class ModsViewModel(
     }
 
     fun selectCategoryFilter(categoryLabel: String) {
-        val chosen = ResourceCategoryOption.entries.find { it.displayName == categoryLabel } ?: ResourceCategoryOption.ALL
+        val chosen = ResourceCategoryOption.entries.find {
+            it.displayName.equals(categoryLabel, ignoreCase = true) ||
+                it.name.equals(categoryLabel, ignoreCase = true) ||
+                it.slug.equals(categoryLabel, ignoreCase = true)
+        } ?: ResourceCategoryOption.ALL
         if (chosen == _uiState.value.filterCategory) return
         _uiState.update { it.copy(filterCategory = chosen, page = 0) }
         searchPage(0)
@@ -290,7 +295,8 @@ class ModsViewModel(
             )
         }
 
-        viewModelScope.launch {
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
                     searchResourcesUseCase(
@@ -355,7 +361,7 @@ class ModsViewModel(
                     it.copy(
                         installModal = InstallModalState.Hidden,
                         error = compatResult.exceptionOrNull()?.message
-                            ?: "No se pudo verificar compatibilidad de ${resource.title}.",
+                            ?: "Could not verify compatibility for ${resource.title}.",
                     )
                 }
                 return@launch
@@ -473,7 +479,8 @@ class ModsViewModel(
             )
         }
 
-        viewModelScope.launch {
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
                     installResourceUseCase(instance, resource)
@@ -492,7 +499,7 @@ class ModsViewModel(
                 _uiState.update {
                     it.copy(
                         installingId = null,
-                        error = result.exceptionOrNull()?.message ?: "No se pudo instalar ${resource.title}.",
+                        error = result.exceptionOrNull()?.message ?: "Could not install ${resource.title}.",
                     )
                 }
             }
@@ -642,13 +649,13 @@ class ModsViewModel(
                         installingId = null,
                         installModal = InstallModalState.Hidden,
                         installedIdsThisSession = it.installedIdsThisSession + modal.modpack.id,
-                        statusMessage = "Instancia '${created.instanceName}' creada con ${modal.modpack.title}.",
+                        statusMessage = "Instance '${created.instanceName}' created with ${modal.modpack.title}.",
                     )
                 }
                 onInstanceCreated(created.id)
             } else {
                 val errMsg = createdResult.exceptionOrNull()?.message
-                    ?: "No se pudo crear e instalar el modpack."
+                    ?: "Could not create and install the modpack."
                 _uiState.update { state ->
                     val currentModal = state.installModal as? InstallModalState.CreateModpackInstance
                     state.copy(

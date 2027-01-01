@@ -1,33 +1,44 @@
-# ModdyLauncher `v1.2.0`
+# ModdyLauncher `v1.3.8`
 
-An open-source, lightweight **Minecraft Desktop Launcher** built with **Kotlin Multiplatform** and **Compose Multiplatform** for **Windows**, **Linux**, and **macOS** — featuring an **Epic Games Launcher-inspired** interface, `#FF7719` orange theme with circular color picker, modern modloader tooling, optional sandboxed launches, and a Modrinth-inspired 3D skin library.
+An open-source, lightweight **Desktop-only Minecraft Launcher** built with **Kotlin** and **Compose Multiplatform (JVM Desktop)** exclusively for **Windows**, **Linux**, and **macOS** — featuring a clean Modrinth-inspired interface, `#FF7719` orange accent with `System` / `Light` / `Dark` themes, mandatory two-step auto-updates, autonomous JSON storage, native `.moddyinst` OS integration, modern modloader tooling, optional sandboxed launches, Discord Rich Presence, and a 3D skin library.
 
 > **Heads-up:** ModdyLauncher is a hobby project built by its creator alongside an AI coding agent. Feedback, ideas, and contributions are always welcome!
 
 - **Website:** [moddycraft.github.io/ModdyLauncher-Web](https://moddycraft.github.io/ModdyLauncher-Web/)
-- **Discord:** [discord.gg/7as4nD5aU6](https://discord.gg/7as4nD5aU6)
+- **Discord:** [discord.gg/fdZdz5Yfc](https://discord.gg/fdZdz5Yfc)
 - **Downloads:** [GitHub Releases](https://github.com/ModdyCraft/ModdyLauncher/releases)
 
 ---
 
-## What's New in `v1.2.0`
+## What's New in `v1.3.0`
 
-### Built-In CurseForge & Improved Content Discovery
+### Mandatory Two-Step Auto-Updater (`:autoupdater`)
+- **Automatic Mandatory Splash Updates:** Detects newer GitHub Releases on startup, automatically downloads the OS/architecture portable archive with localized progress (blocking skip/cancel while staying offline-resilient if unreachable), hands off to the detached `autoupdater` helper, and exits cleanly.
+- **Standalone Self-Updating `autoupdater`:** Bundled & SHA-256 self-updated on startup; waits for the launcher PID to exit, verifies SHA-256, stages extraction, replaces app binaries without touching user data (`profiles/`, `settings.json`, `accounts.json`, `languages/`, `cache/`), deletes the downloaded archive on success, logs to `updater/update.log`, and relaunches ModdyLauncher.
+
+### Zero-SQLite Autonomous Storage & Auto-Discovery
+- **Removed SQLDelight, `sqlite-jdbc`, `db.db`, and `java.sql`:** Reduced packaged distribution sizes by ~10+ MB and unified active user state directly over `accounts.json`.
+- **Self-Contained `profiles/<slug>/instance.json`:** Readable, sanitized folder names (`my-survival`, `my-survival-2`) with full backward compatibility for legacy folders, automatic on-disk instance discovery, and resurrection-proof Windows deletion quarantine.
+
+### Native `.moddyinst` OS Integration & Single-Instance IPC
+- **Double-Click `.moddyinst` Files:** Native OS file associations with the launcher icon on Windows, Linux, and macOS (plus no-admin user-level registration in Settings for portable builds).
+- **Single-Instance Forwarding & 1-Click Import:** Opening `.moddyinst` forwards the package to the already-running launcher via loopback IPC and opens a preloaded **Import Instance** modal.
+
+### Modrinth-Inspired Flat UI, Themes & Responsive Desktop Polish
+- **Flat Charcoal & Light Palettes + `#FF7719` Orange Accent:** Selectable `System`, `Light`, and `Dark` theme cards with real-time OS theme sync, auto-collapsing icon-only sidebar (`< 1100.dp`) with flash-free hover animations, Back/Forward breadcrumbs, and a **Continue** recently-played worlds strip.
+- **Unified Floating-Card Modals & Single-Page New Instance:** Redesigned Global Settings and Instance Settings with shared floating cards (`1040×920.dp`) and toggleable `12.dp` backdrop blur, a clean single-page **New Instance** screen, full-page in-app **Project Detail** views, a global **Screenshots** gallery, and a built-in instance **Files** browser.
+- **100% EN/ES Localization & UTF-8 Cleanliness:** Full EN/ES i18n parity, zero mojibake, vector navigation chevrons, and cross-platform UTF-8 enforcement.
+
+### Instant Splash Preloading, Hardware Safety & Reliability
+- **Zero Fake Delays & Parallel Boot:** Preloads instances, recent/per-instance worlds, disk summaries, Minecraft release versions, and Adoptium JREs in parallel via `StartupPreloadCache` (`4s` offline timeouts) for zero post-splash flicker.
+- **OS-Safe Tiered RAM Allocation:** Shared `RamAllocationSlider` in Global and Per-Instance settings reserving OS headroom and clamping loaded settings & `-Xmx`/`-Xms` launch flags.
+- **Discord Rich Presence, Crash Diagnostics & Backups:** Pure Kotlin/JVM Discord IPC, automated `CrashReportAnalyzer` console banners, timestamped `.zip` instance backups, CurseForge required dependency resolution, and EWMA download speed/ETA tracking.
+
+### Highlights from `v1.2.0`
 - **Zero-Config CurseForge in Official Releases:** Official CI builds inject `CURSEFORGE_API_KEY` at compile time so users can browse and download CurseForge mods/modpacks out of the box (with a graceful Settings / `local.properties` fallback for forks and source builds).
 - **Duplicate Install Prevention & Hide Installed:** Persisted per-instance resource metadata (`.moddy_resources.json`), project/slug/filename matching across Mods, Shaders, Resource Packs, and Datapacks, a **Hide installed** toggle, browser-style installed resource cards, and numbered pagination with auto-scroll.
-
-### 3D Skin Library, Offline/Local Injection & Mojang Uploads
-- **Play with Selected Skin Offline & Online:** Selected local or bundled skins are applied in-game automatically via `LocalSkinInjector` (auto-managed resource pack + official-account cache priority override) without needing an online upload.
-- **Official Account Uploads & Default Skin Reset:** Fixed Mojang multipart skin uploads, added persisted skin selection, inline renaming for saved skins, a **Default Skin** reset button (Steve/Alex offline; official Microsoft skin online), and automatic Gradle indexing of any `.png` dropped into `shared/src/commonMain/resources/skins/`.
-
-### `#FF7719` Theme, Circular Color Picker, Window & Console Polish
-- **Orange Theme & Circular Color Picker:** Set `#FF7719` as the default primary accent, streamlined Personalization into two compact cards, added a **`+ Add color`** button opening an interactive HSV **Circular Color Picker** dialog, and persisted up to **3 Recent Colors** (FIFO).
-- **Centered Startup & Strict 2-State Window Toggle:** Launcher opens centered on screen and cleanly toggles **Windowed ↔ Maximized** while restoring exact `(x, y, width, height)` geometry.
-- **Animated Sidebar Head & Non-Blocking Console:** Replaced the static sidebar icon with the cursor-tracking `TrackingSkinHead`; redesigned the embedded Console with a responsive 2-row control bar, **Full Window** mode, **Export Log**, and running-only navigation lock.
-
-### Cross-Platform RAM Optimizations & macOS Packaging
-- **Lower Memory Footprint (Linux, Windows, macOS):** Byte-bounded **24 MiB / 96-entry** `BitmapLruCache`, Skia downscaling (`128px` / `256px`), **64 MiB** SHA-256 disk cache (`<launcher>/cache/images`), removed unbounded Ktor `HttpCache`, capped console buffers (**1,000** active / **250** stopped lines), `DisposableEffect` ViewModel cleanup, and tuned cross-platform `jvmArgs` (`-Xms32m`, `-Xmx256m`, G1GC).
-- **macOS Support & Versioned Release Artifacts:** Added `macOS` packaging (`bundleID`, `dockName`, HiDPI `infoPlist`, `.dmg` + portable `.tar.gz` for **Apple Silicon `arm64`** and **Intel `x64`**), Linux JRE downloader fix, single-source-of-truth versioning (`appVersion=1.2.0` in `gradle.properties`), and versioned artifact filenames (`ModdyLauncher-<version>-<os>-<arch>.<ext>`) across all platforms.
+- **3D Skin Library & Offline/Local Injection:** Selected local or bundled skins are applied in-game automatically via `LocalSkinInjector`, with Mojang multipart uploads, inline renaming, and Default Skin reset.
+- **`#FF7719` Theme, Circular Color Picker & Cross-Platform Optimizations:** `#FF7719` default accent, interactive HSV Circular Color Picker + max-3 FIFO recent colors, centered 2-state Windowed/Maximized toggle, cursor-tracking `TrackingSkinHead`, memory-bounded image caches, and macOS/Linux/Windows versioned packaging (`appVersion=1.2.9`).
 
 ---
 

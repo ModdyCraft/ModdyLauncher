@@ -9,9 +9,6 @@ local.properties
 .env.*
 .idea
 .DS_Store
-captures
-.externalNativeBuild
-.cxx
 *.xcodeproj/*
 !*.xcodeproj/project.pbxproj
 !*.xcodeproj/xcshareddata/

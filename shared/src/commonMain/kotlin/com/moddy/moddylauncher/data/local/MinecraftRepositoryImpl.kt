@@ -58,9 +58,13 @@ class MinecraftRepositoryImpl(
             json.decodeFromString<VersionManifest>(manifestFile.readText())
         }.getOrNull() ?: return false
 
-        val targetJava = resolveJavaMajorVersion(instance, manifest).toIntOrNull()
-            ?: resolveRequiredJavaMajor(instance.version, manifest)
-        if (!LauncherPaths.isManagedJreInstalled(targetJava)) return false
+        if (com.moddy.moddylauncher.core.java.JavaRuntimeDetector.isCustomExecutablePath(instance.javaExec)) {
+            if (!File(instance.javaExec).exists()) return false
+        } else {
+            val targetJava = resolveJavaMajorVersion(instance, manifest).toIntOrNull()
+                ?: resolveRequiredJavaMajor(instance.version, manifest)
+            if (!LauncherPaths.isManagedJreInstalled(targetJava)) return false
+        }
 
         val loader = ClientType.fromName(instance.clientFilter)
         if (loader != ClientType.vanilla && loader != ClientType.optifine) {
@@ -357,25 +361,43 @@ class MinecraftRepositoryImpl(
             output("[LIBRARIES] Resolved ${vanillaLibraries.size} libraries and ${nativeJars.size} natives.")
 
             // 3. Java Runtime (0.22 -> 0.38)
-            val targetJavaVersion = resolveJavaMajorVersion(instance, baseVersion)
             val requiredJava = resolveRequiredJavaMajor(baseVersion.id, baseVersion)
-            val chosenJavaNum = targetJavaVersion.toIntOrNull()
-            if (chosenJavaNum != null && chosenJavaNum < requiredJava) {
-                output("[WARN] Instance is configured for Java $chosenJavaNum, but Minecraft ${baseVersion.id} recommends Java $requiredJava+.")
-            }
-            downloadTracker.updateProgress(
-                stage = "Preparing Java $targetJavaVersion...",
-                detail = "Verifying Adoptium runtime",
-                progress = 0.24f,
-            )
-            output("[JRE] Preparing Java $targetJavaVersion runtime...")
-            val jre = jreRepository.downloadAdoptium(targetJavaVersion) { jreLog ->
-                output(jreLog)
+            val jre: File = if (com.moddy.moddylauncher.core.java.JavaRuntimeDetector.isCustomExecutablePath(instance.javaExec)) {
+                val customFile = File(instance.javaExec)
+                if (!customFile.exists() || !customFile.isFile) {
+                    error("Configured Java executable does not exist: ${instance.javaExec}")
+                }
+                val probed = com.moddy.moddylauncher.core.java.JavaRuntimeDetector.probeJavaExecutable(customFile)
+                if (probed != null && probed.majorVersion < requiredJava) {
+                    output("[WARN] Custom Java ${probed.majorVersion} (${customFile.name}) is older than recommended Java $requiredJava+ for Minecraft ${baseVersion.id}.")
+                }
+                output("[JRE] Using custom Java runtime: ${customFile.absolutePath}")
+                downloadTracker.updateProgress(
+                    stage = "Using custom Java runtime...",
+                    detail = customFile.name,
+                    progress = 0.36f,
+                )
+                customFile
+            } else {
+                val targetJavaVersion = resolveJavaMajorVersion(instance, baseVersion)
+                val chosenJavaNum = targetJavaVersion.toIntOrNull()
+                if (chosenJavaNum != null && chosenJavaNum < requiredJava) {
+                    output("[WARN] Instance is configured for Java $chosenJavaNum, but Minecraft ${baseVersion.id} recommends Java $requiredJava+.")
+                }
                 downloadTracker.updateProgress(
                     stage = "Preparing Java $targetJavaVersion...",
-                    detail = jreLog.removePrefix("[JRE] ").removePrefix("[DOWNLOAD] "),
-                    progress = 0.32f,
+                    detail = "Verifying Adoptium runtime",
+                    progress = 0.24f,
                 )
+                output("[JRE] Preparing Java $targetJavaVersion runtime...")
+                jreRepository.downloadAdoptium(targetJavaVersion) { jreLog ->
+                    output(jreLog)
+                    downloadTracker.updateProgress(
+                        stage = "Preparing Java $targetJavaVersion...",
+                        detail = jreLog.removePrefix("[JRE] ").removePrefix("[DOWNLOAD] "),
+                        progress = 0.32f,
+                    )
+                }
             }
 
             // 4. Vanilla Libraries + Natives (0.38 -> 0.58)
@@ -492,7 +514,10 @@ class MinecraftRepositoryImpl(
         vanillaLibraries: List<Pair<String, File>>,
         profile: ModLoaderProfile,
     ): List<Pair<String, File>> {
-        val allowedLoaderLibs = profile.libraries.filter { ModLoaderRepositoryImpl.isModLoaderLibraryAllowed(it) }
+        // Deduplicate intra-loader libs by group:artifact[:classifier] as well as vs vanilla
+        val allowedLoaderLibs = profile.libraries
+            .filter { ModLoaderRepositoryImpl.isModLoaderLibraryAllowed(it) }
+            .distinctBy { ModLoaderRepositoryImpl.libraryDedupeKey(it.name) }
         val loaderEntries = allowedLoaderLibs.map { lib ->
             "" to ModLoaderRepositoryImpl.resolveLibraryFile(lib)
         }

@@ -236,10 +236,22 @@ object InstalledResourceMatcher {
                 return@any true
             }
             // 3. Filename / displayName stem heuristic for manually dropped files
+            // Require exact match or separator boundary (e.g. "sodium-fabric-0.6.jar") so
+            // "sodium" does NOT falsely match "sodium-extra".
+            val fileStem = file.fileName.lowercase()
+                .removeSuffix(".disabled")
+                .removeSuffix(".jar")
+                .removeSuffix(".mrpack")
+                .removeSuffix(".zip")
             val fileNorm = normalizeKey(file.fileName)
             val displayNorm = normalizeKey(file.displayName)
+            val slugPrefixWithSep = item.slug.lowercase().takeIf { it.length >= 4 }?.let { slug ->
+                fileStem == slug ||
+                    fileStem.startsWith("$slug-") && fileStem.removePrefix("$slug-").firstOrNull()?.isDigit() == true ||
+                    fileStem.startsWith("${slug}_") && fileStem.removePrefix("${slug}_").firstOrNull()?.isDigit() == true
+            } ?: false
             val slugMatchesFile = itemSlugNorm.length >= 4 &&
-                (fileNorm == itemSlugNorm || fileNorm.startsWith(itemSlugNorm) || displayNorm == itemSlugNorm)
+                (fileNorm == itemSlugNorm || displayNorm == itemSlugNorm || slugPrefixWithSep)
             val titleMatchesFile = itemTitleNorm.length >= 5 &&
                 (fileNorm == itemTitleNorm || displayNorm == itemTitleNorm)
             slugMatchesFile || titleMatchesFile
@@ -373,6 +385,7 @@ data class ModrinthModpackIndex(
 data class ModrinthModpackFile(
     val path: String,
     val hashes: Map<String, String> = emptyMap(),
+    val env: Map<String, String> = emptyMap(),
     val downloads: List<String> = emptyList(),
     val fileSize: Long = 0L,
 )
@@ -397,13 +410,6 @@ data class CatalogFilterPreset(
     val loader: ClientType? = null,
     val resourceType: ResourceType? = null,
     val initialQuery: String = "",
-)
-
-data class BulkUpdateSummary(
-    val checked: Int,
-    val updated: Int,
-    val upToDate: Int,
-    val failed: Int,
 )
 
 // ==============================
@@ -453,13 +459,21 @@ data class CurseForgeAuthor(
 )
 
 @Serializable
+data class CurseForgeDependency(
+    val modId: Int,
+    val relationType: Int = 0, // 3 = RequiredDependency
+)
+
+@Serializable
 data class CurseForgeFile(
     val id: Int,
     val displayName: String = "",
     val fileName: String,
     val fileLength: Long = 0L,
+    val releaseType: Int = 1, // 1 = Release, 2 = Beta, 3 = Alpha
     val downloadUrl: String? = null,
     val gameVersions: List<String> = emptyList(),
+    val dependencies: List<CurseForgeDependency> = emptyList(),
 )
 
 // ==============================

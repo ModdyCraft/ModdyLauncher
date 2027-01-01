@@ -13,6 +13,8 @@ object AppConfig {
 
     const val GITHUB_OWNER = "ModdyCraft"
     const val GITHUB_REPO = "ModdyLauncher"
+    const val WEBSITE_URL = "https://moddycraft.github.io/ModdyLauncher-Web/"
+    const val DISCORD_APP_ID = "1586299203292762215"
     const val MAX_USERNAME_LENGTH = 16
 
     /**

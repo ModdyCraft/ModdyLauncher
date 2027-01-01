@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+    <mime-type type="application/x-moddyinst">
+        <comment>ModdyLauncher Instance Package</comment>
+        <comment xml:lang="es">Paquete de instancia de ModdyLauncher</comment>
+        <sub-class-of type="application/zip"/>
+        <glob pattern="*.moddyinst"/>
+        <icon name="moddylauncher"/>
+    </mime-type>
+</mime-info>

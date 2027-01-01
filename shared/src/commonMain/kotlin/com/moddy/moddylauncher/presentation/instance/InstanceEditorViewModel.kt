@@ -160,12 +160,16 @@ class InstanceEditorViewModel(
                 ResourceCompatibilityMatcher.parseRamGb(effectiveJvmArgs, globalSettings.defaultRamGb),
             )
 
+            val defaultIconKey = existing?.iconKey
+                ?: preset?.iconKey
+                ?: InstanceIcon.entries.random().key
+
             _uiState.update {
                 it.copy(
                     editingId = existing?.id,
                     instanceName = existing?.instanceName ?: preset?.suggestedName.orEmpty(),
-                    instanceNamePlaceholder = selectedVersion.ifBlank { "Minecraft" },
-                    iconKey = existing?.iconKey ?: preset?.iconKey ?: InstanceIcon.DEFAULT.key,
+                    instanceNamePlaceholder = defaultInstanceName(selectedVersion, targetClient),
+                    iconKey = defaultIconKey,
                     availableVersionTypes = effectiveTypes,
                     versionFilter = targetFilter,
                     clientFilter = targetClient,
@@ -272,7 +276,13 @@ class InstanceEditorViewModel(
     fun setClientFilter(clientName: String) {
         val loader = ClientType.fromName(clientName)
         if (loader == _uiState.value.clientFilter) return
-        _uiState.update { it.copy(clientFilter = loader, error = null) }
+        _uiState.update {
+            it.copy(
+                clientFilter = loader,
+                instanceNamePlaceholder = defaultInstanceName(it.version, loader),
+                error = null,
+            )
+        }
         refreshLoaderVersions(loader, _uiState.value.version)
     }
 
@@ -296,7 +306,7 @@ class InstanceEditorViewModel(
                 state.copy(
                     versions = versionIds,
                     version = chosenVersion,
-                    instanceNamePlaceholder = chosenVersion.ifBlank { "Minecraft" },
+                    instanceNamePlaceholder = defaultInstanceName(chosenVersion, state.clientFilter),
                     loading = false,
                     error = if (versionsResult.isFailure) "Error loading Minecraft versions." else null,
                 )
@@ -311,7 +321,7 @@ class InstanceEditorViewModel(
         _uiState.update {
             it.copy(
                 version = version,
-                instanceNamePlaceholder = version.ifBlank { "Minecraft" },
+                instanceNamePlaceholder = defaultInstanceName(version, it.clientFilter),
                 error = null,
             )
         }
@@ -362,12 +372,12 @@ class InstanceEditorViewModel(
     fun save(onSaved: () -> Unit) {
         val state = _uiState.value
         if (state.version.isBlank()) {
-            _uiState.update { it.copy(error = "Selecciona una version de Minecraft.") }
+            _uiState.update { it.copy(error = "Select a Minecraft version.") }
             return
         }
         if (state.needsLoaderVersion && state.loaderVersion.isBlank()) {
             _uiState.update {
-                it.copy(error = "Selecciona una version compatible de ${state.clientFilter.displayName}.")
+                it.copy(error = "Select a compatible ${state.clientFilter.displayName} version.")
             }
             return
         }
@@ -375,7 +385,9 @@ class InstanceEditorViewModel(
         _uiState.update { it.copy(loading = true, error = null) }
 
         viewModelScope.launch {
-            val finalName = state.instanceName.trim().ifEmpty { state.instanceNamePlaceholder }
+            val finalName = state.instanceName.trim().ifEmpty {
+                defaultInstanceName(state.version, state.clientFilter)
+            }
             val instance = (loadedInstance ?: InstanceData(
                 instanceName = finalName,
                 versionFilter = state.versionFilter.name,
@@ -403,6 +415,19 @@ class InstanceEditorViewModel(
 
             _uiState.update { it.copy(loading = false) }
             onSaved()
+        }
+    }
+
+    companion object {
+        /**
+         * Builds the smart default instance name when the user leaves the name field blank:
+         * - Vanilla: `"1.21.1"`
+         * - Modloader: `"1.16.5 Forge"`, `"1.21.1 Fabric"`, `"1.21.1 NeoForge"`, `"1.20.4 Quilt"`
+         */
+        fun defaultInstanceName(version: String, loader: ClientType): String {
+            val cleanVersion = version.trim()
+            if (cleanVersion.isBlank()) return "Minecraft"
+            return if (loader == ClientType.vanilla) cleanVersion else "$cleanVersion ${loader.displayName}"
         }
     }
 }

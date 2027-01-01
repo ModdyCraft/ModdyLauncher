@@ -1776,6 +1776,14 @@ class SharedLogicDesktopTest {
         assertTrue(facets.contains(""""categories:adventure""""))
         assertTrue(facets.contains(""""categories!=magic""""))
         assertTrue(facets.contains(""""client_side:required","client_side:optional""""))
+
+        // Smart default instance naming & expanded built-in icon library
+        assertEquals("1.21.1", com.moddy.moddylauncher.presentation.instance.InstanceEditorViewModel.defaultInstanceName("1.21.1", ClientType.vanilla))
+        assertEquals("1.16.5 Forge", com.moddy.moddylauncher.presentation.instance.InstanceEditorViewModel.defaultInstanceName("1.16.5", ClientType.forge))
+        assertEquals("1.21.1 Fabric", com.moddy.moddylauncher.presentation.instance.InstanceEditorViewModel.defaultInstanceName("1.21.1", ClientType.fabric))
+        assertEquals("1.21.1 NeoForge", com.moddy.moddylauncher.presentation.instance.InstanceEditorViewModel.defaultInstanceName("1.21.1", ClientType.neo_forge))
+        assertEquals("1.20.4 Quilt", com.moddy.moddylauncher.presentation.instance.InstanceEditorViewModel.defaultInstanceName("1.20.4", ClientType.quilt))
+        assertTrue(com.moddy.moddylauncher.domain.model.InstanceIcon.entries.size >= 13)
     }
 
     private class FakeMicrosoftAuthRepository : MicrosoftAuthRepository {

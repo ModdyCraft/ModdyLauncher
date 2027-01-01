@@ -58,7 +58,7 @@ import com.moddy.moddylauncher.domain.model.InstanceCreatePreset
 import com.moddy.moddylauncher.domain.model.LoaderVersionStability
 import com.moddy.moddylauncher.domain.model.ModLoaderVersion
 import com.moddy.moddylauncher.presentation.components.InstanceIconImage
-import com.moddy.moddylauncher.presentation.components.InstanceIconPicker
+import com.moddy.moddylauncher.presentation.components.InstanceIconPickerModal
 import com.moddy.moddylauncher.presentation.components.ModdyBadge
 import com.moddy.moddylauncher.presentation.components.ModdyButton
 import com.moddy.moddylauncher.presentation.components.ModdyButtonVariant
@@ -211,7 +211,7 @@ fun InstanceEditorPanelContent(
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    // Clickable Instance Icon with subtle Change Icon badge
+                    // Clickable Instance Icon — single-step: opens icon picker modal directly
                     Box(
                         modifier = Modifier
                             .size(68.dp)
@@ -221,7 +221,7 @@ fun InstanceEditorPanelContent(
                                 color = if (showIconPicker) ModdyColors.Accent else ModdyColors.BorderStrong,
                                 shape = iconShape,
                             )
-                            .clickable { showIconPicker = !showIconPicker }
+                            .clickable { showIconPicker = true }
                             .pointerHoverIcon(PointerIcon.Hand),
                     ) {
                         InstanceIconImage(
@@ -272,14 +272,13 @@ fun InstanceEditorPanelContent(
                 }
 
                 if (showIconPicker) {
-                    HorizontalDivider(color = ModdyColors.Border, thickness = 1.dp)
-                    InstanceIconPicker(
+                    InstanceIconPickerModal(
                         selectedKey = uiState.iconKey,
                         onSelect = { key ->
                             onIconSelect(key)
                             showIconPicker = false
                         },
-                        previewSize = 54.dp,
+                        onDismiss = { showIconPicker = false },
                     )
                 }
             }

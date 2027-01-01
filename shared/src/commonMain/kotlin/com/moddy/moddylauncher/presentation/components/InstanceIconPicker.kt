@@ -286,9 +286,9 @@ fun InstanceIconPicker(
 }
 
 @Composable
-private fun InstanceIconPickerModal(
+fun InstanceIconPickerModal(
     selectedKey: String,
-    builtInIcons: List<BuiltInInstanceIconOption>,
+    builtInIcons: List<BuiltInInstanceIconOption> = remember { discoverBuiltInInstanceIcons() },
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {

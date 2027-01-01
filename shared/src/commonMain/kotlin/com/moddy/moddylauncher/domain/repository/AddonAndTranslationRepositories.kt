@@ -33,8 +33,8 @@ data class TranslationCatalog(
         args.forEachIndexed { index, arg ->
             val str = arg.toString()
             formatted = formatted
-                .replace("%${index + 1}\$s", str)
-                .replace("%${index + 1}\$d", str)
+                .replace($$"%$${index + 1}$s", str)
+                .replace($$"%$${index + 1}$d", str)
                 .replace("{$index}", str)
         }
         if (args.size == 1 && (formatted.contains("%s") || formatted.contains("%d"))) {

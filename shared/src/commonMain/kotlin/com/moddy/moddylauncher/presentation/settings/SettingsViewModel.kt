@@ -6,32 +6,15 @@ import com.moddy.moddylauncher.core.config.AppConfig
 import com.moddy.moddylauncher.core.config.LauncherPaths
 import com.moddy.moddylauncher.core.process.SandboxEnvironmentInfo
 import com.moddy.moddylauncher.core.process.SandboxLaunchWrapper
-import com.moddy.moddylauncher.domain.model.BorderIntensity
-import com.moddy.moddylauncher.domain.model.CornerRadiusPreset
-import com.moddy.moddylauncher.domain.model.JavaRequirementInfo
-import com.moddy.moddylauncher.domain.model.LauncherSettings
-import com.moddy.moddylauncher.domain.model.SidebarStyle
-import com.moddy.moddylauncher.domain.model.ThemeMode
-import com.moddy.moddylauncher.domain.model.UiScalePreset
-import com.moddy.moddylauncher.domain.model.UpdateCheckResult
-import com.moddy.moddylauncher.domain.model.UpdateInfo
+import com.moddy.moddylauncher.domain.model.*
 import com.moddy.moddylauncher.domain.repository.LanguageInfo
 import com.moddy.moddylauncher.domain.repository.TranslationRepository
-import com.moddy.moddylauncher.domain.usecase.CheckForUpdatesUseCase
-import com.moddy.moddylauncher.domain.usecase.FactoryResetLauncherUseCase
-import com.moddy.moddylauncher.domain.usecase.GetJavaRequirementsUseCase
-import com.moddy.moddylauncher.domain.usecase.GetJreListUseCase
-import com.moddy.moddylauncher.domain.usecase.InstallAppUpdateUseCase
-import com.moddy.moddylauncher.domain.usecase.InstallJreUseCase
-import com.moddy.moddylauncher.domain.usecase.ObserveSettingsUseCase
-import com.moddy.moddylauncher.domain.usecase.UpdateSettingsUseCase
-import kotlinx.coroutines.Dispatchers
+import com.moddy.moddylauncher.domain.usecase.*
+import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.awt.Desktop
 import java.io.File
 
@@ -139,7 +122,11 @@ class SettingsViewModel(
     private fun loadAvailableJres() {
         viewModelScope.launch {
             val (remoteJres, systemJres) = withContext(Dispatchers.IO) {
-                val remote = runCatching { getJreList() }.getOrDefault(listOf(8, 17, 21, 25))
+                val remote = runCatching { getJreList() }.onFailure {
+                    if (it is CancellationException) {
+                        ensureActive()
+                    }
+                }.getOrDefault(listOf(8, 17, 21, 25))
                 val detected = runCatching {
                     com.moddy.moddylauncher.core.java.JavaRuntimeDetector.detectAll()
                         .filterNot { it.isManaged }
@@ -181,11 +168,6 @@ class SettingsViewModel(
         _uiState.update { it.copy(personalizationFeedback = null) }
     }
 
-    fun setBorderIntensity(intensity: BorderIntensity) {
-        updateSettings { it.copy(borderIntensity = intensity) }
-        _uiState.update { it.copy(personalizationFeedback = null) }
-    }
-
     fun setEnableModalBlur(enabled: Boolean) {
         updateSettings { it.copy(enableModalBlur = enabled) }
         _uiState.update { it.copy(personalizationFeedback = null) }
@@ -198,11 +180,6 @@ class SettingsViewModel(
 
     fun toggleCompactMode(enabled: Boolean) {
         updateSettings { it.copy(compactMode = enabled) }
-        _uiState.update { it.copy(personalizationFeedback = null) }
-    }
-
-    fun setUiScale(scale: UiScalePreset) {
-        updateSettings { it.copy(uiScale = scale) }
         _uiState.update { it.copy(personalizationFeedback = null) }
     }
 
@@ -428,6 +405,10 @@ class SettingsViewModel(
         viewModelScope.launch {
             runCatching {
                 withContext(Dispatchers.IO) { installJre(majorVersion) }
+            }.onFailure {
+                if (it is CancellationException) {
+                    ensureActive()
+                }
             }
             _uiState.update { it.copy(javaRequirements = getJavaRequirements()) }
         }

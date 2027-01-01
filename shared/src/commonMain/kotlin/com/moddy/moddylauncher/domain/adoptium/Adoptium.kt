@@ -1,13 +1,14 @@
 package com.moddy.moddylauncher.domain.adoptium
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
 data class Adoptium(
-    val available_lts_releases: List<Int>,
-    val available_releases: List<Int>,
-    val most_recent_feature_release: Int,
-    val most_recent_feature_version: Int,
-    val most_recent_lts: Int,
-    val tip_version: Int
+    @SerialName("available_lts_releases") val availableLtsReleases: List<Int>,
+    @SerialName("available_releases") val availableReleases: List<Int>,
+    @SerialName("most_recent_feature_release") val mostRecentFeatureRelease: Int,
+    @SerialName("most_recent_feature_version") val mostRecentFeatureVersion: Int,
+    @SerialName("most_recent_lts") val mostRecentLts: Int,
+    @SerialName("tip_version") val tipVersion: Int
 )

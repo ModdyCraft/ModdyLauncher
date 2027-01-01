@@ -5,9 +5,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.tooling.preview.Preview
+import com.moddy.moddylauncher.presentation.components.FilePickerHost
+import com.moddy.moddylauncher.presentation.navigation.NavGraph
 import com.moddy.moddylauncher.presentation.shell.LocalWindowFrameController
 import com.moddy.moddylauncher.presentation.shell.WindowFrameController
-import com.moddy.moddylauncher.presentation.navigation.NavGraph
 import com.moddy.moddylauncher.presentation.theme.ModdyActiveTheme
 
 @Composable
@@ -20,7 +21,7 @@ fun App(
         ModdyActiveTheme {
             Surface(color = MaterialTheme.colorScheme.background) {
                 NavGraph(onExitApp = onExitApp)
-                com.moddy.moddylauncher.presentation.components.FilePickerHost()
+                FilePickerHost()
             }
         }
     }

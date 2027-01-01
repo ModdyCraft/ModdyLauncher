@@ -1,100 +1,34 @@
 ﻿package com.moddy.moddylauncher.presentation.home
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isCtrlPressed
-import androidx.compose.ui.input.key.isMetaPressed
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerHoverIcon
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.moddy.moddylauncher.domain.model.CatalogFilterPreset
-import com.moddy.moddylauncher.domain.model.ClientType
-import com.moddy.moddylauncher.domain.model.InstanceCreatePreset
-import com.moddy.moddylauncher.domain.model.InstanceData
-import com.moddy.moddylauncher.domain.model.InstanceViewMode
+import androidx.compose.ui.window.Dialog
 import com.moddy.moddylauncher.domain.model.MicrosoftAuthStep
 import com.moddy.moddylauncher.domain.model.MinecraftAccount
+import com.moddy.moddylauncher.domain.usecase.MrpackPreviewInfo
 import com.moddy.moddylauncher.presentation.auth.MicrosoftAuthSection
-import com.moddy.moddylauncher.presentation.components.DownloadNotificationHud
-import com.moddy.moddylauncher.presentation.components.ModdyBadge
-import com.moddy.moddylauncher.presentation.components.ModdyButton
-import com.moddy.moddylauncher.presentation.components.ModdyButtonVariant
-import com.moddy.moddylauncher.presentation.components.ModdyIcons
-import com.moddy.moddylauncher.presentation.components.ModdyPanel
-import com.moddy.moddylauncher.presentation.components.ModdyTextField
-import com.moddy.moddylauncher.presentation.components.RemoteResourceLogo
-import com.moddy.moddylauncher.presentation.components.openUrlInSystemBrowser
-import com.moddy.moddylauncher.presentation.shell.LibraryScreen
-import com.moddy.moddylauncher.presentation.shell.AppNavSection
-import com.moddy.moddylauncher.presentation.shell.AppSidebar
-import com.moddy.moddylauncher.presentation.shell.AppTopBar
-import com.moddy.moddylauncher.presentation.shell.LocalPointerPositionState
-import com.moddy.moddylauncher.presentation.shell.PointerPositionState
-import com.moddy.moddylauncher.presentation.downloads.DownloadsPanel
-import com.moddy.moddylauncher.presentation.instance.InstanceDetailPanel
-import com.moddy.moddylauncher.presentation.instance.InstanceDetailTab
-import com.moddy.moddylauncher.presentation.instance.InstanceEditorPanel
-import com.moddy.moddylauncher.presentation.mods.ModsPanel
-import com.moddy.moddylauncher.presentation.settings.SettingsPanel
+import com.moddy.moddylauncher.presentation.components.*
 import com.moddy.moddylauncher.presentation.theme.ModdyColors
 import com.moddy.moddylauncher.presentation.theme.ModdyTheme
 import com.moddy.moddylauncher.presentation.theme.tr
-import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Multi-Account Manager Panel (Official Microsoft + Offline accounts with Minecraft avatars).
@@ -346,7 +280,7 @@ internal fun AccountsManagerPanel(
 
 @Composable
 internal fun LocalMrpackImportDialog(
-    preview: com.moddy.moddylauncher.domain.usecase.MrpackPreviewInfo,
+    preview: MrpackPreviewInfo,
     instanceName: String,
     minecraftVersion: String,
     onNameChange: (String) -> Unit,
@@ -363,7 +297,7 @@ internal fun LocalMrpackImportDialog(
         preview.loader.displayName
     }
 
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+    Dialog(onDismissRequest = onDismiss) {
         Column(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier
@@ -494,7 +428,7 @@ internal fun OfficialAccountRequiredDialog(
     val style = ModdyTheme.style
     val modalShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
 
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+    Dialog(onDismissRequest = onDismiss) {
         Column(
             verticalArrangement = Arrangement.spacedBy(14.dp),
             modifier = Modifier
@@ -555,7 +489,7 @@ internal fun ImportedSandboxNoticeDialog(
     val style = ModdyTheme.style
     val modalShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
 
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+    Dialog(onDismissRequest = onDismiss) {
         Column(
             verticalArrangement = Arrangement.spacedBy(14.dp),
             modifier = Modifier

@@ -281,11 +281,11 @@ object AutoUpdaterManager {
         val launcherScript = File(updaterDir, "launch-updater.ps1")
         val verbClause = if (elevated) " -Verb RunAs" else ""
         val content = buildString {
-            appendLine("\$ErrorActionPreference = 'Stop'")
-            appendLine("\$psExe = '${psSingleQuoteEscape(psExe)}'")
-            appendLine("\$runner = '${psSingleQuoteEscape(runnerScript.canonicalPath)}'")
-            appendLine("\$argString = '-NoProfile -ExecutionPolicy Bypass -File \"' + \$runner + '\"'")
-            appendLine("Start-Process -FilePath \$psExe -ArgumentList \$argString$verbClause -WindowStyle Normal")
+            appendLine($$"$ErrorActionPreference = 'Stop'")
+            appendLine($$"$psExe = '$${psSingleQuoteEscape(psExe)}'")
+            appendLine($$"$runner = '$${psSingleQuoteEscape(runnerScript.canonicalPath)}'")
+            appendLine($$"$argString = '-NoProfile -ExecutionPolicy Bypass -File \"' + $runner + '\"'")
+            appendLine($$"Start-Process -FilePath $psExe -ArgumentList $argString$$verbClause -WindowStyle Normal")
         }
         launcherScript.writeText(content, Charsets.UTF_8)
 
@@ -334,22 +334,22 @@ object AutoUpdaterManager {
         updaterDir.mkdirs()
         val script = File(updaterDir, "run-update.ps1")
         val content = buildString {
-            appendLine("\$ErrorActionPreference = 'Stop'")
+            appendLine($$"$ErrorActionPreference = 'Stop'")
             appendLine("try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}")
-            appendLine("try { \$Host.UI.RawUI.WindowTitle = 'ModdyLauncher AutoUpdater' } catch {}")
+            appendLine($$"try { $Host.UI.RawUI.WindowTitle = 'ModdyLauncher AutoUpdater' } catch {}")
             appendLine()
-            appendLine("\$UpdaterDir     = '${psSingleQuoteEscape(updaterDir.canonicalPath)}'")
-            appendLine("\$Archive        = '${psSingleQuoteEscape(archiveFile.canonicalPath)}'")
-            appendLine("\$InstallDir     = '${psSingleQuoteEscape(installDir.canonicalPath)}'")
-            appendLine("\$Relaunch       = '${psSingleQuoteEscape(relaunchExe.canonicalPath)}'")
-            appendLine("\$ParentPid      = $parentPid")
-            appendLine("\$LogFile        = '${psSingleQuoteEscape(logFile.canonicalPath)}'")
-            appendLine("\$ExpectedSha256 = '${psSingleQuoteEscape(expectedSha256)}'")
-            appendLine("\$JavaExe        = '${psSingleQuoteEscape(javaExe?.canonicalPath.orEmpty())}'")
-            appendLine("\$UpdaterJar     = '${psSingleQuoteEscape(updaterJar?.canonicalPath.orEmpty())}'")
-            appendLine("\$IsElevated     = \$${if (isElevated) "true" else "false"}")
-            appendLine("\$SkipRelaunch   = \$${if (skipRelaunch) "true" else "false"}")
-            appendLine("\$PauseOnError   = \$${if (pauseOnError) "true" else "false"}")
+            appendLine($$"$UpdaterDir     = '$${psSingleQuoteEscape(updaterDir.canonicalPath)}'")
+            appendLine($$"$Archive        = '$${psSingleQuoteEscape(archiveFile.canonicalPath)}'")
+            appendLine($$"$InstallDir     = '$${psSingleQuoteEscape(installDir.canonicalPath)}'")
+            appendLine($$"$Relaunch       = '$${psSingleQuoteEscape(relaunchExe.canonicalPath)}'")
+            appendLine($$"$ParentPid      = $$parentPid")
+            appendLine($$"$LogFile        = '$${psSingleQuoteEscape(logFile.canonicalPath)}'")
+            appendLine($$"$ExpectedSha256 = '$${psSingleQuoteEscape(expectedSha256)}'")
+            appendLine($$"$JavaExe        = '$${psSingleQuoteEscape(javaExe?.canonicalPath.orEmpty())}'")
+            appendLine($$"$UpdaterJar     = '$${psSingleQuoteEscape(updaterJar?.canonicalPath.orEmpty())}'")
+            appendLine($$"$IsElevated     = $$${if (isElevated) "true" else "false"}")
+            appendLine($$"$SkipRelaunch   = $$${if (skipRelaunch) "true" else "false"}")
+            appendLine($$"$PauseOnError   = $$${if (pauseOnError) "true" else "false"}")
             appendLine()
             appendLine(WINDOWS_RUNNER_BODY_PS1)
         }
@@ -537,32 +537,32 @@ object AutoUpdaterManager {
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
-    private val WINDOWS_RUNNER_BODY_PS1 = """
-        function Write-Log([string]${'$'}level, [string]${'$'}msg, [ConsoleColor]${'$'}color = [ConsoleColor]::Gray) {
-            ${'$'}line = "[{0}] [{1}] {2}" -f ([DateTime]::UtcNow.ToString("o")), ${'$'}level, ${'$'}msg
+    private val WINDOWS_RUNNER_BODY_PS1 = $$"""
+        function Write-Log([string]$level, [string]$msg, [ConsoleColor]$color = [ConsoleColor]::Gray) {
+            $line = "[{0}] [{1}] {2}" -f ([DateTime]::UtcNow.ToString("o")), $level, $msg
             try {
-                Write-Host ${'$'}msg -ForegroundColor ${'$'}color
+                Write-Host $msg -ForegroundColor $color
             } catch {
-                Write-Output ${'$'}msg
+                Write-Output $msg
             }
-            if (-not [string]::IsNullOrWhiteSpace(${'$'}LogFile)) {
+            if (-not [string]::IsNullOrWhiteSpace($LogFile)) {
                 try {
-                    ${'$'}logParent = Split-Path -Parent ${'$'}LogFile
-                    if (-not [string]::IsNullOrWhiteSpace(${'$'}logParent)) {
-                        New-Item -ItemType Directory -Force -Path ${'$'}logParent | Out-Null
+                    $logParent = Split-Path -Parent $LogFile
+                    if (-not [string]::IsNullOrWhiteSpace($logParent)) {
+                        New-Item -ItemType Directory -Force -Path $logParent | Out-Null
                     }
-                    Add-Content -LiteralPath ${'$'}LogFile -Value ${'$'}line -Encoding UTF8
+                    Add-Content -LiteralPath $LogFile -Value $line -Encoding UTF8
                 } catch {}
             }
         }
 
-        ${'$'}protected = @(
+        $protected = @(
             'profiles','settings.json','accounts.json','instance_stats.json','languages',
             'cache','icons','skins','logs','meta','jre','updates','updater',
             '.offline_bypass','.instance.lock','.instance.port'
         )
 
-        ${'$'}stagingDir = ${'$'}null
+        $stagingDir = $null
 
         Write-Host ""
         Write-Host "==================================================" -ForegroundColor DarkYellow
@@ -571,146 +571,146 @@ object AutoUpdaterManager {
         Write-Host ""
 
         try {
-            if (Test-Path -LiteralPath ${'$'}UpdaterDir -PathType Container) {
-                Set-Location -LiteralPath ${'$'}UpdaterDir
+            if (Test-Path -LiteralPath $UpdaterDir -PathType Container) {
+                Set-Location -LiteralPath $UpdaterDir
             }
 
             Write-Log "INFO" "Starting ModdyLauncher update..." ([ConsoleColor]::Cyan)
-            Write-Log "INFO" "Archive: ${'$'}Archive" ([ConsoleColor]::DarkGray)
-            Write-Log "INFO" "Target:  ${'$'}InstallDir" ([ConsoleColor]::DarkGray)
-            Write-Log "INFO" "Log:     ${'$'}LogFile" ([ConsoleColor]::DarkGray)
+            Write-Log "INFO" "Archive: $Archive" ([ConsoleColor]::DarkGray)
+            Write-Log "INFO" "Target:  $InstallDir" ([ConsoleColor]::DarkGray)
+            Write-Log "INFO" "Log:     $LogFile" ([ConsoleColor]::DarkGray)
 
-            if (-not (Test-Path -LiteralPath ${'$'}Archive -PathType Leaf)) {
-                throw "Update archive not found: ${'$'}Archive"
+            if (-not (Test-Path -LiteralPath $Archive -PathType Leaf)) {
+                throw "Update archive not found: $Archive"
             }
-            if ((Get-Item -LiteralPath ${'$'}Archive).Length -le 0) {
-                throw "Update archive is empty: ${'$'}Archive"
+            if ((Get-Item -LiteralPath $Archive).Length -le 0) {
+                throw "Update archive is empty: $Archive"
             }
 
-            if (${'$'}ParentPid -gt 0) {
-                Write-Log "INFO" "Waiting for ModdyLauncher to exit (PID ${'$'}ParentPid)..." ([ConsoleColor]::Yellow)
-                ${'$'}deadline = [DateTime]::UtcNow.AddSeconds(30)
-                while ([DateTime]::UtcNow -lt ${'$'}deadline) {
-                    ${'$'}proc = Get-Process -Id ${'$'}ParentPid -ErrorAction SilentlyContinue
-                    if (${'$'}null -eq ${'$'}proc) { break }
+            if ($ParentPid -gt 0) {
+                Write-Log "INFO" "Waiting for ModdyLauncher to exit (PID $ParentPid)..." ([ConsoleColor]::Yellow)
+                $deadline = [DateTime]::UtcNow.AddSeconds(30)
+                while ([DateTime]::UtcNow -lt $deadline) {
+                    $proc = Get-Process -Id $ParentPid -ErrorAction SilentlyContinue
+                    if ($null -eq $proc) { break }
                     Start-Sleep -Milliseconds 250
                 }
                 Start-Sleep -Milliseconds 1000
                 Write-Log "INFO" "ModdyLauncher exited cleanly." ([ConsoleColor]::Green)
             }
 
-            ${'$'}useJavaUpdater = (
-                -not [string]::IsNullOrWhiteSpace(${'$'}JavaExe) -and
-                -not [string]::IsNullOrWhiteSpace(${'$'}UpdaterJar) -and
-                (Test-Path -LiteralPath ${'$'}JavaExe -PathType Leaf) -and
-                (Test-Path -LiteralPath ${'$'}UpdaterJar -PathType Leaf) -and
-                (-not ${'$'}JavaExe.EndsWith('javaw.exe', [StringComparison]::OrdinalIgnoreCase))
+            $useJavaUpdater = (
+                -not [string]::IsNullOrWhiteSpace($JavaExe) -and
+                -not [string]::IsNullOrWhiteSpace($UpdaterJar) -and
+                (Test-Path -LiteralPath $JavaExe -PathType Leaf) -and
+                (Test-Path -LiteralPath $UpdaterJar -PathType Leaf) -and
+                (-not $JavaExe.EndsWith('javaw.exe', [StringComparison]::OrdinalIgnoreCase))
             )
 
-            if (${'$'}useJavaUpdater) {
+            if ($useJavaUpdater) {
                 Write-Log "INFO" "Running update installer (autoupdater.jar)..." ([ConsoleColor]::Cyan)
-                & ${'$'}JavaExe `
+                & $JavaExe `
                     '-Dfile.encoding=UTF-8' `
-                    '-jar' ${'$'}UpdaterJar `
-                    '--archive' ${'$'}Archive `
-                    '--install-dir' ${'$'}InstallDir `
-                    '--relaunch' ${'$'}Relaunch `
-                    '--pid' "${'$'}ParentPid" `
-                    '--log-file' ${'$'}LogFile `
-                    '--sha256' ${'$'}ExpectedSha256 `
+                    '-jar' $UpdaterJar `
+                    '--archive' $Archive `
+                    '--install-dir' $InstallDir `
+                    '--relaunch' $Relaunch `
+                    '--pid' "$ParentPid" `
+                    '--log-file' $LogFile `
+                    '--sha256' $ExpectedSha256 `
                     '--skip-relaunch'
-                if (${'$'}LASTEXITCODE -ne 0) {
-                    throw "autoupdater.jar exited with error code ${'$'}LASTEXITCODE. Check the log at: ${'$'}LogFile"
+                if ($LASTEXITCODE -ne 0) {
+                    throw "autoupdater.jar exited with error code $LASTEXITCODE. Check the log at: $LogFile"
                 }
             } else {
-                if (-not [string]::IsNullOrWhiteSpace(${'$'}ExpectedSha256)) {
+                if (-not [string]::IsNullOrWhiteSpace($ExpectedSha256)) {
                     Write-Log "INFO" "Verifying package SHA-256 integrity..." ([ConsoleColor]::Cyan)
-                    ${'$'}actual = (Get-FileHash -LiteralPath ${'$'}Archive -Algorithm SHA256).Hash.ToLowerInvariant()
-                    if (${'$'}actual -ne ${'$'}ExpectedSha256.Trim().ToLowerInvariant()) {
-                        throw "SHA-256 integrity mismatch. Expected=${'$'}ExpectedSha256, Actual=${'$'}actual"
+                    $actual = (Get-FileHash -LiteralPath $Archive -Algorithm SHA256).Hash.ToLowerInvariant()
+                    if ($actual -ne $ExpectedSha256.Trim().ToLowerInvariant()) {
+                        throw "SHA-256 integrity mismatch. Expected=$ExpectedSha256, Actual=$actual"
                     }
                     Write-Log "INFO" "SHA-256 integrity verified." ([ConsoleColor]::Green)
                 }
 
-                ${'$'}archiveParent = Split-Path -Parent ${'$'}Archive
-                if ([string]::IsNullOrWhiteSpace(${'$'}archiveParent)) { ${'$'}archiveParent = ${'$'}InstallDir }
-                ${'$'}stagingDir = Join-Path ${'$'}archiveParent (".moddy-update-staging-" + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())
-                New-Item -ItemType Directory -Force -Path ${'$'}stagingDir | Out-Null
+                $archiveParent = Split-Path -Parent $Archive
+                if ([string]::IsNullOrWhiteSpace($archiveParent)) { $archiveParent = $InstallDir }
+                $stagingDir = Join-Path $archiveParent (".moddy-update-staging-" + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())
+                New-Item -ItemType Directory -Force -Path $stagingDir | Out-Null
 
                 Write-Log "INFO" "Extracting new version..." ([ConsoleColor]::Cyan)
                 Add-Type -AssemblyName System.IO.Compression.FileSystem
-                [System.IO.Compression.ZipFile]::ExtractToDirectory(${'$'}Archive, ${'$'}stagingDir)
+                [System.IO.Compression.ZipFile]::ExtractToDirectory($Archive, $stagingDir)
 
-                ${'$'}children = @(Get-ChildItem -LiteralPath ${'$'}stagingDir -Force | Where-Object { ${'$'}_.Name -ne '__MACOSX' })
-                if (${'$'}children.Count -eq 1 -and ${'$'}children[0].PSIsContainer -and -not ${'$'}children[0].Name.EndsWith('.app', [StringComparison]::OrdinalIgnoreCase)) {
-                    ${'$'}payloadRoot = ${'$'}children[0].FullName
+                $children = @(Get-ChildItem -LiteralPath $stagingDir -Force | Where-Object { $_.Name -ne '__MACOSX' })
+                if ($children.Count -eq 1 -and $children[0].PSIsContainer -and -not $children[0].Name.EndsWith('.app', [StringComparison]::OrdinalIgnoreCase)) {
+                    $payloadRoot = $children[0].FullName
                 } else {
-                    ${'$'}payloadRoot = ${'$'}stagingDir
+                    $payloadRoot = $stagingDir
                 }
 
-                Write-Log "INFO" "Installing files into ${'$'}InstallDir..." ([ConsoleColor]::Cyan)
-                New-Item -ItemType Directory -Force -Path ${'$'}InstallDir | Out-Null
-                ${'$'}copied = 0
-                ${'$'}files = Get-ChildItem -LiteralPath ${'$'}payloadRoot -Recurse -File -Force
-                foreach (${'$'}src in ${'$'}files) {
-                    ${'$'}rel = ${'$'}src.FullName.Substring(${'$'}payloadRoot.Length).TrimStart('\', '/')
-                    ${'$'}topLevel = (${'$'}rel -split '[/\\]')[0].ToLowerInvariant()
-                    if (${'$'}protected -contains ${'$'}topLevel) {
-                        Write-Log "INFO" "Preserving user data: ${'$'}rel" ([ConsoleColor]::DarkGray)
+                Write-Log "INFO" "Installing files into $InstallDir..." ([ConsoleColor]::Cyan)
+                New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
+                $copied = 0
+                $files = Get-ChildItem -LiteralPath $payloadRoot -Recurse -File -Force
+                foreach ($src in $files) {
+                    $rel = $src.FullName.Substring($payloadRoot.Length).TrimStart('\', '/')
+                    $topLevel = ($rel -split '[/\\]')[0].ToLowerInvariant()
+                    if ($protected -contains $topLevel) {
+                        Write-Log "INFO" "Preserving user data: $rel" ([ConsoleColor]::DarkGray)
                         continue
                     }
-                    ${'$'}target = Join-Path ${'$'}InstallDir ${'$'}rel
-                    ${'$'}targetDir = Split-Path -Parent ${'$'}target
-                    if (-not [string]::IsNullOrWhiteSpace(${'$'}targetDir)) {
-                        New-Item -ItemType Directory -Force -Path ${'$'}targetDir | Out-Null
+                    $target = Join-Path $InstallDir $rel
+                    $targetDir = Split-Path -Parent $target
+                    if (-not [string]::IsNullOrWhiteSpace($targetDir)) {
+                        New-Item -ItemType Directory -Force -Path $targetDir | Out-Null
                     }
-                    ${'$'}ok = ${'$'}false
-                    ${'$'}lastErr = ${'$'}null
-                    for (${'$'}attempt = 1; ${'$'}attempt -le 12; ${'$'}attempt++) {
+                    $ok = $false
+                    $lastErr = $null
+                    for ($attempt = 1; $attempt -le 12; $attempt++) {
                         try {
-                            [System.IO.File]::Copy(${'$'}src.FullName, ${'$'}target, ${'$'}true)
-                            ${'$'}ok = ${'$'}true
+                            [System.IO.File]::Copy($src.FullName, $target, $true)
+                            $ok = $true
                             break
                         } catch {
-                            ${'$'}lastErr = ${'$'}_
-                            Start-Sleep -Milliseconds (350 * [Math]::Min(${'$'}attempt, 4))
+                            $lastErr = $_
+                            Start-Sleep -Milliseconds (350 * [Math]::Min($attempt, 4))
                         }
                     }
-                    if (-not ${'$'}ok) { throw ${'$'}lastErr }
-                    ${'$'}copied++
+                    if (-not $ok) { throw $lastErr }
+                    $copied++
                 }
-                Write-Log "INFO" "Updated ${'$'}copied file(s) successfully." ([ConsoleColor]::Green)
+                Write-Log "INFO" "Updated $copied file(s) successfully." ([ConsoleColor]::Green)
 
-                for (${'$'}i = 0; ${'$'}i -lt 6; ${'$'}i++) {
-                    if (-not (Test-Path -LiteralPath ${'$'}Archive)) { break }
-                    try { Remove-Item -LiteralPath ${'$'}Archive -Force -ErrorAction Stop; break } catch { Start-Sleep -Milliseconds 250 }
+                for ($i = 0; $i -lt 6; $i++) {
+                    if (-not (Test-Path -LiteralPath $Archive)) { break }
+                    try { Remove-Item -LiteralPath $Archive -Force -ErrorAction Stop; break } catch { Start-Sleep -Milliseconds 250 }
                 }
-                Remove-Item -LiteralPath ${'$'}stagingDir -Recurse -Force -ErrorAction SilentlyContinue
-                ${'$'}stagingDir = ${'$'}null
+                Remove-Item -LiteralPath $stagingDir -Recurse -Force -ErrorAction SilentlyContinue
+                $stagingDir = $null
             }
 
             Write-Log "INFO" "=== Update completed successfully ===" ([ConsoleColor]::Green)
 
-            if (-not ${'$'}SkipRelaunch -and -not [string]::IsNullOrWhiteSpace(${'$'}Relaunch) -and (Test-Path -LiteralPath ${'$'}Relaunch -PathType Leaf)) {
+            if (-not $SkipRelaunch -and -not [string]::IsNullOrWhiteSpace($Relaunch) -and (Test-Path -LiteralPath $Relaunch -PathType Leaf)) {
                 Write-Log "INFO" "Update complete. Launching ModdyLauncher..." ([ConsoleColor]::Green)
-                if (${'$'}IsElevated) {
+                if ($IsElevated) {
                     # Delegate launch to desktop explorer.exe so ModdyLauncher starts without admin elevation
-                    Start-Process -FilePath 'explorer.exe' -ArgumentList ('"' + ${'$'}Relaunch + '"')
+                    Start-Process -FilePath 'explorer.exe' -ArgumentList ('"' + $Relaunch + '"')
                 } else {
-                    Start-Process -FilePath ${'$'}Relaunch -WorkingDirectory ${'$'}InstallDir
+                    Start-Process -FilePath $Relaunch -WorkingDirectory $InstallDir
                 }
                 Start-Sleep -Seconds 2
             }
 
             exit 0
         } catch {
-            Write-Log "ERROR" ("Update failed: " + ${'$'}_.Exception.Message) ([ConsoleColor]::Red)
-            if (${'$'}null -ne ${'$'}stagingDir) {
-                Remove-Item -LiteralPath ${'$'}stagingDir -Recurse -Force -ErrorAction SilentlyContinue
+            Write-Log "ERROR" ("Update failed: " + $_.Exception.Message) ([ConsoleColor]::Red)
+            if ($null -ne $stagingDir) {
+                Remove-Item -LiteralPath $stagingDir -Recurse -Force -ErrorAction SilentlyContinue
             }
             Write-Host ""
-            Write-Host "See the full log at: ${'$'}LogFile" -ForegroundColor Yellow
-            if (${'$'}PauseOnError) {
+            Write-Host "See the full log at: $LogFile" -ForegroundColor Yellow
+            if ($PauseOnError) {
                 Write-Host ""
                 try { Read-Host "Press ENTER to close this window" | Out-Null } catch {}
             }
@@ -718,190 +718,190 @@ object AutoUpdaterManager {
         }
     """.trimIndent() + "\n"
 
-    private val UNIX_APPLY_BODY_SH = """
+    private val UNIX_APPLY_BODY_SH = $$"""
         log() {
-            mkdir -p "${'$'}(dirname "${'$'}LOG_FILE")" 2>/dev/null || true
-            printf '[%s] [%s] %s\n' "${'$'}(date -u +%Y-%m-%dT%H:%M:%SZ)" "${'$'}1" "${'$'}2" | tee -a "${'$'}LOG_FILE" 2>/dev/null || true
+            mkdir -p "$(dirname "$LOG_FILE")" 2>/dev/null || true
+            printf '[%s] [%s] %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$2" | tee -a "$LOG_FILE" 2>/dev/null || true
         }
 
-        [ -d "${'$'}UPDATER_DIR" ] && cd "${'$'}UPDATER_DIR"
+        [ -d "$UPDATER_DIR" ] && cd "$UPDATER_DIR"
 
-        if [ ! -f "${'$'}ARCHIVE" ] || [ ! -s "${'$'}ARCHIVE" ]; then
-            log ERROR "Update archive not found or empty: ${'$'}ARCHIVE"
+        if [ ! -f "$ARCHIVE" ] || [ ! -s "$ARCHIVE" ]; then
+            log ERROR "Update archive not found or empty: $ARCHIVE"
             exit 1
         fi
 
-        if [ -n "${'$'}JAVA_EXE" ] && [ -x "${'$'}JAVA_EXE" ] && [ -n "${'$'}UPDATER_JAR" ] && [ -f "${'$'}UPDATER_JAR" ]; then
+        if [ -n "$JAVA_EXE" ] && [ -x "$JAVA_EXE" ] && [ -n "$UPDATER_JAR" ] && [ -f "$UPDATER_JAR" ]; then
             log INFO "Running update installer (autoupdater.jar)..."
-            "${'$'}JAVA_EXE" -Dfile.encoding=UTF-8 -jar "${'$'}UPDATER_JAR" \
-                --archive "${'$'}ARCHIVE" \
-                --install-dir "${'$'}INSTALL_DIR" \
-                --relaunch "${'$'}RELAUNCH" \
+            "$JAVA_EXE" -Dfile.encoding=UTF-8 -jar "$UPDATER_JAR" \
+                --archive "$ARCHIVE" \
+                --install-dir "$INSTALL_DIR" \
+                --relaunch "$RELAUNCH" \
                 --pid "-1" \
-                --log-file "${'$'}LOG_FILE" \
-                --sha256 "${'$'}EXPECTED_SHA256" \
+                --log-file "$LOG_FILE" \
+                --sha256 "$EXPECTED_SHA256" \
                 --skip-relaunch
             exit 0
         fi
 
         log INFO "Applying update via native Unix script..."
 
-        if [ -n "${'$'}EXPECTED_SHA256" ]; then
+        if [ -n "$EXPECTED_SHA256" ]; then
             log INFO "Verifying package SHA-256 integrity..."
             ACTUAL=""
             if command -v sha256sum >/dev/null 2>&1; then
-                ACTUAL="${'$'}(sha256sum "${'$'}ARCHIVE" | awk '{print tolower(${'$'}1)}')"
+                ACTUAL="$(sha256sum "$ARCHIVE" | awk '{print tolower($1)}')"
             elif command -v shasum >/dev/null 2>&1; then
-                ACTUAL="${'$'}(shasum -a 256 "${'$'}ARCHIVE" | awk '{print tolower(${'$'}1)}')"
+                ACTUAL="$(shasum -a 256 "$ARCHIVE" | awk '{print tolower($1)}')"
             fi
-            if [ -n "${'$'}ACTUAL" ] && [ "${'$'}ACTUAL" != "${'$'}EXPECTED_SHA256" ]; then
-                log ERROR "SHA-256 integrity mismatch! expected=${'$'}EXPECTED_SHA256 actual=${'$'}ACTUAL"
+            if [ -n "$ACTUAL" ] && [ "$ACTUAL" != "$EXPECTED_SHA256" ]; then
+                log ERROR "SHA-256 integrity mismatch! expected=$EXPECTED_SHA256 actual=$ACTUAL"
                 exit 1
             fi
             log INFO "SHA-256 integrity verified."
         fi
 
-        STAGING="${'$'}(dirname "${'$'}ARCHIVE")/.moddy-update-staging-${'$'}(date +%s)"
-        mkdir -p "${'$'}STAGING"
-        cleanup() { rm -rf "${'$'}STAGING" 2>/dev/null || true; }
+        STAGING="$(dirname "$ARCHIVE")/.moddy-update-staging-$(date +%s)"
+        mkdir -p "$STAGING"
+        cleanup() { rm -rf "$STAGING" 2>/dev/null || true; }
         trap cleanup EXIT
 
         log INFO "Extracting new version..."
-        case "${'$'}ARCHIVE" in
-            *.tar.gz|*.tgz) tar -xzf "${'$'}ARCHIVE" -C "${'$'}STAGING" ;;
-            *.zip) unzip -oq "${'$'}ARCHIVE" -d "${'$'}STAGING" ;;
-            *) log ERROR "Unsupported archive format: ${'$'}ARCHIVE"; exit 1 ;;
+        case "$ARCHIVE" in
+            *.tar.gz|*.tgz) tar -xzf "$ARCHIVE" -C "$STAGING" ;;
+            *.zip) unzip -oq "$ARCHIVE" -d "$STAGING" ;;
+            *) log ERROR "Unsupported archive format: $ARCHIVE"; exit 1 ;;
         esac
 
-        PAYLOAD="${'$'}STAGING"
+        PAYLOAD="$STAGING"
         ENTRIES=0
         SINGLE=""
-        for entry in "${'$'}STAGING"/*; do
-            [ -e "${'$'}entry" ] || continue
-            base="${'$'}(basename "${'$'}entry")"
-            [ "${'$'}base" = "__MACOSX" ] && continue
-            ENTRIES=${'$'}((ENTRIES + 1))
-            SINGLE="${'$'}entry"
+        for entry in "$STAGING"/*; do
+            [ -e "$entry" ] || continue
+            base="$(basename "$entry")"
+            [ "$base" = "__MACOSX" ] && continue
+            ENTRIES=$((ENTRIES + 1))
+            SINGLE="$entry"
         done
-        if [ "${'$'}ENTRIES" -eq 1 ] && [ -d "${'$'}SINGLE" ]; then
-            case "${'$'}SINGLE" in
+        if [ "$ENTRIES" -eq 1 ] && [ -d "$SINGLE" ]; then
+            case "$SINGLE" in
                 *.app|*.APP)
                     # Unwrap ModdyLauncher.app/ ONLY when INSTALL_DIR is already the target *.app bundle
-                    case "${'$'}INSTALL_DIR" in
-                        *.app|*.APP) PAYLOAD="${'$'}SINGLE" ;;
+                    case "$INSTALL_DIR" in
+                        *.app|*.APP) PAYLOAD="$SINGLE" ;;
                     esac
                     ;;
                 *)
-                    PAYLOAD="${'$'}SINGLE"
+                    PAYLOAD="$SINGLE"
                     ;;
             esac
         fi
 
-        log INFO "Installing files into ${'$'}INSTALL_DIR..."
-        mkdir -p "${'$'}INSTALL_DIR"
-        for item in "${'$'}PAYLOAD"/*; do
-            [ -e "${'$'}item" ] || continue
-            name="${'$'}(basename "${'$'}item")"
-            case "${'$'}name" in
+        log INFO "Installing files into $INSTALL_DIR..."
+        mkdir -p "$INSTALL_DIR"
+        for item in "$PAYLOAD"/*; do
+            [ -e "$item" ] || continue
+            name="$(basename "$item")"
+            case "$name" in
                 profiles|settings.json|accounts.json|instance_stats.json|languages|cache|icons|skins|logs|meta|jre|updates|updater|.offline_bypass|.instance.lock|.instance.port)
-                    log INFO "Preserving user data: ${'$'}name"
+                    log INFO "Preserving user data: $name"
                     continue
                     ;;
             esac
-            if cp -a "${'$'}item" "${'$'}INSTALL_DIR/" 2>/dev/null; then
+            if cp -a "$item" "$INSTALL_DIR/" 2>/dev/null; then
                 :
             else
-                cp -Rp "${'$'}item" "${'$'}INSTALL_DIR/"
+                cp -Rp "$item" "$INSTALL_DIR/"
             fi
         done
 
-        [ -f "${'$'}RELAUNCH" ] && chmod +x "${'$'}RELAUNCH" 2>/dev/null || true
+        [ -f "$RELAUNCH" ] && chmod +x "$RELAUNCH" 2>/dev/null || true
         for bindir in "bin" "lib/runtime/bin" "Contents/MacOS" "Contents/runtime/Contents/Home/bin"; do
-            if [ -d "${'$'}INSTALL_DIR/${'$'}bindir" ]; then
-                for binfile in "${'$'}INSTALL_DIR/${'$'}bindir"/*; do
-                    [ -f "${'$'}binfile" ] && chmod +x "${'$'}binfile" 2>/dev/null || true
+            if [ -d "$INSTALL_DIR/$bindir" ]; then
+                for binfile in "$INSTALL_DIR/$bindir"/*; do
+                    [ -f "$binfile" ] && chmod +x "$binfile" 2>/dev/null || true
                 done
             fi
         done
 
-        if [ "${'$'}IS_MAC" = "1" ] && command -v xattr >/dev/null 2>&1; then
-            xattr -dr com.apple.quarantine "${'$'}INSTALL_DIR" 2>/dev/null || true
+        if [ "$IS_MAC" = "1" ] && command -v xattr >/dev/null 2>&1; then
+            xattr -dr com.apple.quarantine "$INSTALL_DIR" 2>/dev/null || true
         fi
 
-        rm -f "${'$'}ARCHIVE" 2>/dev/null || true
+        rm -f "$ARCHIVE" 2>/dev/null || true
         log INFO "=== Update completed successfully ==="
         exit 0
     """.trimIndent() + "\n"
 
-    private val UNIX_RUNNER_BODY_SH = """
+    private val UNIX_RUNNER_BODY_SH = $$"""
         log() {
-            mkdir -p "${'$'}(dirname "${'$'}LOG_FILE")" 2>/dev/null || true
-            printf '[%s] [%s] %s\n' "${'$'}(date -u +%Y-%m-%dT%H:%M:%SZ)" "${'$'}1" "${'$'}2" | tee -a "${'$'}LOG_FILE" 2>/dev/null || true
+            mkdir -p "$(dirname "$LOG_FILE")" 2>/dev/null || true
+            printf '[%s] [%s] %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$2" | tee -a "$LOG_FILE" 2>/dev/null || true
         }
 
-        [ -d "${'$'}UPDATER_DIR" ] && cd "${'$'}UPDATER_DIR"
+        [ -d "$UPDATER_DIR" ] && cd "$UPDATER_DIR"
 
         printf '\n==================================================\n'
         printf '           ModdyLauncher AutoUpdater              \n'
         printf '==================================================\n\n'
 
         log INFO "Starting ModdyLauncher update..."
-        log INFO "Target: ${'$'}INSTALL_DIR"
-        log INFO "Log:    ${'$'}LOG_FILE"
+        log INFO "Target: $INSTALL_DIR"
+        log INFO "Log:    $LOG_FILE"
 
-        if [ "${'$'}PARENT_PID" -gt 0 ] 2>/dev/null; then
-            log INFO "Waiting for ModdyLauncher to exit (PID ${'$'}PARENT_PID)..."
+        if [ "$PARENT_PID" -gt 0 ] 2>/dev/null; then
+            log INFO "Waiting for ModdyLauncher to exit (PID $PARENT_PID)..."
             COUNT=0
-            while kill -0 "${'$'}PARENT_PID" 2>/dev/null && [ "${'$'}COUNT" -lt 30 ]; do
+            while kill -0 "$PARENT_PID" 2>/dev/null && [ "$COUNT" -lt 30 ]; do
                 sleep 1
-                COUNT=${'$'}((COUNT + 1))
+                COUNT=$((COUNT + 1))
             done
             sleep 1
             log INFO "ModdyLauncher exited cleanly."
         fi
 
         APPLY_STATUS=0
-        if [ "${'$'}NEEDS_ELEVATION" = "1" ]; then
-            log INFO "Administrator privileges required to update ${'$'}INSTALL_DIR..."
-            if [ "${'$'}IS_MAC" = "1" ]; then
-                osascript -e "do shell script \"/bin/sh \" & quoted form of \"${'$'}APPLY_SCRIPT\" with administrator privileges" || APPLY_STATUS=${'$'}?
+        if [ "$NEEDS_ELEVATION" = "1" ]; then
+            log INFO "Administrator privileges required to update $INSTALL_DIR..."
+            if [ "$IS_MAC" = "1" ]; then
+                osascript -e "do shell script \"/bin/sh \" & quoted form of \"$APPLY_SCRIPT\" with administrator privileges" || APPLY_STATUS=$?
             elif command -v pkexec >/dev/null 2>&1; then
-                pkexec /bin/sh "${'$'}APPLY_SCRIPT" || APPLY_STATUS=${'$'}?
+                pkexec /bin/sh "$APPLY_SCRIPT" || APPLY_STATUS=$?
             else
-                log ERROR "pkexec was not found to elevate permissions for ${'$'}INSTALL_DIR."
+                log ERROR "pkexec was not found to elevate permissions for $INSTALL_DIR."
                 APPLY_STATUS=1
             fi
         else
-            /bin/sh "${'$'}APPLY_SCRIPT" || APPLY_STATUS=${'$'}?
+            /bin/sh "$APPLY_SCRIPT" || APPLY_STATUS=$?
         fi
 
-        if [ "${'$'}APPLY_STATUS" -ne 0 ]; then
-            log ERROR "Update failed (exit code ${'$'}APPLY_STATUS). Check the log at: ${'$'}LOG_FILE"
+        if [ "$APPLY_STATUS" -ne 0 ]; then
+            log ERROR "Update failed (exit code $APPLY_STATUS). Check the log at: $LOG_FILE"
             if [ -t 0 ]; then
-                printf '\nSee the full log at: %s\n' "${'$'}LOG_FILE"
+                printf '\nSee the full log at: %s\n' "$LOG_FILE"
                 printf 'Press ENTER to close this window...'
                 read -r _ || true
-            elif [ "${'$'}IS_MAC" = "1" ] && command -v osascript >/dev/null 2>&1; then
-                osascript -e "display alert \"ModdyLauncher AutoUpdater\" message \"Update failed (exit code ${'$'}APPLY_STATUS). See log at: ${'$'}LOG_FILE\" as critical" 2>/dev/null || true
+            elif [ "$IS_MAC" = "1" ] && command -v osascript >/dev/null 2>&1; then
+                osascript -e "display alert \"ModdyLauncher AutoUpdater\" message \"Update failed (exit code $APPLY_STATUS). See log at: $LOG_FILE\" as critical" 2>/dev/null || true
             fi
-            exit "${'$'}APPLY_STATUS"
+            exit "$APPLY_STATUS"
         fi
 
         # Relaunch ALWAYS runs here as the original non-root user (never elevated)
-        if [ "${'$'}SKIP_RELAUNCH" != "1" ]; then
+        if [ "$SKIP_RELAUNCH" != "1" ]; then
             log INFO "Update complete. Launching ModdyLauncher..."
-            if [ "${'$'}IS_MAC" = "1" ]; then
-                case "${'$'}INSTALL_DIR" in
+            if [ "$IS_MAC" = "1" ]; then
+                case "$INSTALL_DIR" in
                     *.app|*.APP)
-                        open -n "${'$'}INSTALL_DIR" >/dev/null 2>&1 || open "${'$'}INSTALL_DIR" >/dev/null 2>&1 || true
+                        open -n "$INSTALL_DIR" >/dev/null 2>&1 || open "$INSTALL_DIR" >/dev/null 2>&1 || true
                         ;;
                     *)
-                        [ -e "${'$'}RELAUNCH" ] && (cd "${'$'}INSTALL_DIR" && nohup "${'$'}RELAUNCH" >/dev/null 2>&1 &)
+                        [ -e "$RELAUNCH" ] && (cd "$INSTALL_DIR" && nohup "$RELAUNCH" >/dev/null 2>&1 &)
                         ;;
                 esac
             else
-                if [ -e "${'$'}RELAUNCH" ]; then
-                    (cd "${'$'}INSTALL_DIR" && nohup "${'$'}RELAUNCH" >/dev/null 2>&1 &)
+                if [ -e "$RELAUNCH" ]; then
+                    (cd "$INSTALL_DIR" && nohup "$RELAUNCH" >/dev/null 2>&1 &)
                 fi
             fi
             sleep 2

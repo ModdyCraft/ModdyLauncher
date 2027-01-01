@@ -4,61 +4,49 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 enum class VersionType(val displayName: String) {
-    release("Release"),
-    snapshot("Snapshot"),
-    old_beta("Old Beta"),
-    old_alpha("Old Alpha"),
+    Release("Release"),
+    Snapshot("Snapshot"),
+    OldBeta("Old Beta"),
+    OldAlpha("Old Alpha"),
     ;
 
     companion object {
         fun fromName(name: String): VersionType =
-            entries.find { it.name.equals(name, ignoreCase = true) } ?: release
+            entries.find { it.name.equals(name, ignoreCase = true) } ?: Release
 
         fun availableFor(enableSnapshots: Boolean, enableOldVersions: Boolean): List<VersionType> = buildList {
-            add(release)
-            if (enableSnapshots) add(snapshot)
+            add(Release)
+            if (enableSnapshots) add(Snapshot)
             if (enableOldVersions) {
-                add(old_beta)
-                add(old_alpha)
+                add(OldBeta)
+                add(OldAlpha)
             }
         }
     }
 }
 
 enum class ClientType(val displayName: String) {
-    vanilla("Vanilla"),
-    forge("Forge"),
-    neo_forge("NeoForge"),
-    optifine("OptiFine"),
-    fabric("Fabric"),
-    quilt("Quilt"),
+    Vanilla("Vanilla"),
+    Forge("Forge"),
+    NeoForge("NeoForge"),
+    Optifine("OptiFine"),
+    Fabric("Fabric"),
+    Quilt("Quilt"),
     ;
 
     companion object {
         fun fromName(name: String): ClientType =
-            entries.find { it.name.equals(name, ignoreCase = true) } ?: vanilla
+            entries.find { it.name.equals(name, ignoreCase = true) } ?: Vanilla
     }
 }
 
 @Serializable
-enum class MemoryRam(val gb: Int, val flagValue: String) {
-    @SerialName("1G")
-    G1(1, "1G"),
-
+enum class MemoryRam(val flagValue: String) {
     @SerialName("2G")
-    G2(2, "2G"),
+    G2("2G"),
 
     @SerialName("4G")
-    G4(4, "4G"),
-
-    @SerialName("6G")
-    G6(6, "6G"),
-
-    @SerialName("8G")
-    G8(8, "8G"),
-
-    @SerialName("12G")
-    G12(12, "12G"),
+    G4("4G"),
 }
 
 @Serializable

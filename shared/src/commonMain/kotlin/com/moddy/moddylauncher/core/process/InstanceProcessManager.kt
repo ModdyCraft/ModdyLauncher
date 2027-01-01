@@ -1,20 +1,19 @@
 package com.moddy.moddylauncher.core.process
 
+import com.moddy.moddylauncher.core.process.InstanceProcessManager.Companion.MAX_LINE_LENGTH
+import com.moddy.moddylauncher.core.process.InstanceProcessManager.Companion.MAX_LOG_LINES
+import com.moddy.moddylauncher.core.process.InstanceProcessManager.Companion.MAX_STOPPED_LOG_LINES
 import com.moddy.moddylauncher.domain.repository.InstanceStatsRepository
 import com.moddy.moddylauncher.domain.usecase.GetInstanceByIdUseCase
 import com.moddy.moddylauncher.domain.usecase.LaunchMinecraftUseCase
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.time.Duration.Companion.milliseconds
 
 enum class ConsoleLogLevel {
     INFO,
@@ -154,12 +153,15 @@ class InstanceProcessManager(
                 )
                 exitCode = withContext(Dispatchers.IO) { proc.waitFor() }
                 // Give stdout/stderr reader threads a brief moment to flush trailing crash stack traces
-                kotlinx.coroutines.delay(200L)
+                delay(200L.milliseconds)
                 com.moddy.moddylauncher.core.logging.LauncherActivityLogger.info(
                     "LAUNCH",
                     "Minecraft process exited for '${instance.instanceName}' (exitCode=$exitCode)",
                 )
             } catch (e: Exception) {
+                if (e is CancellationException) {
+                    ensureActive()
+                }
                 exitCode = -1
                 appendLine(instanceId, "[ERROR] Failed to launch Minecraft: ${e.message ?: e::class.simpleName}")
                 e.stackTrace.take(6).forEach { frame ->

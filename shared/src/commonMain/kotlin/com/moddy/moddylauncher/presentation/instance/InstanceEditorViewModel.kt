@@ -3,28 +3,13 @@ package com.moddy.moddylauncher.presentation.instance
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moddy.moddylauncher.core.config.AppConfig
-import com.moddy.moddylauncher.domain.model.ClientType
-import com.moddy.moddylauncher.domain.model.InstanceCreatePreset
-import com.moddy.moddylauncher.domain.model.InstanceData
-import com.moddy.moddylauncher.domain.model.InstanceIcon
-import com.moddy.moddylauncher.domain.model.LoaderVersionStability
-import com.moddy.moddylauncher.domain.model.ModLoaderVersion
-import com.moddy.moddylauncher.domain.model.VersionType
-import com.moddy.moddylauncher.domain.usecase.GetInstanceByIdUseCase
-import com.moddy.moddylauncher.domain.usecase.GetJreListUseCase
-import com.moddy.moddylauncher.domain.usecase.GetLoaderVersionsUseCase
-import com.moddy.moddylauncher.domain.usecase.GetMinecraftVersionsUseCase
-import com.moddy.moddylauncher.domain.usecase.ObserveSettingsUseCase
-import com.moddy.moddylauncher.domain.usecase.ResourceCompatibilityMatcher
-import com.moddy.moddylauncher.domain.usecase.SaveInstanceUseCase
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
+import com.moddy.moddylauncher.domain.model.*
+import com.moddy.moddylauncher.domain.usecase.*
+import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 data class InstanceEditorUiState(
     val editingId: Int? = null,
@@ -32,13 +17,13 @@ data class InstanceEditorUiState(
     val instanceNamePlaceholder: String = "New Instance",
     val iconKey: String = InstanceIcon.DEFAULT.key,
     val availableVersionTypes: List<VersionType> = listOf(
-        VersionType.release,
-        VersionType.snapshot,
-        VersionType.old_beta,
-        VersionType.old_alpha,
+        VersionType.Release,
+        VersionType.Snapshot,
+        VersionType.OldBeta,
+        VersionType.OldAlpha,
     ),
-    val versionFilter: VersionType = VersionType.release,
-    val clientFilter: ClientType = ClientType.vanilla,
+    val versionFilter: VersionType = VersionType.Release,
+    val clientFilter: ClientType = ClientType.Vanilla,
     val version: String = "",
     val versions: List<String> = emptyList(),
     val loaderVersion: String = "",
@@ -58,7 +43,7 @@ data class InstanceEditorUiState(
     val error: String? = null,
 ) {
     val isEditing: Boolean get() = editingId != null
-    val needsLoaderVersion: Boolean get() = clientFilter != ClientType.vanilla
+    val needsLoaderVersion: Boolean get() = clientFilter != ClientType.Vanilla
 
     val visibleLoaderEntries: List<ModLoaderVersion>
         get() = if (showUnstableLoaders) {
@@ -68,9 +53,6 @@ data class InstanceEditorUiState(
             // Never return empty if only beta/alpha builds exist (e.g. NeoForge 26.1+)
             releases.ifEmpty { loaderVersionEntries }
         }
-
-    val selectedLoaderEntry: ModLoaderVersion?
-        get() = loaderVersionEntries.firstOrNull { it.version == loaderVersion }
 
     val hasUnstableLoaderBuilds: Boolean
         get() = loaderVersionEntries.any { it.stability != LoaderVersionStability.RELEASE }
@@ -116,14 +98,17 @@ class InstanceEditorViewModel(
             }
             loadedInstance = existing
 
-            val targetFilter = existing?.let { VersionType.fromName(it.versionFilter) } ?: VersionType.release
+            val targetFilter = existing?.let { VersionType.fromName(it.versionFilter) } ?: VersionType.Release
             val effectiveTypes = if (targetFilter !in allowedTypes) allowedTypes + targetFilter else allowedTypes
-            val targetClient = existing?.let { ClientType.fromName(it.clientFilter) }
-                ?: preset?.loader
-                ?: ClientType.vanilla
+            val targetClient =
+                existing?.let { ClientType.fromName(it.clientFilter) } ?: preset?.loader ?: ClientType.Vanilla
 
             val jres = startupPreloadCache.jreVersions ?: runCatching {
                 withContext(Dispatchers.IO) { getJreList() }
+            }.onFailure {
+                if (it is CancellationException) {
+                    ensureActive()
+                }
             }.getOrDefault(emptyList()).also { startupPreloadCache.updateJreVersions(it) }
 
             val jreOptions = buildList {
@@ -131,20 +116,23 @@ class InstanceEditorViewModel(
                 addAll(jres.map { it.toString() })
             }.distinct()
 
-            val cachedReleaseIds = if (targetFilter == VersionType.release) {
+            val cachedReleaseIds = if (targetFilter == VersionType.Release) {
                 startupPreloadCache.releaseVersionIds
             } else {
                 null
             }
             val versionIds = cachedReleaseIds ?: runCatching {
                 withContext(Dispatchers.IO) { getVersions(targetFilter).map { it.id } }
+            }.onFailure {
+                if (it is CancellationException) {
+                    ensureActive()
+                }
             }.getOrDefault(emptyList()).also { ids ->
-                if (targetFilter == VersionType.release) startupPreloadCache.updateReleaseVersions(ids)
+                if (targetFilter == VersionType.Release) startupPreloadCache.updateReleaseVersions(ids)
             }
             val presetVersion = preset?.minecraftVersion?.takeIf { it.isNotBlank() }
             val selectedVersion = existing?.version?.takeIf { it.isNotBlank() }
-                ?: presetVersion?.takeIf { it in versionIds || versionIds.isEmpty() }
-                ?: presetVersion
+                ?: presetVersion?.takeIf { it in versionIds || versionIds.isEmpty() } ?: presetVersion
                 ?: versionIds.firstOrNull().orEmpty()
 
             val finalVersions = buildList {
@@ -154,15 +142,13 @@ class InstanceEditorViewModel(
                 addAll(versionIds)
             }
 
-            val effectiveJvmArgs = existing?.jvmArgs?.ifBlank { globalSettings.defaultJvmArgs }
-                ?: globalSettings.defaultJvmArgs
+            val effectiveJvmArgs =
+                existing?.jvmArgs?.ifBlank { globalSettings.defaultJvmArgs } ?: globalSettings.defaultJvmArgs
             val parsedRam = com.moddy.moddylauncher.core.system.SystemHardware.clampRamGb(
                 ResourceCompatibilityMatcher.parseRamGb(effectiveJvmArgs, globalSettings.defaultRamGb),
             )
 
-            val defaultIconKey = existing?.iconKey
-                ?: preset?.iconKey
-                ?: InstanceIcon.entries.random().key
+            val defaultIconKey = existing?.iconKey ?: preset?.iconKey ?: InstanceIcon.entries.random().key
 
             _uiState.update {
                 it.copy(
@@ -195,7 +181,7 @@ class InstanceEditorViewModel(
                 )
             }
 
-            if (targetClient != ClientType.vanilla && selectedVersion.isNotBlank()) {
+            if (targetClient != ClientType.Vanilla && selectedVersion.isNotBlank()) {
                 refreshLoaderVersions(targetClient, selectedVersion, preferred = existing?.loaderVersion.orEmpty())
             }
         }
@@ -207,7 +193,7 @@ class InstanceEditorViewModel(
         preferred: String = "",
     ) {
         loaderFetchJob?.cancel()
-        if (loader == ClientType.vanilla || mcVersion.isBlank()) {
+        if (loader == ClientType.Vanilla || mcVersion.isBlank()) {
             _uiState.update {
                 it.copy(
                     loaderVersions = emptyList(),
@@ -228,22 +214,19 @@ class InstanceEditorViewModel(
             }
             val entries = result.getOrDefault(emptyList())
             val list = entries.map { it.version }
-            val hasOnlyUnstable = entries.isNotEmpty() && entries.none { it.stability == LoaderVersionStability.RELEASE }
+            val hasOnlyUnstable =
+                entries.isNotEmpty() && entries.none { it.stability == LoaderVersionStability.RELEASE }
             val preferredMatch = preferred.takeIf { it.isNotBlank() && it in list }
             val recommendedVersion = entries.firstOrNull { it.recommended }?.version
             val firstStable = entries.firstOrNull { it.stability == LoaderVersionStability.RELEASE }?.version
-            val selected = preferredMatch
-                ?: recommendedVersion
-                ?: firstStable
-                ?: list.firstOrNull()
-                ?: preferred
+            val selected = preferredMatch ?: recommendedVersion ?: firstStable ?: list.firstOrNull() ?: preferred
 
             _uiState.update {
                 it.copy(
                     loaderVersions = list,
                     loaderVersionEntries = entries,
                     loaderVersion = selected,
-                    showUnstableLoaders = if (hasOnlyUnstable) true else it.showUnstableLoaders,
+                    showUnstableLoaders = hasOnlyUnstable || it.showUnstableLoaders,
                     loadingLoaderVersions = false,
                     error = when {
                         result.isFailure -> "Could not load ${loader.displayName} builds."
@@ -260,7 +243,8 @@ class InstanceEditorViewModel(
             val next = state.copy(showUnstableLoaders = show)
             val visible = next.visibleLoaderEntries
             val currentStillVisible = visible.any { it.version == next.loaderVersion }
-            val adjusted = if (currentStillVisible) next.loaderVersion else visible.firstOrNull()?.version ?: next.loaderVersion
+            val adjusted =
+                if (currentStillVisible) next.loaderVersion else visible.firstOrNull()?.version ?: next.loaderVersion
             next.copy(loaderVersion = adjusted)
         }
     }
@@ -311,7 +295,7 @@ class InstanceEditorViewModel(
                     error = if (versionsResult.isFailure) "Error loading Minecraft versions." else null,
                 )
             }
-            if (_uiState.value.clientFilter != ClientType.vanilla) {
+            if (_uiState.value.clientFilter != ClientType.Vanilla) {
                 refreshLoaderVersions(_uiState.value.clientFilter, chosenVersion)
             }
         }
@@ -325,7 +309,7 @@ class InstanceEditorViewModel(
                 error = null,
             )
         }
-        if (_uiState.value.clientFilter != ClientType.vanilla) {
+        if (_uiState.value.clientFilter != ClientType.Vanilla) {
             refreshLoaderVersions(_uiState.value.clientFilter, version)
         }
     }
@@ -363,10 +347,6 @@ class InstanceEditorViewModel(
 
     fun toggleFullWindow(enabled: Boolean) {
         _uiState.update { it.copy(fullWindow = enabled) }
-    }
-
-    fun toggleAdvanced() {
-        _uiState.update { it.copy(showAdvanced = !it.showAdvanced) }
     }
 
     fun save(onSaved: () -> Unit) {
@@ -427,7 +407,7 @@ class InstanceEditorViewModel(
         fun defaultInstanceName(version: String, loader: ClientType): String {
             val cleanVersion = version.trim()
             if (cleanVersion.isBlank()) return "Minecraft"
-            return if (loader == ClientType.vanilla) cleanVersion else "$cleanVersion ${loader.displayName}"
+            return if (loader == ClientType.Vanilla) cleanVersion else "$cleanVersion ${loader.displayName}"
         }
     }
 }

@@ -1,50 +1,20 @@
 ﻿package com.moddy.moddylauncher.presentation.mods
 
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import kotlinx.coroutines.launch
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,36 +22,16 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.moddy.moddylauncher.domain.model.CatalogFilterPreset
-import com.moddy.moddylauncher.domain.model.ClientType
-import com.moddy.moddylauncher.domain.model.InstanceCreatePreset
-import com.moddy.moddylauncher.domain.model.InstanceData
-import com.moddy.moddylauncher.domain.model.ModPlatform
-import com.moddy.moddylauncher.domain.model.ModSearchItem
-import com.moddy.moddylauncher.domain.model.ResourceCategoryOption
-import com.moddy.moddylauncher.domain.model.ResourceSortOption
-import com.moddy.moddylauncher.domain.model.ResourceType
-import com.moddy.moddylauncher.presentation.components.InstanceIconPicker
-import com.moddy.moddylauncher.presentation.components.ModdyBadge
-import com.moddy.moddylauncher.presentation.components.ModdyButton
-import com.moddy.moddylauncher.presentation.components.ModdyButtonVariant
-import com.moddy.moddylauncher.presentation.components.ModdyDropdown
-import com.moddy.moddylauncher.presentation.components.ModdyIcons
-import com.moddy.moddylauncher.presentation.components.ModdyPanel
-import com.moddy.moddylauncher.presentation.components.ModdyTextField
-import com.moddy.moddylauncher.presentation.components.RemoteResourceLogo
-import com.moddy.moddylauncher.presentation.components.drawableForInstanceIcon
+import com.moddy.moddylauncher.domain.model.*
+import com.moddy.moddylauncher.presentation.components.*
 import com.moddy.moddylauncher.presentation.theme.ModdyColors
-import com.moddy.moddylauncher.presentation.theme.ModdyTheme
 import com.moddy.moddylauncher.presentation.theme.tr
-import org.jetbrains.compose.resources.painterResource
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -175,7 +125,7 @@ fun ModsPanelContent(
     onSelectLoader: (String) -> Unit = {},
     onToggleExcludeLoader: (ClientType) -> Unit = {},
     onClearLoaders: () -> Unit = {},
-    onToggleEnvironment: (com.moddy.moddylauncher.domain.model.ResourceEnvironment) -> Unit = {},
+    onToggleEnvironment: (ResourceEnvironment) -> Unit = {},
     onClearEnvironments: () -> Unit = {},
     onSelectCategory: (String) -> Unit = {},
     onToggleExcludeCategory: (ResourceCategoryOption) -> Unit = {},
@@ -190,7 +140,7 @@ fun ModsPanelContent(
     onInspectResource: (ModSearchItem) -> Unit = {},
     onDismissModal: () -> Unit = {},
     onSelectInstallInstance: (ModSearchItem, InstanceData) -> Unit = { _, _ -> },
-    onCreateCompatibleInstance: (com.moddy.moddylauncher.domain.model.ResourceCompatibilityInfo) -> Unit = {},
+    onCreateCompatibleInstance: (ResourceCompatibilityInfo) -> Unit = {},
     onModpackNameChange: (String) -> Unit = {},
     onModpackIconChange: (String) -> Unit = {},
     onModpackMcVersionChange: (String) -> Unit = {},
@@ -230,7 +180,7 @@ fun ModsPanelContent(
         // Modal Overlay: Compatibility Check / Instance Picker / Auto Modpack Instance Creation
         // Rendered inside a top-level Dialog so it stays 100% sharp above the blurred app shell.
         if (uiState.installModal != InstallModalState.Hidden) {
-            com.moddy.moddylauncher.presentation.components.RegisterModalBlur()
+            RegisterModalBlur()
             androidx.compose.ui.window.Dialog(
                 onDismissRequest = onDismissModal,
                 properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
@@ -276,7 +226,6 @@ fun ModsPanelContent(
  * Epic Games Storefront layout for Browse (Modrinth & CurseForge):
  * Category tabs header + main search/results feed on the left + dedicated Filter Sidebar on the right.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BrowseStorefront(
     uiState: ModsUiState,
@@ -288,7 +237,7 @@ private fun BrowseStorefront(
     onSelectLoader: (String) -> Unit,
     onToggleExcludeLoader: (ClientType) -> Unit,
     onClearLoaders: () -> Unit,
-    onToggleEnvironment: (com.moddy.moddylauncher.domain.model.ResourceEnvironment) -> Unit,
+    onToggleEnvironment: (ResourceEnvironment) -> Unit,
     onClearEnvironments: () -> Unit,
     onSelectCategory: (String) -> Unit,
     onToggleExcludeCategory: (ResourceCategoryOption) -> Unit,
@@ -304,7 +253,6 @@ private fun BrowseStorefront(
     onOpenSettings: () -> Unit,
 ) {
     val showLoaderFilter = uiState.resourceType == ResourceType.MOD || uiState.resourceType == ResourceType.MODPACK
-    val pillShape = RoundedCornerShape(8.dp)
 
     BoxWithConstraints(
         modifier = Modifier
@@ -317,7 +265,6 @@ private fun BrowseStorefront(
 
         val sortLabels = ResourceSortOption.entries.map { localizedSortLabel(it) }
         val selectedSortLabel = localizedSortLabel(uiState.sortOption)
-        val selectedCategoryLabel = localizedCategoryLabel(uiState.filterCategory)
 
         Column(modifier = Modifier.fillMaxSize()) {
             val categoryChips: @Composable () -> Unit = {
@@ -338,7 +285,11 @@ private fun BrowseStorefront(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(18.dp))
                                 .background(if (active) ModdyColors.Accent else ModdyColors.PanelBg)
-                                .border(1.dp, if (active) ModdyColors.Accent else ModdyColors.Border, RoundedCornerShape(18.dp))
+                                .border(
+                                    1.dp,
+                                    if (active) ModdyColors.Accent else ModdyColors.Border,
+                                    RoundedCornerShape(18.dp)
+                                )
                                 .clickable { onSelectResourceType(type) }
                                 .pointerHoverIcon(PointerIcon.Hand)
                                 .padding(horizontal = 13.dp, vertical = 6.5.dp),
@@ -505,10 +456,10 @@ private fun BrowseStorefront(
 
 private val FilterActiveGreen = Color(0xFF1BD96A)
 private val BrowserLoaders = listOf(
-    ClientType.fabric,
-    ClientType.forge,
-    ClientType.neo_forge,
-    ClientType.quilt,
+    ClientType.Fabric,
+    ClientType.Forge,
+    ClientType.NeoForge,
+    ClientType.Quilt,
 )
 
 @Composable
@@ -524,7 +475,7 @@ private fun ResourceFilterSidebar(
     onSelectLoader: (String) -> Unit,
     onToggleExcludeLoader: (ClientType) -> Unit,
     onClearLoaders: () -> Unit,
-    onToggleEnvironment: (com.moddy.moddylauncher.domain.model.ResourceEnvironment) -> Unit,
+    onToggleEnvironment: (ResourceEnvironment) -> Unit,
     onClearEnvironments: () -> Unit,
     onSelectCategory: (String) -> Unit,
     onToggleExcludeCategory: (ResourceCategoryOption) -> Unit,
@@ -590,7 +541,8 @@ private fun ResourceFilterSidebar(
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                     ModPlatform.entries.forEach { platform ->
                         val active = platform == uiState.platform
-                        val platformAccent = if (platform == ModPlatform.MODRINTH) FilterActiveGreen else Color(0xFFF16436)
+                        val platformAccent =
+                            if (platform == ModPlatform.MODRINTH) FilterActiveGreen else Color(0xFFF16436)
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center,
@@ -727,7 +679,7 @@ private fun ResourceFilterSidebar(
                                                 if (selected) FilterActiveGreen.copy(alpha = 0.22f) else ModdyColors.InputBg,
                                             )
                                             .border(
-                                                width = if (selected) 1.dp else 1.dp,
+                                                width = 1.dp,
                                                 color = if (selected) FilterActiveGreen else ModdyColors.Border,
                                                 shape = RoundedCornerShape(6.dp),
                                             )
@@ -751,8 +703,8 @@ private fun ResourceFilterSidebar(
                             }
                         }
                     }
-                    androidx.compose.foundation.VerticalScrollbar(
-                        adapter = androidx.compose.foundation.rememberScrollbarAdapter(versionScroll),
+                    VerticalScrollbar(
+                        adapter = rememberScrollbarAdapter(versionScroll),
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
                             .fillMaxHeight(),
@@ -883,9 +835,9 @@ private fun ResourceFilterSidebar(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        com.moddy.moddylauncher.domain.model.ResourceEnvironment.entries.forEach { env ->
+                        ResourceEnvironment.entries.forEach { env ->
                             val active = env in uiState.selectedEnvironments
-                            val icon = if (env == com.moddy.moddylauncher.domain.model.ResourceEnvironment.CLIENT) {
+                            val icon = if (env == ResourceEnvironment.CLIENT) {
                                 ModdyIcons.ClientMonitor
                             } else {
                                 ModdyIcons.ServerStack
@@ -1068,7 +1020,7 @@ private fun localizedCategoryLabel(option: ResourceCategoryOption): String = whe
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.ColumnScope.BrowseResultsFeed(
+private fun ColumnScope.BrowseResultsFeed(
     uiState: ModsUiState,
     onPreviousPage: () -> Unit,
     onNextPage: () -> Unit,
@@ -1078,184 +1030,188 @@ private fun androidx.compose.foundation.layout.ColumnScope.BrowseResultsFeed(
     onOpenSettings: () -> Unit,
 ) {
 
-        if (uiState.searching) {
-            LinearProgressIndicator(
-                color = ModdyColors.Accent,
-                trackColor = ModdyColors.SurfaceElevated,
-                modifier = Modifier.fillMaxWidth().height(2.dp),
-            )
-            Spacer(Modifier.height(6.dp))
-        }
+    if (uiState.searching) {
+        LinearProgressIndicator(
+            color = ModdyColors.Accent,
+            trackColor = ModdyColors.SurfaceElevated,
+            modifier = Modifier.fillMaxWidth().height(2.dp),
+        )
+        Spacer(Modifier.height(6.dp))
+    }
 
-        if (!uiState.statusMessage.isNullOrBlank()) {
-            Text(
-                text = uiState.statusMessage,
-                color = ModdyColors.StatusReady,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(Modifier.height(6.dp))
-        }
+    if (!uiState.statusMessage.isNullOrBlank()) {
+        Text(
+            text = uiState.statusMessage,
+            color = ModdyColors.StatusReady,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Spacer(Modifier.height(6.dp))
+    }
 
-        if (!uiState.error.isNullOrBlank()) {
-            Text(
-                text = uiState.error,
-                color = ModdyColors.DangerBright,
-                fontSize = 11.sp,
-            )
-            Spacer(Modifier.height(6.dp))
-        }
+    if (!uiState.error.isNullOrBlank()) {
+        Text(
+            text = uiState.error,
+            color = ModdyColors.DangerBright,
+            fontSize = 11.sp,
+        )
+        Spacer(Modifier.height(6.dp))
+    }
 
-        if (uiState.platform == ModPlatform.CURSEFORGE && !uiState.hasCurseForgeKey) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
+    if (uiState.platform == ModPlatform.CURSEFORGE && !uiState.hasCurseForgeKey) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(ModdyColors.InputBg)
+                    .border(1.dp, ModdyColors.Accent.copy(alpha = 0.6f), RoundedCornerShape(3.dp))
+                    .padding(20.dp),
             ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(ModdyColors.InputBg)
-                        .border(1.dp, ModdyColors.Accent.copy(alpha = 0.6f), RoundedCornerShape(3.dp))
-                        .padding(20.dp),
-                ) {
-                    Text(
-                        text = "API KEY DE CURSEFORGE REQUERIDA",
-                        color = ModdyColors.AccentBright,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 1.5.sp,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = "CurseForge requiere una API key gratuita de console.curseforge.com. Pegala en Configuracion -> General.",
-                        color = ModdyColors.TextSecondary,
-                        fontSize = 12.sp,
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    ModdyButton(
-                        text = "Ir a Configuracion",
-                        variant = ModdyButtonVariant.Primary,
-                        onClick = onOpenSettings,
-                    )
-                }
-            }
-            return
-        }
-
-        if (uiState.results.isEmpty() && !uiState.searching) {
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f).fillMaxWidth()) {
                 Text(
-                    text = tr("catalog.no_results", uiState.resourceType.displayName),
-                    color = ModdyColors.TextDim,
+                    text = "API KEY DE CURSEFORGE REQUERIDA",
+                    color = ModdyColors.AccentBright,
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.5.sp,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "CurseForge requiere una API key gratuita de console.curseforge.com. Pegala en Configuracion -> General.",
+                    color = ModdyColors.TextSecondary,
+                    fontSize = 12.sp,
+                )
+                Spacer(Modifier.height(12.dp))
+                ModdyButton(
+                    text = "Ir a Configuracion",
+                    variant = ModdyButtonVariant.Primary,
+                    onClick = onOpenSettings,
                 )
             }
-        } else {
-            val listState = rememberLazyListState()
-            androidx.compose.runtime.LaunchedEffect(uiState.page, uiState.resourceType, uiState.platform) {
-                listState.scrollToItem(0)
-            }
-            LazyColumn(
-                state = listState,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(bottom = 12.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .clipToBounds(),
-            ) {
-                items(
-                    items = uiState.results,
-                    key = { "${it.platform.name}-${it.resourceType.name}-${it.id}" },
-                ) { item ->
-                    val isInstalling = uiState.installingId == item.id
-                    val isInstalled = item.id in uiState.installedIdsThisSession
-                    ResourceResultRow(
-                        item = item,
-                        isInstalling = isInstalling,
-                        isInstalled = isInstalled,
-                        anyInstalling = uiState.installingId != null,
-                        onInspect = { onInspectResource(item) },
-                        onInstall = { onRequestInstall(item) },
-                    )
-                }
-            }
+        }
+        return
+    }
 
-            Spacer(Modifier.height(10.dp))
-            HorizontalDivider(thickness = 1.dp, color = ModdyColors.Border)
-            Spacer(Modifier.height(8.dp))
+    if (uiState.results.isEmpty() && !uiState.searching) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f).fillMaxWidth()) {
+            Text(
+                text = tr("catalog.no_results", uiState.resourceType.displayName),
+                color = ModdyColors.TextDim,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+    } else {
+        val listState = rememberLazyListState()
+        androidx.compose.runtime.LaunchedEffect(uiState.page, uiState.resourceType, uiState.platform) {
+            listState.scrollToItem(0)
+        }
+        LazyColumn(
+            state = listState,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(bottom = 12.dp),
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .clipToBounds(),
+        ) {
+            items(
+                items = uiState.results,
+                key = { "${it.platform.name}-${it.resourceType.name}-${it.id}" },
+            ) { item ->
+                val isInstalling = uiState.installingId == item.id
+                val isInstalled = item.id in uiState.installedIdsThisSession
+                ResourceResultRow(
+                    item = item,
+                    isInstalling = isInstalling,
+                    isInstalled = isInstalled,
+                    anyInstalling = uiState.installingId != null,
+                    onInspect = { onInspectResource(item) },
+                    onInstall = { onRequestInstall(item) },
+                )
+            }
+        }
 
-            // Paginator Bar (responsive: prev/next + direct page numbers + jump)
+        Spacer(Modifier.height(10.dp))
+        HorizontalDivider(thickness = 1.dp, color = ModdyColors.Border)
+        Spacer(Modifier.height(8.dp))
+
+        // Paginator Bar (responsive: prev/next + direct page numbers + jump)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            ModdyButton(
+                text = tr("common.previous"),
+                variant = ModdyButtonVariant.Secondary,
+                enabled = uiState.hasPreviousPage && !uiState.searching,
+                onClick = onPreviousPage,
+            )
+
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.weight(1f),
             ) {
-                ModdyButton(
-                    text = tr("common.previous"),
-                    variant = ModdyButtonVariant.Secondary,
-                    enabled = uiState.hasPreviousPage && !uiState.searching,
-                    onClick = onPreviousPage,
-                )
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.weight(1f),
-                ) {
-                    val pageItems = buildPageItems(uiState.page + 1, uiState.totalPages)
-                    pageItems.forEach { item ->
-                        if (item == -1) {
-                            Text(
-                                text = "\u2026",
-                                color = ModdyColors.TextDim,
-                                fontSize = 12.sp,
-                                modifier = Modifier.padding(horizontal = 4.dp),
-                            )
-                        } else {
-                            val pageIndex = item - 1
-                            val active = pageIndex == uiState.page
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .height(30.dp)
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(if (active) ModdyColors.Accent.copy(alpha = 0.22f) else ModdyColors.PanelBg)
-                                    .border(1.dp, if (active) ModdyColors.Accent else ModdyColors.Border, RoundedCornerShape(6.dp))
-                                    .clickable(enabled = !active && !uiState.searching) { onGoToPage(pageIndex) }
-                                    .pointerHoverIcon(if (!active && !uiState.searching) PointerIcon.Hand else PointerIcon.Default)
-                                    .padding(horizontal = 9.dp),
-                            ) {
-                                Text(
-                                    text = item.toString(),
-                                    color = if (active) ModdyColors.AccentBright else ModdyColors.TextSecondary,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                val pageItems = buildPageItems(uiState.page + 1, uiState.totalPages)
+                pageItems.forEach { item ->
+                    if (item == -1) {
+                        Text(
+                            text = "\u2026",
+                            color = ModdyColors.TextDim,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(horizontal = 4.dp),
+                        )
+                    } else {
+                        val pageIndex = item - 1
+                        val active = pageIndex == uiState.page
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .height(30.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(if (active) ModdyColors.Accent.copy(alpha = 0.22f) else ModdyColors.PanelBg)
+                                .border(
+                                    1.dp,
+                                    if (active) ModdyColors.Accent else ModdyColors.Border,
+                                    RoundedCornerShape(6.dp)
                                 )
-                            }
+                                .clickable(enabled = !active && !uiState.searching) { onGoToPage(pageIndex) }
+                                .pointerHoverIcon(if (!active && !uiState.searching) PointerIcon.Hand else PointerIcon.Default)
+                                .padding(horizontal = 9.dp),
+                        ) {
+                            Text(
+                                text = item.toString(),
+                                color = if (active) ModdyColors.AccentBright else ModdyColors.TextSecondary,
+                                fontSize = 11.5.sp,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                            )
                         }
                     }
                 }
-
-                Text(
-                    text = "${uiState.page + 1}/${uiState.totalPages} \u00B7 ${uiState.totalHits}",
-                    color = ModdyColors.TextSecondary,
-                    fontSize = 10.5.sp,
-                    fontFamily = FontFamily.Monospace,
-                    maxLines = 1,
-                )
-
-                ModdyButton(
-                    text = tr("common.next"),
-                    variant = ModdyButtonVariant.Secondary,
-                    enabled = uiState.hasNextPage && !uiState.searching,
-                    onClick = onNextPage,
-                )
             }
+
+            Text(
+                text = "${uiState.page + 1}/${uiState.totalPages} \u00B7 ${uiState.totalHits}",
+                color = ModdyColors.TextSecondary,
+                fontSize = 10.5.sp,
+                fontFamily = FontFamily.Monospace,
+                maxLines = 1,
+            )
+
+            ModdyButton(
+                text = tr("common.next"),
+                variant = ModdyButtonVariant.Secondary,
+                enabled = uiState.hasNextPage && !uiState.searching,
+                onClick = onNextPage,
+            )
         }
     }
+}
 
 @Composable
 private fun ResourceResultRow(

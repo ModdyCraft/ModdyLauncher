@@ -8,17 +8,19 @@ import com.moddy.moddylauncher.domain.repository.AccountRepository
 import com.moddy.moddylauncher.domain.repository.MicrosoftAuthRepository
 import com.moddy.moddylauncher.domain.repository.UserRepository
 import com.moddy.moddylauncher.domain.usecase.CreateUserUseCase
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
-import java.util.UUID
+import java.util.*
 
 class AccountRepositoryImpl(
     private val userRepository: UserRepository? = null,
@@ -117,6 +119,9 @@ class AccountRepositoryImpl(
         } catch (e: com.moddy.moddylauncher.data.remote.MicrosoftAuthRepositoryImpl.SessionExpiredException) {
             throw e
         } catch (e: Exception) {
+            if (e is CancellationException) {
+                currentCoroutineContext().ensureActive()
+            }
             // Transient network/offline failure: allow launching singleplayer with cached official profile
             com.moddy.moddylauncher.core.logging.LauncherActivityLogger.warn(
                 "ACCOUNT",

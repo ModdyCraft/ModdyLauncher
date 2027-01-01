@@ -27,7 +27,7 @@ class GetJreListUseCase(
     private val adoptiumApi: AdoptiumApi,
 ) {
     suspend operator fun invoke(): List<Int> {
-        return adoptiumApi.getAdoptiumReleases()?.available_releases.orEmpty()
+        return adoptiumApi.getAdoptiumReleases()?.availableReleases.orEmpty()
     }
 }
 

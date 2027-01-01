@@ -20,8 +20,8 @@ data class InstanceManifest(
     val schemaVersion: Int = 1,
     val id: Int = 0,
     val instanceName: String,
-    val versionFilter: String = VersionType.release.name,
-    val clientFilter: String = ClientType.vanilla.name,
+    val versionFilter: String = VersionType.Release.name,
+    val clientFilter: String = ClientType.Vanilla.name,
     val version: String = "1.21.4",
     val loaderVersion: String = "",
     val javaExec: String = "Default",
@@ -53,8 +53,8 @@ data class InstanceManifest(
         fun fromDomain(instance: InstanceData): InstanceManifest = InstanceManifest(
             id = instance.id,
             instanceName = instance.instanceName,
-            versionFilter = instance.versionFilter.ifBlank { VersionType.release.name },
-            clientFilter = instance.clientFilter.ifBlank { ClientType.vanilla.name },
+            versionFilter = instance.versionFilter.ifBlank { VersionType.Release.name },
+            clientFilter = instance.clientFilter.ifBlank { ClientType.Vanilla.name },
             version = instance.version.ifBlank { "1.21.4" },
             loaderVersion = instance.loaderVersion,
             javaExec = instance.javaExec.ifBlank { "Default" },
@@ -354,7 +354,7 @@ class FileSystemInstanceRepository(
             return InstanceManifest(
                 id = assignedId,
                 instanceName = displayName,
-                versionFilter = VersionType.release.name,
+                versionFilter = VersionType.Release.name,
                 clientFilter = inferredLoader.name,
                 version = inferredVersion,
                 iconKey = InstanceIcon.DEFAULT.key,
@@ -376,11 +376,11 @@ class FileSystemInstanceRepository(
         }
 
         private fun inferLoaderFromMods(modsDir: File): ClientType {
-            if (!modsDir.isDirectory) return ClientType.vanilla
+            if (!modsDir.isDirectory) return ClientType.Vanilla
             val jars = modsDir.listFiles { f -> f.isFile && f.extension.equals("jar", ignoreCase = true) }
                 ?.take(12)
                 .orEmpty()
-            if (jars.isEmpty()) return ClientType.vanilla
+            if (jars.isEmpty()) return ClientType.Vanilla
 
             var sawFabric = false
             var sawQuilt = false
@@ -399,11 +399,11 @@ class FileSystemInstanceRepository(
             }
 
             return when {
-                sawQuilt -> ClientType.quilt
-                sawFabric -> ClientType.fabric
-                sawNeoForge -> ClientType.neo_forge
-                sawForge -> ClientType.forge
-                else -> ClientType.vanilla
+                sawQuilt -> ClientType.Quilt
+                sawFabric -> ClientType.Fabric
+                sawNeoForge -> ClientType.NeoForge
+                sawForge -> ClientType.Forge
+                else -> ClientType.Vanilla
             }
         }
 

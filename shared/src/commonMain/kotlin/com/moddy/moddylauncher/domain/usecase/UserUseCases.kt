@@ -17,11 +17,7 @@ class CreateUserUseCase(
         val sanitized = sanitizeUsername(rawUsername)
         require(sanitized.isNotEmpty()) { "El nombre de usuario no puede estar vacio." }
         val existing = userRepository.getUser()
-        val user = if (existing != null) {
-            existing.copy(username = sanitized)
-        } else {
-            UserData(username = sanitized)
-        }
+        val user = existing?.copy(username = sanitized) ?: UserData(username = sanitized)
         userRepository.saveUser(user)
         return user
     }

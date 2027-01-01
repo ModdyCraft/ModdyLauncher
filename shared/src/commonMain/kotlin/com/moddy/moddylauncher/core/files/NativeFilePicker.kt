@@ -150,46 +150,46 @@ object FilePickerController {
         val filterStr = escapePs(buildWindowsFilterString(filters))
 
         val script = when (mode) {
-            FilePickerMode.OPEN_FILE -> """
+            FilePickerMode.OPEN_FILE -> $$"""
                 Add-Type -AssemblyName System.Windows.Forms
                 [System.Windows.Forms.Application]::EnableVisualStyles()
-                ${'$'}dlg = New-Object System.Windows.Forms.OpenFileDialog
-                ${'$'}dlg.Title = '$safeTitle'
-                ${'$'}dlg.InitialDirectory = '$safeDir'
-                ${'$'}dlg.Filter = '$filterStr'
-                ${'$'}dlg.RestoreDirectory = ${'$'}true
-                if (${'$'}dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
-                    Write-Output ${'$'}dlg.FileName
+                $dlg = New-Object System.Windows.Forms.OpenFileDialog
+                $dlg.Title = '$$safeTitle'
+                $dlg.InitialDirectory = '$$safeDir'
+                $dlg.Filter = '$$filterStr'
+                $dlg.RestoreDirectory = $true
+                if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
+                    Write-Output $dlg.FileName
                     exit 0
                 }
                 exit 2
             """.trimIndent()
 
-            FilePickerMode.SAVE_FILE -> """
+            FilePickerMode.SAVE_FILE -> $$"""
                 Add-Type -AssemblyName System.Windows.Forms
                 [System.Windows.Forms.Application]::EnableVisualStyles()
-                ${'$'}dlg = New-Object System.Windows.Forms.SaveFileDialog
-                ${'$'}dlg.Title = '$safeTitle'
-                ${'$'}dlg.InitialDirectory = '$safeDir'
-                ${'$'}dlg.FileName = '$safeFile'
-                ${'$'}dlg.Filter = '$filterStr'
-                ${'$'}dlg.RestoreDirectory = ${'$'}true
-                if (${'$'}dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
-                    Write-Output ${'$'}dlg.FileName
+                $dlg = New-Object System.Windows.Forms.SaveFileDialog
+                $dlg.Title = '$$safeTitle'
+                $dlg.InitialDirectory = '$$safeDir'
+                $dlg.FileName = '$$safeFile'
+                $dlg.Filter = '$$filterStr'
+                $dlg.RestoreDirectory = $true
+                if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
+                    Write-Output $dlg.FileName
                     exit 0
                 }
                 exit 2
             """.trimIndent()
 
-            FilePickerMode.SELECT_DIRECTORY -> """
+            FilePickerMode.SELECT_DIRECTORY -> $$"""
                 Add-Type -AssemblyName System.Windows.Forms
                 [System.Windows.Forms.Application]::EnableVisualStyles()
-                ${'$'}dlg = New-Object System.Windows.Forms.FolderBrowserDialog
-                ${'$'}dlg.Description = '$safeTitle'
-                ${'$'}dlg.SelectedPath = '$safeDir'
-                ${'$'}dlg.ShowNewFolderButton = ${'$'}true
-                if (${'$'}dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
-                    Write-Output ${'$'}dlg.SelectedPath
+                $dlg = New-Object System.Windows.Forms.FolderBrowserDialog
+                $dlg.Description = '$$safeTitle'
+                $dlg.SelectedPath = '$$safeDir'
+                $dlg.ShowNewFolderButton = $true
+                if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
+                    Write-Output $dlg.SelectedPath
                     exit 0
                 }
                 exit 2
@@ -301,9 +301,9 @@ object FilePickerController {
                 return NativeDialogOutcome.Unavailable
             }
             val exitCode = process.exitValue()
-            when {
-                exitCode == 0 && stdout.isNotBlank() -> NativeDialogOutcome.Selected(File(stdout.lines().first().trim()))
-                exitCode in cancelExitCodes -> NativeDialogOutcome.Cancelled
+            when (exitCode) {
+                0 if stdout.isNotBlank() -> NativeDialogOutcome.Selected(File(stdout.lines().first().trim()))
+                in cancelExitCodes -> NativeDialogOutcome.Cancelled
                 else -> NativeDialogOutcome.Unavailable
             }
         } catch (_: Exception) {

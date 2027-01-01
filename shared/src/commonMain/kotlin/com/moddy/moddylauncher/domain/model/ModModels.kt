@@ -105,7 +105,7 @@ data class InstanceDiskSummary(
 data class InstanceCreatePreset(
     val suggestedName: String = "",
     val minecraftVersion: String = "",
-    val loader: ClientType = ClientType.vanilla,
+    val loader: ClientType = ClientType.Vanilla,
     val iconKey: String = InstanceIcon.DEFAULT.key,
 )
 
@@ -125,7 +125,7 @@ data class ResourceCompatibilityInfo(
     val supportedLoaders: Set<ClientType> = emptySet(),
     val rawLoaders: List<String> = emptyList(),
     val recommendedMinecraftVersion: String = "",
-    val recommendedLoader: ClientType = ClientType.vanilla,
+    val recommendedLoader: ClientType = ClientType.Vanilla,
     val recommendedLoaderVersion: String = "",
     val availableReleases: List<ModpackReleaseOption> = emptyList(),
 )

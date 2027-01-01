@@ -4,20 +4,16 @@ import com.moddy.moddylauncher.core.config.AppConfig
 import com.moddy.moddylauncher.core.config.LauncherPaths
 import com.moddy.moddylauncher.domain.model.UserData
 import com.moddy.moddylauncher.domain.version.DefaultUserJvm
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.*
 import java.io.File
 
 object LaunchArgResolver {
 
     fun currentJvmArchToken(): String {
         val raw = System.getProperty("os.arch").orEmpty().lowercase()
-        return when {
-            raw in setOf("x86", "i386", "i686") -> "x86"
-            raw in setOf("aarch64", "arm64") -> "arm64"
+        return when (raw) {
+            in setOf("x86", "i386", "i686") -> "x86"
+            in setOf("aarch64", "arm64") -> "arm64"
             else -> "x64"
         }
     }
@@ -87,14 +83,11 @@ object LaunchArgResolver {
             }
 
             val featuresObj = ruleObject["features"]?.jsonObject
-            val featuresMatch = if (featuresObj == null) {
-                true
-            } else {
-                featuresObj.entries.all { (key, expectedEl) ->
-                    val expected = expectedEl.jsonPrimitive.booleanOrNull ?: false
-                    (features[key] ?: false) == expected
-                }
+            val featuresMatch = featuresObj?.entries?.all { (key, expectedEl) ->
+                val expected = expectedEl.jsonPrimitive.booleanOrNull ?: false
+                (features[key] ?: false) == expected
             }
+                ?: true
 
             if (osMatches && featuresMatch) {
                 allowed = action == "allow"
@@ -141,22 +134,22 @@ object LaunchArgResolver {
         xuid: String = "0",
     ): String {
         val variables = mapOf(
-            "\${auth_player_name}" to userData.username,
-            "\${version_name}" to versionId,
-            "\${game_directory}" to directory,
-            "\${assets_root}" to LauncherPaths.assets.absolutePath,
-            "\${game_assets}" to LauncherPaths.assets.absolutePath,
-            "\${assets_index_name}" to assetIndex,
-            "\${auth_uuid}" to userData.uuid,
-            "\${auth_access_token}" to accessToken,
-            "\${auth_session}" to accessToken,
-            "\${clientid}" to versionId,
-            "\${auth_xuid}" to xuid,
-            "\${user_type}" to userType,
-            "\${user_properties}" to "{}",
-            "\${version_type}" to versionType,
-            "\${resolution_width}" to width,
-            "\${resolution_height}" to height,
+            $$"${auth_player_name}" to userData.username,
+            $$"${version_name}" to versionId,
+            $$"${game_directory}" to directory,
+            $$"${assets_root}" to LauncherPaths.assets.absolutePath,
+            $$"${game_assets}" to LauncherPaths.assets.absolutePath,
+            $$"${assets_index_name}" to assetIndex,
+            $$"${auth_uuid}" to userData.uuid,
+            $$"${auth_access_token}" to accessToken,
+            $$"${auth_session}" to accessToken,
+            $$"${clientid}" to versionId,
+            $$"${auth_xuid}" to xuid,
+            $$"${user_type}" to userType,
+            $$"${user_properties}" to "{}",
+            $$"${version_type}" to versionType,
+            $$"${resolution_width}" to width,
+            $$"${resolution_height}" to height,
         )
 
         var result = argument
@@ -177,14 +170,14 @@ object LaunchArgResolver {
         classpath: String = "",
     ): String {
         val variables = mapOf(
-            "\${natives_directory}" to LauncherPaths.nativeDirectory.absolutePath,
-            "\${library_directory}" to LauncherPaths.libraries.absolutePath,
-            "\${classpath_separator}" to File.pathSeparator,
-            "\${launcher_name}" to launcherName,
-            "\${launcher_version}" to launcherVersion,
-            "\${version_name}" to versionId,
-            "\${game_directory}" to gameDirectory,
-            "\${classpath}" to classpath,
+            $$"${natives_directory}" to LauncherPaths.nativeDirectory.absolutePath,
+            $$"${library_directory}" to LauncherPaths.libraries.absolutePath,
+            $$"${classpath_separator}" to File.pathSeparator,
+            $$"${launcher_name}" to launcherName,
+            $$"${launcher_version}" to launcherVersion,
+            $$"${version_name}" to versionId,
+            $$"${game_directory}" to gameDirectory,
+            $$"${classpath}" to classpath,
         )
 
         var result = argument

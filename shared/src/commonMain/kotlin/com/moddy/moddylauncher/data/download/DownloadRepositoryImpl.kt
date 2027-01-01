@@ -2,21 +2,13 @@ package com.moddy.moddylauncher.data.download
 
 import com.moddy.moddylauncher.core.util.ByteFormatter
 import com.moddy.moddylauncher.domain.repository.DownloadRepository
-import io.ktor.client.HttpClient
-import io.ktor.client.request.header
-import io.ktor.client.request.prepareGet
-import io.ktor.client.statement.bodyAsChannel
-import io.ktor.http.HttpHeaders
-import io.ktor.http.HttpStatusCode
-import io.ktor.http.contentLength
-import io.ktor.http.isSuccess
-import io.ktor.utils.io.readAvailable
+import io.ktor.client.*
+import io.ktor.client.request.*
+import io.ktor.client.statement.*
+import io.ktor.http.*
+import io.ktor.utils.io.*
+import kotlinx.coroutines.*
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import java.io.File
@@ -25,9 +17,9 @@ import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
-import java.util.UUID
+import java.util.*
 import java.util.concurrent.atomic.AtomicInteger
-import kotlin.coroutines.coroutineContext
+import kotlin.time.Duration.Companion.milliseconds
 
 class DownloadRepositoryImpl(
     private val client: HttpClient,
@@ -61,7 +53,7 @@ class DownloadRepositoryImpl(
         var lastError: Throwable? = null
 
         while (attempt < MAX_RETRIES) {
-            coroutineContext.ensureActive()
+            currentCoroutineContext().ensureActive()
             attempt++
 
             val existingPartBytes = if (tempFile.exists() && tempFile.length() > 0L) tempFile.length() else 0L
@@ -115,12 +107,14 @@ class DownloadRepositoryImpl(
                     var lastCallbackTime = 0L
                     var lastCallbackPercent = -1
 
-                    FileOutputStream(tempFile, isResuming).buffered().use { fileOutput ->
+                    withContext(Dispatchers.IO) {
+                        FileOutputStream(tempFile, isResuming).buffered()
+                    }.use { fileOutput ->
                         val channel = response.bodyAsChannel()
                         val buffer = ByteArray(16 * 1024)
 
                         while (!channel.isClosedForRead) {
-                            coroutineContext.ensureActive()
+                            currentCoroutineContext().ensureActive()
                             val read = channel.readAvailable(buffer)
                             if (read == -1) break
 
@@ -184,7 +178,7 @@ class DownloadRepositoryImpl(
                 lastError = e
                 if (attempt < MAX_RETRIES) {
                     output("[DOWNLOAD] Rate limited on ${destination.name}; waiting ${e.waitMillis / 1000}s...")
-                    delay(e.waitMillis)
+                    delay(e.waitMillis.milliseconds)
                 } else if (tempFile.exists()) {
                     tempFile.delete()
                 }
@@ -192,7 +186,7 @@ class DownloadRepositoryImpl(
                 lastError = e
                 if (attempt < MAX_RETRIES) {
                     val backoffMs = (1000L * attempt).coerceAtMost(4000L)
-                    delay(backoffMs)
+                    delay(backoffMs.milliseconds)
                 } else if (tempFile.exists()) {
                     tempFile.delete()
                 }

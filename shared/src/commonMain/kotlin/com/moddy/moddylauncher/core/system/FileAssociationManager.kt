@@ -123,7 +123,7 @@ object FileAssociationManager {
             mimeXml.writeText(
                 """
                 <?xml version="1.0" encoding="UTF-8"?>
-                <mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+                <mime-info xmlns="https://www.freedesktop.org/standards/shared-mime-info">
                     <mime-type type="$MIME_TYPE">
                         <comment>$DESCRIPTION</comment>
                         <sub-class-of type="application/zip"/>

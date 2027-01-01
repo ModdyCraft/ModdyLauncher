@@ -20,8 +20,6 @@ data class WindowFrameController(
     val onCycleDisplayMode: () -> Unit = {},
     val onClose: () -> Unit = {},
     val draggableArea: @Composable (content: @Composable () -> Unit) -> Unit = { it() },
-) {
-    val isMaximized: Boolean get() = displayMode == WindowDisplayMode.MAXIMIZED
-}
+)
 
 val LocalWindowFrameController = staticCompositionLocalOf { WindowFrameController() }

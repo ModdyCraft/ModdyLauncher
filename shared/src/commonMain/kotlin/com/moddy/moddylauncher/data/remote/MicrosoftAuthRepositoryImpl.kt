@@ -1,36 +1,21 @@
 package com.moddy.moddylauncher.data.remote
 
 import com.moddy.moddylauncher.core.config.AppConfig
-import com.moddy.moddylauncher.domain.model.AccountType
-import com.moddy.moddylauncher.domain.model.McLoginWithXboxResponse
-import com.moddy.moddylauncher.domain.model.McProfileResponse
-import com.moddy.moddylauncher.domain.model.MicrosoftAuthStep
-import com.moddy.moddylauncher.domain.model.MicrosoftDeviceCodeInfo
-import com.moddy.moddylauncher.domain.model.MinecraftAccount
-import com.moddy.moddylauncher.domain.model.MsDeviceCodeResponse
-import com.moddy.moddylauncher.domain.model.MsTokenResponse
-import com.moddy.moddylauncher.domain.model.XboxAuthResponse
+import com.moddy.moddylauncher.domain.model.*
 import com.moddy.moddylauncher.domain.repository.MicrosoftAuthRepository
 import com.moddy.moddylauncher.domain.repository.SettingsRepository
-import io.ktor.client.HttpClient
-import io.ktor.client.call.body
-import io.ktor.client.request.forms.submitForm
-import io.ktor.client.request.get
-import io.ktor.client.request.header
-import io.ktor.client.request.post
-import io.ktor.client.request.setBody
-import io.ktor.client.statement.bodyAsText
-import io.ktor.http.ContentType
-import io.ktor.http.HttpHeaders
-import io.ktor.http.HttpStatusCode
-import io.ktor.http.Parameters
-import io.ktor.http.contentType
-import io.ktor.http.isSuccess
+import io.ktor.client.*
+import io.ktor.client.call.*
+import io.ktor.client.request.*
+import io.ktor.client.request.forms.*
+import io.ktor.client.statement.*
+import io.ktor.http.*
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Full Official Microsoft -> Xbox Live -> XSTS -> Minecraft Services OAuth2 Device Code implementation.
@@ -78,7 +63,7 @@ class MicrosoftAuthRepositoryImpl(
         var msToken: MsTokenResponse? = null
         var consecutiveNetworkErrors = 0
         while (System.currentTimeMillis() < deadlineMs) {
-            delay(pollIntervalMs)
+            delay(pollIntervalMs.milliseconds)
             val response = try {
                 val res = httpClient.submitForm(
                     url = "https://login.microsoftonline.com/consumers/oauth2/v2.0/token",
@@ -110,6 +95,7 @@ class MicrosoftAuthRepositoryImpl(
                     pollIntervalMs += 2_000L
                     continue
                 }
+
                 "expired_token" -> error("El codigo de Microsoft expiro. Solicita uno nuevo.")
                 "authorization_declined" -> error("Inicio de sesion cancelado por el usuario en Microsoft.")
                 else -> error(body?.errorDescription ?: body?.error ?: "Error autenticando con Microsoft.")
@@ -141,8 +127,8 @@ class MicrosoftAuthRepositoryImpl(
         val body = runCatching { json.decodeFromString<MsTokenResponse>(response.bodyAsText()) }.getOrNull()
         if (!response.status.isSuccess() || body == null || body.accessToken.isBlank()) {
             val isExpired = body?.error.equals("invalid_grant", ignoreCase = true) ||
-                response.status == HttpStatusCode.Unauthorized ||
-                response.status == HttpStatusCode.BadRequest
+                    response.status == HttpStatusCode.Unauthorized ||
+                    response.status == HttpStatusCode.BadRequest
             if (isExpired) {
                 throw SessionExpiredException("Your Microsoft session expired. Please sign in again in Profile.")
             }
@@ -173,7 +159,7 @@ class MicrosoftAuthRepositoryImpl(
                     put("RpsTicket", "d=$msAccessToken")
                 },
             )
-            put("RelyingParty", "http://auth.xboxlive.com")
+            put("RelyingParty", "https://auth.xboxlive.com")
             put("TokenType", "JWT")
         }.toString()
 
@@ -285,15 +271,15 @@ class MicrosoftAuthRepositoryImpl(
             header(HttpHeaders.Authorization, "Bearer ${account.mcAccessToken}")
             header(HttpHeaders.Accept, "application/json")
             setBody(
-                io.ktor.client.request.forms.MultiPartFormDataContent(
-                    io.ktor.client.request.forms.formData {
+                MultiPartFormDataContent(
+                    formData {
                         append("variant", normalizedVariant)
                         // Note: Ktor automatically prepends `form-data; name="file"; ` to Content-Disposition.
                         // Including it manually causes a duplicate header that Mojang rejects with HTTP 400.
                         append(
                             key = "file",
                             value = skinPngBytes,
-                            headers = io.ktor.http.Headers.build {
+                            headers = Headers.build {
                                 append(HttpHeaders.ContentType, "image/png")
                                 append(HttpHeaders.ContentDisposition, "filename=\"skin.png\"")
                             },
@@ -311,9 +297,16 @@ class MicrosoftAuthRepositoryImpl(
             )
             val actionable = when (response.status.value) {
                 401 -> "Minecraft session expired or unauthorized (HTTP 401). Sign in again with Microsoft."
-                400 -> "Mojang rejected the skin file (HTTP 400). Ensure it is a valid 64x64 or 64x32 PNG. ${raw.take(180)}".trim()
+                400 -> "Mojang rejected the skin file (HTTP 400). Ensure it is a valid 64x64 or 64x32 PNG. ${
+                    raw.take(
+                        180
+                    )
+                }".trim()
+
                 429 -> "Too many skin uploads (HTTP 429). Wait a moment and try again."
-                else -> "Minecraft Services rejected the skin upload (HTTP ${response.status.value}): ${raw.take(220).ifBlank { response.status.description }}"
+                else -> "Minecraft Services rejected the skin upload (HTTP ${response.status.value}): ${
+                    raw.take(220).ifBlank { response.status.description }
+                }"
             }
             error(actionable)
         }
@@ -360,7 +353,12 @@ class MicrosoftAuthRepositoryImpl(
         fun formatUuid(raw: String): String {
             val clean = raw.replace("-", "").trim()
             if (clean.length != 32) return raw
-            return "${clean.substring(0, 8)}-${clean.substring(8, 12)}-${clean.substring(12, 16)}-${clean.substring(16, 20)}-${clean.substring(20, 32)}"
+            return "${clean.substring(0, 8)}-${clean.substring(8, 12)}-${clean.substring(12, 16)}-${
+                clean.substring(
+                    16,
+                    20
+                )
+            }-${clean.substring(20, 32)}"
         }
 
         fun describeXstsError(xErr: Long?, fallback: String?): String = when (xErr) {

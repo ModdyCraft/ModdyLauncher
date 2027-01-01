@@ -1,10 +1,6 @@
 ﻿package com.moddy.moddylauncher.presentation.components
 
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathFillType
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
@@ -953,10 +949,10 @@ object ModdyIcons {
     }
 
     fun forLoader(loader: com.moddy.moddylauncher.domain.model.ClientType): ImageVector = when (loader) {
-        com.moddy.moddylauncher.domain.model.ClientType.fabric -> LoaderFabric
-        com.moddy.moddylauncher.domain.model.ClientType.forge -> LoaderForge
-        com.moddy.moddylauncher.domain.model.ClientType.neo_forge -> LoaderNeoForge
-        com.moddy.moddylauncher.domain.model.ClientType.quilt -> LoaderQuilt
+        com.moddy.moddylauncher.domain.model.ClientType.Fabric -> LoaderFabric
+        com.moddy.moddylauncher.domain.model.ClientType.Forge -> LoaderForge
+        com.moddy.moddylauncher.domain.model.ClientType.NeoForge -> LoaderNeoForge
+        com.moddy.moddylauncher.domain.model.ClientType.Quilt -> LoaderQuilt
         else -> LoaderVanilla
     }
 

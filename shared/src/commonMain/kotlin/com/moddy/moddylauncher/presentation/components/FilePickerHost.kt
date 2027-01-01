@@ -3,30 +3,14 @@
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,6 +31,8 @@ import com.moddy.moddylauncher.core.util.ByteFormatter
 import com.moddy.moddylauncher.presentation.theme.ModdyColors
 import com.moddy.moddylauncher.presentation.theme.ModdyTheme
 import com.moddy.moddylauncher.presentation.theme.tr
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
@@ -89,9 +75,9 @@ private fun InAppFilePickerDialog(
     }
 
     var entries by remember(request) { mutableStateOf<List<File>>(emptyList()) }
-    androidx.compose.runtime.LaunchedEffect(currentDir, searchQuery, showHidden, request.mode, request.filters) {
+    LaunchedEffect(currentDir, searchQuery, showHidden, request.mode, request.filters) {
         val q = searchQuery.trim().lowercase()
-        entries = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        entries = withContext(Dispatchers.IO) {
             runCatching {
                 currentDir.listFiles()
                     .orEmpty()
@@ -323,12 +309,18 @@ private fun InAppFilePickerDialog(
                                         )
                                         .clickable {
                                             if (item.isDirectory) {
-                                                if (request.mode == FilePickerMode.SELECT_DIRECTORY && isSelected) {
-                                                    navigateTo(item)
-                                                } else if (request.mode == FilePickerMode.SELECT_DIRECTORY) {
-                                                    selectedFile = item
-                                                } else {
-                                                    navigateTo(item)
+                                                when (request.mode) {
+                                                    FilePickerMode.SELECT_DIRECTORY if isSelected -> {
+                                                        navigateTo(item)
+                                                    }
+
+                                                    FilePickerMode.SELECT_DIRECTORY -> {
+                                                        selectedFile = item
+                                                    }
+
+                                                    else -> {
+                                                        navigateTo(item)
+                                                    }
                                                 }
                                             } else {
                                                 selectedFile = item

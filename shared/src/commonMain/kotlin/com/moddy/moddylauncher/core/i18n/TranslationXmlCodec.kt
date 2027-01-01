@@ -22,9 +22,9 @@ object TranslationXmlCodec {
     fun parse(xmlContent: String, fallbackLangCode: String = "en"): ParsedTranslationDocument {
         val factory = DocumentBuilderFactory.newInstance().apply {
             setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
-            runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
-            runCatching { setFeature("http://xml.org/sax/features/external-general-entities", false) }
-            runCatching { setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
+            runCatching { setFeature("https://apache.org/xml/features/disallow-doctype-decl", true) }
+            runCatching { setFeature("https://xml.org/sax/features/external-general-entities", false) }
+            runCatching { setFeature("https://xml.org/sax/features/external-parameter-entities", false) }
             isXIncludeAware = false
             isExpandEntityReferences = false
         }

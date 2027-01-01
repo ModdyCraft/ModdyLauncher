@@ -346,8 +346,8 @@ object SandboxLaunchWrapper {
         }
         val workDir = profileDir.absolutePath.replace("'", "''")
 
-        val script = """
-            ${'$'}ErrorActionPreference = 'Stop'
+        val script = $$"""
+            $ErrorActionPreference = 'Stop'
             Add-Type -TypeDefinition @'
             using System;
             using System.Runtime.InteropServices;
@@ -431,27 +431,27 @@ object SandboxLaunchWrapper {
             }
             '@
 
-            ${'$'}psi = New-Object System.Diagnostics.ProcessStartInfo
-            ${'$'}psi.FileName = '$exe'
-            ${'$'}psi.WorkingDirectory = '$workDir'
-            ${'$'}psi.UseShellExecute = ${'$'}false
-            ${'$'}argList = @($argArray)
-            ${'$'}psi.Arguments = (${'$'}argList | ForEach-Object {
-                if (${'$'}_ -match '[\s"]') { '"' + (${'$'}_ -replace '"', '\"') + '"' } else { ${'$'}_ }
+            $psi = New-Object System.Diagnostics.ProcessStartInfo
+            $psi.FileName = '$$exe'
+            $psi.WorkingDirectory = '$$workDir'
+            $psi.UseShellExecute = $false
+            $argList = @($$argArray)
+            $psi.Arguments = ($argList | ForEach-Object {
+                if ($_ -match '[\s"]') { '"' + ($_ -replace '"', '\"') + '"' } else { $_ }
             }) -join ' '
 
             try {
-                ${'$'}job = [ModdyWinSandbox]::CreateHardenedJob()
-                ${'$'}proc = [System.Diagnostics.Process]::Start(${'$'}psi)
-                if (${'$'}job -ne [IntPtr]::Zero) {
-                    [void][ModdyWinSandbox]::AssignProcessToJobObject(${'$'}job, ${'$'}proc.Handle)
+                $job = [ModdyWinSandbox]::CreateHardenedJob()
+                $proc = [System.Diagnostics.Process]::Start($psi)
+                if ($job -ne [IntPtr]::Zero) {
+                    [void][ModdyWinSandbox]::AssignProcessToJobObject($job, $proc.Handle)
                 }
                 # Immediately scrub the launcher script containing tokens once the child process starts
-                Remove-Item -LiteralPath ${'$'}PSCommandPath -Force -ErrorAction SilentlyContinue
-                ${'$'}proc.WaitForExit()
-                exit ${'$'}proc.ExitCode
+                Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue
+                $proc.WaitForExit()
+                exit $proc.ExitCode
             } finally {
-                Remove-Item -LiteralPath ${'$'}PSCommandPath -Force -ErrorAction SilentlyContinue
+                Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue
             }
         """.trimIndent()
 

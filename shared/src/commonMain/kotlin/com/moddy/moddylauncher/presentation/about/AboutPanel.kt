@@ -1,69 +1,32 @@
 ﻿package com.moddy.moddylauncher.presentation.about
 
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.pointerHoverIcon
-import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLinkStyles
-import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.withLink
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moddy.moddylauncher.core.config.AppConfig
 import com.moddy.moddylauncher.domain.model.AboutAppInfo
 import com.moddy.moddylauncher.domain.model.AboutRepository
-import com.moddy.moddylauncher.presentation.components.ModdyBadge
-import com.moddy.moddylauncher.presentation.components.ModdyButton
-import com.moddy.moddylauncher.presentation.components.ModdyButtonVariant
-import com.moddy.moddylauncher.presentation.components.ModdyIcons
-import com.moddy.moddylauncher.presentation.components.RemoteResourceLogo
-import com.moddy.moddylauncher.presentation.components.openUrlInSystemBrowser
+import com.moddy.moddylauncher.presentation.components.*
 import com.moddy.moddylauncher.presentation.theme.ModdyColors
 import com.moddy.moddylauncher.presentation.theme.ModdyTheme
 import com.moddy.moddylauncher.presentation.theme.tr
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.*
 import moddylauncher.shared.generated.resources.INSTANCE_DEFAULT
 import moddylauncher.shared.generated.resources.Res
 import org.jetbrains.compose.resources.painterResource
@@ -95,7 +58,11 @@ fun AboutPanel(
         loading = true
         scope.launch {
             val loaded = withContext(Dispatchers.IO) {
-                runCatching { aboutRepository.fetchAboutInfo() }
+                runCatching { aboutRepository.fetchAboutInfo() }.onFailure {
+                    if (it is CancellationException) {
+                        ensureActive()
+                    }
+                }
                     .getOrElse { AboutAppInfo(offlineFallback = true, errorMessage = it.message) }
             }
             info = loaded
@@ -342,7 +309,6 @@ fun AboutPanel(
                         )
                     }
 
-                    @OptIn(ExperimentalLayoutApi::class)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -354,7 +320,6 @@ fun AboutPanel(
                         }
                     }
 
-                    @OptIn(ExperimentalLayoutApi::class)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -603,14 +568,14 @@ private fun MarkdownReleaseNotes(
 }
 
 private val INLINE_MD_TOKEN_REGEX = Regex(
-    """\[([^\]]+)]\((https?://[^)\s]+)\)|\*\*([^*]+)\*\*|`([^`]+)`|(https?://\S+)""",
+    """\[([^]]+)]\((https?://[^)\s]+)\)|\*\*([^*]+)\*\*|`([^`]+)`|(https?://\S+)""",
 )
 
 private fun buildInlineMarkdownAnnotated(
     text: String,
-    primaryColor: androidx.compose.ui.graphics.Color,
-    linkColor: androidx.compose.ui.graphics.Color,
-    codeBgColor: androidx.compose.ui.graphics.Color,
+    primaryColor: Color,
+    linkColor: Color,
+    codeBgColor: Color,
     onOpenUrl: (String) -> Unit,
 ) = buildAnnotatedString {
     var cursor = 0
@@ -691,8 +656,8 @@ private fun buildInlineMarkdownAnnotated(
 @Composable
 private fun AboutCard(
     modifier: Modifier = Modifier,
-    borderColor: androidx.compose.ui.graphics.Color = ModdyColors.Border,
-    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+    borderColor: Color = ModdyColors.Border,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     val style = ModdyTheme.style
     val shape = RoundedCornerShape(style.panelCornerRadiusDp.dp)

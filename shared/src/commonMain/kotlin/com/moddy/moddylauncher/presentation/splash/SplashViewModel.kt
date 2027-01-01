@@ -3,37 +3,16 @@ package com.moddy.moddylauncher.presentation.splash
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moddy.moddylauncher.core.cache.StartupPreloadCache
-import com.moddy.moddylauncher.domain.model.ModPlatform
-import com.moddy.moddylauncher.domain.model.ResourceSortOption
-import com.moddy.moddylauncher.domain.model.ResourceType
-import com.moddy.moddylauncher.domain.model.UpdateCheckResult
-import com.moddy.moddylauncher.domain.model.UpdateInfo
-import com.moddy.moddylauncher.domain.model.VersionType
-import com.moddy.moddylauncher.domain.usecase.CheckForUpdatesUseCase
-import com.moddy.moddylauncher.domain.usecase.DownloadManifestUseCase
-import com.moddy.moddylauncher.domain.usecase.GetInstanceDiskSummaryUseCase
-import com.moddy.moddylauncher.domain.usecase.GetInstanceWorldsUseCase
-import com.moddy.moddylauncher.domain.usecase.GetInstancesUseCase
-import com.moddy.moddylauncher.domain.usecase.GetJreListUseCase
-import com.moddy.moddylauncher.domain.usecase.GetRecentWorldsUseCase
-import com.moddy.moddylauncher.domain.usecase.GetUserUseCase
-import com.moddy.moddylauncher.domain.usecase.GetMinecraftVersionsUseCase
-import com.moddy.moddylauncher.domain.usecase.InstallAppUpdateUseCase
-import com.moddy.moddylauncher.domain.usecase.ObserveSettingsUseCase
-import com.moddy.moddylauncher.domain.usecase.PrepareInstanceUseCase
-import com.moddy.moddylauncher.domain.usecase.SearchResourcesUseCase
+import com.moddy.moddylauncher.domain.model.*
+import com.moddy.moddylauncher.domain.usecase.*
 import com.moddy.moddylauncher.presentation.navigation.Route
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.time.Duration.Companion.milliseconds
 
 data class SplashUiState(
     val statusKey: String = "splash.starting",
@@ -120,6 +99,10 @@ class SplashViewModel(
                             readyInstanceIds = readyIdsDeferred.await(),
                             diskSummaries = diskSummariesDeferred.await(),
                         )
+                    }.onFailure {
+                        if (it is CancellationException) {
+                            ensureActive()
+                        }
                     }
                     onTaskCompleted()
                 }
@@ -127,11 +110,19 @@ class SplashViewModel(
                 // 2. Refresh Mojang manifest (with offline timeout fallback) + parse release versions
                 val manifestJob = async(Dispatchers.IO) {
                     val synced = withTimeoutOrNull(NETWORK_TIMEOUT_MS) {
-                        runCatching { downloadManifest() }.isSuccess
+                        runCatching { downloadManifest() }.onFailure {
+                            if (it is CancellationException) {
+                                ensureActive()
+                            }
+                        }.isSuccess
                     } == true
                     runCatching {
-                        val releaseIds = getVersions(VersionType.release).map { it.id }
+                        val releaseIds = getVersions(VersionType.Release).map { it.id }
                         startupPreloadCache.updateReleaseVersions(releaseIds)
+                    }.onFailure {
+                        if (it is CancellationException) {
+                            ensureActive()
+                        }
                     }
                     onTaskCompleted()
                     synced
@@ -140,7 +131,11 @@ class SplashViewModel(
                 // 3. Preload available Adoptium JRE versions (offline timeout falls back gracefully)
                 val jreJob = async(Dispatchers.IO) {
                     val jres = withTimeoutOrNull(NETWORK_TIMEOUT_MS) {
-                        runCatching { getJreList() }.getOrNull()
+                        runCatching { getJreList() }.onFailure {
+                            if (it is CancellationException) {
+                                ensureActive()
+                            }
+                        }.getOrNull()
                     }
                     if (!jres.isNullOrEmpty()) {
                         startupPreloadCache.updateJreVersions(jres)
@@ -169,7 +164,11 @@ class SplashViewModel(
                 val updateJob = if (autoUpdateEnabled) {
                     async(Dispatchers.IO) {
                         val res = withTimeoutOrNull(NETWORK_TIMEOUT_MS) {
-                            runCatching { checkForUpdates() }.getOrNull()
+                            runCatching { checkForUpdates() }.onFailure {
+                                if (it is CancellationException) {
+                                    ensureActive()
+                                }
+                            }.getOrNull()
                         }
                         onTaskCompleted()
                         res
@@ -294,7 +293,7 @@ class SplashViewModel(
     }
 
     companion object {
-        const val NETWORK_TIMEOUT_MS = 4_000L
-        const val BROWSE_PRELOAD_TIMEOUT_MS = 2_500L
+        val NETWORK_TIMEOUT_MS = 4_000L.milliseconds
+        val BROWSE_PRELOAD_TIMEOUT_MS = 2_500L.milliseconds
     }
 }

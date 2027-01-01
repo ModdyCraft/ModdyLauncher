@@ -3,10 +3,12 @@ package com.moddy.moddylauncher.data.remote
 import com.moddy.moddylauncher.domain.adoptium.Adoptium
 import com.moddy.moddylauncher.domain.adoptium.AssetItem
 import com.moddy.moddylauncher.domain.repository.AdoptiumApi
-import io.ktor.client.HttpClient
-import io.ktor.client.call.body
-import io.ktor.client.request.get
-import io.ktor.client.request.parameter
+import io.ktor.client.*
+import io.ktor.client.call.*
+import io.ktor.client.request.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 class AdoptiumApiImpl(
     private val httpClient: HttpClient,
@@ -34,6 +36,10 @@ class AdoptiumApiImpl(
                 }
                 .body<List<AssetItem>>()
                 .firstOrNull()
+        }.onFailure {
+            if (it is CancellationException) {
+                currentCoroutineContext().ensureActive()
+            }
         }.getOrNull()
         if (jre != null) return jre
 
@@ -48,6 +54,10 @@ class AdoptiumApiImpl(
                 }
                 .body<List<AssetItem>>()
                 .firstOrNull()
+        }.onFailure {
+            if (it is CancellationException) {
+                currentCoroutineContext().ensureActive()
+            }
         }.getOrNull()
     }
 }

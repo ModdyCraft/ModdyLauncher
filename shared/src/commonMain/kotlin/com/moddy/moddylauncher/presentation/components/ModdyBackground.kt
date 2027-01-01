@@ -18,8 +18,6 @@ import com.moddy.moddylauncher.presentation.theme.ModdyTheme
 @Composable
 fun ModdyBackground(
     modifier: Modifier = Modifier,
-    @Suppress("UNUSED_PARAMETER") showMascotSilhouette: Boolean = false,
-    @Suppress("UNUSED_PARAMETER") dimForOverlay: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val palette = ModdyTheme.colors

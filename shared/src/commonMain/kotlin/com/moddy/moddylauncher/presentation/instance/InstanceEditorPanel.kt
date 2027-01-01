@@ -1,45 +1,14 @@
 ﻿package com.moddy.moddylauncher.presentation.instance
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,16 +26,7 @@ import com.moddy.moddylauncher.domain.model.ClientType
 import com.moddy.moddylauncher.domain.model.InstanceCreatePreset
 import com.moddy.moddylauncher.domain.model.LoaderVersionStability
 import com.moddy.moddylauncher.domain.model.ModLoaderVersion
-import com.moddy.moddylauncher.presentation.components.InstanceIconImage
-import com.moddy.moddylauncher.presentation.components.InstanceIconPickerModal
-import com.moddy.moddylauncher.presentation.components.ModdyBadge
-import com.moddy.moddylauncher.presentation.components.ModdyButton
-import com.moddy.moddylauncher.presentation.components.ModdyButtonVariant
-import com.moddy.moddylauncher.presentation.components.ModdyDropdown
-import com.moddy.moddylauncher.presentation.components.ModdyIcons
-import com.moddy.moddylauncher.presentation.components.ModdySegmentedChoice
-import com.moddy.moddylauncher.presentation.components.ModdyTextField
-import com.moddy.moddylauncher.presentation.components.loaderAccentColor
+import com.moddy.moddylauncher.presentation.components.*
 import com.moddy.moddylauncher.presentation.theme.ModdyColors
 import com.moddy.moddylauncher.presentation.theme.ModdyTheme
 import com.moddy.moddylauncher.presentation.theme.tr
@@ -74,14 +34,12 @@ import org.koin.compose.viewmodel.koinViewModel
 import kotlin.math.roundToInt
 
 private val SupportedModLoaders = listOf(
-    ClientType.vanilla,
-    ClientType.fabric,
-    ClientType.forge,
-    ClientType.neo_forge,
-    ClientType.quilt,
+    ClientType.Vanilla,
+    ClientType.Fabric,
+    ClientType.Forge,
+    ClientType.NeoForge,
+    ClientType.Quilt,
 )
-
-private val EditorRamPresets = listOf(2, 4, 6, 8, 12, 16)
 
 internal enum class InstanceEditorSection(
     val titleKey: String,
@@ -163,8 +121,8 @@ fun InstanceEditorPanelContent(
 
     val isVersionLocked = uiState.loading || uiState.loadingLoaderVersions
     val canSave = !isVersionLocked &&
-        uiState.version.isNotBlank() &&
-        (!uiState.needsLoaderVersion || uiState.loaderVersion.isNotBlank())
+            uiState.version.isNotBlank() &&
+            (!uiState.needsLoaderVersion || uiState.loaderVersion.isNotBlank())
 
     Column(
         modifier = modifier
@@ -376,7 +334,7 @@ fun InstanceEditorPanelContent(
                     )
                 }
 
-                com.moddy.moddylauncher.presentation.components.RamAllocationSlider(
+                RamAllocationSlider(
                     selectedRamGb = uiState.ramGb,
                     onSelectRamGb = onRamChange,
                 )
@@ -826,7 +784,8 @@ internal fun InstanceRamControl(
     val boxShape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
     val pillShape = RoundedCornerShape(style.badgeCornerRadiusDp.dp)
     val memProfile = remember { com.moddy.moddylauncher.core.system.SystemHardware.memoryProfile }
-    val presets = remember(memProfile) { com.moddy.moddylauncher.core.system.SystemHardware.ramPresetsForHost(memProfile) }
+    val presets =
+        remember(memProfile) { com.moddy.moddylauncher.core.system.SystemHardware.ramPresetsForHost(memProfile) }
     val minGb = memProfile.minAllocatableGb
     val maxGb = memProfile.maxAllocatableGb
     val clampedRam = com.moddy.moddylauncher.core.system.SystemHardware.clampRamGb(ramGb, memProfile)
@@ -838,7 +797,11 @@ internal fun InstanceRamControl(
             .fillMaxWidth()
             .clip(boxShape)
             .background(ModdyColors.InputBg)
-            .border(1.dp, if (isHighAllocation) ModdyColors.AccentBright.copy(alpha = 0.6f) else ModdyColors.Border, boxShape)
+            .border(
+                1.dp,
+                if (isHighAllocation) ModdyColors.AccentBright.copy(alpha = 0.6f) else ModdyColors.Border,
+                boxShape
+            )
             .padding(14.dp),
     ) {
         Row(

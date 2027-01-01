@@ -1,27 +1,11 @@
 ﻿package com.moddy.moddylauncher.presentation.shell
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -29,16 +13,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,29 +29,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moddy.moddylauncher.core.util.ByteFormatter
-import com.moddy.moddylauncher.domain.model.ClientType
-import com.moddy.moddylauncher.domain.model.InstanceData
-import com.moddy.moddylauncher.domain.model.InstanceDiskSummary
-import com.moddy.moddylauncher.domain.model.InstancePlayStats
-import com.moddy.moddylauncher.domain.model.InstanceViewMode
+import com.moddy.moddylauncher.domain.model.*
 import com.moddy.moddylauncher.domain.usecase.PlaytimeFormatter
-import com.moddy.moddylauncher.presentation.components.ModdyBadge
-import com.moddy.moddylauncher.presentation.components.ModdyButton
-import com.moddy.moddylauncher.presentation.components.ModdyButtonVariant
-import com.moddy.moddylauncher.presentation.components.ModdyDropdown
-import com.moddy.moddylauncher.presentation.components.ModdyIcons
-import com.moddy.moddylauncher.presentation.components.ModdyTextField
-import com.moddy.moddylauncher.presentation.components.InstanceIconImage
-import com.moddy.moddylauncher.presentation.components.loaderAccentColor
+import com.moddy.moddylauncher.presentation.components.*
 import com.moddy.moddylauncher.presentation.home.InstanceSortMode
 import com.moddy.moddylauncher.presentation.home.InstanceStatusFilter
 import com.moddy.moddylauncher.presentation.theme.ModdyColors
 import com.moddy.moddylauncher.presentation.theme.ModdyTheme
 import com.moddy.moddylauncher.presentation.theme.tr
-import org.jetbrains.compose.resources.painterResource
 import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import java.util.*
 
 /**
  * Epic Games Launcher Library Screen:
@@ -119,7 +82,7 @@ fun LibraryScreen(
     onConfirmDelete: (Int) -> Unit,
     onCreateNew: () -> Unit,
     onImportMrpack: () -> Unit,
-    recentWorlds: List<com.moddy.moddylauncher.domain.model.RecentWorldInfo> = emptyList(),
+    recentWorlds: List<RecentWorldInfo> = emptyList(),
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -162,7 +125,7 @@ fun LibraryScreen(
                                 .background(ModdyColors.InputBg),
                         ) {
                             if (!world.worldIconPath.isNullOrBlank()) {
-                                com.moddy.moddylauncher.presentation.components.LocalFileBitmap(
+                                LocalFileBitmap(
                                     filePath = world.worldIconPath,
                                     modifier = Modifier.fillMaxSize(),
                                     fallback = {
@@ -264,9 +227,9 @@ fun LibraryScreen(
         if (!statusMessage.isNullOrBlank()) {
             Spacer(Modifier.height(10.dp))
             val isError = statusMessage.contains("fail", ignoreCase = true) ||
-                statusMessage.contains("error", ignoreCase = true) ||
-                statusMessage.contains("incomplete", ignoreCase = true) ||
-                statusMessage.contains("close", ignoreCase = true)
+                    statusMessage.contains("error", ignoreCase = true) ||
+                    statusMessage.contains("incomplete", ignoreCase = true) ||
+                    statusMessage.contains("close", ignoreCase = true)
             val tint = if (isError) ModdyColors.DangerBright else ModdyColors.StatusReady
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -585,11 +548,11 @@ fun FilterBar(
         ) {
             val loaders: List<Pair<ClientType?, String>> = listOf(
                 null to allLabel,
-                ClientType.vanilla to ClientType.vanilla.displayName,
-                ClientType.fabric to ClientType.fabric.displayName,
-                ClientType.forge to ClientType.forge.displayName,
-                ClientType.neo_forge to ClientType.neo_forge.displayName,
-                ClientType.quilt to ClientType.quilt.displayName,
+                ClientType.Vanilla to ClientType.Vanilla.displayName,
+                ClientType.Fabric to ClientType.Fabric.displayName,
+                ClientType.Forge to ClientType.Forge.displayName,
+                ClientType.NeoForge to ClientType.NeoForge.displayName,
+                ClientType.Quilt to ClientType.Quilt.displayName,
             )
             loaders.forEach { (loader, title) ->
                 val active = loader == loaderFilter

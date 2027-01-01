@@ -2,56 +2,31 @@ package com.moddy.moddylauncher.presentation.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.moddy.moddylauncher.domain.model.CatalogFilterPreset
-import com.moddy.moddylauncher.domain.model.ClientType
-import com.moddy.moddylauncher.domain.model.DownloadNotificationState
-import com.moddy.moddylauncher.domain.model.DownloadTask
-import com.moddy.moddylauncher.domain.model.DownloadTaskKind
-import com.moddy.moddylauncher.domain.model.InstanceCreatePreset
-import com.moddy.moddylauncher.domain.model.InstanceData
-import com.moddy.moddylauncher.domain.model.InstanceDiskSummary
-import com.moddy.moddylauncher.domain.model.InstancePlayStats
-import com.moddy.moddylauncher.domain.model.InstanceViewMode
-import com.moddy.moddylauncher.domain.model.MicrosoftAuthStep
-import com.moddy.moddylauncher.domain.model.MinecraftAccount
-import com.moddy.moddylauncher.domain.model.ModPlatform
-import com.moddy.moddylauncher.domain.model.ModSearchItem
-import com.moddy.moddylauncher.domain.model.RecentWorldInfo
-import com.moddy.moddylauncher.domain.model.ResourceSortOption
-import com.moddy.moddylauncher.domain.model.ResourceType
-import com.moddy.moddylauncher.domain.repository.AccountRepository
-import com.moddy.moddylauncher.domain.repository.DownloadStateTracker
-import com.moddy.moddylauncher.domain.repository.InstanceStatsRepository
-import com.moddy.moddylauncher.domain.repository.MicrosoftAuthRepository
-import com.moddy.moddylauncher.domain.usecase.CreateUserUseCase
-import com.moddy.moddylauncher.domain.usecase.DeleteInstanceUseCase
-import com.moddy.moddylauncher.domain.usecase.DuplicateInstanceUseCase
-import com.moddy.moddylauncher.domain.usecase.GetInstanceDiskSummaryUseCase
-import com.moddy.moddylauncher.domain.usecase.GetInstancesUseCase
-import com.moddy.moddylauncher.domain.usecase.GetRecentWorldsUseCase
-import com.moddy.moddylauncher.domain.usecase.ImportMrpackUseCase
-import com.moddy.moddylauncher.domain.usecase.ObserveSettingsUseCase
-import com.moddy.moddylauncher.domain.usecase.PrepareInstanceUseCase
-import com.moddy.moddylauncher.domain.usecase.SearchResourcesUseCase
-import com.moddy.moddylauncher.domain.usecase.UpdateSettingsUseCase
 import com.moddy.moddylauncher.core.auth.OfflineBypassConfig
+import com.moddy.moddylauncher.core.cache.StartupPreloadCache
 import com.moddy.moddylauncher.core.files.FilePickerController
 import com.moddy.moddylauncher.core.files.FilePickerFilter
 import com.moddy.moddylauncher.core.files.FilePickerMode
 import com.moddy.moddylauncher.core.logging.LauncherActivityLogger
-import com.moddy.moddylauncher.domain.usecase.ImportInstanceArchiveUseCase
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
+import com.moddy.moddylauncher.core.process.InstanceProcessManager
+import com.moddy.moddylauncher.core.skin.SkinEntry
+import com.moddy.moddylauncher.core.skin.SkinLibraryManager
+import com.moddy.moddylauncher.core.skin.SkinModelType
+import com.moddy.moddylauncher.core.system.PendingFileImportBus
+import com.moddy.moddylauncher.domain.model.*
+import com.moddy.moddylauncher.domain.repository.AccountRepository
+import com.moddy.moddylauncher.domain.repository.DownloadStateTracker
+import com.moddy.moddylauncher.domain.repository.InstanceStatsRepository
+import com.moddy.moddylauncher.domain.repository.MicrosoftAuthRepository
+import com.moddy.moddylauncher.domain.usecase.*
+import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
+import kotlin.time.Duration.Companion.milliseconds
 
 enum class InstanceSortMode {
     RECENT,
@@ -120,20 +95,16 @@ data class HomeUiState(
     val applyingSkin: Boolean = false,
     val skinApplyMessage: String? = null,
     val skinApplyError: Boolean = false,
-    val pendingMrpackImport: com.moddy.moddylauncher.domain.usecase.MrpackPreviewInfo? = null,
+    val pendingMrpackImport: MrpackPreviewInfo? = null,
     val mrpackImportName: String = "",
     val mrpackImportMcVersion: String = "",
-    val pendingArchiveImport: com.moddy.moddylauncher.domain.usecase.InstanceArchivePreview? = null,
+    val pendingArchiveImport: InstanceArchivePreview? = null,
     val archiveImportName: String = "",
     val importingArchive: Boolean = false,
     val archiveImportError: String? = null,
     val importedSandboxNoticeInstanceName: String? = null,
 ) {
     val username: String get() = activeAccount?.username ?: "Player"
-    val userUuid: String get() = activeAccount?.id.orEmpty()
-
-    val selectedInstance: InstanceData?
-        get() = instances.find { it.id == selectedInstanceId } ?: instances.firstOrNull()
 
     val isDownloading: Boolean
         get() = downloadState.isActive
@@ -205,8 +176,8 @@ class HomeViewModel(
     private val observeSettings: ObserveSettingsUseCase,
     private val updateSettings: UpdateSettingsUseCase,
     private val downloadTracker: DownloadStateTracker,
-    private val processManager: com.moddy.moddylauncher.core.process.InstanceProcessManager,
-    private val startupPreloadCache: com.moddy.moddylauncher.core.cache.StartupPreloadCache,
+    private val processManager: InstanceProcessManager,
+    private val startupPreloadCache: StartupPreloadCache,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -235,9 +206,9 @@ class HomeViewModel(
         loadFeaturedModpacks()
 
         viewModelScope.launch {
-            com.moddy.moddylauncher.core.system.PendingFileImportBus.pendingArchive.collect { incoming ->
+            PendingFileImportBus.pendingArchive.collect { incoming ->
                 if (incoming != null) {
-                    com.moddy.moddylauncher.core.system.PendingFileImportBus.clear()
+                    PendingFileImportBus.clear()
                     inspectInstanceArchiveFile(incoming)
                 }
             }
@@ -271,6 +242,10 @@ class HomeViewModel(
                         page = 0,
                         pageSize = 8,
                     )
+                }
+            }.onFailure {
+                if (it is CancellationException) {
+                    ensureActive()
                 }
             }.getOrNull()
             if (page != null && page.items.isNotEmpty()) {
@@ -328,7 +303,7 @@ class HomeViewModel(
                     refreshReadinessWorldsAndDisk()
                     val completedTaskId = dlState.taskId
                     viewModelScope.launch {
-                        delay(1500L)
+                        delay(1500L.milliseconds)
                         val latest = downloadTracker.state.value
                         if (latest.completed && !latest.isActive && latest.taskId == completedTaskId) {
                             downloadTracker.dismiss()
@@ -568,10 +543,6 @@ class HomeViewModel(
         }
     }
 
-    fun openResourcesWithPreset(preset: CatalogFilterPreset?) {
-        navigateToPanel(MenuPanel.Resources(preset))
-    }
-
     fun openInstanceDetail(instanceId: Int) {
         _uiState.update { it.copy(selectedInstanceId = instanceId) }
         navigateToPanel(MenuPanel.InstanceDetail(instanceId))
@@ -762,7 +733,7 @@ class HomeViewModel(
             val isModdyArchive = withContext(Dispatchers.IO) {
                 runCatching {
                     java.util.zip.ZipFile(file).use { zip ->
-                        zip.getEntry(com.moddy.moddylauncher.domain.usecase.ExportInstanceArchiveUseCase.MANIFEST_ENTRY) != null
+                        zip.getEntry(ExportInstanceArchiveUseCase.MANIFEST_ENTRY) != null
                     }
                 }.getOrDefault(false)
             }
@@ -778,7 +749,7 @@ class HomeViewModel(
         viewModelScope.launch {
             val previewRes = runCatching {
                 withContext(Dispatchers.IO) {
-                    com.moddy.moddylauncher.domain.usecase.InspectInstanceArchiveUseCase()(file)
+                    InspectInstanceArchiveUseCase()(file)
                 }
             }
             previewRes.onSuccess { preview ->
@@ -950,11 +921,6 @@ class HomeViewModel(
         downloadTracker.dismiss()
     }
 
-    fun closeConsole() {
-        _uiState.update { it.copy(consoleInstanceId = null) }
-        refreshReadinessWorldsAndDisk()
-    }
-
     fun requestDeleteInstance(id: Int) {
         if (_uiState.value.consoleInstanceId == id) {
             _uiState.update {
@@ -1089,8 +1055,8 @@ class HomeViewModel(
     }
 
     fun applySelectedSkinToAccount(
-        skin: com.moddy.moddylauncher.core.skin.SkinEntry,
-        modelType: com.moddy.moddylauncher.core.skin.SkinModelType,
+        skin: SkinEntry,
+        modelType: SkinModelType,
     ) {
         val active = _uiState.value.activeAccount
         if (active == null || !active.isOfficial) {
@@ -1105,12 +1071,12 @@ class HomeViewModel(
             _uiState.update { it.copy(applyingSkin = true, hubStatusMessage = null, skinApplyMessage = null, skinApplyError = false) }
             try {
                 val bytes = withContext(Dispatchers.IO) {
-                    skin.pixels64x64.let { com.moddy.moddylauncher.core.skin.SkinLibraryManager.encodeSkinPngBytes(it) }
+                    skin.pixels64x64.let { SkinLibraryManager.encodeSkinPngBytes(it) }
                         .takeIf { it.isNotEmpty() }
                         ?: skin.filePath?.let { java.io.File(it) }?.takeIf { it.exists() }?.readBytes()
                         ?: error("Selected skin has no PNG data to upload.")
                 }
-                val variant = if (modelType == com.moddy.moddylauncher.core.skin.SkinModelType.SLIM) "slim" else "classic"
+                val variant = if (modelType == SkinModelType.SLIM) "slim" else "classic"
                 val updated = withContext(Dispatchers.IO) {
                     val fresh = accountRepository.ensureFreshActiveAccount() ?: active
                     val applied = microsoftAuthRepository.applySkinToProfile(fresh, bytes, variant)
@@ -1126,6 +1092,9 @@ class HomeViewModel(
                     )
                 }
             } catch (e: Exception) {
+                if (e is CancellationException) {
+                    ensureActive()
+                }
                 val msg = e.message ?: "Failed to apply skin to Minecraft profile."
                 _uiState.update {
                     it.copy(
@@ -1171,6 +1140,9 @@ class HomeViewModel(
                     )
                 }
             } catch (e: Exception) {
+                if (e is CancellationException) {
+                    ensureActive()
+                }
                 val msg = e.message ?: "Error connecting to Microsoft."
                 _uiState.update {
                     it.copy(

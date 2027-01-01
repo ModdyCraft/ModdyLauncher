@@ -1,88 +1,33 @@
 ﻿package com.moddy.moddylauncher.presentation.instance
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.moddy.moddylauncher.core.util.ByteFormatter
-import com.moddy.moddylauncher.domain.model.CatalogFilterPreset
-import com.moddy.moddylauncher.domain.model.ClientType
-import com.moddy.moddylauncher.domain.model.InstalledModFile
-import com.moddy.moddylauncher.domain.model.InstanceWorldInfo
-import com.moddy.moddylauncher.presentation.components.InstanceIconImage
-import com.moddy.moddylauncher.presentation.components.InstanceIconPicker
-import com.moddy.moddylauncher.presentation.components.ModdyBadge
-import com.moddy.moddylauncher.presentation.components.ModdyButton
-import com.moddy.moddylauncher.presentation.components.ModdyButtonVariant
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.window.Dialog
 import com.moddy.moddylauncher.domain.model.PendingResourceUpdate
 import com.moddy.moddylauncher.domain.model.ResourceType
-import com.moddy.moddylauncher.presentation.components.ModdyDropdown
-import com.moddy.moddylauncher.presentation.components.ModdyIcons
-import com.moddy.moddylauncher.presentation.components.ModdySegmentedChoice
-import com.moddy.moddylauncher.presentation.components.ModdyTextField
-import com.moddy.moddylauncher.presentation.components.LocalFileBitmap
-import com.moddy.moddylauncher.presentation.components.loaderAccentColor
+import com.moddy.moddylauncher.presentation.components.*
 import com.moddy.moddylauncher.presentation.console.EmbeddedInstanceConsole
 import com.moddy.moddylauncher.presentation.theme.ModdyColors
 import com.moddy.moddylauncher.presentation.theme.ModdyTheme
 import com.moddy.moddylauncher.presentation.theme.tr
 import org.koin.compose.viewmodel.koinViewModel
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 @Composable
 fun InstanceDetailPanel(
@@ -261,10 +206,7 @@ fun InstanceDetailPanelContent(
     modifier: Modifier = Modifier,
 ) {
     val style = ModdyTheme.style
-    val containerShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
-    val iconShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
     val instance = uiState.instance
-    val loaderAccent = loaderAccentColor(uiState.clientFilter)
     val loaderLabel = if (uiState.loaderVersion.isNotBlank()) {
         "${uiState.clientFilter.displayName} ${uiState.loaderVersion}"
     } else {
@@ -403,28 +345,40 @@ fun InstanceDetailPanelContent(
                         enabled = instance != null,
                         onClick = { overflowMenuOpen = true },
                     )
-                    androidx.compose.material3.DropdownMenu(
+                    DropdownMenu(
                         expanded = overflowMenuOpen,
                         onDismissRequest = { overflowMenuOpen = false },
                         modifier = Modifier.background(ModdyColors.SurfaceElevated),
                     ) {
-                        androidx.compose.material3.DropdownMenuItem(
-                            text = { Text(tr("common.open_folder"), color = ModdyColors.TextPrimary, fontSize = 12.5.sp) },
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    tr("common.open_folder"),
+                                    color = ModdyColors.TextPrimary,
+                                    fontSize = 12.5.sp
+                                )
+                            },
                             onClick = {
                                 overflowMenuOpen = false
                                 onOpenInstanceFolder()
                             },
                         )
                         if (!isRunning && isReady) {
-                            androidx.compose.material3.DropdownMenuItem(
-                                text = { Text(tr("sandbox.play_button"), color = ModdyColors.TextPrimary, fontSize = 12.5.sp) },
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        tr("sandbox.play_button"),
+                                        color = ModdyColors.TextPrimary,
+                                        fontSize = 12.5.sp
+                                    )
+                                },
                                 onClick = {
                                     overflowMenuOpen = false
                                     onPlaySandboxed()
                                 },
                             )
                         }
-                        androidx.compose.material3.DropdownMenuItem(
+                        DropdownMenuItem(
                             text = {
                                 Text(
                                     if (uiState.repairing) tr("repair.in_progress") else tr("repair.button"),
@@ -438,22 +392,34 @@ fun InstanceDetailPanelContent(
                                 onRepairInstance()
                             },
                         )
-                        androidx.compose.material3.DropdownMenuItem(
-                            text = { Text(tr("detail.duplicate"), color = ModdyColors.TextPrimary, fontSize = 12.5.sp) },
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    tr("detail.duplicate"),
+                                    color = ModdyColors.TextPrimary,
+                                    fontSize = 12.5.sp
+                                )
+                            },
                             onClick = {
                                 overflowMenuOpen = false
                                 onDuplicateInstance()
                             },
                         )
-                        androidx.compose.material3.DropdownMenuItem(
-                            text = { Text(tr("detail.export_mrpack"), color = ModdyColors.TextPrimary, fontSize = 12.5.sp) },
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    tr("detail.export_mrpack"),
+                                    color = ModdyColors.TextPrimary,
+                                    fontSize = 12.5.sp
+                                )
+                            },
                             onClick = {
                                 overflowMenuOpen = false
                                 onExportMrpack()
                             },
                         )
                         HorizontalDivider(color = ModdyColors.Border)
-                        androidx.compose.material3.DropdownMenuItem(
+                        DropdownMenuItem(
                             text = { Text(tr("common.delete"), color = ModdyColors.DangerBright, fontSize = 12.5.sp) },
                             enabled = !isRunning,
                             onClick = {
@@ -495,7 +461,7 @@ fun InstanceDetailPanelContent(
                 InstanceDetailTab.LOGS,
             )
         }
-        @OptIn(ExperimentalLayoutApi::class)
+
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -602,7 +568,7 @@ fun InstanceDetailPanelContent(
         // Direct Delete Instance Confirmation Modal (when triggered from Instance overflow menu)
         if (uiState.confirmingDeleteInstance && !instanceSettingsOpen) {
             val targetName = uiState.instanceName.ifBlank { instance.instanceName }
-            com.moddy.moddylauncher.presentation.components.RegisterModalBlur()
+            RegisterModalBlur()
             Dialog(onDismissRequest = onCancelDeleteInstance) {
                 val modalShape = RoundedCornerShape(14.dp)
                 Column(
@@ -874,13 +840,13 @@ private fun InstanceConfigSection(
     var activeSection by remember { mutableStateOf(InstanceEditorSection.IDENTITY) }
     val scrollState = rememberScrollState()
     val canSave = !uiState.loading &&
-        !uiState.loadingLoaderVersions &&
-        !uiState.saving &&
-        !uiState.repairing &&
-        !uiState.updatingLoader &&
-        !isRunning &&
-        uiState.version.isNotBlank() &&
-        (!uiState.needsLoaderVersion || uiState.loaderVersion.isNotBlank())
+            !uiState.loadingLoaderVersions &&
+            !uiState.saving &&
+            !uiState.repairing &&
+            !uiState.updatingLoader &&
+            !isRunning &&
+            uiState.version.isNotBlank() &&
+            (!uiState.needsLoaderVersion || uiState.loaderVersion.isNotBlank())
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -1285,7 +1251,11 @@ private fun DetailConfigSectionBody(
                             ) {
                                 Text(
                                     text = if (hasUpdate && latest != null) {
-                                        tr("loader.update_available_label", uiState.instance?.loaderVersion.orEmpty(), latest.version)
+                                        tr(
+                                            "loader.update_available_label",
+                                            uiState.instance?.loaderVersion.orEmpty(),
+                                            latest.version
+                                        )
                                     } else {
                                         tr("loader.up_to_date_label", uiState.instance?.loaderVersion.orEmpty())
                                     },

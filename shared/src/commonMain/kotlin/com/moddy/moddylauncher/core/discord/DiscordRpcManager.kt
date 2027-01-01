@@ -6,18 +6,12 @@ import com.moddy.moddylauncher.core.process.InstanceProcessManager
 import com.moddy.moddylauncher.core.process.PlayingInstanceInfo
 import com.moddy.moddylauncher.domain.repository.SettingsRepository
 import com.moddy.moddylauncher.domain.repository.TranslationRepository
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Non-blocking, lifecycle-aware Discord Rich Presence service.
@@ -34,7 +28,6 @@ class DiscordRpcManager(
     private val appId: String = AppConfig.DISCORD_APP_ID,
     private val reconnectIntervalMs: Long = DEFAULT_RECONNECT_INTERVAL_MS,
     private val heartbeatIntervalMs: Long = DEFAULT_HEARTBEAT_INTERVAL_MS,
-    private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val clockEpochSeconds: () -> Long = { System.currentTimeMillis() / 1000L },
 ) {
     private val started = AtomicBoolean(false)
@@ -43,7 +36,7 @@ class DiscordRpcManager(
     @Volatile
     private var launcherStartEpochSeconds: Long = clockEpochSeconds()
 
-    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
+    private val scope = CoroutineScope(SupervisorJob())
     private val syncSignals = Channel<Unit>(Channel.CONFLATED)
 
     fun start() {
@@ -124,7 +117,11 @@ class DiscordRpcManager(
                 }
                 lastSentActivity = null
                 lastSyncMillis = 0L
-                val received = runCatching { syncSignals.receive() }.isSuccess
+                val received = runCatching { syncSignals.receive() }.onFailure {
+                    if (it is CancellationException) {
+                        currentCoroutineContext().ensureActive()
+                    }
+                }.isSuccess
                 if (!received) break
                 continue
             }
@@ -171,7 +168,7 @@ class DiscordRpcManager(
     }
 
     private suspend fun awaitNextSignal(timeoutMs: Long) {
-        withTimeoutOrNull(timeoutMs) {
+        withTimeoutOrNull(timeoutMs.milliseconds) {
             runCatching { syncSignals.receive() }
         }
     }

@@ -279,10 +279,10 @@ class MinecraftLauncherImpl(
             "--quickPlaySingleplayer",
             "--quickPlayMultiplayer",
             "--quickPlayRealms",
-            "\${quickPlayPath}",
-            "\${quickPlaySingleplayer}",
-            "\${quickPlayMultiplayer}",
-            "\${quickPlayRealms}",
+            $$"${quickPlayPath}",
+            $$"${quickPlaySingleplayer}",
+            $$"${quickPlayMultiplayer}",
+            $$"${quickPlayRealms}",
         )
 
         val profilePath = LauncherPaths.newProfile(directory).root.absolutePath
@@ -431,11 +431,11 @@ class MinecraftLauncherImpl(
         while (i < raw.size) {
             val token = raw[i]
             // Strip manifest `-cp ${classpath}` pairs because launch() appends `-cp <classpath>` cleanly before mainClass
-            if ((token == "-cp" || token == "-classpath") && i + 1 < raw.size && raw[i + 1] == "\${classpath}") {
+            if ((token == "-cp" || token == "-classpath") && i + 1 < raw.size && raw[i + 1] == $$"${classpath}") {
                 i += 2
                 continue
             }
-            if (token == "\${classpath}") {
+            if (token == $$"${classpath}") {
                 i++
                 continue
             }

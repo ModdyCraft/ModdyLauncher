@@ -2,18 +2,16 @@ package com.moddy.moddylauncher.presentation.auth
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.moddy.moddylauncher.core.auth.OfflineBypassConfig
 import com.moddy.moddylauncher.domain.model.MicrosoftAuthStep
 import com.moddy.moddylauncher.domain.repository.AccountRepository
 import com.moddy.moddylauncher.domain.repository.MicrosoftAuthRepository
 import com.moddy.moddylauncher.domain.usecase.CreateUserUseCase
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 
@@ -39,7 +37,7 @@ class AuthViewModel(
 
     private val _uiState = MutableStateFlow(
         AuthUiState(
-            offlineUnlocked = com.moddy.moddylauncher.core.auth.OfflineBypassConfig.isOfflineAccountUnlocked(
+            offlineUnlocked = OfflineBypassConfig.isOfflineAccountUnlocked(
                 accountRepository.observeAccounts().value,
             ),
         ),
@@ -53,7 +51,7 @@ class AuthViewModel(
             accountRepository.observeAccounts().collect { accounts ->
                 _uiState.update {
                     it.copy(
-                        offlineUnlocked = com.moddy.moddylauncher.core.auth.OfflineBypassConfig.isOfflineAccountUnlocked(accounts),
+                        offlineUnlocked = OfflineBypassConfig.isOfflineAccountUnlocked(accounts),
                     )
                 }
             }
@@ -63,7 +61,7 @@ class AuthViewModel(
     fun selectMode(mode: AuthMode) {
         if (mode == _uiState.value.mode) return
         cancelMicrosoftLogin()
-        val unlocked = com.moddy.moddylauncher.core.auth.OfflineBypassConfig.isOfflineAccountUnlocked(
+        val unlocked = OfflineBypassConfig.isOfflineAccountUnlocked(
             accountRepository.observeAccounts().value,
         )
         _uiState.update { it.copy(mode = mode, error = null, offlineUnlocked = unlocked) }
@@ -79,7 +77,7 @@ class AuthViewModel(
     }
 
     fun submitOffline(onSuccess: () -> Unit) {
-        val unlocked = com.moddy.moddylauncher.core.auth.OfflineBypassConfig.isOfflineAccountUnlocked(
+        val unlocked = OfflineBypassConfig.isOfflineAccountUnlocked(
             accountRepository.observeAccounts().value,
         )
         if (!unlocked) {
@@ -147,6 +145,9 @@ class AuthViewModel(
                 }
                 onSuccess()
             } catch (e: Exception) {
+                if (e is CancellationException) {
+                    ensureActive()
+                }
                 val msg = e.message ?: "Could not complete Microsoft sign-in."
                 _uiState.update {
                     it.copy(

@@ -2,24 +2,17 @@ package com.moddy.moddylauncher.data.local
 
 import com.moddy.moddylauncher.core.config.LauncherPaths
 import com.moddy.moddylauncher.core.util.ByteFormatter
-import com.moddy.moddylauncher.domain.model.ClientType
-import com.moddy.moddylauncher.domain.model.DownloadTaskKind
-import com.moddy.moddylauncher.domain.model.InstanceData
-import com.moddy.moddylauncher.domain.model.InstanceRepairReport
-import com.moddy.moddylauncher.domain.model.ModLoaderProfile
-import com.moddy.moddylauncher.domain.repository.AdoptiumRepository
-import com.moddy.moddylauncher.domain.repository.DownloadRepository
-import com.moddy.moddylauncher.domain.repository.DownloadStateTracker
-import com.moddy.moddylauncher.domain.repository.MinecraftApi
-import com.moddy.moddylauncher.domain.repository.MinecraftLauncher
-import com.moddy.moddylauncher.domain.repository.MinecraftRepository
-import com.moddy.moddylauncher.domain.repository.ModLoaderRepository
+import com.moddy.moddylauncher.domain.model.*
+import com.moddy.moddylauncher.domain.repository.*
 import com.moddy.moddylauncher.domain.version.Arguments
 import com.moddy.moddylauncher.domain.version.Library
 import com.moddy.moddylauncher.domain.version.VersionManifest
-import io.ktor.client.HttpClient
-import io.ktor.client.call.body
-import io.ktor.client.request.get
+import io.ktor.client.*
+import io.ktor.client.call.*
+import io.ktor.client.request.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.jsonObject
@@ -36,7 +29,7 @@ class MinecraftRepositoryImpl(
     private val jreRepository: AdoptiumRepository,
     private val modLoaderRepository: ModLoaderRepository,
     private val downloadTracker: DownloadStateTracker,
-    private val settingsRepository: com.moddy.moddylauncher.domain.repository.SettingsRepository,
+    private val settingsRepository: SettingsRepository,
     private val json: Json,
 ) : MinecraftRepository {
 
@@ -67,7 +60,7 @@ class MinecraftRepositoryImpl(
         }
 
         val loader = ClientType.fromName(instance.clientFilter)
-        if (loader != ClientType.vanilla && loader != ClientType.optifine) {
+        if (loader != ClientType.Vanilla && loader != ClientType.Optifine) {
             if (!modLoaderRepository.isModLoaderReady(loader, instance.version, instance.loaderVersion)) {
                 return false
             }
@@ -150,7 +143,7 @@ class MinecraftRepositoryImpl(
                 library.downloads?.artifact?.let { artifact ->
                     expectedLibs += Triple(artifact.url, File(LauncherPaths.libraries, artifact.path), artifact.sha1)
                 }
-                val classifierKey = library.natives?.get(currentOs)?.replace("\${arch}", "64")
+                val classifierKey = library.natives?.get(currentOs)?.replace($$"${arch}", "64")
                 if (classifierKey != null) {
                     library.downloads?.classifiers?.get(classifierKey)?.let { nativeArt ->
                         nativeJars += Triple(nativeArt.url, File(LauncherPaths.libraries, nativeArt.path), nativeArt.sha1)
@@ -182,6 +175,10 @@ class MinecraftRepositoryImpl(
                     runCatching {
                         downloader.downloadFile(url = url, destination = dest, output = output, forceRedownload = true)
                         repaired++
+                    }.onFailure {
+                        if (it is CancellationException) {
+                            currentCoroutineContext().ensureActive()
+                        }
                     }.onFailure { err ->
                         errors += "Library ${dest.name}: ${err.message}"
                     }
@@ -201,7 +198,7 @@ class MinecraftRepositoryImpl(
 
             // 5. Re-run & repair Modloader installation / processors (preserves user mods, worlds & configs)
             val loader = ClientType.fromName(instance.clientFilter)
-            if (loader != ClientType.vanilla && loader != ClientType.optifine) {
+            if (loader != ClientType.Vanilla && loader != ClientType.Optifine) {
                 downloadTracker.updateTaskProgress(
                     taskId = taskId,
                     stage = "Repairing ${loader.displayName} ${instance.loaderVersion}...",
@@ -219,6 +216,10 @@ class MinecraftRepositoryImpl(
                         forceReinstall = true,
                     )
                     loaderRepaired = true
+                }.onFailure {
+                    if (it is CancellationException) {
+                        currentCoroutineContext().ensureActive()
+                    }
                 }.onFailure { err ->
                     errors += "${loader.displayName}: ${err.message}"
                 }
@@ -350,7 +351,7 @@ class MinecraftRepositoryImpl(
                     vanillaLibraries += artifact.url to File(LauncherPaths.libraries, artifact.path)
                 }
 
-                val classifierKey = library.natives?.get(currentOs)?.replace("\${arch}", "64")
+                val classifierKey = library.natives?.get(currentOs)?.replace($$"${arch}", "64")
                 if (classifierKey != null) {
                     val nativeArtifact = library.downloads?.classifiers?.get(classifierKey)
                     if (nativeArtifact != null) {
@@ -439,7 +440,7 @@ class MinecraftRepositoryImpl(
             var excludeVanillaJar = false
             var profileVersionName = baseVersion.id
 
-            if (loader != ClientType.vanilla && loader != ClientType.optifine) {
+            if (loader != ClientType.Vanilla && loader != ClientType.Optifine) {
                 downloadTracker.updateProgress(
                     stage = "Installing ${loader.displayName} ${instance.loaderVersion}...",
                     detail = "Downloading loader profile & libraries",
@@ -531,9 +532,9 @@ class MinecraftRepositoryImpl(
             .toSet()
 
         val vanillaPathToKey = buildMap {
-            for (lib in vanillaLibraryDefs) {
-                val path = lib.downloads?.artifact?.path ?: continue
-                put(File(LauncherPaths.libraries, path).absolutePath, ModLoaderRepositoryImpl.libraryDedupeKey(lib.name))
+            for ((downloads, name) in vanillaLibraryDefs) {
+                val path = downloads?.artifact?.path ?: continue
+                put(File(LauncherPaths.libraries, path).absolutePath, ModLoaderRepositoryImpl.libraryDedupeKey(name))
             }
         }
 
@@ -656,6 +657,10 @@ class MinecraftRepositoryImpl(
                 runCatching {
                     downloader.downloadFile(url = url, destination = dest, output = output, forceRedownload = true)
                     repaired++
+                }.onFailure {
+                    if (it is CancellationException) {
+                        currentCoroutineContext().ensureActive()
+                    }
                 }.onFailure { err ->
                     errors += "Asset ${dest.name}: ${err.message}"
                 }
@@ -730,7 +735,7 @@ class MinecraftRepositoryImpl(
             mcVersion: String,
             loaderVersion: String,
         ): Boolean {
-            if (ClientType.fromName(clientFilter) != ClientType.forge) return false
+            if (ClientType.fromName(clientFilter) != ClientType.Forge) return false
             if (mcVersion.trim() != "1.16.5") return false
             val cleanLoader = loaderVersion.trim().removePrefix("1.16.5-")
             if (cleanLoader.isBlank()) return false

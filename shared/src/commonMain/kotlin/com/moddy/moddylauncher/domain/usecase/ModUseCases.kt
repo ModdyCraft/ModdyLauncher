@@ -1,23 +1,12 @@
 package com.moddy.moddylauncher.domain.usecase
 
 import com.moddy.moddylauncher.core.config.LauncherPaths
-import com.moddy.moddylauncher.domain.model.ClientType
-import com.moddy.moddylauncher.domain.model.InstalledModFile
-import com.moddy.moddylauncher.domain.model.InstanceData
-import com.moddy.moddylauncher.domain.model.InstanceDiskSummary
-import com.moddy.moddylauncher.domain.model.InstanceWorldInfo
-import com.moddy.moddylauncher.domain.model.ModDetailInfo
-import com.moddy.moddylauncher.domain.model.ModLoaderVersion
-import com.moddy.moddylauncher.domain.model.ModPlatform
-import com.moddy.moddylauncher.domain.model.ModSearchItem
-import com.moddy.moddylauncher.domain.model.RecentWorldInfo
-import com.moddy.moddylauncher.domain.model.ResourceCompatibilityInfo
-import com.moddy.moddylauncher.domain.model.ResourceSearchPage
-import com.moddy.moddylauncher.domain.model.ResourceSortOption
-import com.moddy.moddylauncher.domain.model.ResourceType
-import com.moddy.moddylauncher.domain.model.ResourceUpdateResult
+import com.moddy.moddylauncher.domain.model.*
 import com.moddy.moddylauncher.domain.repository.ModCatalogRepository
 import com.moddy.moddylauncher.domain.repository.ModLoaderRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import java.io.File
 
 class GetLoaderVersionsUseCase(
@@ -43,7 +32,7 @@ class SearchResourcesUseCase(
         pageSize: Int = 12,
         excludedLoaders: Set<ClientType> = emptySet(),
         excludedCategories: Set<String> = emptySet(),
-        environments: Set<com.moddy.moddylauncher.domain.model.ResourceEnvironment> = emptySet(),
+        environments: Set<ResourceEnvironment> = emptySet(),
     ): ResourceSearchPage {
         return modCatalogRepository.searchResources(
             platform = platform,
@@ -84,7 +73,7 @@ class InstallResourceUseCase(
     suspend operator fun invoke(
         instance: InstanceData,
         resource: ModSearchItem,
-        selectedRelease: com.moddy.moddylauncher.domain.model.ModpackReleaseOption? = null,
+        selectedRelease: ModpackReleaseOption? = null,
     ): File {
         return modCatalogRepository.installResource(instance, resource, selectedRelease)
     }
@@ -108,7 +97,7 @@ class CheckInstalledResourceUpdatesUseCase(
     suspend operator fun invoke(
         instance: InstanceData,
         resourceTypes: List<ResourceType> = listOf(ResourceType.MOD, ResourceType.RESOURCE_PACK),
-    ): List<com.moddy.moddylauncher.domain.model.PendingResourceUpdate> {
+    ): List<PendingResourceUpdate> {
         return modCatalogRepository.checkInstalledResourceUpdates(instance, resourceTypes)
     }
 }
@@ -129,12 +118,16 @@ class InstallLoaderVersionUseCase(
         output: (String) -> Unit = {},
     ): InstanceData {
         val loader = ClientType.fromName(instance.clientFilter)
-        require(loader != ClientType.vanilla && loader != ClientType.optifine) {
+        require(loader != ClientType.Vanilla && loader != ClientType.Optifine) {
             "Vanilla instances do not use a modloader."
         }
         require(newLoaderVersion.isNotBlank()) { "Target loader version is empty." }
 
-        val manifest = runCatching { minecraftApi.getVersion(instance.version) }.getOrNull()
+        val manifest = runCatching { minecraftApi.getVersion(instance.version) }.onFailure {
+            if (it is CancellationException) {
+                currentCoroutineContext().ensureActive()
+            }
+        }.getOrNull()
         val javaMajor = if (!instance.javaExec.equals("Default", ignoreCase = true) && instance.javaExec.isNotBlank()) {
             instance.javaExec
         } else {
@@ -201,7 +194,7 @@ object ResourceCompatibilityMatcher {
         val type = compatibility.resource.resourceType
 
         if (type.requiresModLoader) {
-            if (instanceLoader == ClientType.vanilla) return false
+            if (instanceLoader == ClientType.Vanilla) return false
             if (compatibility.supportedLoaders.isNotEmpty() && instanceLoader !in compatibility.supportedLoaders) {
                 return false
             }

@@ -1,27 +1,15 @@
 package com.moddy.moddylauncher.data.local
 
 import com.moddy.moddylauncher.core.config.LauncherPaths
-import com.moddy.moddylauncher.core.util.LaunchArgResolver
-import com.moddy.moddylauncher.domain.model.ClientType
-import com.moddy.moddylauncher.domain.model.FabricLoaderEntry
-import com.moddy.moddylauncher.domain.model.LoaderVersionStability
-import com.moddy.moddylauncher.domain.model.ModLoaderLibrary
-import com.moddy.moddylauncher.domain.model.ModLoaderProfile
-import com.moddy.moddylauncher.domain.model.ModLoaderVersion
-import com.moddy.moddylauncher.domain.model.NeoForgeVersionsResponse
+import com.moddy.moddylauncher.domain.model.*
 import com.moddy.moddylauncher.domain.repository.DownloadRepository
 import com.moddy.moddylauncher.domain.repository.ModLoaderRepository
-import io.ktor.client.HttpClient
-import io.ktor.client.call.body
-import io.ktor.client.request.get
-import io.ktor.client.statement.bodyAsText
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.jsonObject
+import io.ktor.client.*
+import io.ktor.client.call.*
+import io.ktor.client.request.*
+import io.ktor.client.statement.*
+import kotlinx.coroutines.*
+import kotlinx.serialization.json.*
 import java.io.File
 import java.util.zip.ZipFile
 
@@ -41,10 +29,10 @@ class ModLoaderRepositoryImpl(
     ): List<ModLoaderVersion> {
         if (minecraftVersion.isBlank()) return emptyList()
         return when (loader) {
-            ClientType.fabric -> fetchFabricVersions(minecraftVersion)
-            ClientType.quilt -> fetchQuiltVersions(minecraftVersion)
-            ClientType.neo_forge -> fetchNeoForgeVersions(minecraftVersion)
-            ClientType.forge -> fetchForgeVersions(minecraftVersion)
+            ClientType.Fabric -> fetchFabricVersions(minecraftVersion)
+            ClientType.Quilt -> fetchQuiltVersions(minecraftVersion)
+            ClientType.NeoForge -> fetchNeoForgeVersions(minecraftVersion)
+            ClientType.Forge -> fetchForgeVersions(minecraftVersion)
             else -> emptyList()
         }
     }
@@ -54,14 +42,17 @@ class ModLoaderRepositoryImpl(
         minecraftVersion: String,
         loaderVersion: String,
     ): Boolean {
-        if (loader == ClientType.vanilla || loader == ClientType.optifine) return true
+        if (loader == ClientType.Vanilla || loader == ClientType.Optifine) return true
         if (loaderVersion.isBlank()) return false
         val profileFile = profileFileFor(loader, minecraftVersion, loaderVersion)
         if (!profileFile.exists() || profileFile.length() == 0L) return false
         return when (loader) {
-            ClientType.fabric, ClientType.quilt -> true
-            ClientType.forge, ClientType.neo_forge -> installedMarkerFor(loader, minecraftVersion, loaderVersion).exists()
-            ClientType.vanilla, ClientType.optifine -> true
+            ClientType.Fabric, ClientType.Quilt -> true
+            ClientType.Forge, ClientType.NeoForge -> installedMarkerFor(
+                loader,
+                minecraftVersion,
+                loaderVersion
+            ).exists()
         }
     }
 
@@ -73,7 +64,7 @@ class ModLoaderRepositoryImpl(
         output: (String) -> Unit,
         forceReinstall: Boolean,
     ): ModLoaderProfile? {
-        if (loader == ClientType.vanilla || loader == ClientType.optifine) return null
+        if (loader == ClientType.Vanilla || loader == ClientType.Optifine) return null
 
         val resolvedLoaderVersion = loaderVersion.ifBlank {
             getLoaderVersions(loader, minecraftVersion).firstOrNull()?.version
@@ -81,10 +72,10 @@ class ModLoaderRepositoryImpl(
         }
 
         return when (loader) {
-            ClientType.fabric -> prepareFabric(minecraftVersion, resolvedLoaderVersion, output, forceReinstall)
-            ClientType.quilt -> prepareQuilt(minecraftVersion, resolvedLoaderVersion, output, forceReinstall)
-            ClientType.neo_forge -> prepareInstallerLoader(
-                loader = ClientType.neo_forge,
+            ClientType.Fabric -> prepareFabric(minecraftVersion, resolvedLoaderVersion, output, forceReinstall)
+            ClientType.Quilt -> prepareQuilt(minecraftVersion, resolvedLoaderVersion, output, forceReinstall)
+            ClientType.NeoForge -> prepareInstallerLoader(
+                loader = ClientType.NeoForge,
                 minecraftVersion = minecraftVersion,
                 loaderVersion = resolvedLoaderVersion,
                 installerUrl = "https://maven.neoforged.net/releases/net/neoforged/neoforge/$resolvedLoaderVersion/neoforge-$resolvedLoaderVersion-installer.jar",
@@ -94,14 +85,14 @@ class ModLoaderRepositoryImpl(
                 forceReinstall = forceReinstall,
             )
 
-            ClientType.forge -> {
+            ClientType.Forge -> {
                 val fullForgeId = if (resolvedLoaderVersion.startsWith("$minecraftVersion-")) {
                     resolvedLoaderVersion
                 } else {
                     "$minecraftVersion-$resolvedLoaderVersion"
                 }
                 prepareInstallerLoader(
-                    loader = ClientType.forge,
+                    loader = ClientType.Forge,
                     minecraftVersion = minecraftVersion,
                     loaderVersion = resolvedLoaderVersion,
                     installerUrl = "https://maven.minecraftforge.net/net/minecraftforge/forge/$fullForgeId/forge-$fullForgeId-installer.jar",
@@ -112,7 +103,7 @@ class ModLoaderRepositoryImpl(
                 )
             }
 
-            ClientType.vanilla, ClientType.optifine -> null
+            ClientType.Vanilla, ClientType.Optifine -> null
         }
     }
 
@@ -130,7 +121,7 @@ class ModLoaderRepositoryImpl(
         return entries.mapIndexed { idx, entry ->
             val stability = LoaderVersionStability.infer(entry.loader.version, entry.loader.stable)
             ModLoaderVersion(
-                loader = ClientType.fabric,
+                loader = ClientType.Fabric,
                 version = entry.loader.version,
                 stable = stability == LoaderVersionStability.RELEASE,
                 stability = stability,
@@ -150,7 +141,7 @@ class ModLoaderRepositoryImpl(
         return entries.mapIndexed { idx, entry ->
             val stability = LoaderVersionStability.infer(entry.loader.version, entry.loader.stable)
             ModLoaderVersion(
-                loader = ClientType.quilt,
+                loader = ClientType.Quilt,
                 version = entry.loader.version,
                 stable = stability == LoaderVersionStability.RELEASE,
                 stability = stability,
@@ -166,7 +157,7 @@ class ModLoaderRepositoryImpl(
         output: (String) -> Unit,
         forceReinstall: Boolean,
     ): ModLoaderProfile {
-        val profileFile = profileFileFor(ClientType.fabric, minecraftVersion, loaderVersion)
+        val profileFile = profileFileFor(ClientType.Fabric, minecraftVersion, loaderVersion)
         val profile = if (!forceReinstall && profileFile.exists() && profileFile.length() > 0L) {
             output("[FABRIC] Using cached Fabric profile $loaderVersion")
             json.decodeFromString<ModLoaderProfile>(profileFile.readText())
@@ -195,7 +186,7 @@ class ModLoaderRepositoryImpl(
         output: (String) -> Unit,
         forceReinstall: Boolean,
     ): ModLoaderProfile {
-        val profileFile = profileFileFor(ClientType.quilt, minecraftVersion, loaderVersion)
+        val profileFile = profileFileFor(ClientType.Quilt, minecraftVersion, loaderVersion)
         val profile = if (!forceReinstall && profileFile.exists() && profileFile.length() > 0L) {
             output("[QUILT] Using cached Quilt profile $loaderVersion")
             json.decodeFromString<ModLoaderProfile>(profileFile.readText())
@@ -243,7 +234,7 @@ class ModLoaderRepositoryImpl(
         return sorted.mapIndexed { idx, version ->
             val stability = LoaderVersionStability.infer(version)
             ModLoaderVersion(
-                loader = ClientType.neo_forge,
+                loader = ClientType.NeoForge,
                 version = version,
                 stable = stability == LoaderVersionStability.RELEASE,
                 stability = stability,
@@ -264,6 +255,10 @@ class ModLoaderRepositoryImpl(
             mapObj.entries.mapNotNull { (k, v) ->
                 (v as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() }?.let { k to it }
             }.toMap()
+        }.onFailure {
+            if (it is CancellationException) {
+                currentCoroutineContext().ensureActive()
+            }
         }.getOrDefault(emptyMap())
         if (promos.isNotEmpty()) {
             cachedForgePromotions = promos
@@ -295,7 +290,7 @@ class ModLoaderRepositoryImpl(
         return sorted.mapIndexed { idx, version ->
             val stability = LoaderVersionStability.infer(version)
             ModLoaderVersion(
-                loader = ClientType.forge,
+                loader = ClientType.Forge,
                 version = version,
                 stable = stability == LoaderVersionStability.RELEASE,
                 stability = stability,
@@ -501,12 +496,11 @@ class ModLoaderRepositoryImpl(
             val rules = lib.rules ?: return true
             if (rules.isEmpty()) return true
             var allowed = false
-            for (rule in rules) {
-                val os = rule.os
+            for ((action, os) in rules) {
                 if (os == null) {
-                    allowed = rule.action == "allow"
+                    allowed = action == "allow"
                 } else if (os.name.equals(currentOs, ignoreCase = true)) {
-                    allowed = rule.action == "allow"
+                    allowed = action == "allow"
                 }
             }
             return allowed

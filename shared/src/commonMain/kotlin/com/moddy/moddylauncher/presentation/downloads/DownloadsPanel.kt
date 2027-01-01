@@ -1,4 +1,4 @@
-﻿package com.moddy.moddylauncher.presentation.downloads
+package com.moddy.moddylauncher.presentation.downloads
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -40,7 +40,6 @@ fun DownloadsPanel(
     onCancelTask: (String) -> Unit,
     onRetryTask: (String) -> Unit,
     onClearCompleted: () -> Unit,
-    @Suppress("UNUSED_PARAMETER") onClose: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     DownloadsManagerScreen(

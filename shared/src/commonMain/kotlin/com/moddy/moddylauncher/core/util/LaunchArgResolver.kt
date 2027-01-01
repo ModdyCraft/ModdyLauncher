@@ -3,7 +3,6 @@ package com.moddy.moddylauncher.core.util
 import com.moddy.moddylauncher.core.config.AppConfig
 import com.moddy.moddylauncher.core.config.LauncherPaths
 import com.moddy.moddylauncher.domain.model.UserData
-import com.moddy.moddylauncher.domain.version.DefaultUserJvm
 import kotlinx.serialization.json.*
 import java.io.File
 
@@ -16,33 +15,6 @@ object LaunchArgResolver {
             in setOf("aarch64", "arm64") -> "arm64"
             else -> "x64"
         }
-    }
-
-    fun isArgAllowed(arg: DefaultUserJvm): Boolean {
-        val rules = arg.rules ?: return true
-        val currentOs = LauncherPaths.currentMojangOs()
-        var allowed = false
-
-        for ((action, os) in rules) {
-            if (os == null) {
-                allowed = action == "allow"
-                continue
-            }
-            if (os.name != currentOs) continue
-
-            if (currentOs == "windows" && os.versionRange != null) {
-                val currentVersion = LauncherPaths.osVersion
-                val minVersion = os.versionRange.min
-                val maxVersion = os.versionRange.max
-
-                if (minVersion != null && compareVersions(currentVersion, minVersion) < 0) continue
-                if (maxVersion != null && compareVersions(currentVersion, maxVersion) > 0) continue
-            }
-
-            allowed = action == "allow"
-        }
-
-        return allowed
     }
 
     /**

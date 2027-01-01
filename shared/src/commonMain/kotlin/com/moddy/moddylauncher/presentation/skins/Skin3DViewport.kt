@@ -1,4 +1,4 @@
-﻿package com.moddy.moddylauncher.presentation.skins
+package com.moddy.moddylauncher.presentation.skins
 
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -52,7 +52,6 @@ private data class CubePart(
     val offset: Vec3,      // Center relative to pivot
     val rotX: Float = 0f,
     val rotY: Float = 0f,
-    val rotZ: Float = 0f,
     val frontUv: UvRect,
     val backUv: UvRect,
     val leftUv: UvRect,

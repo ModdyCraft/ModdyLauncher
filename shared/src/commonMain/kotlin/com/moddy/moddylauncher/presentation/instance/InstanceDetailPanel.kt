@@ -43,6 +43,7 @@ fun InstanceDetailPanel(
     onPlay: (Int) -> Unit,
     onPlaySandboxed: (Int) -> Unit = {},
     onBack: () -> Unit,
+    onOpenGlobalSettings: () -> Unit = {},
     onInstanceUpdated: () -> Unit,
     onInstanceDuplicated: (Int) -> Unit,
     onInstanceDeleted: () -> Unit,
@@ -68,6 +69,7 @@ fun InstanceDetailPanel(
     }
 
     InstanceDetailPanelContent(
+        instanceId = instanceId,
         uiState = uiState,
         isReady = isReady,
         isDownloading = isDownloading,
@@ -77,11 +79,12 @@ fun InstanceDetailPanel(
         onToggleConsoleFullWindow = onToggleConsoleFullWindow,
         onExitConsole = {
             if (isConsoleFullWindow) onToggleConsoleFullWindow()
-            viewModel.selectTab(InstanceDetailTab.CONFIG)
+            viewModel.selectTab(InstanceDetailTab.RESOURCES)
         },
         onPlay = { uiState.instance?.let { onPlay(it.id) } },
         onPlaySandboxed = { uiState.instance?.let { onPlaySandboxed(it.id) } },
         onBack = onBack,
+        onOpenGlobalSettings = onOpenGlobalSettings,
         onSelectTab = viewModel::selectTab,
         onSelectResourceCategory = viewModel::selectResourceCategory,
         onResourceSearchChange = viewModel::setResourceSearchQuery,
@@ -144,6 +147,7 @@ fun InstanceDetailPanel(
 
 @Composable
 fun InstanceDetailPanelContent(
+    instanceId: Int = 0,
     uiState: InstanceDetailUiState,
     isReady: Boolean,
     isDownloading: Boolean,
@@ -152,6 +156,7 @@ fun InstanceDetailPanelContent(
     onPlay: () -> Unit,
     onPlaySandboxed: () -> Unit = {},
     onBack: () -> Unit,
+    onOpenGlobalSettings: () -> Unit = {},
     onSelectTab: (InstanceDetailTab) -> Unit,
     onSelectResourceCategory: (InstanceResourceCategory) -> Unit,
     onResourceSearchChange: (String) -> Unit = {},
@@ -220,10 +225,10 @@ fun InstanceDetailPanelContent(
     } else {
         uiState.clientFilter.displayName
     }
-    var scopedBrowserType by remember(instance?.id) { mutableStateOf<ResourceType?>(null) }
-    var scopedBrowserInitialQuery by remember(instance?.id) { mutableStateOf("") }
-    var overflowMenuOpen by remember { mutableStateOf(false) }
-    var instanceSettingsOpen by remember { mutableStateOf(false) }
+    var scopedBrowserType by remember(instanceId) { mutableStateOf<ResourceType?>(null) }
+    var scopedBrowserInitialQuery by remember(instanceId) { mutableStateOf("") }
+    var overflowMenuOpen by remember(instanceId) { mutableStateOf(false) }
+    var instanceSettingsOpen by remember(instanceId) { mutableStateOf(false) }
     val isConsoleTab = uiState.activeTab == InstanceDetailTab.CONSOLE
 
     if (isConsoleFullWindow && isConsoleTab) {
@@ -574,6 +579,7 @@ fun InstanceDetailPanelContent(
                 onRequestDeleteInstance = onRequestDeleteInstance,
                 onCancelDeleteInstance = onCancelDeleteInstance,
                 onConfirmDeleteInstance = onConfirmDeleteInstance,
+                onOpenGlobalSettings = onOpenGlobalSettings,
                 onDismiss = { instanceSettingsOpen = false },
             )
         }

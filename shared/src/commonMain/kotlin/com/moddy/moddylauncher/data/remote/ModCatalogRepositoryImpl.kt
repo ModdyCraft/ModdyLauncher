@@ -80,15 +80,6 @@ class ModCatalogRepositoryImpl(
             ModPlatform.CURSEFORGE -> fetchCurseForgeCompatibility(resource)
         }
 
-    override suspend fun resolveCompatibleFile(
-        mod: ModSearchItem,
-        minecraftVersion: String,
-        loader: ClientType,
-    ): ModFileDownload = when (mod.platform) {
-        ModPlatform.MODRINTH -> resolveModrinthVersion(mod.id, mod.resourceType, minecraftVersion, loader).second
-        ModPlatform.CURSEFORGE -> resolveCurseForgeFile(mod.id, mod.resourceType, minecraftVersion, loader)
-    }
-
     override suspend fun installResource(
         instance: InstanceData,
         resource: ModSearchItem,

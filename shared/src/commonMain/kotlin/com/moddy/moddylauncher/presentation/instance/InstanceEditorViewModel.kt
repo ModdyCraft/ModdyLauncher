@@ -38,7 +38,6 @@ data class InstanceEditorUiState(
     val width: String = "",
     val height: String = "",
     val fullWindow: Boolean = false,
-    val showAdvanced: Boolean = false,
     val loading: Boolean = false,
     val error: String? = null,
 ) {

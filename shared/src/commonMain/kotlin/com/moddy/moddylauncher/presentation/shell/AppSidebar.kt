@@ -1,4 +1,4 @@
-﻿package com.moddy.moddylauncher.presentation.shell
+package com.moddy.moddylauncher.presentation.shell
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -174,6 +174,7 @@ fun AppSidebar(
             iconsOnly = iconsOnly,
             trailingCount = instanceCount.takeIf { it > 0 && !iconsOnly },
             selected = activeSection == AppNavSection.DISCOVER || activeSection == AppNavSection.LIBRARY,
+            navigationLocked = navigationLocked,
             onClick = guard(onSelectLibrary),
         )
         Spacer(Modifier.height(if (style.compactMode) 2.dp else 4.dp))
@@ -182,6 +183,7 @@ fun AppSidebar(
             icon = ModdyIcons.Explore,
             iconsOnly = iconsOnly,
             selected = activeSection == AppNavSection.BROWSE,
+            navigationLocked = navigationLocked,
             onClick = guard(onSelectBrowse),
         )
         Spacer(Modifier.height(if (style.compactMode) 2.dp else 4.dp))
@@ -190,6 +192,7 @@ fun AppSidebar(
             icon = ModdyIcons.Skin,
             iconsOnly = iconsOnly,
             selected = activeSection == AppNavSection.SKINS,
+            navigationLocked = navigationLocked,
             onClick = guard(onSelectSkins),
         )
         Spacer(Modifier.height(if (style.compactMode) 2.dp else 4.dp))
@@ -198,6 +201,7 @@ fun AppSidebar(
             icon = ModdyIcons.Screenshot,
             iconsOnly = iconsOnly,
             selected = activeSection == AppNavSection.SCREENSHOTS,
+            navigationLocked = navigationLocked,
             onClick = guard(onSelectScreenshots),
         )
 
@@ -250,6 +254,7 @@ fun AppSidebar(
         AppSidebarDownloadsItem(
             selected = activeSection == AppNavSection.DOWNLOADS,
             iconsOnly = iconsOnly,
+            navigationLocked = navigationLocked,
             downloadState = downloadState,
             activeCount = activeDownloadCount,
             onClick = guard(onSelectDownloads),
@@ -262,6 +267,7 @@ fun AppSidebar(
             icon = ModdyIcons.Settings,
             iconsOnly = iconsOnly,
             selected = activeSection == AppNavSection.SETTINGS,
+            navigationLocked = navigationLocked,
             onClick = guard(onSelectSettings),
         )
 
@@ -401,6 +407,7 @@ private fun AppSidebarItem(
     icon: ImageVector,
     iconsOnly: Boolean,
     selected: Boolean,
+    navigationLocked: Boolean = false,
     trailingCount: Int? = null,
     onClick: () -> Unit,
 ) {
@@ -409,7 +416,7 @@ private fun AppSidebarItem(
     val itemShape = RoundedCornerShape(style.buttonCornerRadiusDp.coerceIn(4f, 12f).dp)
 
     val hoverAlpha by animateFloatAsState(
-        targetValue = if (!selected && hovered) 1f else 0f,
+        targetValue = if (!selected && hovered && !navigationLocked) 1f else 0f,
         animationSpec = tween(style.animMs(80)),
         label = "sidebar_item_alpha",
     )
@@ -421,7 +428,7 @@ private fun AppSidebarItem(
     val fgColor by animateColorAsState(
         targetValue = when {
             selected -> ModdyColors.TextPrimary
-            hovered -> ModdyColors.TextPrimary
+            hovered && !navigationLocked -> ModdyColors.TextPrimary
             else -> ModdyColors.TextSecondary
         },
         animationSpec = tween(style.animMs(80)),
@@ -440,11 +447,12 @@ private fun AppSidebarItem(
                 .onPointerEvent(PointerEventType.Enter) { hovered = true }
                 .onPointerEvent(PointerEventType.Exit) { hovered = false }
                 .clickable(
+                    enabled = !navigationLocked,
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = onClick,
                 )
-                .pointerHoverIcon(PointerIcon.Hand),
+                .pointerHoverIcon(if (navigationLocked) PointerIcon.Default else PointerIcon.Hand),
         ) {
             // Crisp #FF7719 active indicator bar aligned to the left edge in both expanded & icon-only modes
             if (selected) {
@@ -506,6 +514,7 @@ private fun AppSidebarItem(
 private fun AppSidebarDownloadsItem(
     selected: Boolean,
     iconsOnly: Boolean,
+    navigationLocked: Boolean = false,
     downloadState: DownloadNotificationState,
     activeCount: Int,
     onClick: () -> Unit,
@@ -514,7 +523,7 @@ private fun AppSidebarDownloadsItem(
     var hovered by remember { mutableStateOf(false) }
     val itemShape = RoundedCornerShape(style.buttonCornerRadiusDp.coerceIn(4f, 12f).dp)
     val hoverAlpha by animateFloatAsState(
-        targetValue = if (!selected && hovered) 1f else 0f,
+        targetValue = if (!selected && hovered && !navigationLocked) 1f else 0f,
         animationSpec = tween(style.animMs(80)),
         label = "sidebar_dl_alpha",
     )
@@ -537,11 +546,12 @@ private fun AppSidebarDownloadsItem(
             .onPointerEvent(PointerEventType.Enter) { hovered = true }
             .onPointerEvent(PointerEventType.Exit) { hovered = false }
             .clickable(
+                enabled = !navigationLocked,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onClick,
             )
-            .pointerHoverIcon(PointerIcon.Hand),
+            .pointerHoverIcon(if (navigationLocked) PointerIcon.Default else PointerIcon.Hand),
     ) {
         if (selected) {
             Box(

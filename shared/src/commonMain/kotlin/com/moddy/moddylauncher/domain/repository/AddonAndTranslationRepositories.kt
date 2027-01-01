@@ -51,5 +51,4 @@ interface TranslationRepository {
     fun setLanguage(code: String)
     fun reloadLanguages()
     fun exportTranslationTemplate(targetFile: File): File
-    fun exportCurrentLanguageXml(targetFile: File): File
 }

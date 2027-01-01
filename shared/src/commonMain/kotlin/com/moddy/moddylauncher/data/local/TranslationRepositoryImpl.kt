@@ -117,31 +117,6 @@ class TranslationRepositoryImpl(
         return targetFile
     }
 
-    override fun exportCurrentLanguageXml(targetFile: File): File {
-        targetFile.parentFile?.mkdirs()
-        val current = _catalog.value
-        val entries = masterDoc.entries.map { masterEntry ->
-            val value = if (!masterEntry.translatable) {
-                masterEntry.value
-            } else {
-                current.strings[masterEntry.key] ?: masterEntry.value
-            }
-            TranslationEntry(
-                key = masterEntry.key,
-                value = value,
-                translatable = masterEntry.translatable,
-            )
-        }
-        val xml = TranslationXmlCodec.serialize(
-            languageCode = current.languageCode,
-            languageName = current.languageName,
-            entries = entries,
-            includeUntranslatable = true,
-        )
-        targetFile.writeText(xml)
-        return targetFile
-    }
-
     private fun applyLanguage(requestedCode: String) {
         val code = requestedCode.trim().lowercase().ifBlank { "en" }
         _catalog.value = buildCatalog(code)

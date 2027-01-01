@@ -1,7 +1,6 @@
 package com.moddy.moddylauncher.data.remote
 
 import com.moddy.moddylauncher.core.config.LauncherPaths
-import com.moddy.moddylauncher.domain.manifest.Latest
 import com.moddy.moddylauncher.domain.manifest.ManifestV2
 import com.moddy.moddylauncher.domain.manifest.Version
 import com.moddy.moddylauncher.domain.model.VersionType
@@ -45,8 +44,6 @@ class MinecraftApiImpl(
             }
         }
     }
-
-    override suspend fun getLatest(): Latest = getManifest().latest
 
     override suspend fun getVersions(vararg filter: VersionType): List<Version> {
         return getManifest().versions.filter { version ->

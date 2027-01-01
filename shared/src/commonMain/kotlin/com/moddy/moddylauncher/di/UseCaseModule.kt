@@ -8,7 +8,6 @@ val UseCaseModule = module {
     // User
     factoryOf(::GetUserUseCase)
     factoryOf(::CreateUserUseCase)
-    factoryOf(::DeleteUserUseCase)
 
     // Instances, Worlds, Logs, Screenshots & Modpack I/O
     factoryOf(::GetInstancesUseCase)

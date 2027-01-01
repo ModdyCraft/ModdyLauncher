@@ -4,13 +4,11 @@ import com.moddy.moddylauncher.core.config.AppConfig
 import com.moddy.moddylauncher.core.config.LauncherPaths
 import com.moddy.moddylauncher.core.util.LaunchArgResolver
 import com.moddy.moddylauncher.domain.model.InstanceData
-import com.moddy.moddylauncher.domain.model.MemoryRam
 import com.moddy.moddylauncher.domain.model.MinecraftAccount
 import com.moddy.moddylauncher.domain.model.UserData
 import com.moddy.moddylauncher.domain.repository.AccountRepository
 import com.moddy.moddylauncher.domain.repository.MinecraftLauncher
 import com.moddy.moddylauncher.domain.repository.UserRepository
-import com.moddy.moddylauncher.domain.version.DefaultUserJvm
 import com.moddy.moddylauncher.domain.version.VersionManifest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -215,44 +213,6 @@ class MinecraftLauncherImpl(
         return process
     }
 
-    override fun buildDefaultJvmArgs(
-        args: List<DefaultUserJvm>,
-        minMem: MemoryRam,
-        maxMem: MemoryRam,
-    ): List<String> {
-        val resolved = args
-            .mapNotNull { if (LaunchArgResolver.isArgAllowed(it)) it.value else null }
-            .flatten()
-            .toMutableList()
-
-        resolved.remove("-Xms2G")
-        resolved.remove("-Xmx4G")
-
-        resolved.add(0, "-Xmx${maxMem.flagValue}")
-        resolved.add(0, "-Xms${minMem.flagValue}")
-
-        return resolved
-    }
-
-    override fun buildGameArgs(
-        args: List<JsonElement>,
-        assetIndex: String,
-        versionId: String,
-        directory: String,
-        versionType: String,
-        width: String,
-        height: String,
-    ): List<String> = buildGameArgsInternal(
-        args = args,
-        assetIndex = assetIndex,
-        versionId = versionId,
-        directory = directory,
-        versionType = versionType,
-        width = width,
-        height = height,
-        auth = resolveAuthTriple(accountRepository?.getActiveAccount()),
-    )
-
     private fun buildGameArgsInternal(
         args: List<JsonElement>,
         assetIndex: String,
@@ -398,20 +358,6 @@ class MinecraftLauncherImpl(
         )
     }
 
-    override fun buildJvmArgs(
-        args: List<JsonElement>,
-        launcherName: String,
-        launcherVersion: String,
-        versionId: String,
-    ): List<String> = buildJvmArgsInternal(
-        args = args,
-        launcherName = launcherName,
-        launcherVersion = launcherVersion,
-        versionId = versionId,
-        gameDirectory = "",
-        classpath = "",
-    )
-
     private fun buildJvmArgsInternal(
         args: List<JsonElement>,
         launcherName: String,
@@ -454,9 +400,6 @@ class MinecraftLauncherImpl(
         }
         return cleaned
     }
-
-    override fun buildClasspath(libraries: List<Pair<String, File>>, versionId: String): String =
-        buildClasspathInternal(libraries, versionId, excludeVanillaClientJar = false)
 
     private fun buildClasspathInternal(
         libraries: List<Pair<String, File>>,

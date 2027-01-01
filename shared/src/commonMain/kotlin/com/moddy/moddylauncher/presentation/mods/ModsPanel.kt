@@ -1,4 +1,4 @@
-﻿package com.moddy.moddylauncher.presentation.mods
+package com.moddy.moddylauncher.presentation.mods
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -40,7 +40,6 @@ fun ModsPanel(
     onOpenSettings: () -> Unit,
     onCreateCompatibleInstance: (InstanceCreatePreset) -> Unit,
     onModpackInstanceCreated: (Int) -> Unit,
-    onClose: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ModsViewModel = koinViewModel(),
 ) {
@@ -55,7 +54,7 @@ fun ModsPanel(
     }
 
     val uiState by viewModel.uiState.collectAsState()
-    var selectedResourceForDetail by remember { mutableStateOf<ModSearchItem?>(null) }
+    var selectedResourceForDetail by remember(filterPreset) { mutableStateOf<ModSearchItem?>(null) }
 
     val activeDetailItem = selectedResourceForDetail
     if (activeDetailItem != null) {
@@ -109,7 +108,6 @@ fun ModsPanel(
         onModpackReleaseChange = viewModel::selectModpackRelease,
         onConfirmModpackCreate = { viewModel.confirmCreateModpackInstance(onModpackInstanceCreated) },
         onOpenSettings = onOpenSettings,
-        onClose = onClose,
         modifier = modifier,
     )
 }
@@ -147,7 +145,6 @@ fun ModsPanelContent(
     onModpackReleaseChange: (String) -> Unit = {},
     onConfirmModpackCreate: () -> Unit = {},
     onOpenSettings: () -> Unit,
-    @Suppress("UNUSED_PARAMETER") onClose: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier.fillMaxSize()) {

@@ -126,7 +126,6 @@ data class ResourceCompatibilityInfo(
     val rawLoaders: List<String> = emptyList(),
     val recommendedMinecraftVersion: String = "",
     val recommendedLoader: ClientType = ClientType.Vanilla,
-    val recommendedLoaderVersion: String = "",
     val availableReleases: List<ModpackReleaseOption> = emptyList(),
 )
 

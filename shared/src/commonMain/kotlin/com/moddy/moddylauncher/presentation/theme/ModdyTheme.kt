@@ -1,4 +1,4 @@
-﻿package com.moddy.moddylauncher.presentation.theme
+package com.moddy.moddylauncher.presentation.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,7 +38,6 @@ data class ModdyPalette(
     val backgroundMid: Color,
     val backgroundBottom: Color,
     val mistPrimary: Color,
-    val mistSecondary: Color,
     val panelBg: Color,
     val surfaceElevated: Color,
     val surfaceHover: Color,
@@ -69,7 +68,6 @@ val ModernPalette = ModdyPalette(
     backgroundMid = Color(0xFF16181C),
     backgroundBottom = Color(0xFF111316),
     mistPrimary = Color(0xFF281910),
-    mistSecondary = Color(0xFF1C1815),
     panelBg = Color(0xFF22252A),
     surfaceElevated = Color(0xFF2A2E35),
     surfaceHover = Color(0xFF323740),
@@ -98,7 +96,6 @@ val LightPalette = ModdyPalette(
     backgroundMid = Color(0xFFF3F4F6),
     backgroundBottom = Color(0xFFE5E7EB),
     mistPrimary = Color(0xFFFFEDE0),
-    mistSecondary = Color(0xFFF3F4F6),
     panelBg = Color(0xFFFFFFFF),
     surfaceElevated = Color(0xFFEAECEF),
     surfaceHover = Color(0xFFDFE3E8),

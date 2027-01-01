@@ -1,4 +1,4 @@
-﻿package com.moddy.moddylauncher.presentation.components
+package com.moddy.moddylauncher.presentation.components
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -18,7 +18,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moddy.moddylauncher.core.config.LauncherPaths
-import com.moddy.moddylauncher.presentation.components.ImageDiskCache.MAX_CACHE_BYTES
 import com.moddy.moddylauncher.presentation.theme.ModdyColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -62,17 +61,6 @@ object BitmapLruCache {
 
         val iter = map.entries.iterator()
         while (iter.hasNext() && (map.size > MAX_ENTRIES || currentBytes > MAX_BYTES)) {
-            val eldest = iter.next()
-            currentBytes -= eldest.value.byteSize
-            iter.remove()
-        }
-    }
-
-    @Synchronized
-    fun trimToHalf() {
-        val targetBytes = MAX_BYTES / 2L
-        val iter = map.entries.iterator()
-        while (iter.hasNext() && currentBytes > targetBytes) {
             val eldest = iter.next()
             currentBytes -= eldest.value.byteSize
             iter.remove()

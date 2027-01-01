@@ -65,7 +65,6 @@ data class HomeUiState(
     val msCodeCopied: Boolean = false,
     val instances: List<InstanceData> = emptyList(),
     val recentWorlds: List<RecentWorldInfo> = emptyList(),
-    val featuredModpacks: List<ModSearchItem> = emptyList(),
     val readyInstanceIds: Set<Int> = emptySet(),
     val diskSummaries: Map<Int, InstanceDiskSummary> = emptyMap(),
     val playStats: Map<Int, InstancePlayStats> = emptyMap(),
@@ -172,7 +171,6 @@ class HomeViewModel(
     private val importInstanceArchiveUseCase: ImportInstanceArchiveUseCase,
     private val deleteInstanceUseCase: DeleteInstanceUseCase,
     private val prepareInstanceUseCase: PrepareInstanceUseCase,
-    private val searchResourcesUseCase: SearchResourcesUseCase,
     private val observeSettings: ObserveSettingsUseCase,
     private val updateSettings: UpdateSettingsUseCase,
     private val downloadTracker: DownloadStateTracker,
@@ -203,7 +201,6 @@ class HomeViewModel(
         observePlayStats()
         observeProcessManager()
         hydratePreloadedInstances()
-        loadFeaturedModpacks()
 
         viewModelScope.launch {
             PendingFileImportBus.pendingArchive.collect { incoming ->
@@ -226,30 +223,6 @@ class HomeViewModel(
                     refreshReadinessWorldsAndDisk()
                 }
                 previous = runningId
-            }
-        }
-    }
-
-    private fun loadFeaturedModpacks() {
-        viewModelScope.launch {
-            val page = runCatching {
-                withContext(Dispatchers.IO) {
-                    searchResourcesUseCase(
-                        platform = ModPlatform.MODRINTH,
-                        resourceType = ResourceType.MODPACK,
-                        query = "",
-                        sort = ResourceSortOption.DOWNLOADS,
-                        page = 0,
-                        pageSize = 8,
-                    )
-                }
-            }.onFailure {
-                if (it is CancellationException) {
-                    ensureActive()
-                }
-            }.getOrNull()
-            if (page != null && page.items.isNotEmpty()) {
-                _uiState.update { it.copy(featuredModpacks = page.items) }
             }
         }
     }
@@ -316,22 +289,6 @@ class HomeViewModel(
             downloadTracker.tasks.collect { list ->
                 _uiState.update { it.copy(downloadTasks = list) }
             }
-        }
-    }
-
-    fun onGlobalSearchChange(query: String) {
-        _uiState.update { it.copy(globalSearchQuery = query) }
-    }
-
-    fun submitGlobalSearch(query: String) {
-        val trimmed = query.trim()
-        if (trimmed.isBlank()) return
-        _uiState.update {
-            it.copy(
-                globalSearchQuery = "",
-                activePanel = MenuPanel.Resources(CatalogFilterPreset(initialQuery = trimmed)),
-                pendingDeleteId = null,
-            )
         }
     }
 
@@ -501,14 +458,32 @@ class HomeViewModel(
         _uiState.update { it.copy(settingsModalOpen = false) }
     }
 
-    private fun navigateToPanel(target: MenuPanel) {
+    private fun navigateToPanel(
+        target: MenuPanel,
+        pushCurrentToBackStack: Boolean = true,
+    ) {
+        if (target != MenuPanel.Profile && _uiState.value.activePanel == MenuPanel.Profile) {
+            cancelMicrosoftLogin()
+        }
         _uiState.update { state ->
+            val sameInstanceSwitch = state.activePanel is MenuPanel.InstanceDetail &&
+                target is MenuPanel.InstanceDetail &&
+                state.activePanel.instanceId == target.instanceId
             if (state.activePanel == target) {
-                state.copy(pendingDeleteId = null)
+                state.copy(
+                    settingsModalOpen = false,
+                    pendingDeleteId = null,
+                )
             } else {
+                val updatedBackStack = if (pushCurrentToBackStack && !sameInstanceSwitch) {
+                    (state.backStack + state.activePanel).takeLast(20)
+                } else {
+                    state.backStack
+                }
                 state.copy(
                     activePanel = target,
-                    backStack = (state.backStack + state.activePanel).takeLast(20),
+                    settingsModalOpen = false,
+                    backStack = updatedBackStack,
                     forwardStack = emptyList(),
                     pendingDeleteId = null,
                     profileError = null,
@@ -520,10 +495,16 @@ class HomeViewModel(
     }
 
     fun navigateBack() {
+        val current = _uiState.value.activePanel
+        val previous = _uiState.value.backStack.lastOrNull() ?: return
+        if (current == MenuPanel.Profile && previous != MenuPanel.Profile) {
+            cancelMicrosoftLogin()
+        }
         _uiState.update { state ->
-            val previous = state.backStack.lastOrNull() ?: return@update state
+            val target = state.backStack.lastOrNull() ?: return@update state
             state.copy(
-                activePanel = previous,
+                activePanel = target,
+                settingsModalOpen = false,
                 backStack = state.backStack.dropLast(1),
                 forwardStack = (listOf(state.activePanel) + state.forwardStack).take(20),
                 pendingDeleteId = null,
@@ -532,13 +513,44 @@ class HomeViewModel(
     }
 
     fun navigateForward() {
+        val current = _uiState.value.activePanel
+        val next = _uiState.value.forwardStack.firstOrNull() ?: return
+        if (current == MenuPanel.Profile && next != MenuPanel.Profile) {
+            cancelMicrosoftLogin()
+        }
         _uiState.update { state ->
-            val next = state.forwardStack.firstOrNull() ?: return@update state
+            val target = state.forwardStack.firstOrNull() ?: return@update state
             state.copy(
-                activePanel = next,
+                activePanel = target,
+                settingsModalOpen = false,
                 backStack = (state.backStack + state.activePanel).takeLast(20),
                 forwardStack = state.forwardStack.drop(1),
                 pendingDeleteId = null,
+            )
+        }
+    }
+
+    private fun purgeInstanceFromHistory(deletedId: Int) {
+        fun List<MenuPanel>.withoutDeleted(): List<MenuPanel> {
+            val filtered = filterNot { it is MenuPanel.InstanceDetail && it.instanceId == deletedId }
+            val deduped = mutableListOf<MenuPanel>()
+            for (panel in filtered) {
+                if (deduped.lastOrNull() != panel) deduped += panel
+            }
+            return deduped
+        }
+        _uiState.update { state ->
+            val nextBack = state.backStack.withoutDeleted()
+            val nextForward = state.forwardStack.withoutDeleted()
+            val nextActive = if (state.activePanel is MenuPanel.InstanceDetail && state.activePanel.instanceId == deletedId) {
+                MenuPanel.Play
+            } else {
+                state.activePanel
+            }
+            state.copy(
+                activePanel = nextActive,
+                backStack = nextBack.filterIndexed { idx, p -> !(idx == nextBack.lastIndex && p == nextActive) },
+                forwardStack = nextForward,
             )
         }
     }
@@ -948,18 +960,19 @@ class HomeViewModel(
         _uiState.update { it.copy(pendingDeleteId = null) }
         viewModelScope.launch {
             withContext(Dispatchers.IO) { deleteInstanceUseCase(id) }
+            purgeInstanceFromHistory(id)
             loadInstances()
         }
     }
 
     fun onInstanceCreated() {
         loadInstances(selectLatest = true)
-        _uiState.update { it.copy(activePanel = MenuPanel.Play) }
+        navigateToPanel(MenuPanel.Play, pushCurrentToBackStack = false)
     }
 
     fun onModpackInstanceCreated(instanceId: Int) {
         loadInstances(selectId = instanceId)
-        _uiState.update { it.copy(activePanel = MenuPanel.InstanceDetail(instanceId)) }
+        navigateToPanel(MenuPanel.InstanceDetail(instanceId))
     }
 
     fun onInstanceDetailUpdated() {
@@ -968,12 +981,17 @@ class HomeViewModel(
 
     fun onInstanceDuplicated(newId: Int) {
         loadInstances(selectId = newId)
-        _uiState.update { it.copy(activePanel = MenuPanel.InstanceDetail(newId)) }
+        navigateToPanel(MenuPanel.InstanceDetail(newId))
     }
 
     fun onInstanceDetailDeleted() {
+        val currentId = (_uiState.value.activePanel as? MenuPanel.InstanceDetail)?.instanceId
         loadInstances()
-        _uiState.update { it.copy(activePanel = MenuPanel.Play) }
+        if (currentId != null) {
+            purgeInstanceFromHistory(currentId)
+        } else {
+            navigateToPanel(MenuPanel.Play, pushCurrentToBackStack = false)
+        }
     }
 
     // ==============================

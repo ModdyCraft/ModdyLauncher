@@ -86,8 +86,6 @@ fun HomeScreen(
         onOpenInstanceDetail = viewModel::openInstanceDetail,
         onDuplicateInstance = viewModel::duplicateInstance,
         onChangeViewMode = viewModel::setInstanceViewMode,
-        onGlobalSearchChange = viewModel::onGlobalSearchChange,
-        onSubmitGlobalSearch = viewModel::submitGlobalSearch,
         onSearchQueryChange = viewModel::onInstanceSearchChange,
         onLoaderFilterChange = viewModel::onInstanceLoaderFilterChange,
         onVersionFilterChange = viewModel::onInstanceVersionFilterChange,
@@ -139,6 +137,7 @@ fun HomeScreen(
                 onPlay = { id -> viewModel.launchInstance(id, sandboxOverride = null) },
                 onPlaySandboxed = { id -> viewModel.launchInstance(id, sandboxOverride = true) },
                 onBack = viewModel::backToPlayHub,
+                onOpenGlobalSettings = viewModel::openSettingsModal,
                 onInstanceUpdated = viewModel::onInstanceDetailUpdated,
                 onInstanceDuplicated = viewModel::onInstanceDuplicated,
                 onInstanceDeleted = viewModel::onInstanceDetailDeleted,
@@ -151,7 +150,6 @@ fun HomeScreen(
                 onOpenSettings = { viewModel.openPanel(MenuPanel.Settings) },
                 onCreateCompatibleInstance = { createPreset -> viewModel.openCreateInstance(createPreset) },
                 onModpackInstanceCreated = viewModel::onModpackInstanceCreated,
-                onClose = viewModel::closePanel,
                 modifier = Modifier.fillMaxSize(),
             )
         },
@@ -234,8 +232,6 @@ fun HomeScreenContent(
     onOpenInstanceDetail: (Int) -> Unit,
     onDuplicateInstance: (Int) -> Unit = {},
     onChangeViewMode: (InstanceViewMode) -> Unit,
-    onGlobalSearchChange: (String) -> Unit = {},
-    onSubmitGlobalSearch: (String) -> Unit = {},
     onSearchQueryChange: (String) -> Unit = {},
     onLoaderFilterChange: (ClientType?) -> Unit = {},
     onVersionFilterChange: (String?) -> Unit = {},
@@ -276,20 +272,24 @@ fun HomeScreenContent(
     // MODERN MODE: Exact Epic Games Launcher Frame (Sidebar + Slim Top Bar + Stage)
     // =========================================================================
     run {
-        val activeSection = when (uiState.activePanel) {
-            MenuPanel.Overview,
-            MenuPanel.Play,
-            is MenuPanel.InstanceDetail,
-            is MenuPanel.CreateInstance,
-            -> AppNavSection.LIBRARY
-            is MenuPanel.Resources -> AppNavSection.BROWSE
-            MenuPanel.Skins -> AppNavSection.SKINS
-            MenuPanel.Screenshots -> AppNavSection.SCREENSHOTS
-            MenuPanel.Statistics -> AppNavSection.STATISTICS
-            MenuPanel.Downloads -> AppNavSection.DOWNLOADS
-            MenuPanel.Settings -> AppNavSection.SETTINGS
-            MenuPanel.About -> AppNavSection.ABOUT
-            MenuPanel.Profile -> AppNavSection.ACCOUNTS
+        val activeSection = if (uiState.settingsModalOpen) {
+            AppNavSection.SETTINGS
+        } else {
+            when (uiState.activePanel) {
+                MenuPanel.Overview,
+                MenuPanel.Play,
+                is MenuPanel.InstanceDetail,
+                is MenuPanel.CreateInstance,
+                -> AppNavSection.LIBRARY
+                is MenuPanel.Resources -> AppNavSection.BROWSE
+                MenuPanel.Skins -> AppNavSection.SKINS
+                MenuPanel.Screenshots -> AppNavSection.SCREENSHOTS
+                MenuPanel.Statistics -> AppNavSection.STATISTICS
+                MenuPanel.Downloads -> AppNavSection.DOWNLOADS
+                MenuPanel.Settings -> AppNavSection.SETTINGS
+                MenuPanel.About -> AppNavSection.ABOUT
+                MenuPanel.Profile -> AppNavSection.ACCOUNTS
+            }
         }
 
         val activeInstanceId = (uiState.activePanel as? MenuPanel.InstanceDetail)?.instanceId
@@ -329,8 +329,9 @@ fun HomeScreenContent(
                     .onPreviewKeyEvent { keyEvent ->
                         if (keyEvent.type == KeyEventType.KeyDown && !isConsoleActive) {
                             val modPressed = keyEvent.isCtrlPressed || keyEvent.isMetaPressed
+                            val hasModal = uiState.settingsModalOpen || modalBlurState.hasActiveModal
                             when {
-                                modPressed && keyEvent.key == Key.N -> {
+                                modPressed && keyEvent.key == Key.N && !hasModal -> {
                                     onOpenCreateInstance()
                                     true
                                 }
@@ -338,8 +339,8 @@ fun HomeScreenContent(
                                     onCloseSettingsModal()
                                     true
                                 }
-                                keyEvent.key == Key.Escape && uiState.activePanel is MenuPanel.CreateInstance -> {
-                                    onOpenPlay()
+                                keyEvent.key == Key.Escape && !hasModal && uiState.activePanel is MenuPanel.CreateInstance -> {
+                                    if (uiState.backStack.isNotEmpty()) onNavigateBack() else onOpenPlay()
                                     true
                                 }
                                 else -> false
@@ -399,20 +400,6 @@ fun HomeScreenContent(
                         .fillMaxHeight(),
                 ) {
                     AppTopBar(
-                        globalQuery = uiState.globalSearchQuery,
-                        onGlobalQueryChange = onGlobalSearchChange,
-                        onSubmitGlobalSearch = onSubmitGlobalSearch,
-                        matchingInstances = uiState.globalSearchMatchingInstances,
-                        onSelectInstance = onOpenInstanceDetail,
-                        activeDownloadCount = uiState.activeDownloadCount,
-                        onOpenDownloads = onOpenDownloads,
-                        accounts = uiState.accounts,
-                        activeAccount = activeAccount,
-                        fallbackUsername = uiState.username,
-                        onSwitchAccount = onSwitchAccount,
-                        onOpenAccounts = onOpenProfile,
-                        onOpenSettings = onOpenSettings,
-                        onExitApp = onExitApp,
                         canGoBack = uiState.backStack.isNotEmpty(),
                         canGoForward = uiState.forwardStack.isNotEmpty(),
                         onNavigateBack = onNavigateBack,
@@ -503,7 +490,6 @@ fun HomeScreenContent(
                                     onCancelTask = onCancelDownloadTask,
                                     onRetryTask = onRetryDownloadTask,
                                     onClearCompleted = onClearCompletedDownloads,
-                                    onClose = onClosePanel,
                                     modifier = Modifier.fillMaxSize(),
                                 )
 

@@ -32,9 +32,3 @@ class CreateUserUseCase(
         }
     }
 }
-
-class DeleteUserUseCase(
-    private val userRepository: UserRepository,
-) {
-    operator fun invoke() = userRepository.deleteUser()
-}

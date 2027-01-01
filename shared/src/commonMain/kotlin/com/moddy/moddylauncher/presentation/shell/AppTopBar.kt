@@ -1,4 +1,4 @@
-﻿package com.moddy.moddylauncher.presentation.shell
+package com.moddy.moddylauncher.presentation.shell
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -23,8 +23,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.moddy.moddylauncher.domain.model.InstanceData
-import com.moddy.moddylauncher.domain.model.MinecraftAccount
 import com.moddy.moddylauncher.presentation.components.ModdyIcons
 import com.moddy.moddylauncher.presentation.theme.ModdyColors
 import com.moddy.moddylauncher.presentation.theme.tr
@@ -37,20 +35,6 @@ import com.moddy.moddylauncher.presentation.theme.tr
  */
 @Composable
 fun AppTopBar(
-    @Suppress("UNUSED_PARAMETER") globalQuery: String,
-    @Suppress("UNUSED_PARAMETER") onGlobalQueryChange: (String) -> Unit,
-    @Suppress("UNUSED_PARAMETER") onSubmitGlobalSearch: (String) -> Unit,
-    @Suppress("UNUSED_PARAMETER") matchingInstances: List<InstanceData>,
-    @Suppress("UNUSED_PARAMETER") onSelectInstance: (Int) -> Unit,
-    @Suppress("UNUSED_PARAMETER") activeDownloadCount: Int,
-    @Suppress("UNUSED_PARAMETER") onOpenDownloads: () -> Unit,
-    @Suppress("UNUSED_PARAMETER") accounts: List<MinecraftAccount>,
-    @Suppress("UNUSED_PARAMETER") activeAccount: MinecraftAccount?,
-    @Suppress("UNUSED_PARAMETER") fallbackUsername: String,
-    @Suppress("UNUSED_PARAMETER") onSwitchAccount: (String) -> Unit,
-    @Suppress("UNUSED_PARAMETER") onOpenAccounts: () -> Unit,
-    @Suppress("UNUSED_PARAMETER") onOpenSettings: () -> Unit,
-    @Suppress("UNUSED_PARAMETER") onExitApp: () -> Unit,
     canGoBack: Boolean = false,
     canGoForward: Boolean = false,
     onNavigateBack: () -> Unit = {},

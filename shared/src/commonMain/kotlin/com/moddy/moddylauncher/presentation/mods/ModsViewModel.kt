@@ -486,9 +486,12 @@ class ModsViewModel(
      * - For Modpacks: opens automatic instance creation dialog preconfigured from modpack metadata.
      * - For Mods/Shaders/Resource Packs/Datapacks: resolves compatibility and opens compatible-instance picker modal.
      */
+    private var compatibilityJob: Job? = null
+
     fun requestInstall(resource: ModSearchItem) {
         if (_uiState.value.installingId != null) return
 
+        compatibilityJob?.cancel()
         _uiState.update {
             it.copy(
                 error = null,
@@ -497,7 +500,7 @@ class ModsViewModel(
             )
         }
 
-        viewModelScope.launch {
+        compatibilityJob = viewModelScope.launch {
             val compatResult = runCatching {
                 withContext(Dispatchers.IO) { getResourceCompatibilityUseCase(resource) }
             }
@@ -600,6 +603,8 @@ class ModsViewModel(
     fun dismissInstallModal() {
         val modal = _uiState.value.installModal
         if (modal is InstallModalState.CreateModpackInstance && modal.creating) return
+        compatibilityJob?.cancel()
+        compatibilityJob = null
         _uiState.update { it.copy(installModal = InstallModalState.Hidden) }
     }
 
@@ -608,6 +613,8 @@ class ModsViewModel(
         val modal = _uiState.value.installModal
         if (modal is InstallModalState.CreateModpackInstance && modal.creating) return
         if (_uiState.value.installingId != null) return
+        compatibilityJob?.cancel()
+        compatibilityJob = null
         initialized = false
         _uiState.update {
             it.copy(

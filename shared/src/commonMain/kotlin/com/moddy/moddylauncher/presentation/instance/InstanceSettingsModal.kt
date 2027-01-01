@@ -321,7 +321,7 @@ fun InstanceSettingsModal(
                                         text = "App settings",
                                         variant = ModdyButtonVariant.Secondary,
                                         onClick = {
-                                            onDismiss()
+                                            requestClose()
                                             onOpenGlobalSettings()
                                         },
                                     )

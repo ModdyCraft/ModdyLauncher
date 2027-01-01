@@ -733,4 +733,9 @@
     <string name="detail.search_installed_empty">No installed items match "%s"</string>
     <string name="detail.incompatible_badge">Incompatible</string>
     <string name="detail.find_alternative">Find Alternative</string>
+    <string name="settings.apply">Apply</string>
+    <string name="settings.discard">Discard</string>
+    <string name="settings.unsaved_changes_label">You have unsaved changes</string>
+    <string name="settings.unsaved_tab_warning">Changes have not been applied yet. Click Apply or Discard before switching tabs.</string>
+    <string name="inst_settings.syncing_resources">Syncing instance files &amp; resources...</string>
 </resources>

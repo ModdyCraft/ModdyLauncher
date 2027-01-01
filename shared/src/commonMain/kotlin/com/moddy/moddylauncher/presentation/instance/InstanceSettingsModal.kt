@@ -83,6 +83,7 @@ fun InstanceSettingsModal(
     onRepairInstance: () -> Unit,
     onUpdateLoader: () -> Unit,
     onSaveChanges: () -> Unit,
+    onDiscardChanges: () -> Unit = {},
     onRequestDeleteInstance: () -> Unit,
     onCancelDeleteInstance: () -> Unit,
     onConfirmDeleteInstance: () -> Unit,
@@ -92,6 +93,7 @@ fun InstanceSettingsModal(
     val instance = uiState.instance ?: return
     val scope = rememberCoroutineScope()
     var activeCategory by remember { mutableStateOf(InstanceSettingsCategory.GENERAL) }
+    var unsavedTabWarning by remember { mutableStateOf<String?>(null) }
     var updateChannel by remember { mutableStateOf("Stable") }
     var useCustomGameSettings by remember { mutableStateOf(true) }
     var sandboxNetwork by remember { mutableStateOf(true) }
@@ -109,14 +111,38 @@ fun InstanceSettingsModal(
     var syncHotbars by remember { mutableStateOf(false) }
     var feedbackBanner by remember { mutableStateOf<String?>(null) }
 
+    LaunchedEffect(uiState.hasUnsavedConfigChanges) {
+        if (!uiState.hasUnsavedConfigChanges) {
+            unsavedTabWarning = null
+        }
+    }
+
     val style = ModdyTheme.style
     val panelShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
     val outerHPad = (28f * style.spacingScale).dp
     val outerVPad = (20f * style.spacingScale).dp
     val displayName = uiState.instanceName.ifBlank { instance.instanceName }
 
+    fun attemptSelectCategory(target: InstanceSettingsCategory) {
+        if (target == activeCategory) return
+        if (uiState.hasUnsavedConfigChanges) {
+            unsavedTabWarning = "settings.unsaved_tab_warning"
+            LauncherToastBus.show(
+                title = "Unsaved Changes",
+                message = "Apply or discard your changes before switching tabs.",
+                kind = LauncherToastKind.WARNING,
+            )
+            return
+        }
+        unsavedTabWarning = null
+        activeCategory = target
+    }
+
     SettingsModalShell(
-        onDismiss = onDismiss,
+        onDismiss = {
+            onDiscardChanges()
+            onDismiss()
+        },
         headerContent = {
             Text(
                 text = displayName,
@@ -188,7 +214,7 @@ fun InstanceSettingsModal(
                             label = tr(cat.labelKey),
                             active = activeCategory == cat,
                             betaBadge = cat.betaBadge,
-                            onClick = { activeCategory = cat },
+                            onClick = { attemptSelectCategory(cat) },
                         )
                     }
                     Spacer(Modifier.height(10.dp))
@@ -198,7 +224,7 @@ fun InstanceSettingsModal(
                             label = tr(cat.labelKey),
                             active = activeCategory == cat,
                             betaBadge = cat.betaBadge,
-                            onClick = { activeCategory = cat },
+                            onClick = { attemptSelectCategory(cat) },
                         )
                     }
                 }
@@ -226,6 +252,33 @@ fun InstanceSettingsModal(
                             .verticalScroll(rememberScrollState())
                             .padding((22f * style.spacingScale).dp),
                     ) {
+                        if (!unsavedTabWarning.isNullOrBlank()) {
+                            val warnShape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(warnShape)
+                                    .background(ModdyColors.Accent.copy(alpha = 0.14f))
+                                    .border(1.dp, ModdyColors.AccentBright.copy(alpha = 0.55f), warnShape)
+                                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                            ) {
+                                Icon(
+                                    imageVector = ModdyIcons.Warning,
+                                    contentDescription = null,
+                                    tint = ModdyColors.AccentBright,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Text(
+                                    text = tr(unsavedTabWarning!!),
+                                    color = ModdyColors.AccentBright,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        }
+
                         if (!feedbackBanner.isNullOrBlank()) {
                             Box(
                                 modifier = Modifier
@@ -936,33 +989,68 @@ fun InstanceSettingsModal(
                     HorizontalDivider(color = ModdyColors.Border, thickness = 1.dp)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.End,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 22.dp, vertical = 14.dp),
                     ) {
-                        ModdyButton(
-                            text = tr("common.cancel"),
-                            variant = ModdyButtonVariant.Secondary,
-                            onClick = requestClose,
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        val canSave = !uiState.loading &&
-                            !uiState.loadingLoaderVersions &&
-                            !uiState.saving &&
-                            !isRunning &&
-                            uiState.version.isNotBlank() &&
-                            (!uiState.needsLoaderVersion || uiState.loaderVersion.isNotBlank())
-                        ModdyButton(
-                            text = tr("common.save"),
-                            icon = ModdyIcons.Check,
-                            variant = ModdyButtonVariant.Primary,
-                            enabled = canSave,
-                            onClick = {
-                                onSaveChanges()
-                                requestClose()
-                            },
-                        )
+                        when {
+                            uiState.syncingResources -> Text(
+                                text = tr("inst_settings.syncing_resources"),
+                                color = ModdyColors.Info,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            uiState.hasUnsavedConfigChanges -> Text(
+                                text = tr("settings.unsaved_changes_label"),
+                                color = ModdyColors.AccentBright,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            else -> Spacer(Modifier.width(1.dp))
+                        }
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            if (uiState.hasUnsavedConfigChanges) {
+                                ModdyButton(
+                                    text = tr("settings.discard"),
+                                    variant = ModdyButtonVariant.Ghost,
+                                    onClick = {
+                                        unsavedTabWarning = null
+                                        onDiscardChanges()
+                                    },
+                                )
+                            }
+                            ModdyButton(
+                                text = tr("common.close"),
+                                variant = ModdyButtonVariant.Secondary,
+                                onClick = {
+                                    onDiscardChanges()
+                                    requestClose()
+                                },
+                            )
+                            val canSave = !uiState.loading &&
+                                !uiState.loadingLoaderVersions &&
+                                !uiState.saving &&
+                                !uiState.syncingResources &&
+                                !isRunning &&
+                                uiState.hasUnsavedConfigChanges &&
+                                uiState.version.isNotBlank() &&
+                                (!uiState.needsLoaderVersion || uiState.loaderVersion.isNotBlank())
+                            ModdyButton(
+                                text = tr("settings.apply"),
+                                icon = ModdyIcons.Check,
+                                variant = ModdyButtonVariant.Primary,
+                                enabled = canSave,
+                                onClick = {
+                                    unsavedTabWarning = null
+                                    onSaveChanges()
+                                },
+                            )
+                        }
                     }
                 }
             }

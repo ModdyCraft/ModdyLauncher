@@ -1,4 +1,4 @@
-﻿package com.moddy.moddylauncher.presentation.settings
+package com.moddy.moddylauncher.presentation.settings
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -43,10 +43,21 @@ fun SettingsPanel(
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
+    DisposableEffect(Unit) {
+        onDispose {
+            viewModel.discardChanges()
+        }
+    }
+
     SettingsPanelContent(
         uiState = uiState,
         showFooterClose = showFooterClose,
-        onClose = onClose,
+        onClose = {
+            viewModel.discardChanges()
+            onClose()
+        },
+        onApplyChanges = viewModel::applyChanges,
+        onDiscardChanges = viewModel::discardChanges,
         onSelectTab = viewModel::selectTab,
         onSelectLanguage = viewModel::setLanguage,
         onOpenLanguagesFolder = viewModel::openLanguagesFolder,
@@ -96,6 +107,8 @@ fun SettingsPanelContent(
     uiState: SettingsUiState,
     showFooterClose: Boolean = false,
     onClose: () -> Unit = {},
+    onApplyChanges: () -> Unit = {},
+    onDiscardChanges: () -> Unit = {},
     onSelectTab: (SettingsTab) -> Unit,
     onSelectLanguage: (String) -> Unit = {},
     onOpenLanguagesFolder: () -> Unit = {},
@@ -246,6 +259,33 @@ fun SettingsPanelContent(
                         .verticalScroll(scrollState)
                         .padding((22f * style.spacingScale).dp),
                 ) {
+                    if (!uiState.unsavedChangesWarning.isNullOrBlank()) {
+                        val warnShape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(warnShape)
+                                .background(ModdyColors.Accent.copy(alpha = 0.14f))
+                                .border(1.dp, ModdyColors.AccentBright.copy(alpha = 0.55f), warnShape)
+                                .padding(horizontal = 12.dp, vertical = 9.dp),
+                        ) {
+                            Icon(
+                                imageVector = ModdyIcons.Warning,
+                                contentDescription = null,
+                                tint = ModdyColors.AccentBright,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = tr(uiState.unsavedChangesWarning),
+                                color = ModdyColors.AccentBright,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+
                     when (uiState.activeTab) {
                         SettingsTab.GENERAL -> GeneralSettingsSection(
                             uiState = uiState,
@@ -314,20 +354,52 @@ fun SettingsPanelContent(
                     }
                 }
 
-                if (showFooterClose) {
+                if (showFooterClose || uiState.hasUnsavedChanges) {
                     HorizontalDivider(color = ModdyColors.Border, thickness = 1.dp)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.End,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 22.dp, vertical = 14.dp),
                     ) {
-                        ModdyButton(
-                            text = tr("common.close"),
-                            variant = ModdyButtonVariant.Secondary,
-                            onClick = onClose,
-                        )
+                        if (uiState.hasUnsavedChanges) {
+                            Text(
+                                text = tr("settings.unsaved_changes_label"),
+                                color = ModdyColors.AccentBright,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        } else {
+                            Spacer(Modifier.width(1.dp))
+                        }
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            if (uiState.hasUnsavedChanges) {
+                                ModdyButton(
+                                    text = tr("settings.discard"),
+                                    variant = ModdyButtonVariant.Ghost,
+                                    onClick = onDiscardChanges,
+                                )
+                            }
+                            if (showFooterClose) {
+                                ModdyButton(
+                                    text = tr("common.close"),
+                                    variant = ModdyButtonVariant.Secondary,
+                                    onClick = onClose,
+                                )
+                            }
+                            ModdyButton(
+                                text = tr("settings.apply"),
+                                icon = ModdyIcons.Check,
+                                variant = ModdyButtonVariant.Primary,
+                                enabled = uiState.hasUnsavedChanges,
+                                onClick = onApplyChanges,
+                            )
+                        }
                     }
                 }
             }

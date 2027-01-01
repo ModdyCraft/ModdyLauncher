@@ -43,6 +43,7 @@ import kotlin.time.Duration.Companion.milliseconds
 @Composable
 fun SettingsModalShell(
     onDismiss: () -> Unit,
+    dismissOnClickOutside: Boolean = false,
     headerContent: @Composable RowScope.() -> Unit,
     content: @Composable ColumnScope.(requestClose: () -> Unit) -> Unit,
 ) {
@@ -80,8 +81,11 @@ fun SettingsModalShell(
     )
 
     Dialog(
-        onDismissRequest = requestClose,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        onDismissRequest = { if (dismissOnClickOutside) requestClose() },
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnClickOutside = dismissOnClickOutside,
+        ),
     ) {
         Box(
             contentAlignment = Alignment.Center,
@@ -91,7 +95,7 @@ fun SettingsModalShell(
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
-                    onClick = requestClose,
+                    onClick = { if (dismissOnClickOutside) requestClose() },
                 )
                 .padding(horizontal = 24.dp, vertical = 20.dp),
         ) {

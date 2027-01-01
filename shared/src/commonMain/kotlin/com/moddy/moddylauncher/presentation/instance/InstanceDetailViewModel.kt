@@ -46,6 +46,21 @@ enum class InstanceResourceCategory(val title: String, val resourceType: Resourc
     WORLDS("Mundos", null),
 }
 
+data class InstanceConfigSnapshot(
+    val instanceName: String,
+    val iconKey: String,
+    val versionFilter: VersionType,
+    val clientFilter: ClientType,
+    val version: String,
+    val loaderVersion: String,
+    val javaExecutable: String,
+    val jvmArgs: String,
+    val width: String,
+    val height: String,
+    val fullWindow: Boolean,
+    val sandboxEnabled: Boolean,
+)
+
 data class PostLoaderUpdateSummary(
     val loaderName: String,
     val previousVersion: String,
@@ -65,7 +80,8 @@ data class InstanceDetailUiState(
     val playtimeLabel: String = "Sin jugar",
     // Embedded Console session
     val consoleSession: InstanceConsoleSession? = null,
-    // Config fields
+    // Config fields (draft until Save/Apply)
+    val configBaseline: InstanceConfigSnapshot? = null,
     val instanceName: String = "",
     val iconKey: String = InstanceIcon.DEFAULT.key,
     val availableVersionTypes: List<VersionType> = listOf(VersionType.Release),
@@ -107,8 +123,9 @@ data class InstanceDetailUiState(
     val logFilterQuery: String = "",
     // Screenshots
     val screenshots: List<InstanceScreenshotInfo> = emptyList(),
-    // Repair & Update Loader workflows
+    // Repair, Sync & Update Loader workflows
     val repairing: Boolean = false,
+    val syncingResources: Boolean = false,
     val repairReport: InstanceRepairReport? = null,
     val updatingLoader: Boolean = false,
     val postLoaderUpdate: PostLoaderUpdateSummary? = null,
@@ -120,6 +137,25 @@ data class InstanceDetailUiState(
     val error: String? = null,
 ) {
     val needsLoaderVersion: Boolean get() = clientFilter != ClientType.Vanilla
+
+    val currentConfigSnapshot: InstanceConfigSnapshot
+        get() = InstanceConfigSnapshot(
+            instanceName = instanceName,
+            iconKey = iconKey,
+            versionFilter = versionFilter,
+            clientFilter = clientFilter,
+            version = version,
+            loaderVersion = if (needsLoaderVersion) loaderVersion else "",
+            javaExecutable = javaExecutable.ifBlank { "Default" },
+            jvmArgs = jvmArgs,
+            width = width,
+            height = height,
+            fullWindow = fullWindow,
+            sandboxEnabled = sandboxEnabled,
+        )
+
+    val hasUnsavedConfigChanges: Boolean
+        get() = configBaseline != null && currentConfigSnapshot != configBaseline
 
     val visibleLoaderEntries: List<ModLoaderVersion>
         get() = if (showUnstableLoaders) {
@@ -291,9 +327,28 @@ class InstanceDetailViewModel(
                 ResourceCompatibilityMatcher.parseRamGb(effectiveJvmArgs, globalSettings.defaultRamGb),
             )
 
+            val effectiveJavaExec = instance.javaExec.ifBlank { globalSettings.defaultJavaExec }
+            val effectiveWidth = instance.width.takeIf { w -> w > 0 }?.toString().orEmpty()
+            val effectiveHeight = instance.height.takeIf { h -> h > 0 }?.toString().orEmpty()
+            val baseline = InstanceConfigSnapshot(
+                instanceName = instance.instanceName,
+                iconKey = instance.iconKey,
+                versionFilter = targetFilter,
+                clientFilter = targetClient,
+                version = instance.version,
+                loaderVersion = if (targetClient != ClientType.Vanilla) instance.loaderVersion else "",
+                javaExecutable = effectiveJavaExec.ifBlank { "Default" },
+                jvmArgs = effectiveJvmArgs,
+                width = effectiveWidth,
+                height = effectiveHeight,
+                fullWindow = instance.fullWindow,
+                sandboxEnabled = instance.sandboxEnabled,
+            )
+
             _uiState.update { current ->
                 current.copy(
                     instance = instance,
+                    configBaseline = baseline,
                     playtimeLabel = PlaytimeFormatter.format(stats.playTimeSeconds),
                     instanceName = instance.instanceName,
                     iconKey = instance.iconKey,
@@ -304,11 +359,11 @@ class InstanceDetailViewModel(
                     versions = finalVersions,
                     loaderVersion = instance.loaderVersion,
                     ramGb = parsedRam,
-                    javaExecutable = instance.javaExec.ifBlank { globalSettings.defaultJavaExec },
+                    javaExecutable = effectiveJavaExec,
                     jreList = jreOptions,
                     jvmArgs = effectiveJvmArgs,
-                    width = instance.width.takeIf { w -> w > 0 }?.toString().orEmpty(),
-                    height = instance.height.takeIf { h -> h > 0 }?.toString().orEmpty(),
+                    width = effectiveWidth,
+                    height = effectiveHeight,
                     fullWindow = instance.fullWindow,
                     sandboxEnabled = instance.sandboxEnabled,
                     instanceFolderPath = profileDir.absolutePath,
@@ -595,6 +650,54 @@ class InstanceDetailViewModel(
         _uiState.update { it.copy(sandboxEnabled = enabled, statusMessage = null) }
     }
 
+    fun discardConfigChanges() {
+        val state = _uiState.value
+        val baseline = state.configBaseline ?: return
+        val versionFilterChanged = state.versionFilter != baseline.versionFilter
+        val loaderContextChanged = state.clientFilter != baseline.clientFilter || state.version != baseline.version
+        val restoredRam = com.moddy.moddylauncher.core.system.SystemHardware.clampRamGb(
+            ResourceCompatibilityMatcher.parseRamGb(baseline.jvmArgs, state.ramGb),
+        )
+        _uiState.update {
+            it.copy(
+                instanceName = baseline.instanceName,
+                iconKey = baseline.iconKey,
+                versionFilter = baseline.versionFilter,
+                clientFilter = baseline.clientFilter,
+                version = baseline.version,
+                loaderVersion = baseline.loaderVersion,
+                ramGb = restoredRam,
+                javaExecutable = baseline.javaExecutable,
+                jvmArgs = baseline.jvmArgs,
+                width = baseline.width,
+                height = baseline.height,
+                fullWindow = baseline.fullWindow,
+                sandboxEnabled = baseline.sandboxEnabled,
+                error = null,
+                statusMessage = null,
+            )
+        }
+        if (versionFilterChanged) {
+            viewModelScope.launch {
+                val ids = runCatching {
+                    withContext(Dispatchers.IO) { getVersions(baseline.versionFilter).map { it.id } }
+                }.onFailure {
+                    if (it is CancellationException) {
+                        ensureActive()
+                    }
+                }.getOrDefault(emptyList())
+                val finalVersions = buildList {
+                    if (baseline.version.isNotBlank() && baseline.version !in ids) add(baseline.version)
+                    addAll(ids)
+                }
+                _uiState.update { it.copy(versions = finalVersions) }
+            }
+        }
+        if (loaderContextChanged && baseline.clientFilter != ClientType.Vanilla && baseline.version.isNotBlank()) {
+            refreshLoaderVersions(baseline.clientFilter, baseline.version, preferred = baseline.loaderVersion)
+        }
+    }
+
     fun saveChanges(onSaved: () -> Unit) {
         val state = _uiState.value
         val existing = state.instance ?: return
@@ -626,6 +729,27 @@ class InstanceDetailViewModel(
             val versionOrLoaderChanged = updated.version != existing.version ||
                 updated.clientFilter != existing.clientFilter ||
                 updated.loaderVersion != existing.loaderVersion
+            val previousSummary = buildString {
+                append(existing.version)
+                val prevLoader = ClientType.fromName(existing.clientFilter)
+                if (prevLoader != ClientType.Vanilla && existing.loaderVersion.isNotBlank()) {
+                    append(" • ${prevLoader.displayName} ${existing.loaderVersion}")
+                }
+            }
+            val newBaseline = InstanceConfigSnapshot(
+                instanceName = updated.instanceName,
+                iconKey = updated.iconKey,
+                versionFilter = VersionType.fromName(updated.versionFilter),
+                clientFilter = ClientType.fromName(updated.clientFilter),
+                version = updated.version,
+                loaderVersion = updated.loaderVersion,
+                javaExecutable = updated.javaExec.ifBlank { "Default" },
+                jvmArgs = updated.jvmArgs,
+                width = updated.width.takeIf { w -> w > 0 }?.toString().orEmpty(),
+                height = updated.height.takeIf { h -> h > 0 }?.toString().orEmpty(),
+                fullWindow = updated.fullWindow,
+                sandboxEnabled = updated.sandboxEnabled,
+            )
             withContext(Dispatchers.IO) { saveInstance(updated) }
             LauncherActivityLogger.info(
                 "INSTANCE",
@@ -634,26 +758,131 @@ class InstanceDetailViewModel(
             _uiState.update {
                 it.copy(
                     instance = updated,
+                    configBaseline = newBaseline,
                     instanceName = updated.instanceName,
                     saving = false,
                     statusMessage = null,
                     incompatibleFileReasons = if (versionOrLoaderChanged) emptyMap() else it.incompatibleFileReasons,
                 )
             }
-            if (versionOrLoaderChanged) {
-                refreshCurrentResources(updated, _uiState.value.resourceCategory)
-            }
-            LauncherToastBus.show(
-                title = updated.instanceName,
-                message = if (versionOrLoaderChanged) {
-                    val loaderLabel = ClientType.fromName(updated.clientFilter).displayName
-                    "Saved (MC ${updated.version} • $loaderLabel)"
-                } else {
-                    "Settings saved."
-                },
-                kind = LauncherToastKind.SUCCESS,
-            )
             onSaved()
+
+            if (versionOrLoaderChanged) {
+                syncInstanceResourcesAfterVersionChange(
+                    updated = updated,
+                    previousSummary = previousSummary,
+                    onSynced = onSaved,
+                )
+            } else {
+                LauncherToastBus.show(
+                    title = updated.instanceName,
+                    message = "Settings applied.",
+                    kind = LauncherToastKind.SUCCESS,
+                )
+            }
+        }
+    }
+
+    private fun syncInstanceResourcesAfterVersionChange(
+        updated: InstanceData,
+        previousSummary: String,
+        onSynced: () -> Unit,
+    ) {
+        val loader = ClientType.fromName(updated.clientFilter)
+        val targetSummary = buildString {
+            append("MC ${updated.version}")
+            if (loader != ClientType.Vanilla) {
+                append(" • ${loader.displayName}")
+                if (updated.loaderVersion.isNotBlank()) append(" ${updated.loaderVersion}")
+            }
+        }
+
+        _uiState.update { it.copy(syncingResources = true, error = null) }
+        LauncherToastBus.show(
+            title = updated.instanceName,
+            message = "Syncing $targetSummary & checking resources...",
+            kind = LauncherToastKind.INFO,
+        )
+
+        viewModelScope.launch {
+            val repairResult = runCatching {
+                withContext(Dispatchers.IO) {
+                    repairInstanceUseCase(updated) { line ->
+                        processManager.appendLine(updated.id, line)
+                    }
+                }
+            }
+
+            refreshCurrentResources(updated, _uiState.value.resourceCategory)
+
+            val pendingUpdates = runCatching {
+                withContext(Dispatchers.IO) {
+                    checkInstalledResourceUpdatesUseCase(
+                        instance = updated,
+                        resourceTypes = listOf(
+                            ResourceType.MOD,
+                            ResourceType.SHADER,
+                            ResourceType.RESOURCE_PACK,
+                            ResourceType.DATAPACK,
+                        ),
+                    )
+                }
+            }.onFailure {
+                if (it is CancellationException) {
+                    ensureActive()
+                }
+            }.getOrDefault(emptyList())
+
+            _uiState.update { current ->
+                current.copy(
+                    syncingResources = false,
+                    repairReport = repairResult.getOrNull() ?: current.repairReport,
+                    postLoaderUpdate = if (pendingUpdates.isNotEmpty()) {
+                        PostLoaderUpdateSummary(
+                            loaderName = if (loader == ClientType.Vanilla) "Minecraft" else loader.displayName,
+                            previousVersion = previousSummary,
+                            newVersion = targetSummary,
+                            checkingResources = false,
+                            pendingUpdates = pendingUpdates,
+                        )
+                    } else {
+                        current.postLoaderUpdate
+                    },
+                )
+            }
+
+            val report = repairResult.getOrNull()
+            when {
+                repairResult.isFailure -> {
+                    LauncherToastBus.show(
+                        title = updated.instanceName,
+                        message = repairResult.exceptionOrNull()?.message ?: "Resource sync failed for $targetSummary.",
+                        kind = LauncherToastKind.ERROR,
+                    )
+                }
+                report != null && report.errors.isNotEmpty() -> {
+                    LauncherToastBus.show(
+                        title = updated.instanceName,
+                        message = "Synced with warnings: ${report.errors.first()}",
+                        kind = LauncherToastKind.WARNING,
+                    )
+                }
+                pendingUpdates.isNotEmpty() -> {
+                    LauncherToastBus.show(
+                        title = updated.instanceName,
+                        message = "Synced $targetSummary (${pendingUpdates.size} compatible resource updates found).",
+                        kind = LauncherToastKind.SUCCESS,
+                    )
+                }
+                else -> {
+                    LauncherToastBus.show(
+                        title = updated.instanceName,
+                        message = "Synced $targetSummary successfully.",
+                        kind = LauncherToastKind.SUCCESS,
+                    )
+                }
+            }
+            onSynced()
         }
     }
 
@@ -1133,6 +1362,7 @@ class InstanceDetailViewModel(
             _uiState.update {
                 it.copy(
                     instance = updatedInstance,
+                    configBaseline = it.configBaseline?.copy(loaderVersion = updatedInstance.loaderVersion),
                     loaderVersion = updatedInstance.loaderVersion,
                     updatingLoader = false,
                     statusMessage = null,

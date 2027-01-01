@@ -1998,6 +1998,81 @@ class SharedLogicDesktopTest {
         }
     }
 
+    @Test
+    fun settingsModalDraftDirtyStateAndI18nWork() {
+        // 1. Global SettingsUiState tracks draft vs saved changes accurately
+        val saved = LauncherSettings(themeMode = ThemeMode.DARK, defaultRamGb = 4)
+        val cleanGlobal = com.moddy.moddylauncher.presentation.settings.SettingsUiState(
+            savedSettings = saved,
+            settings = saved,
+        )
+        assertFalse(cleanGlobal.hasUnsavedChanges)
+
+        val dirtyGlobal = cleanGlobal.copy(settings = saved.copy(themeMode = ThemeMode.LIGHT))
+        assertTrue(dirtyGlobal.hasUnsavedChanges)
+
+        val revertedGlobal = dirtyGlobal.copy(settings = saved)
+        assertFalse(revertedGlobal.hasUnsavedChanges)
+
+        // 2. InstanceDetailUiState tracks draft edits against configBaseline accurately
+        val baseline = com.moddy.moddylauncher.presentation.instance.InstanceConfigSnapshot(
+            instanceName = "Survival",
+            iconKey = "default",
+            versionFilter = VersionType.Release,
+            clientFilter = ClientType.Fabric,
+            version = "1.21.4",
+            loaderVersion = "0.16.10",
+            javaExecutable = "Default",
+            jvmArgs = AppConfig.DEFAULT_JVM_ARGS,
+            width = "",
+            height = "",
+            fullWindow = false,
+            sandboxEnabled = false,
+        )
+        val cleanInst = com.moddy.moddylauncher.presentation.instance.InstanceDetailUiState(
+            configBaseline = baseline,
+            instanceName = "Survival",
+            iconKey = "default",
+            versionFilter = VersionType.Release,
+            clientFilter = ClientType.Fabric,
+            version = "1.21.4",
+            loaderVersion = "0.16.10",
+            javaExecutable = "Default",
+            jvmArgs = AppConfig.DEFAULT_JVM_ARGS,
+            width = "",
+            height = "",
+            fullWindow = false,
+            sandboxEnabled = false,
+        )
+        assertFalse(cleanInst.hasUnsavedConfigChanges)
+        assertTrue(cleanInst.copy(version = "1.21.5").hasUnsavedConfigChanges)
+        assertTrue(cleanInst.copy(sandboxEnabled = true).hasUnsavedConfigChanges)
+        assertFalse(cleanInst.copy(version = "1.21.5").copy(version = "1.21.4").hasUnsavedConfigChanges)
+
+        // 3. New EN & ES settings modal localization keys exist
+        val tempDir = Files.createTempDirectory("moddy-settings-modal-i18n-test").toFile()
+        try {
+            val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+            val settingsRepo = SettingsRepositoryImpl(json, File(tempDir, "settings.json"))
+            val translationRepo = TranslationRepositoryImpl(settingsRepo, File(tempDir, "languages"))
+            val requiredKeys = listOf(
+                "settings.apply",
+                "settings.discard",
+                "settings.unsaved_changes_label",
+                "settings.unsaved_tab_warning",
+                "inst_settings.syncing_resources",
+            )
+            translationRepo.setLanguage("en")
+            val enCatalog = translationRepo.getCurrentCatalog()
+            requiredKeys.forEach { key -> assertTrue(enCatalog.get(key) != key, "Missing EN key: $key") }
+            translationRepo.setLanguage("es")
+            val esCatalog = translationRepo.getCurrentCatalog()
+            requiredKeys.forEach { key -> assertTrue(esCatalog.get(key) != key, "Missing ES key: $key") }
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
     private class FakeMicrosoftAuthRepository : MicrosoftAuthRepository {
         override suspend fun requestDeviceCode(): MicrosoftDeviceCodeInfo =
             MicrosoftDeviceCodeInfo("ABCD-1234", "dev", "https://microsoft.com/link", 900, 5, "")

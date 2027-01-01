@@ -2077,13 +2077,20 @@ class SharedLogicDesktopTest {
                 "sync_modal.complete_repair",
                 "sync_modal.in_progress_hint",
                 "sync_modal.review_updates",
+                "sync_modal.updates_badge",
             )
             translationRepo.setLanguage("en")
             val enCatalog = translationRepo.getCurrentCatalog()
             requiredKeys.forEach { key -> assertTrue(enCatalog.get(key) != key, "Missing EN key: $key") }
+            assertEquals("5482 files checked", enCatalog.get("repair.checked_badge", 5482))
+            assertEquals("1 repaired", enCatalog.get("repair.repaired_badge", 1))
+            assertEquals("3 updates", enCatalog.get("sync_modal.updates_badge", 3))
             translationRepo.setLanguage("es")
             val esCatalog = translationRepo.getCurrentCatalog()
             requiredKeys.forEach { key -> assertTrue(esCatalog.get(key) != key, "Missing ES key: $key") }
+            assertEquals("5482 archivos verificados", esCatalog.get("repair.checked_badge", 5482))
+            assertEquals("1 reparados", esCatalog.get("repair.repaired_badge", 1))
+            assertEquals("3 actualizaciones", esCatalog.get("sync_modal.updates_badge", 3))
         } finally {
             tempDir.deleteRecursively()
         }

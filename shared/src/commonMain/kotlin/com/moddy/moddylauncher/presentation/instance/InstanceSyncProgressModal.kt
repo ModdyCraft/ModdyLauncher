@@ -50,6 +50,7 @@ internal fun InstanceSyncProgressModal(
     val style = ModdyTheme.style
     val modalShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
     val rowShape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
+    val bodyScrollState = rememberScrollState()
     val logScrollState = rememberScrollState()
 
     LaunchedEffect(state.recentLogs.size) {
@@ -71,14 +72,14 @@ internal fun InstanceSyncProgressModal(
     ) {
         Column(
             modifier = Modifier
-                .widthIn(min = 500.dp, max = 620.dp)
-                .heightIn(max = 600.dp)
+                .widthIn(min = 500.dp, max = 640.dp)
+                .heightIn(max = 640.dp)
                 .clip(modalShape)
                 .background(ModdyColors.PanelBg)
                 .border(1.dp, ModdyColors.BorderStrong, modalShape)
                 .padding(20.dp),
         ) {
-            // Header
+            // Header (always keeps natural height)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -129,118 +130,126 @@ internal fun InstanceSyncProgressModal(
             HorizontalDivider(thickness = 1.dp, color = ModdyColors.Border)
             Spacer(Modifier.height(14.dp))
 
-            // Progress bar while running
-            if (state.inProgress) {
-                LinearProgressIndicator(
-                    color = ModdyColors.Accent,
-                    trackColor = ModdyColors.SurfaceElevated,
-                    modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)),
-                )
-                Spacer(Modifier.height(12.dp))
-            }
-
-            // Step-by-step checklist
+            // Scrollable middle body (measured after header & footer so footer is never squashed)
             Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .verticalScroll(bodyScrollState),
             ) {
-                state.steps.forEach { step ->
-                    SyncStepRow(step = step, shape = rowShape)
+                // Progress bar while running
+                if (state.inProgress) {
+                    LinearProgressIndicator(
+                        color = ModdyColors.Accent,
+                        trackColor = ModdyColors.SurfaceElevated,
+                        modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)),
+                    )
+                    Spacer(Modifier.height(12.dp))
                 }
-            }
 
-            // Live log output box
-            if (state.recentLogs.isNotEmpty()) {
-                Spacer(Modifier.height(12.dp))
+                // Step-by-step checklist
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 64.dp, max = 140.dp)
-                        .clip(rowShape)
-                        .background(ModdyColors.InputBg)
-                        .border(1.dp, ModdyColors.Border, rowShape)
-                        .padding(10.dp)
-                        .verticalScroll(logScrollState),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    state.recentLogs.forEach { line ->
-                        Text(
-                            text = line,
-                            color = ModdyColors.TextSecondary,
-                            fontSize = 10.5.sp,
-                            fontFamily = FontFamily.Monospace,
-                            lineHeight = 15.sp,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                    state.steps.forEach { step ->
+                        SyncStepRow(step = step, shape = rowShape)
                     }
                 }
-            }
 
-            // Completion / Error Summary Banner
-            if (state.completed) {
-                Spacer(Modifier.height(12.dp))
-                val hasError = !state.error.isNullOrBlank()
-                val bannerColor = if (hasError) ModdyColors.DangerBright else ModdyColors.StatusReady
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(rowShape)
-                        .background(bannerColor.copy(alpha = 0.14f))
-                        .border(1.dp, bannerColor.copy(alpha = 0.45f), rowShape)
-                        .padding(12.dp),
-                ) {
-                    Icon(
-                        imageVector = if (hasError) ModdyIcons.Warning else ModdyIcons.Check,
-                        contentDescription = null,
-                        tint = bannerColor,
-                        modifier = Modifier.size(18.dp),
-                    )
+                // Live log output box
+                if (state.recentLogs.isNotEmpty()) {
+                    Spacer(Modifier.height(12.dp))
                     Column(
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 64.dp, max = 128.dp)
+                            .clip(rowShape)
+                            .background(ModdyColors.InputBg)
+                            .border(1.dp, ModdyColors.Border, rowShape)
+                            .padding(10.dp)
+                            .verticalScroll(logScrollState),
                     ) {
-                        Text(
-                            text = if (hasError) {
-                                state.error.orEmpty()
-                            } else if (state.mode == InstanceSyncOperationMode.VERSION_SYNC) {
-                                tr("sync_modal.complete_sync")
-                            } else {
-                                tr("sync_modal.complete_repair")
-                            },
-                            color = ModdyColors.TextPrimary,
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold,
+                        state.recentLogs.forEach { line ->
+                            Text(
+                                text = line,
+                                color = ModdyColors.TextSecondary,
+                                fontSize = 10.5.sp,
+                                fontFamily = FontFamily.Monospace,
+                                lineHeight = 15.sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+
+                // Completion / Error Summary Banner
+                if (state.completed) {
+                    Spacer(Modifier.height(12.dp))
+                    val hasError = !state.error.isNullOrBlank()
+                    val bannerColor = if (hasError) ModdyColors.DangerBright else ModdyColors.StatusReady
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(rowShape)
+                            .background(bannerColor.copy(alpha = 0.14f))
+                            .border(1.dp, bannerColor.copy(alpha = 0.45f), rowShape)
+                            .padding(12.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (hasError) ModdyIcons.Warning else ModdyIcons.Check,
+                            contentDescription = null,
+                            tint = bannerColor,
+                            modifier = Modifier.size(18.dp),
                         )
-                        if (state.checkedFiles > 0 || state.repairedFiles > 0 || state.loaderVerified || state.pendingUpdateCount > 0) {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                if (state.checkedFiles > 0) {
-                                    ModdyBadge(
-                                        text = "${state.checkedFiles} ${tr("repair.checked_badge")}",
-                                        accentColor = ModdyColors.Info,
-                                    )
-                                }
-                                if (state.repairedFiles > 0) {
-                                    ModdyBadge(
-                                        text = "${state.repairedFiles} ${tr("repair.repaired_badge")}",
-                                        accentColor = ModdyColors.AccentBright,
-                                    )
-                                }
-                                if (state.loaderVerified) {
-                                    ModdyBadge(
-                                        text = tr("repair.loader_ok"),
-                                        accentColor = ModdyColors.StatusReady,
-                                    )
-                                }
-                                if (state.pendingUpdateCount > 0) {
-                                    ModdyBadge(
-                                        text = "${state.pendingUpdateCount} updates",
-                                        accentColor = ModdyColors.Accent,
-                                    )
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(
+                                text = if (hasError) {
+                                    state.error.orEmpty()
+                                } else if (state.mode == InstanceSyncOperationMode.VERSION_SYNC) {
+                                    tr("sync_modal.complete_sync")
+                                } else {
+                                    tr("sync_modal.complete_repair")
+                                },
+                                color = ModdyColors.TextPrimary,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            if (state.checkedFiles > 0 || state.repairedFiles > 0 || state.loaderVerified || state.pendingUpdateCount > 0) {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    if (state.checkedFiles > 0) {
+                                        ModdyBadge(
+                                            text = tr("repair.checked_badge", state.checkedFiles),
+                                            accentColor = ModdyColors.Info,
+                                        )
+                                    }
+                                    if (state.repairedFiles > 0) {
+                                        ModdyBadge(
+                                            text = tr("repair.repaired_badge", state.repairedFiles),
+                                            accentColor = ModdyColors.AccentBright,
+                                        )
+                                    }
+                                    if (state.loaderVerified) {
+                                        ModdyBadge(
+                                            text = tr("repair.loader_ok"),
+                                            accentColor = ModdyColors.StatusReady,
+                                        )
+                                    }
+                                    if (state.pendingUpdateCount > 0) {
+                                        ModdyBadge(
+                                            text = tr("sync_modal.updates_badge", state.pendingUpdateCount),
+                                            accentColor = ModdyColors.Accent,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -252,11 +261,11 @@ internal fun InstanceSyncProgressModal(
             HorizontalDivider(thickness = 1.dp, color = ModdyColors.Border)
             Spacer(Modifier.height(12.dp))
 
-            // Footer
+            // Footer (always keeps natural height with explicit min button height)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 38.dp),
             ) {
                 if (state.inProgress) {
                     Text(
@@ -269,21 +278,27 @@ internal fun InstanceSyncProgressModal(
                         variant = ModdyButtonVariant.Secondary,
                         enabled = false,
                         onClick = {},
+                        modifier = Modifier.heightIn(min = 38.dp),
                     )
                 } else {
                     Spacer(Modifier.width(1.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         if (state.deferredPostLoaderUpdate != null) {
                             ModdyButton(
                                 text = tr("common.close"),
                                 variant = ModdyButtonVariant.Secondary,
                                 onClick = onDismiss,
+                                modifier = Modifier.heightIn(min = 38.dp),
                             )
                             ModdyButton(
                                 text = tr("sync_modal.review_updates", state.pendingUpdateCount),
                                 icon = ModdyIcons.Refresh,
                                 variant = ModdyButtonVariant.Primary,
                                 onClick = onOpenPostUpdates,
+                                modifier = Modifier.heightIn(min = 38.dp),
                             )
                         } else {
                             ModdyButton(
@@ -291,6 +306,7 @@ internal fun InstanceSyncProgressModal(
                                 icon = ModdyIcons.Check,
                                 variant = ModdyButtonVariant.Primary,
                                 onClick = onDismiss,
+                                modifier = Modifier.heightIn(min = 38.dp),
                             )
                         }
                     }

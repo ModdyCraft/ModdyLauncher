@@ -733,4 +733,5 @@
     <string name="sync_modal.complete_repair">Reparación de instancia completada correctamente.</string>
     <string name="sync_modal.in_progress_hint">Sincronización en curso — por favor espera...</string>
     <string name="sync_modal.review_updates">Revisar actualizaciones (%d)</string>
+    <string name="sync_modal.updates_badge">%d actualizaciones</string>
 </resources>

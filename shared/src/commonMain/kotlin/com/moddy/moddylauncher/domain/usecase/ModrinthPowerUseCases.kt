@@ -210,8 +210,8 @@ class ImportMrpackUseCase(
         val created = saveInstance(
             InstanceData(
                 instanceName = instanceName,
-                versionFilter = VersionType.Release.name,
-                clientFilter = loader.name,
+                versionFilter = VersionType.Release.id,
+                clientFilter = loader.id,
                 version = mcVersion,
                 loaderVersion = loaderVersion,
                 javaExec = settings.defaultJavaExec,

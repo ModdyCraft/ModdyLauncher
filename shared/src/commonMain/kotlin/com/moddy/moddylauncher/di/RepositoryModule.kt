@@ -16,9 +16,9 @@ import org.koin.dsl.module
 
 val RepositoryModule = module {
     singleOf(::StartupPreloadCache)
-    singleOf(::SettingsRepositoryImpl) bind SettingsRepository::class
-    singleOf(::TranslationRepositoryImpl) bind TranslationRepository::class
-    singleOf(::InstanceStatsRepositoryImpl) bind InstanceStatsRepository::class
+    single<SettingsRepository> { SettingsRepositoryImpl(get()) }
+    single<TranslationRepository> { TranslationRepositoryImpl(get()) }
+    single<InstanceStatsRepository> { InstanceStatsRepositoryImpl(get()) }
     single<InstanceRepository> {
         FileSystemInstanceRepository(
             profilesDir = LauncherPaths.profiles,
@@ -46,5 +46,5 @@ val RepositoryModule = module {
     singleOf(::GitHubUpdaterRepositoryImpl) bind AppUpdaterRepository::class
     singleOf(::GitHubAboutRepositoryImpl) bind AboutRepository::class
     singleOf(::InstanceProcessManager)
-    singleOf(::DiscordRpcManager)
+    single { DiscordRpcManager(get(), get(), get()) }
 }

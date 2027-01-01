@@ -267,10 +267,9 @@ class ModsViewModel(
             ignoreCase = true
         ) || loaderLabel.equals("Todas", ignoreCase = true)
         val chosen = if (isAll) null else ClientType.entries.find {
-            it.displayName == loaderLabel || it.name.equals(
-                loaderLabel,
-                ignoreCase = true
-            )
+            it.displayName == loaderLabel ||
+                it.id.equals(loaderLabel, ignoreCase = true) ||
+                it.name.equals(loaderLabel, ignoreCase = true)
         }
         val next = if (chosen != null && chosen == _uiState.value.filterLoader) null else chosen
         _uiState.update { state ->
@@ -780,8 +779,8 @@ class ModsViewModel(
                     val newInstance = saveInstanceUseCase(
                         InstanceData(
                             instanceName = finalName,
-                            versionFilter = VersionType.Release.name,
-                            clientFilter = modal.loader.name,
+                            versionFilter = VersionType.Release.id,
+                            clientFilter = modal.loader.id,
                             version = mcVersion,
                             loaderVersion = resolvedLoaderVersion,
                             javaExec = settings.defaultJavaExec,

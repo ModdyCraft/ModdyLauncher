@@ -29,7 +29,7 @@ val UseCaseModule = module {
     factoryOf(::ExportInstanceArchiveUseCase)
     factoryOf(::ImportInstanceArchiveUseCase)
     factoryOf(::SaveInstanceUseCase)
-    factoryOf(::DeleteInstanceUseCase)
+    factory { DeleteInstanceUseCase(get(), get()) }
 
     // Minecraft & Modloaders
     factoryOf(::DownloadManifestUseCase)
@@ -60,5 +60,16 @@ val UseCaseModule = module {
     factoryOf(::InstallJreUseCase)
     factoryOf(::CheckForUpdatesUseCase)
     factoryOf(::InstallAppUpdateUseCase)
-    factoryOf(::FactoryResetLauncherUseCase)
+    factory {
+        FactoryResetLauncherUseCase(
+            settingsRepository = get(),
+            accountRepository = get(),
+            userRepository = get(),
+            instanceRepository = get(),
+            instanceStatsRepository = get(),
+            translationRepository = get(),
+            downloadTracker = get(),
+            processManager = get(),
+        )
+    }
 }

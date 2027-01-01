@@ -370,15 +370,15 @@ class InstanceEditorViewModel(
             }
             val instance = (loadedInstance ?: InstanceData(
                 instanceName = finalName,
-                versionFilter = state.versionFilter.name,
-                clientFilter = state.clientFilter.name,
+                versionFilter = state.versionFilter.id,
+                clientFilter = state.clientFilter.id,
                 version = state.version,
                 loaderVersion = if (state.needsLoaderVersion) state.loaderVersion else "",
                 iconKey = state.iconKey,
             )).copy(
                 instanceName = finalName,
-                versionFilter = state.versionFilter.name,
-                clientFilter = state.clientFilter.name,
+                versionFilter = state.versionFilter.id,
+                clientFilter = state.clientFilter.id,
                 version = state.version,
                 loaderVersion = if (state.needsLoaderVersion) state.loaderVersion else "",
                 javaExec = state.javaExecutable.ifBlank { "Default" },

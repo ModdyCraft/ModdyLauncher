@@ -577,8 +577,8 @@ class InstanceDetailViewModel(
         viewModelScope.launch {
             val updated = existing.copy(
                 instanceName = state.instanceName.trim().ifEmpty { existing.instanceName },
-                versionFilter = state.versionFilter.name,
-                clientFilter = state.clientFilter.name,
+                versionFilter = state.versionFilter.id,
+                clientFilter = state.clientFilter.id,
                 version = state.version,
                 loaderVersion = if (state.needsLoaderVersion) state.loaderVersion else "",
                 javaExec = state.javaExecutable.ifBlank { "Default" },

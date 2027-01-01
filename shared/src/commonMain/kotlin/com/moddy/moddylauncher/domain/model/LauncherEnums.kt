@@ -3,16 +3,19 @@ package com.moddy.moddylauncher.domain.model
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-enum class VersionType(val displayName: String) {
-    Release("Release"),
-    Snapshot("Snapshot"),
-    OldBeta("Old Beta"),
-    OldAlpha("Old Alpha"),
+enum class VersionType(val id: String, val displayName: String) {
+    Release("release", "Release"),
+    Snapshot("snapshot", "Snapshot"),
+    OldBeta("old_beta", "Old Beta"),
+    OldAlpha("old_alpha", "Old Alpha"),
     ;
 
     companion object {
         fun fromName(name: String): VersionType =
-            entries.find { it.name.equals(name, ignoreCase = true) } ?: Release
+            entries.find {
+                it.id.equals(name, ignoreCase = true) ||
+                    it.name.equals(name, ignoreCase = true)
+            } ?: Release
 
         fun availableFor(enableSnapshots: Boolean, enableOldVersions: Boolean): List<VersionType> = buildList {
             add(Release)
@@ -25,18 +28,21 @@ enum class VersionType(val displayName: String) {
     }
 }
 
-enum class ClientType(val displayName: String) {
-    Vanilla("Vanilla"),
-    Forge("Forge"),
-    NeoForge("NeoForge"),
-    Optifine("OptiFine"),
-    Fabric("Fabric"),
-    Quilt("Quilt"),
+enum class ClientType(val id: String, val displayName: String) {
+    Vanilla("vanilla", "Vanilla"),
+    Forge("forge", "Forge"),
+    NeoForge("neo_forge", "NeoForge"),
+    Optifine("optifine", "OptiFine"),
+    Fabric("fabric", "Fabric"),
+    Quilt("quilt", "Quilt"),
     ;
 
     companion object {
         fun fromName(name: String): ClientType =
-            entries.find { it.name.equals(name, ignoreCase = true) } ?: Vanilla
+            entries.find {
+                it.id.equals(name, ignoreCase = true) ||
+                    it.name.equals(name, ignoreCase = true)
+            } ?: Vanilla
     }
 }
 

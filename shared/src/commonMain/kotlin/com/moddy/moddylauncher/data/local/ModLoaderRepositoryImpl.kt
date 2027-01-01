@@ -320,7 +320,7 @@ class ModLoaderRepositoryImpl(
 
         if (forceReinstall || !profileFile.exists() || !installedMarker.exists()) {
             val installersDir = File(LauncherPaths.meta, "installers").apply { mkdirs() }
-            val installerJar = File(installersDir, "${loader.name}-$minecraftVersion-$loaderVersion-installer.jar")
+            val installerJar = File(installersDir, "${loader.id}-$minecraftVersion-$loaderVersion-installer.jar")
 
             output("[${loader.displayName.uppercase()}] Downloading installer $loaderVersion...")
             downloader.downloadFile(
@@ -479,12 +479,12 @@ class ModLoaderRepositoryImpl(
     }
 
     private fun profileFileFor(loader: ClientType, mcVersion: String, loaderVersion: String): File {
-        val safeName = "${loader.name}-$mcVersion-$loaderVersion".replace(Regex("[^a-zA-Z0-9._-]"), "_")
+        val safeName = "${loader.id}-$mcVersion-$loaderVersion".replace(Regex("[^a-zA-Z0-9._-]"), "_")
         return File(LauncherPaths.versions, "$safeName.json")
     }
 
     private fun installedMarkerFor(loader: ClientType, mcVersion: String, loaderVersion: String): File {
-        val safeName = "${loader.name}-$mcVersion-$loaderVersion".replace(Regex("[^a-zA-Z0-9._-]"), "_")
+        val safeName = "${loader.id}-$mcVersion-$loaderVersion".replace(Regex("[^a-zA-Z0-9._-]"), "_")
         return File(LauncherPaths.versions, "$safeName.installed")
     }
 

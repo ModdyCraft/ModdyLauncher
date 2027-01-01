@@ -50,7 +50,7 @@ class MinecraftApiImpl(
 
     override suspend fun getVersions(vararg filter: VersionType): List<Version> {
         return getManifest().versions.filter { version ->
-            filter.any { type -> type.name == version.type }
+            filter.any { type -> type.id == version.type }
         }
     }
 

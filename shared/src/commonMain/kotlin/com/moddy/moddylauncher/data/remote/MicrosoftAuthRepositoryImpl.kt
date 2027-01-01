@@ -159,7 +159,7 @@ class MicrosoftAuthRepositoryImpl(
                     put("RpsTicket", "d=$msAccessToken")
                 },
             )
-            put("RelyingParty", "https://auth.xboxlive.com")
+            put("RelyingParty", "http://auth.xboxlive.com")
             put("TokenType", "JWT")
         }.toString()
 

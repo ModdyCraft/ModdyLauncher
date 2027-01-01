@@ -1827,6 +1827,58 @@ class SharedLogicDesktopTest {
         }
     }
 
+    @Test
+    fun auditFixesKoinGraphEnumIdsAndXmlXxeProtectionWork() {
+        // 1. Canonical Mojang/on-disk IDs and backward-compatible fromName parsing
+        assertEquals("release", VersionType.Release.id)
+        assertEquals("snapshot", VersionType.Snapshot.id)
+        assertEquals("old_beta", VersionType.OldBeta.id)
+        assertEquals("old_alpha", VersionType.OldAlpha.id)
+        assertEquals(VersionType.OldBeta, VersionType.fromName("old_beta"))
+        assertEquals(VersionType.OldBeta, VersionType.fromName("OldBeta"))
+        assertEquals(VersionType.OldAlpha, VersionType.fromName("old_alpha"))
+        assertEquals(VersionType.OldAlpha, VersionType.fromName("OldAlpha"))
+
+        assertEquals("neo_forge", ClientType.NeoForge.id)
+        assertEquals("fabric", ClientType.Fabric.id)
+        assertEquals(ClientType.NeoForge, ClientType.fromName("neo_forge"))
+        assertEquals(ClientType.NeoForge, ClientType.fromName("NeoForge"))
+        assertEquals(ClientType.Fabric, ClientType.fromName("fabric"))
+        assertEquals(ClientType.Fabric, ClientType.fromName("Fabric"))
+
+        // 2. TranslationXmlCodec must reject DOCTYPE declarations (XXE protection active)
+        val xxePayload = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <!DOCTYPE foo [ <!ENTITY xxe "pwned"> ]>
+            <resources lang="en" name="English"><string name="test">&xxe;</string></resources>
+        """.trimIndent()
+        assertFailsWith<Exception> {
+            com.moddy.moddylauncher.core.i18n.TranslationXmlCodec.parse(xxePayload)
+        }
+
+        // 3. Koin DI graph resolves all repositories, services, and use cases with default params
+        val koinApp = org.koin.dsl.koinApplication {
+            modules(
+                com.moddy.moddylauncher.di.NetworkModule,
+                com.moddy.moddylauncher.di.RepositoryModule,
+                com.moddy.moddylauncher.di.UseCaseModule,
+                com.moddy.moddylauncher.di.ViewModelModule,
+            )
+        }
+        try {
+            val koin = koinApp.koin
+            assertNotNull(koin.get<com.moddy.moddylauncher.domain.repository.SettingsRepository>())
+            assertNotNull(koin.get<com.moddy.moddylauncher.domain.repository.TranslationRepository>())
+            assertNotNull(koin.get<com.moddy.moddylauncher.domain.repository.InstanceStatsRepository>())
+            assertNotNull(koin.get<com.moddy.moddylauncher.core.discord.DiscordRpcManager>())
+            assertNotNull(koin.get<DeleteInstanceUseCase>())
+            assertNotNull(koin.get<com.moddy.moddylauncher.domain.usecase.FactoryResetLauncherUseCase>())
+            assertNotNull(koin.get<com.moddy.moddylauncher.domain.repository.MinecraftLauncher>())
+        } finally {
+            koinApp.close()
+        }
+    }
+
     private class FakeMicrosoftAuthRepository : MicrosoftAuthRepository {
         override suspend fun requestDeviceCode(): MicrosoftDeviceCodeInfo =
             MicrosoftDeviceCodeInfo("ABCD-1234", "dev", "https://microsoft.com/link", 900, 5, "")

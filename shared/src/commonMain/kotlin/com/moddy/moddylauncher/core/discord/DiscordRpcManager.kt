@@ -29,6 +29,7 @@ class DiscordRpcManager(
     private val reconnectIntervalMs: Long = DEFAULT_RECONNECT_INTERVAL_MS,
     private val heartbeatIntervalMs: Long = DEFAULT_HEARTBEAT_INTERVAL_MS,
     private val clockEpochSeconds: () -> Long = { System.currentTimeMillis() / 1000L },
+    private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val started = AtomicBoolean(false)
     private val shutdownCompleted = AtomicBoolean(false)
@@ -36,7 +37,7 @@ class DiscordRpcManager(
     @Volatile
     private var launcherStartEpochSeconds: Long = clockEpochSeconds()
 
-    private val scope = CoroutineScope(SupervisorJob())
+    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val syncSignals = Channel<Unit>(Channel.CONFLATED)
 
     fun start() {

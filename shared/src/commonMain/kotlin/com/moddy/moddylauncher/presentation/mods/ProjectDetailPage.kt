@@ -67,6 +67,7 @@ private enum class ProjectDetailTab {
 fun ProjectDetailPage(
     mod: ModSearchItem,
     isAlreadyInstalled: Boolean = false,
+    allowReinstall: Boolean = false,
     isInstalling: Boolean = false,
     onInstall: (ModSearchItem) -> Unit,
     onBack: (() -> Unit)? = null,
@@ -170,12 +171,13 @@ fun ProjectDetailPage(
                 ModdyButton(
                     text = when {
                         isInstalling -> tr("common.installing")
+                        isAlreadyInstalled && allowReinstall -> "${tr("common.installed")} / ${tr("common.install")}"
                         isAlreadyInstalled -> tr("common.installed")
                         else -> tr("common.install")
                     },
-                    icon = if (isAlreadyInstalled) ModdyIcons.Check else ModdyIcons.Download,
-                    variant = if (isAlreadyInstalled) ModdyButtonVariant.Secondary else ModdyButtonVariant.Primary,
-                    enabled = !isInstalling && !isAlreadyInstalled,
+                    icon = if (isAlreadyInstalled && !allowReinstall) ModdyIcons.Check else ModdyIcons.Download,
+                    variant = if (isAlreadyInstalled && !allowReinstall) ModdyButtonVariant.Secondary else ModdyButtonVariant.Primary,
+                    enabled = !isInstalling && (!isAlreadyInstalled || allowReinstall),
                     onClick = { onInstall(mod) },
                 )
             }

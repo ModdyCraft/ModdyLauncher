@@ -80,7 +80,7 @@ fun SkinEditorPanel(
     val itemShape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
     val scope = rememberCoroutineScope()
 
-    val bundledSkins = remember { SkinLibraryManager.loadBundledSkins() }
+    var bundledSkins by remember { mutableStateOf(SkinLibraryManager.loadBundledSkins()) }
     var localSkins by remember { mutableStateOf(SkinLibraryManager.loadLocalSkins()) }
     var accountSkin by remember { mutableStateOf<SkinEntry?>(null) }
 
@@ -118,9 +118,25 @@ fun SkinEditorPanel(
         val match = all.find { it.id == persistedSkinId }
         if (match != null) {
             selectedSkin = match
-            modelType = runCatching { SkinModelType.valueOf(persistedSkinModel) }.getOrDefault(match.modelType)
+            modelType = match.modelType
         }
         restoredPersistedSelection = true
+    }
+
+    val applyModelTypeForSkin: (SkinEntry, SkinModelType) -> Unit = { target, newModel ->
+        val updated = SkinLibraryManager.setSkinModelType(target, newModel)
+        if (!target.builtIn && !target.isAccount) {
+            localSkins = SkinLibraryManager.loadLocalSkins()
+        } else if (target.builtIn && !target.isAccount) {
+            bundledSkins = SkinLibraryManager.loadBundledSkins()
+        } else if (target.isAccount) {
+            accountSkin = updated
+        }
+        if (selectedSkin.id == target.id) {
+            selectedSkin = updated
+            modelType = newModel
+            onPersistSelection(updated.id, newModel)
+        }
     }
 
     // Fetch live account skin when switching official accounts.
@@ -309,14 +325,41 @@ fun SkinEditorPanel(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    ModdyButton(
-                        text = if (modelType == SkinModelType.CLASSIC) tr("skins.model_classic") else tr("skins.model_slim"),
-                        variant = ModdyButtonVariant.Secondary,
-                        onClick = {
-                            modelType = if (modelType == SkinModelType.CLASSIC) SkinModelType.SLIM else SkinModelType.CLASSIC
-                            onPersistSelection(selectedSkin.id, modelType)
-                        },
-                    )
+                    // Explicit Classic (4px) / Slim (3px) segmented selector persisted per skin
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(style.buttonCornerRadiusDp.dp))
+                            .background(ModdyColors.InputBg)
+                            .border(1.dp, ModdyColors.BorderStrong.copy(alpha = 0.7f), RoundedCornerShape(style.buttonCornerRadiusDp.dp))
+                            .padding(3.dp),
+                    ) {
+                        listOf(
+                            SkinModelType.CLASSIC to tr("skins.model_classic"),
+                            SkinModelType.SLIM to tr("skins.model_slim"),
+                        ).forEach { (option, label) ->
+                            val selected = modelType == option
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape((style.buttonCornerRadiusDp - 2f).coerceAtLeast(4f).dp))
+                                    .background(if (selected) ModdyColors.Accent else androidx.compose.ui.graphics.Color.Transparent)
+                                    .clickable {
+                                        if (!selected) {
+                                            applyModelTypeForSkin(selectedSkin, option)
+                                        }
+                                    }
+                                    .pointerHoverIcon(PointerIcon.Hand)
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                            ) {
+                                Text(
+                                    text = label,
+                                    color = if (selected) androidx.compose.ui.graphics.Color.White else ModdyColors.TextSecondary,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                )
+                            }
+                        }
+                    }
                     ModdyButton(
                         text = if (showOuterLayer) tr("skins.layer_on") else tr("skins.layer_off"),
                         variant = ModdyButtonVariant.Secondary,
@@ -510,6 +553,10 @@ fun SkinEditorPanel(
                                     modelType = entry.modelType
                                     onPersistSelection(entry.id, modelType)
                                 },
+                                onToggleModel = {
+                                    val nextModel = if (entry.modelType == SkinModelType.CLASSIC) SkinModelType.SLIM else SkinModelType.CLASSIC
+                                    applyModelTypeForSkin(entry, nextModel)
+                                },
                                 onRename = {
                                     renamingSkin = entry
                                     renameDraft = entry.name
@@ -582,6 +629,7 @@ private fun SkinSelectorRow(
     active: Boolean,
     itemShape: RoundedCornerShape,
     onSelect: () -> Unit,
+    onToggleModel: (() -> Unit)? = null,
     onRename: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
 ) {
@@ -625,10 +673,21 @@ private fun SkinSelectorRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            ModdyBadge(
-                text = if (entry.modelType == SkinModelType.SLIM) tr("skins.badge_slim") else tr("skins.badge_classic"),
-                accentColor = if (active) ModdyColors.AccentBright else ModdyColors.TextSecondary,
-            )
+            Box(
+                modifier = if (onToggleModel != null) {
+                    Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable(onClick = onToggleModel)
+                        .pointerHoverIcon(PointerIcon.Hand)
+                } else {
+                    Modifier
+                },
+            ) {
+                ModdyBadge(
+                    text = if (entry.modelType == SkinModelType.SLIM) tr("skins.badge_slim") else tr("skins.badge_classic"),
+                    accentColor = if (active) ModdyColors.AccentBright else ModdyColors.TextSecondary,
+                )
+            }
             if (onRename != null) {
                 Icon(
                     imageVector = ModdyIcons.Edit,

@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -36,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -274,7 +276,26 @@ fun ModdyTextField(
 ) {
     val style = ModdyTheme.style
     val inputShape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
-    val borderWidth = if (style.showBorders || errorText != null) style.borderWidthDp.coerceAtLeast(1f).dp else 0.dp
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    var isFocused by remember { mutableStateOf(false) }
+
+    val borderColor = when {
+        errorText != null -> ModdyColors.Danger
+        isFocused -> ModdyColors.Accent
+        isHovered && enabled -> ModdyColors.BorderStrong
+        else -> ModdyColors.BorderStrong.copy(alpha = 0.72f)
+    }
+    val borderWidth = when {
+        errorText != null || isFocused -> 1.5.dp
+        else -> style.borderWidthDp.coerceAtLeast(1f).dp
+    }
+    val bgColor = when {
+        !enabled -> ModdyColors.SurfaceElevated.copy(alpha = 0.45f)
+        isFocused -> ModdyColors.SurfaceElevated
+        isHovered -> ModdyColors.SurfaceHover
+        else -> ModdyColors.SurfaceElevated
+    }
 
     Column(modifier = modifier) {
         if (label.isNotBlank()) {
@@ -293,18 +314,14 @@ fun ModdyTextField(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(inputShape)
-                .background(if (enabled) ModdyColors.InputBg else ModdyColors.InputBg.copy(alpha = 0.5f))
-                .then(
-                    if (borderWidth > 0.dp) {
-                        Modifier.border(
-                            width = borderWidth,
-                            color = if (errorText != null) ModdyColors.Danger else ModdyColors.Border,
-                            shape = inputShape,
-                        )
-                    } else {
-                        Modifier
-                    },
+                .background(bgColor)
+                .border(
+                    width = borderWidth,
+                    color = borderColor,
+                    shape = inputShape,
                 )
+                .hoverable(interactionSource, enabled = enabled)
+                .pointerHoverIcon(if (enabled) PointerIcon.Text else PointerIcon.Default)
                 .padding(
                     horizontal = 12.dp,
                     vertical = if (style.compactMode) 8.dp else 10.dp,
@@ -333,7 +350,9 @@ fun ModdyTextField(
                     fontSize = (13f * style.fontScale).sp,
                     fontFamily = if (monospace) FontFamily.Monospace else FontFamily.SansSerif,
                 ),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { isFocused = it.isFocused },
             )
         }
 
@@ -358,9 +377,22 @@ fun ModdyDropdown(
     enabled: Boolean = true,
 ) {
     var expanded by remember { mutableStateOf(false) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
     val style = ModdyTheme.style
     val safeOptions = options.ifEmpty { listOf("Default") }
     val inputShape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
+
+    val borderColor = when {
+        expanded -> ModdyColors.Accent
+        isHovered && enabled -> ModdyColors.BorderStrong
+        else -> ModdyColors.BorderStrong.copy(alpha = 0.72f)
+    }
+    val bgColor = when {
+        !enabled -> ModdyColors.SurfaceElevated.copy(alpha = 0.45f)
+        expanded || isHovered -> ModdyColors.SurfaceHover
+        else -> ModdyColors.SurfaceElevated
+    }
 
     Column(modifier = modifier) {
         if (label.isNotBlank()) {
@@ -381,18 +413,13 @@ fun ModdyDropdown(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(inputShape)
-                    .background(ModdyColors.InputBg)
-                    .then(
-                        if (style.showBorders || expanded) {
-                            Modifier.border(
-                                width = style.borderWidthDp.coerceAtLeast(1f).dp,
-                                color = if (expanded) ModdyColors.Accent else ModdyColors.Border,
-                                shape = inputShape,
-                            )
-                        } else {
-                            Modifier
-                        },
+                    .background(bgColor)
+                    .border(
+                        width = if (expanded) 1.5.dp else style.borderWidthDp.coerceAtLeast(1f).dp,
+                        color = borderColor,
+                        shape = inputShape,
                     )
+                    .hoverable(interactionSource, enabled = enabled)
                     .clickable(enabled = enabled) { expanded = true }
                     .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default)
                     .padding(horizontal = 12.dp, vertical = if (style.compactMode) 8.dp else 10.dp),
@@ -406,11 +433,16 @@ fun ModdyDropdown(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
+                Spacer(Modifier.width(8.dp))
                 Icon(
                     imageVector = if (expanded) ModdyIcons.ChevronUp else ModdyIcons.ChevronDown,
                     contentDescription = null,
-                    tint = ModdyColors.TextSecondary,
-                    modifier = Modifier.size(16.dp),
+                    tint = when {
+                        expanded -> ModdyColors.Accent
+                        enabled -> ModdyColors.TextPrimary
+                        else -> ModdyColors.TextDim
+                    },
+                    modifier = Modifier.size(17.dp),
                 )
             }
 

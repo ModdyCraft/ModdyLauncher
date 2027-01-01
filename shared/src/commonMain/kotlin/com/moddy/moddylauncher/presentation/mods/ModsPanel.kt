@@ -111,6 +111,7 @@ fun ModsPanel(
         ProjectDetailPage(
             mod = activeDetailItem,
             isAlreadyInstalled = activeDetailItem.id in uiState.installedIdsThisSession,
+            allowReinstall = true,
             isInstalling = uiState.installingId == activeDetailItem.id,
             onInstall = { item ->
                 selectedResourceForDetail = null

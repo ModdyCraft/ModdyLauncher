@@ -455,9 +455,9 @@ fun InstanceDetailPanelContent(
                         HorizontalDivider(color = ModdyColors.Border)
                         androidx.compose.material3.DropdownMenuItem(
                             text = { Text(tr("common.delete"), color = ModdyColors.DangerBright, fontSize = 12.5.sp) },
+                            enabled = !isRunning,
                             onClick = {
                                 overflowMenuOpen = false
-                                instanceSettingsOpen = true
                                 onRequestDeleteInstance()
                             },
                         )
@@ -597,6 +597,77 @@ fun InstanceDetailPanelContent(
                 onConfirmDeleteInstance = onConfirmDeleteInstance,
                 onDismiss = { instanceSettingsOpen = false },
             )
+        }
+
+        // Direct Delete Instance Confirmation Modal (when triggered from Instance overflow menu)
+        if (uiState.confirmingDeleteInstance && !instanceSettingsOpen) {
+            val targetName = uiState.instanceName.ifBlank { instance.instanceName }
+            com.moddy.moddylauncher.presentation.components.RegisterModalBlur()
+            Dialog(onDismissRequest = onCancelDeleteInstance) {
+                val modalShape = RoundedCornerShape(14.dp)
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier
+                        .widthIn(min = 380.dp, max = 480.dp)
+                        .clip(modalShape)
+                        .background(ModdyColors.PanelBg)
+                        .border(1.dp, ModdyColors.Danger.copy(alpha = 0.5f), modalShape)
+                        .padding(22.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            imageVector = ModdyIcons.Delete,
+                            contentDescription = null,
+                            tint = ModdyColors.DangerBright,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Text(
+                            text = tr("common.delete"),
+                            color = ModdyColors.TextPrimary,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    Text(
+                        text = tr("detail.delete_confirm_prompt", targetName).ifBlank {
+                            "Are you sure you want to permanently delete \"$targetName\"? All worlds, mods, configs, and files in this instance will be permanently removed from disk."
+                        },
+                        color = ModdyColors.TextSecondary,
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                    )
+                    if (isRunning) {
+                        Text(
+                            text = "Stop the running game before deleting this instance.",
+                            color = ModdyColors.DangerBright,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        ModdyButton(
+                            text = tr("common.cancel"),
+                            variant = ModdyButtonVariant.Secondary,
+                            onClick = onCancelDeleteInstance,
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        ModdyButton(
+                            text = tr("common.delete"),
+                            icon = ModdyIcons.Delete,
+                            variant = ModdyButtonVariant.Danger,
+                            enabled = !isRunning && !uiState.busyAction,
+                            onClick = onConfirmDeleteInstance,
+                        )
+                    }
+                }
+            }
         }
 
         // 3. Inline Feedback Banners (Success / Error)

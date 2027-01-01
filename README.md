@@ -1,4 +1,4 @@
-# ModdyLauncher `v1.3.2`
+# ModdyLauncher `v1.3.3`
 
 An open-source, lightweight **Desktop-only Minecraft Launcher** built with **Kotlin** and **Compose Multiplatform (JVM Desktop)** exclusively for **Windows**, **Linux**, and **macOS** — featuring a clean Modrinth-inspired interface, `#FF7719` orange accent with `System` / `Light` / `Dark` themes, mandatory two-step auto-updates, autonomous JSON storage, native `.moddyinst` OS integration, modern modloader tooling, optional sandboxed launches, Discord Rich Presence, and a 3D skin library.
 
@@ -14,7 +14,7 @@ An open-source, lightweight **Desktop-only Minecraft Launcher** built with **Kot
 
 ### Mandatory Two-Step Auto-Updater (`:autoupdater`)
 - **Automatic Mandatory Splash Updates:** Detects newer GitHub Releases on startup, automatically downloads the OS/architecture portable archive with localized progress (blocking skip/cancel while staying offline-resilient if unreachable), hands off to the detached `autoupdater` helper, and exits cleanly.
-- **Standalone Self-Updating `autoupdater`:** Bundled & SHA-256 self-updated on startup; waits for the launcher PID to exit, verifies SHA-256, stages extraction, replaces app binaries without touching user data (`profiles/`, `settings.json`, `accounts.json`, `languages/`, `cache/`), deletes the downloaded archive on success, logs to `logs/updater.log`, and relaunches ModdyLauncher.
+- **Standalone Self-Updating `autoupdater`:** Bundled & SHA-256 self-updated on startup; waits for the launcher PID to exit, verifies SHA-256, stages extraction, replaces app binaries without touching user data (`profiles/`, `settings.json`, `accounts.json`, `languages/`, `cache/`), deletes the downloaded archive on success, logs to `updater/update.log`, and relaunches ModdyLauncher.
 
 ### Zero-SQLite Autonomous Storage & Auto-Discovery
 - **Removed SQLDelight, `sqlite-jdbc`, `db.db`, and `java.sql`:** Reduced packaged distribution sizes by ~10+ MB and unified active user state directly over `accounts.json`.

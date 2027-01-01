@@ -152,6 +152,7 @@ object LauncherPaths {
         val baseFolders = listOf(
             launcher,
             updatesDir,
+            updaterDir,
             languagesDir,
             iconsDir,
             skinsDir,

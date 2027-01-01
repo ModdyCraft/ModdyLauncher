@@ -145,17 +145,8 @@ class GitHubUpdaterRepositoryImpl(
                     ProcessBuilder("msiexec", "/i", file.absolutePath).start()
                 }
 
-                LauncherPaths.isWindows && file.name.endsWith(".exe", ignoreCase = true) -> {
-                    ProcessBuilder(file.absolutePath).start()
-                }
-
                 LauncherPaths.isMac && file.name.endsWith(".dmg", ignoreCase = true) -> {
                     ProcessBuilder("open", file.absolutePath).start()
-                }
-
-                LauncherPaths.isLinux && file.name.endsWith(".AppImage", ignoreCase = true) -> {
-                    file.setExecutable(true)
-                    ProcessBuilder(file.absolutePath).start()
                 }
 
                 Desktop.isDesktopSupported() -> {

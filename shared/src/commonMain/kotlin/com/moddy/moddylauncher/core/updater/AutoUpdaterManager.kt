@@ -62,9 +62,6 @@ object AutoUpdaterManager {
             }
             installedShaFile.writeText(bundledSha, Charsets.UTF_8)
 
-            // Also maintain a convenient OS launcher wrapper script with +x on Unix
-            writePlatformWrapper(updaterDir, installedJar)
-
             LauncherActivityLogger.info(
                 "UPDATER",
                 "Synced bundled autoupdater.jar (sha256=${bundledSha.take(12)}...) -> ${installedJar.absolutePath}",
@@ -128,87 +125,40 @@ object AutoUpdaterManager {
             return true
         }
 
-        // Linux / macOS
-        if (javaExe != null && updaterJar != null) {
-            val command = listOf(
-                javaExe.absolutePath,
-                "-Dfile.encoding=UTF-8",
-                "-jar",
-                updaterJar.absolutePath,
-                "--archive",
-                archiveFile.canonicalPath,
-                "--install-dir",
-                installDir.canonicalPath,
-                "--relaunch",
-                relaunchExe.canonicalPath,
-                "--pid",
-                currentPid.toString(),
-                "--log-file",
-                logFile.canonicalPath,
-                "--sha256",
-                archiveSha256,
-            )
-
-            LauncherActivityLogger.info(
-                "UPDATER",
-                "Spawning detached Java autoupdater via ${javaExe.absolutePath} for ${archiveFile.name} " +
-                    "(pid=$currentPid, installDir=${installDir.canonicalPath})",
-            )
-
-            ProcessBuilder(command)
-                .directory(updaterDir)
-                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-                .redirectError(ProcessBuilder.Redirect.DISCARD)
-                .start()
-            return true
-        }
+        // Linux / macOS: self-contained runner that executes as the normal user and elevates
+        // ONLY the file-apply step (pkexec on Linux, osascript on macOS) when installDir is read-only.
+        val needsElevation = !canWriteToDirectory(installDir)
+        val (runScript, _) = writeUnixUpdateScripts(
+            updaterDir = updaterDir,
+            archiveFile = archiveFile.canonicalFile,
+            installDir = installDir.canonicalFile,
+            relaunchExe = relaunchExe.canonicalFile,
+            parentPid = currentPid,
+            logFile = logFile.canonicalFile,
+            expectedSha256 = archiveSha256,
+            javaExe = javaExe?.canonicalFile,
+            updaterJar = updaterJar?.canonicalFile,
+            isMac = LauncherPaths.isMac,
+            needsElevation = needsElevation,
+        )
 
         LauncherActivityLogger.info(
             "UPDATER",
-            "No standalone Java executable available (java.home=${System.getProperty("java.home")}); " +
-                "using native Unix autoupdater script (pid=$currentPid, installDir=${installDir.canonicalPath}).",
+            "Spawning Unix autoupdater (${runScript.absolutePath}) for ${archiveFile.name} " +
+                "(pid=$currentPid, installDir=${installDir.canonicalPath}, javaExe=${javaExe?.absolutePath ?: "native-sh"}, elevated=$needsElevation)",
         )
 
-        val scriptFile = writeUnixNativeUpdaterScript(updaterDir)
-        val command = listOf(
-            "/bin/sh",
-            scriptFile.absolutePath,
-            archiveFile.canonicalPath,
-            installDir.canonicalPath,
-            relaunchExe.canonicalPath,
-            currentPid.toString(),
-            logFile.canonicalPath,
-            archiveSha256,
+        launchUnixVisibleRunner(
+            updaterDir = updaterDir,
+            runScript = runScript,
+            isMac = LauncherPaths.isMac,
         )
-        ProcessBuilder(command)
-            .directory(updaterDir)
-            .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-            .redirectError(ProcessBuilder.Redirect.DISCARD)
-            .start()
         return true
     }
 
     fun isPortableArchive(file: File): Boolean {
         val lower = file.name.lowercase()
         return lower.endsWith(".zip") || lower.endsWith(".tar.gz") || lower.endsWith(".tgz")
-    }
-
-    private fun writePlatformWrapper(updaterDir: File, updaterJar: File) {
-        val javaCmd = resolveJavaExecutableOrNull()?.absolutePath ?: "java"
-        if (LauncherPaths.isWindows) {
-            val bat = File(updaterDir, "autoupdater.bat")
-            bat.writeText(
-                "@echo off\r\n\"$javaCmd\" -Dfile.encoding=UTF-8 -jar \"${updaterJar.absolutePath}\" %*\r\n",
-                Charsets.UTF_8,
-            )
-        } else {
-            val sh = File(updaterDir, "autoupdater")
-            sh.writeText(
-                "#!/usr/bin/env sh\nexec \"$javaCmd\" -Dfile.encoding=UTF-8 -jar \"${updaterJar.absolutePath}\" \"\$@\"\n",
-                Charsets.UTF_8,
-            )
-            sh.setExecutable(true, false)
-        }
     }
 
     /**
@@ -407,12 +357,135 @@ object AutoUpdaterManager {
         return script
     }
 
-    internal fun writeUnixNativeUpdaterScript(updaterDir: File): File {
+    private fun shSingleQuoteEscape(value: String): String = value.replace("'", "'\"'\"'")
+
+    /**
+     * Generates a pair of self-contained Unix POSIX `sh` scripts (`run-update.sh` and `apply-update.sh`)
+     * for Linux and macOS:
+     * - `run-update.sh` ALWAYS runs as the original non-root user: waits for the launcher PID,
+     *   invokes `apply-update.sh` (elevating ONLY `apply-update.sh` via `pkexec` on Linux or
+     *   `osascript ... with administrator privileges` on macOS when `needsElevation` is true),
+     *   pauses on error if running in a terminal, and relaunches ModdyLauncher as the normal user
+     *   (never as `root`, and using `open` for `.app` bundles on macOS).
+     * - `apply-update.sh` runs `java -jar autoupdater.jar --skip-relaunch` when Java is available,
+     *   or falls back to native POSIX `tar`/`unzip` + `.app`-aware unwrap + `cp -Rp` + `chmod +x`
+     *   + macOS `xattr -dr com.apple.quarantine`.
+     */
+    internal fun writeUnixUpdateScripts(
+        updaterDir: File,
+        archiveFile: File,
+        installDir: File,
+        relaunchExe: File,
+        parentPid: Long,
+        logFile: File,
+        expectedSha256: String,
+        javaExe: File? = null,
+        updaterJar: File? = null,
+        isMac: Boolean = LauncherPaths.isMac,
+        needsElevation: Boolean = false,
+        skipRelaunch: Boolean = false,
+    ): Pair<File, File> {
         updaterDir.mkdirs()
-        val script = File(updaterDir, "autoupdater-native.sh")
-        script.writeText(UNIX_NATIVE_UPDATER_SH, Charsets.UTF_8)
-        script.setExecutable(true, false)
-        return script
+        val applyScript = File(updaterDir, "apply-update.sh")
+        val runScript = File(updaterDir, "run-update.sh")
+
+        val applyContent = buildString {
+            appendLine("#!/usr/bin/env sh")
+            appendLine("set -eu")
+            appendLine()
+            appendLine("UPDATER_DIR='${shSingleQuoteEscape(updaterDir.canonicalPath)}'")
+            appendLine("ARCHIVE='${shSingleQuoteEscape(archiveFile.canonicalPath)}'")
+            appendLine("INSTALL_DIR='${shSingleQuoteEscape(installDir.canonicalPath)}'")
+            appendLine("RELAUNCH='${shSingleQuoteEscape(relaunchExe.canonicalPath)}'")
+            appendLine("LOG_FILE='${shSingleQuoteEscape(logFile.canonicalPath)}'")
+            appendLine("EXPECTED_SHA256='${shSingleQuoteEscape(expectedSha256)}'")
+            appendLine("JAVA_EXE='${shSingleQuoteEscape(javaExe?.canonicalPath.orEmpty())}'")
+            appendLine("UPDATER_JAR='${shSingleQuoteEscape(updaterJar?.canonicalPath.orEmpty())}'")
+            appendLine("IS_MAC=${if (isMac) "1" else "0"}")
+            appendLine()
+            appendLine(UNIX_APPLY_BODY_SH)
+        }
+        applyScript.writeText(applyContent, Charsets.UTF_8)
+        applyScript.setExecutable(true, false)
+
+        val runContent = buildString {
+            appendLine("#!/usr/bin/env sh")
+            appendLine("set -u")
+            appendLine()
+            appendLine("UPDATER_DIR='${shSingleQuoteEscape(updaterDir.canonicalPath)}'")
+            appendLine("APPLY_SCRIPT='${shSingleQuoteEscape(applyScript.canonicalPath)}'")
+            appendLine("INSTALL_DIR='${shSingleQuoteEscape(installDir.canonicalPath)}'")
+            appendLine("RELAUNCH='${shSingleQuoteEscape(relaunchExe.canonicalPath)}'")
+            appendLine("PARENT_PID=$parentPid")
+            appendLine("LOG_FILE='${shSingleQuoteEscape(logFile.canonicalPath)}'")
+            appendLine("IS_MAC=${if (isMac) "1" else "0"}")
+            appendLine("NEEDS_ELEVATION=${if (needsElevation) "1" else "0"}")
+            appendLine("SKIP_RELAUNCH=${if (skipRelaunch) "1" else "0"}")
+            appendLine()
+            appendLine(UNIX_RUNNER_BODY_SH)
+        }
+        runScript.writeText(runContent, Charsets.UTF_8)
+        runScript.setExecutable(true, false)
+
+        return runScript to applyScript
+    }
+
+    private fun launchUnixVisibleRunner(
+        updaterDir: File,
+        runScript: File,
+        isMac: Boolean,
+    ) {
+        val scriptPath = runScript.canonicalPath
+        if (isMac) {
+            val startedInTerminal = runCatching {
+                ProcessBuilder("open", "-a", "Terminal", scriptPath)
+                    .directory(updaterDir)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .redirectError(ProcessBuilder.Redirect.DISCARD)
+                    .start()
+            }.isSuccess
+            if (startedInTerminal) return
+        } else {
+            val terminalCmd = findLinuxTerminalCommand(scriptPath)
+            if (terminalCmd != null) {
+                val started = runCatching {
+                    ProcessBuilder(terminalCmd)
+                        .directory(updaterDir)
+                        .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                        .redirectError(ProcessBuilder.Redirect.DISCARD)
+                        .start()
+                }.isSuccess
+                if (started) return
+            }
+        }
+
+        // Headless / no-terminal fallback (still logs everything to .ModdyLauncher/updater/update.log)
+        ProcessBuilder("/bin/sh", scriptPath)
+            .directory(updaterDir)
+            .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+            .redirectError(ProcessBuilder.Redirect.DISCARD)
+            .start()
+    }
+
+    private fun findLinuxTerminalCommand(scriptPath: String): List<String>? {
+        val pathDirs = System.getenv("PATH").orEmpty()
+            .split(File.pathSeparatorChar)
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .map(::File)
+            .filter { it.isDirectory }
+
+        fun findOnPath(name: String): String? =
+            pathDirs.firstNotNullOfOrNull { dir ->
+                File(dir, name).takeIf { it.isFile && it.canExecute() }?.absolutePath
+            }
+
+        findOnPath("x-terminal-emulator")?.let { return listOf(it, "-e", "/bin/sh", scriptPath) }
+        findOnPath("gnome-terminal")?.let { return listOf(it, "--", "/bin/sh", scriptPath) }
+        findOnPath("konsole")?.let { return listOf(it, "-e", "/bin/sh", scriptPath) }
+        findOnPath("xfce4-terminal")?.let { return listOf(it, "-x", "/bin/sh", scriptPath) }
+        findOnPath("xterm")?.let { return listOf(it, "-T", "ModdyLauncher AutoUpdater", "-e", "/bin/sh", scriptPath) }
+        return null
     }
 
     /**
@@ -645,31 +718,36 @@ object AutoUpdaterManager {
         }
     """.trimIndent() + "\n"
 
-    private val UNIX_NATIVE_UPDATER_SH = """
-        #!/usr/bin/env sh
-        set -eu
-
-        ARCHIVE="${'$'}1"
-        INSTALL_DIR="${'$'}2"
-        RELAUNCH="${'$'}3"
-        PARENT_PID="${'$'}4"
-        LOG_FILE="${'$'}5"
-        EXPECTED_SHA256="${'$'}6"
-
+    private val UNIX_APPLY_BODY_SH = """
         log() {
             mkdir -p "${'$'}(dirname "${'$'}LOG_FILE")" 2>/dev/null || true
-            printf '[%s] [%s] %s\n' "${'$'}(date -u +%Y-%m-%dT%H:%M:%SZ)" "${'$'}1" "${'$'}2" >> "${'$'}LOG_FILE" 2>/dev/null || true
+            printf '[%s] [%s] %s\n' "${'$'}(date -u +%Y-%m-%dT%H:%M:%SZ)" "${'$'}1" "${'$'}2" | tee -a "${'$'}LOG_FILE" 2>/dev/null || true
         }
 
-        log INFO "=== ModdyLauncher Native Unix AutoUpdater started ==="
-        log INFO "archive=${'$'}ARCHIVE installDir=${'$'}INSTALL_DIR relaunch=${'$'}RELAUNCH parentPid=${'$'}PARENT_PID"
+        [ -d "${'$'}UPDATER_DIR" ] && cd "${'$'}UPDATER_DIR"
 
         if [ ! -f "${'$'}ARCHIVE" ] || [ ! -s "${'$'}ARCHIVE" ]; then
-            log ERROR "Update archive is missing or empty: ${'$'}ARCHIVE"
+            log ERROR "No se encontro el archivo de actualizacion o esta vacio: ${'$'}ARCHIVE"
             exit 1
         fi
 
+        if [ -n "${'$'}JAVA_EXE" ] && [ -x "${'$'}JAVA_EXE" ] && [ -n "${'$'}UPDATER_JAR" ] && [ -f "${'$'}UPDATER_JAR" ]; then
+            log INFO "Ejecutando instalador de actualizacion (autoupdater.jar)..."
+            "${'$'}JAVA_EXE" -Dfile.encoding=UTF-8 -jar "${'$'}UPDATER_JAR" \
+                --archive "${'$'}ARCHIVE" \
+                --install-dir "${'$'}INSTALL_DIR" \
+                --relaunch "${'$'}RELAUNCH" \
+                --pid "-1" \
+                --log-file "${'$'}LOG_FILE" \
+                --sha256 "${'$'}EXPECTED_SHA256" \
+                --skip-relaunch
+            exit 0
+        fi
+
+        log INFO "Aplicando actualizacion mediante script nativo Unix..."
+
         if [ -n "${'$'}EXPECTED_SHA256" ]; then
+            log INFO "Verificando integridad SHA-256 del paquete..."
             ACTUAL=""
             if command -v sha256sum >/dev/null 2>&1; then
                 ACTUAL="${'$'}(sha256sum "${'$'}ARCHIVE" | awk '{print tolower(${'$'}1)}')"
@@ -677,18 +755,10 @@ object AutoUpdaterManager {
                 ACTUAL="${'$'}(shasum -a 256 "${'$'}ARCHIVE" | awk '{print tolower(${'$'}1)}')"
             fi
             if [ -n "${'$'}ACTUAL" ] && [ "${'$'}ACTUAL" != "${'$'}EXPECTED_SHA256" ]; then
-                log ERROR "SHA-256 mismatch! expected=${'$'}EXPECTED_SHA256 actual=${'$'}ACTUAL"
+                log ERROR "Error de integridad SHA-256! esperado=${'$'}EXPECTED_SHA256 actual=${'$'}ACTUAL"
                 exit 1
             fi
-        fi
-
-        if [ "${'$'}PARENT_PID" -gt 0 ] 2>/dev/null; then
-            COUNT=0
-            while kill -0 "${'$'}PARENT_PID" 2>/dev/null && [ "${'$'}COUNT" -lt 120 ]; do
-                sleep 0.25
-                COUNT=${'$'}((COUNT + 1))
-            done
-            sleep 0.2
+            log INFO "Integridad SHA-256 verificada."
         fi
 
         STAGING="${'$'}(dirname "${'$'}ARCHIVE")/.moddy-update-staging-${'$'}(date +%s)"
@@ -696,10 +766,11 @@ object AutoUpdaterManager {
         cleanup() { rm -rf "${'$'}STAGING" 2>/dev/null || true; }
         trap cleanup EXIT
 
+        log INFO "Extrayendo nueva version..."
         case "${'$'}ARCHIVE" in
             *.tar.gz|*.tgz) tar -xzf "${'$'}ARCHIVE" -C "${'$'}STAGING" ;;
             *.zip) unzip -oq "${'$'}ARCHIVE" -d "${'$'}STAGING" ;;
-            *) log ERROR "Unsupported archive: ${'$'}ARCHIVE"; exit 1 ;;
+            *) log ERROR "Formato de archivo no soportado: ${'$'}ARCHIVE"; exit 1 ;;
         esac
 
         PAYLOAD="${'$'}STAGING"
@@ -714,36 +785,128 @@ object AutoUpdaterManager {
         done
         if [ "${'$'}ENTRIES" -eq 1 ] && [ -d "${'$'}SINGLE" ]; then
             case "${'$'}SINGLE" in
-                *.app) ;;
-                *) PAYLOAD="${'$'}SINGLE" ;;
+                *.app|*.APP)
+                    # Unwrap ModdyLauncher.app/ ONLY when INSTALL_DIR is already the target *.app bundle
+                    case "${'$'}INSTALL_DIR" in
+                        *.app|*.APP) PAYLOAD="${'$'}SINGLE" ;;
+                    esac
+                    ;;
+                *)
+                    PAYLOAD="${'$'}SINGLE"
+                    ;;
             esac
         fi
 
+        log INFO "Instalando archivos en ${'$'}INSTALL_DIR..."
         mkdir -p "${'$'}INSTALL_DIR"
         for item in "${'$'}PAYLOAD"/*; do
             [ -e "${'$'}item" ] || continue
             name="${'$'}(basename "${'$'}item")"
             case "${'$'}name" in
                 profiles|settings.json|accounts.json|instance_stats.json|languages|cache|icons|skins|logs|meta|jre|updates|updater|.offline_bypass|.instance.lock|.instance.port)
-                    log INFO "Preserving user data entry: ${'$'}name"
+                    log INFO "Conservando datos de usuario: ${'$'}name"
                     continue
                     ;;
             esac
-            cp -R "${'$'}item" "${'$'}INSTALL_DIR/"
+            if cp -a "${'$'}item" "${'$'}INSTALL_DIR/" 2>/dev/null; then
+                :
+            else
+                cp -Rp "${'$'}item" "${'$'}INSTALL_DIR/"
+            fi
         done
 
         [ -f "${'$'}RELAUNCH" ] && chmod +x "${'$'}RELAUNCH" 2>/dev/null || true
-        rm -f "${'$'}ARCHIVE" 2>/dev/null || true
+        for bindir in "bin" "lib/runtime/bin" "Contents/MacOS" "Contents/runtime/Contents/Home/bin"; do
+            if [ -d "${'$'}INSTALL_DIR/${'$'}bindir" ]; then
+                for binfile in "${'$'}INSTALL_DIR/${'$'}bindir"/*; do
+                    [ -f "${'$'}binfile" ] && chmod +x "${'$'}binfile" 2>/dev/null || true
+                done
+            fi
+        done
 
-        if [ -e "${'$'}RELAUNCH" ]; then
-            log INFO "Relaunching updated launcher: ${'$'}RELAUNCH"
-            case "${'$'}RELAUNCH" in
-                *.app) open "${'$'}RELAUNCH" >/dev/null 2>&1 & ;;
-                *) (cd "${'$'}INSTALL_DIR" && "${'$'}RELAUNCH" >/dev/null 2>&1 &) ;;
-            esac
+        if [ "${'$'}IS_MAC" = "1" ] && command -v xattr >/dev/null 2>&1; then
+            xattr -dr com.apple.quarantine "${'$'}INSTALL_DIR" 2>/dev/null || true
         fi
 
+        rm -f "${'$'}ARCHIVE" 2>/dev/null || true
         log INFO "=== Update completed successfully ==="
+        exit 0
+    """.trimIndent() + "\n"
+
+    private val UNIX_RUNNER_BODY_SH = """
+        log() {
+            mkdir -p "${'$'}(dirname "${'$'}LOG_FILE")" 2>/dev/null || true
+            printf '[%s] [%s] %s\n' "${'$'}(date -u +%Y-%m-%dT%H:%M:%SZ)" "${'$'}1" "${'$'}2" | tee -a "${'$'}LOG_FILE" 2>/dev/null || true
+        }
+
+        [ -d "${'$'}UPDATER_DIR" ] && cd "${'$'}UPDATER_DIR"
+
+        printf '\n==================================================\n'
+        printf '           ModdyLauncher AutoUpdater              \n'
+        printf '==================================================\n\n'
+
+        log INFO "Iniciando actualizacion de ModdyLauncher..."
+        log INFO "Destino: ${'$'}INSTALL_DIR"
+        log INFO "Log:     ${'$'}LOG_FILE"
+
+        if [ "${'$'}PARENT_PID" -gt 0 ] 2>/dev/null; then
+            log INFO "Esperando a que se cierre ModdyLauncher (PID ${'$'}PARENT_PID)..."
+            COUNT=0
+            while kill -0 "${'$'}PARENT_PID" 2>/dev/null && [ "${'$'}COUNT" -lt 30 ]; do
+                sleep 1
+                COUNT=${'$'}((COUNT + 1))
+            done
+            sleep 1
+            log INFO "ModdyLauncher cerrado correctamente."
+        fi
+
+        APPLY_STATUS=0
+        if [ "${'$'}NEEDS_ELEVATION" = "1" ]; then
+            log INFO "Se requieren permisos de administrador para actualizar ${'$'}INSTALL_DIR..."
+            if [ "${'$'}IS_MAC" = "1" ]; then
+                osascript -e "do shell script \"/bin/sh \" & quoted form of \"${'$'}APPLY_SCRIPT\" with administrator privileges" || APPLY_STATUS=${'$'}?
+            elif command -v pkexec >/dev/null 2>&1; then
+                pkexec /bin/sh "${'$'}APPLY_SCRIPT" || APPLY_STATUS=${'$'}?
+            else
+                log ERROR "No se encontro pkexec para elevar permisos en ${'$'}INSTALL_DIR."
+                APPLY_STATUS=1
+            fi
+        else
+            /bin/sh "${'$'}APPLY_SCRIPT" || APPLY_STATUS=${'$'}?
+        fi
+
+        if [ "${'$'}APPLY_STATUS" -ne 0 ]; then
+            log ERROR "ERROR durante la actualizacion (codigo ${'$'}APPLY_STATUS). Revisa el log en: ${'$'}LOG_FILE"
+            if [ -t 0 ]; then
+                printf '\nRevisa el registro completo en: %s\n' "${'$'}LOG_FILE"
+                printf 'Presiona ENTER para cerrar esta ventana...'
+                read -r _ || true
+            elif [ "${'$'}IS_MAC" = "1" ] && command -v osascript >/dev/null 2>&1; then
+                osascript -e "display alert \"ModdyLauncher AutoUpdater\" message \"Error al actualizar (codigo ${'$'}APPLY_STATUS). Revisa el log en: ${'$'}LOG_FILE\" as critical" 2>/dev/null || true
+            fi
+            exit "${'$'}APPLY_STATUS"
+        fi
+
+        # Relaunch ALWAYS runs here as the original non-root user (never elevated)
+        if [ "${'$'}SKIP_RELAUNCH" != "1" ]; then
+            log INFO "Actualizacion completada. Iniciando ModdyLauncher..."
+            if [ "${'$'}IS_MAC" = "1" ]; then
+                case "${'$'}INSTALL_DIR" in
+                    *.app|*.APP)
+                        open -n "${'$'}INSTALL_DIR" >/dev/null 2>&1 || open "${'$'}INSTALL_DIR" >/dev/null 2>&1 || true
+                        ;;
+                    *)
+                        [ -e "${'$'}RELAUNCH" ] && (cd "${'$'}INSTALL_DIR" && nohup "${'$'}RELAUNCH" >/dev/null 2>&1 &)
+                        ;;
+                esac
+            else
+                if [ -e "${'$'}RELAUNCH" ]; then
+                    (cd "${'$'}INSTALL_DIR" && nohup "${'$'}RELAUNCH" >/dev/null 2>&1 &)
+                fi
+            fi
+            sleep 2
+        fi
+
         exit 0
     """.trimIndent() + "\n"
 }

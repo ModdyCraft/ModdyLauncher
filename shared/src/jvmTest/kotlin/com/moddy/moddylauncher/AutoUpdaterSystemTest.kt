@@ -245,4 +245,118 @@ class AutoUpdaterSystemTest {
             tempDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun bundledAutoUpdaterUnwrapsMacAppBundleWithoutNesting() {
+        val tempDir = Files.createTempDirectory("moddy-mac-app-e2e").toFile()
+        try {
+            val updaterDir = File(tempDir, "updater")
+            val installedJar = AutoUpdaterManager.syncBundledUpdater(updaterDir)
+            assertNotNull(installedJar)
+
+            // Simulate /Applications/ModdyLauncher.app
+            val appBundleDir = File(tempDir, "Applications/ModdyLauncher.app").apply { mkdirs() }
+            File(appBundleDir, "Contents/app/ModdyLauncher.jar").apply { parentFile.mkdirs(); writeText("old-mac-v1") }
+
+            // Archive contains top-level ModdyLauncher.app/Contents/...
+            val archiveZip = File(tempDir, "ModdyLauncher-1.3.3-macos-arm64.zip")
+            ZipOutputStream(FileOutputStream(archiveZip)).use { zos ->
+                zos.putNextEntry(ZipEntry("ModdyLauncher.app/Contents/app/ModdyLauncher.jar"))
+                zos.write("new-mac-v2".toByteArray(Charsets.UTF_8))
+                zos.closeEntry()
+            }
+            val archiveSha = AutoUpdaterManager.sha256Hex(archiveZip)
+            val logFile = File(updaterDir, "update.log")
+            val javaExe = LauncherPaths.resolveJavaExecutable(File(System.getProperty("java.home")))
+
+            val proc = ProcessBuilder(
+                javaExe.absolutePath,
+                "-Dfile.encoding=UTF-8",
+                "-jar",
+                installedJar.absolutePath,
+                "--archive",
+                archiveZip.absolutePath,
+                "--install-dir",
+                appBundleDir.absolutePath,
+                "--relaunch",
+                File(appBundleDir, "Contents/MacOS/ModdyLauncher").absolutePath,
+                "--pid",
+                "-1",
+                "--log-file",
+                logFile.absolutePath,
+                "--sha256",
+                archiveSha,
+                "--skip-relaunch",
+            ).redirectErrorStream(true).start()
+
+            val exitCode = proc.waitFor()
+            assertEquals(0, exitCode, "autoupdater.jar must exit 0 for macOS .app. Log:\n${logFile.takeIf { it.exists() }?.readText().orEmpty()}")
+
+            assertEquals("new-mac-v2", File(appBundleDir, "Contents/app/ModdyLauncher.jar").readText(Charsets.UTF_8))
+            assertFalse(File(appBundleDir, "ModdyLauncher.app").exists(), "Must NOT nest ModdyLauncher.app inside ModdyLauncher.app")
+            assertFalse(archiveZip.exists(), "Downloaded archive must be deleted on success")
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun unixUpdateScriptsScopeElevationToApplyStepAndPreserveNonRootRelaunch() {
+        val tempDir = Files.createTempDirectory("moddy-unix-scripts-test").toFile()
+        try {
+            val updaterDir = File(tempDir, "updater dir").apply { mkdirs() }
+            val archiveFile = File(tempDir, "ModdyLauncher-1.3.3-linux-x64.tar.gz").apply { writeText("tar") }
+            val linuxInstallDir = File(tempDir, "opt/moddylauncher").apply { mkdirs() }
+            val logFile = File(updaterDir, "update.log")
+
+            val (linuxRun, linuxApply) = AutoUpdaterManager.writeUnixUpdateScripts(
+                updaterDir = updaterDir,
+                archiveFile = archiveFile,
+                installDir = linuxInstallDir,
+                relaunchExe = File(linuxInstallDir, "bin/ModdyLauncher"),
+                parentPid = 12345L,
+                logFile = logFile,
+                expectedSha256 = "abc123",
+                javaExe = null,
+                updaterJar = null,
+                isMac = false,
+                needsElevation = true,
+            )
+
+            val runText = linuxRun.readText(Charsets.UTF_8)
+            val applyText = linuxApply.readText(Charsets.UTF_8)
+
+            // Elevation wraps ONLY apply-update.sh via pkexec; relaunch runs outside as normal user
+            assertTrue(runText.contains("NEEDS_ELEVATION=1"))
+            assertTrue(runText.contains("pkexec /bin/sh \"\$APPLY_SCRIPT\""))
+            assertTrue(runText.contains("nohup \"\$RELAUNCH\""))
+            assertFalse(runText.contains("sleep 0."), "Must use POSIX integer sleep, not fractional sleep")
+            assertTrue(applyText.contains("lib/runtime/bin"))
+
+            // Verify macOS script generation
+            val macAppDir = File(tempDir, "Applications/ModdyLauncher.app").apply { mkdirs() }
+            val (macRun, macApply) = AutoUpdaterManager.writeUnixUpdateScripts(
+                updaterDir = updaterDir,
+                archiveFile = archiveFile,
+                installDir = macAppDir,
+                relaunchExe = File(macAppDir, "Contents/MacOS/ModdyLauncher"),
+                parentPid = 12345L,
+                logFile = logFile,
+                expectedSha256 = "abc123",
+                javaExe = null,
+                updaterJar = null,
+                isMac = true,
+                needsElevation = true,
+            )
+            val macRunText = macRun.readText(Charsets.UTF_8)
+            val macApplyText = macApply.readText(Charsets.UTF_8)
+            assertTrue(macRunText.contains("IS_MAC=1"))
+            assertTrue(macRunText.contains("with administrator privileges"))
+            assertTrue(macRunText.contains("open -n \"\$INSTALL_DIR\""))
+            assertTrue(macApplyText.contains("xattr -dr com.apple.quarantine"))
+            assertTrue(macApplyText.contains("*.app|*.APP"))
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
 }

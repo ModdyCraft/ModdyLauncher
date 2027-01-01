@@ -54,6 +54,7 @@ object AutoUpdaterEngine {
     )
 
     private val isWindows: Boolean = System.getProperty("os.name").lowercase().contains("win")
+    private val isMac: Boolean = System.getProperty("os.name").lowercase().contains("mac")
 
     fun parseArgs(args: Array<String>): UpdaterArgs {
         val map = mutableMapOf<String, String>()
@@ -131,8 +132,8 @@ object AutoUpdaterEngine {
             log.info("Extracting archive into staging dir: ${stagingDir.absolutePath}")
             extractArchive(config.archive, stagingDir, log)
 
-            // Unwrap a single top-level wrapper folder (e.g. ModdyLauncher/) if present
-            val payloadRoot = unwrapSingleRootDir(stagingDir)
+            // Unwrap a single top-level wrapper folder (e.g. ModdyLauncher/, or ModdyLauncher.app/ when installDir is already *.app)
+            val payloadRoot = unwrapSingleRootDir(stagingDir, config.installDir)
             log.info("Resolved staged payload root: ${payloadRoot.absolutePath}")
 
             // 4. Replace application files in installDir while preserving user data
@@ -228,13 +229,13 @@ object AutoUpdaterEngine {
         }
     }
 
-    internal fun unwrapSingleRootDir(stagingDir: File): File {
+    internal fun unwrapSingleRootDir(stagingDir: File, installDir: File? = null): File {
         val children = stagingDir.listFiles()?.filterNot { it.name == "__MACOSX" }.orEmpty()
-        return if (children.size == 1 && children.first().isDirectory && !children.first().name.endsWith(".app", ignoreCase = true)) {
-            children.first()
-        } else {
-            stagingDir
-        }
+        if (children.size != 1 || !children.first().isDirectory) return stagingDir
+        val single = children.first()
+        val singleIsAppBundle = single.name.endsWith(".app", ignoreCase = true)
+        val installIsAppBundle = installDir?.name?.endsWith(".app", ignoreCase = true) == true
+        return if (!singleIsAppBundle || installIsAppBundle) single else stagingDir
     }
 
     internal fun applyStagedPayload(payloadRoot: File, installDir: File, log: UpdaterLogger) {
@@ -284,32 +285,53 @@ object AutoUpdaterEngine {
         if (relaunchExe.exists()) {
             relaunchExe.setExecutable(true, false)
         }
-        listOf("bin", "lib/runtime/bin", "Contents/MacOS").forEach { sub ->
+        listOf("bin", "lib/runtime/bin", "Contents/MacOS", "Contents/runtime/Contents/Home/bin").forEach { sub ->
             val dir = File(installDir, sub)
             if (dir.isDirectory) {
                 dir.listFiles()?.filter { it.isFile }?.forEach { it.setExecutable(true, false) }
             }
         }
         installDir.listFiles()?.filter {
-            it.isFile && (it.name == "ModdyLauncher" || it.name.endsWith(".sh") || it.name.endsWith(".AppImage", true))
+            it.isFile && (it.name == "ModdyLauncher" || it.name.endsWith(".sh"))
         }?.forEach { it.setExecutable(true, false) }
+        if (isMac) {
+            runCatching {
+                ProcessBuilder("xattr", "-dr", "com.apple.quarantine", installDir.absolutePath)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .redirectError(ProcessBuilder.Redirect.DISCARD)
+                    .start()
+                    .waitFor()
+            }
+        }
         log.info("Restored executable permissions on Linux/macOS binaries.")
     }
 
     private fun relaunchLauncher(relaunchExe: File, installDir: File, log: UpdaterLogger) {
+        val macAppBundle = if (isMac && installDir.name.endsWith(".app", ignoreCase = true) && installDir.exists()) {
+            installDir
+        } else if (relaunchExe.name.endsWith(".app", ignoreCase = true) && relaunchExe.exists()) {
+            relaunchExe
+        } else {
+            null
+        }
+        if (macAppBundle != null) {
+            log.info("Relaunching updated macOS app bundle: ${macAppBundle.absolutePath}")
+            ProcessBuilder("open", macAppBundle.absolutePath)
+                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                .redirectError(ProcessBuilder.Redirect.DISCARD)
+                .start()
+            return
+        }
         if (!relaunchExe.exists()) {
             log.info("Relaunch executable not found at ${relaunchExe.absolutePath}; skipping relaunch.")
             return
         }
         log.info("Relaunching updated launcher: ${relaunchExe.absolutePath}")
-        val pb = if (relaunchExe.name.endsWith(".app", ignoreCase = true)) {
-            ProcessBuilder("open", relaunchExe.absolutePath)
-        } else {
-            ProcessBuilder(relaunchExe.absolutePath).directory(installDir)
-        }
-        pb.redirectOutput(ProcessBuilder.Redirect.DISCARD)
-        pb.redirectError(ProcessBuilder.Redirect.DISCARD)
-        pb.start()
+        ProcessBuilder(relaunchExe.absolutePath)
+            .directory(installDir)
+            .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+            .redirectError(ProcessBuilder.Redirect.DISCARD)
+            .start()
     }
 
     fun sha256Hex(file: File): String {

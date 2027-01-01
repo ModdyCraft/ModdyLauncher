@@ -44,7 +44,7 @@ data class InstanceEditorUiState(
     val loaderVersion: String = "",
     val loaderVersions: List<String> = emptyList(),
     val loaderVersionEntries: List<ModLoaderVersion> = emptyList(),
-    val showUnstableLoaders: Boolean = true,
+    val showUnstableLoaders: Boolean = false,
     val loadingLoaderVersions: Boolean = false,
     val ramGb: Int = 4,
     val javaExecutable: String = "Default",
@@ -226,13 +226,12 @@ class InstanceEditorViewModel(
             val list = entries.map { it.version }
             val hasOnlyUnstable = entries.isNotEmpty() && entries.none { it.stability == LoaderVersionStability.RELEASE }
             val preferredMatch = preferred.takeIf { it.isNotBlank() && it in list }
+            val recommendedVersion = entries.firstOrNull { it.recommended }?.version
             val firstStable = entries.firstOrNull { it.stability == LoaderVersionStability.RELEASE }?.version
             val selected = preferredMatch
-                ?: if (_uiState.value.showUnstableLoaders || hasOnlyUnstable) {
-                    list.firstOrNull()
-                } else {
-                    firstStable ?: list.firstOrNull()
-                }
+                ?: recommendedVersion
+                ?: firstStable
+                ?: list.firstOrNull()
                 ?: preferred
 
             _uiState.update {

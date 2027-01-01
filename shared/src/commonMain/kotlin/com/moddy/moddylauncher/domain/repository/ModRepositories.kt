@@ -42,6 +42,9 @@ interface ModCatalogRepository {
         sort: ResourceSortOption = ResourceSortOption.RELEVANCE,
         page: Int = 0,
         pageSize: Int = 12,
+        excludedLoaders: Set<ClientType> = emptySet(),
+        excludedCategories: Set<String> = emptySet(),
+        environments: Set<com.moddy.moddylauncher.domain.model.ResourceEnvironment> = emptySet(),
     ): ResourceSearchPage
 
     suspend fun getModDetails(mod: ModSearchItem): ModDetailInfo

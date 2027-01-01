@@ -1729,6 +1729,55 @@ class SharedLogicDesktopTest {
         }
     }
 
+    @Test
+    fun forgeProfileWithoutJvmArgumentsDeserializesAndLegacyJava8DetectionWorks() {
+        val json = Json { ignoreUnknownKeys = true; isLenient = true; coerceInputValues = true }
+        val forge1165Json = """
+            {
+              "id": "1.16.5-forge-36.0.0",
+              "inheritsFrom": "1.16.5",
+              "mainClass": "cpw.mods.modlauncher.Launcher",
+              "arguments": {
+                "game": ["--launchTarget", "fmlclient"]
+              },
+              "libraries": []
+            }
+        """.trimIndent()
+        val profile = json.decodeFromString<com.moddy.moddylauncher.domain.model.ModLoaderProfile>(forge1165Json)
+        assertEquals("1.16.5-forge-36.0.0", profile.id)
+        assertEquals(2, profile.arguments?.game?.size)
+        assertTrue(profile.arguments?.jvm?.isEmpty() == true)
+
+        // Forge version sorting places newest first
+        val sorted = listOf("36.0.0", "36.2.34", "36.2.42", "36.1.0")
+            .sortedWith(ModLoaderRepositoryImpl::compareLoaderVersionsDesc)
+        assertEquals(listOf("36.2.42", "36.2.34", "36.1.0", "36.0.0"), sorted)
+
+        // Legacy Forge 1.16.5 (< 36.2.34) triggers automatic Temurin 8u312
+        assertTrue(com.moddy.moddylauncher.data.local.MinecraftRepositoryImpl.requiresLegacyJava8ForForge("forge", "1.16.5", "36.0.0"))
+        assertTrue(com.moddy.moddylauncher.data.local.MinecraftRepositoryImpl.requiresLegacyJava8ForForge("forge", "1.16.5", "36.2.20"))
+        assertFalse(com.moddy.moddylauncher.data.local.MinecraftRepositoryImpl.requiresLegacyJava8ForForge("forge", "1.16.5", "36.2.34"))
+        assertFalse(com.moddy.moddylauncher.data.local.MinecraftRepositoryImpl.requiresLegacyJava8ForForge("forge", "1.16.5", "36.2.42"))
+        assertFalse(com.moddy.moddylauncher.data.local.MinecraftRepositoryImpl.requiresLegacyJava8ForForge("fabric", "1.16.5", "0.14.21"))
+
+        // Modrinth facets support excluded loaders, excluded categories, and Client/Server environments
+        val facets = ModCatalogRepositoryImpl.buildModrinthFacets(
+            resourceType = ResourceType.MOD,
+            minecraftVersion = "1.16.5",
+            loader = ClientType.forge,
+            category = "adventure",
+            excludedLoaders = setOf(ClientType.fabric),
+            excludedCategories = setOf("magic"),
+            environments = setOf(com.moddy.moddylauncher.domain.model.ResourceEnvironment.CLIENT),
+        )
+        assertTrue(facets.contains(""""versions:1.16.5""""))
+        assertTrue(facets.contains(""""categories:forge""""))
+        assertTrue(facets.contains(""""categories!=fabric""""))
+        assertTrue(facets.contains(""""categories:adventure""""))
+        assertTrue(facets.contains(""""categories!=magic""""))
+        assertTrue(facets.contains(""""client_side:required","client_side:optional""""))
+    }
+
     private class FakeMicrosoftAuthRepository : MicrosoftAuthRepository {
         override suspend fun requestDeviceCode(): MicrosoftDeviceCodeInfo =
             MicrosoftDeviceCodeInfo("ABCD-1234", "dev", "https://microsoft.com/link", 900, 5, "")

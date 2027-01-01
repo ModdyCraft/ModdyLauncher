@@ -11,6 +11,7 @@ import com.moddy.moddylauncher.domain.model.ModPlatform
 import com.moddy.moddylauncher.domain.model.ModSearchItem
 import com.moddy.moddylauncher.domain.model.ResourceCategoryOption
 import com.moddy.moddylauncher.domain.model.ResourceCompatibilityInfo
+import com.moddy.moddylauncher.domain.model.ResourceEnvironment
 import com.moddy.moddylauncher.domain.model.ResourceSortOption
 import com.moddy.moddylauncher.domain.model.ResourceType
 import com.moddy.moddylauncher.domain.model.VersionType
@@ -70,7 +71,10 @@ data class ModsUiState(
     val sortOption: ResourceSortOption = ResourceSortOption.RELEVANCE,
     val filterMinecraftVersion: String = "",
     val filterLoader: ClientType? = null,
+    val excludedLoaders: Set<ClientType> = emptySet(),
+    val selectedEnvironments: Set<ResourceEnvironment> = emptySet(),
     val filterCategory: ResourceCategoryOption = ResourceCategoryOption.ALL,
+    val excludedCategories: Set<ResourceCategoryOption> = emptySet(),
     val availableMcVersions: List<String> = DEFAULT_MC_VERSIONS,
     val query: String = "",
     val page: Int = 0,
@@ -92,11 +96,19 @@ data class ModsUiState(
     val hasNextPage: Boolean get() = (page + 1) < totalPages
 
     val hasActiveFilters: Boolean
-        get() = filterMinecraftVersion.isNotBlank() || filterLoader != null || filterCategory != ResourceCategoryOption.ALL
+        get() = filterMinecraftVersion.isNotBlank() ||
+            filterLoader != null ||
+            excludedLoaders.isNotEmpty() ||
+            selectedEnvironments.isNotEmpty() ||
+            filterCategory != ResourceCategoryOption.ALL ||
+            excludedCategories.isNotEmpty()
 
     companion object {
         val DEFAULT_MC_VERSIONS = listOf(
-            "1.21.4", "1.21.3", "1.21.1", "1.20.6", "1.20.4", "1.20.1", "1.19.4", "1.19.2", "1.18.2", "1.16.5",
+            "1.21.4", "1.21.3", "1.21.2", "1.21.1",
+            "1.21", "1.20.6", "1.20.4", "1.20.2",
+            "1.20.1", "1.19.4", "1.19.2", "1.18.2",
+            "1.17.1", "1.16.5", "1.12.2", "1.8.9",
         )
     }
 }
@@ -150,7 +162,7 @@ class ModsViewModel(
         viewModelScope.launch {
             val versions = runCatching {
                 withContext(Dispatchers.IO) {
-                    getMinecraftVersionsUseCase(VersionType.release).map { it.id }.take(24)
+                    getMinecraftVersionsUseCase(VersionType.release).map { it.id }.take(48)
                 }
             }.getOrDefault(emptyList())
             if (versions.isNotEmpty()) {
@@ -206,16 +218,62 @@ class ModsViewModel(
         } else {
             version
         }
-        if (clean == _uiState.value.filterMinecraftVersion) return
-        _uiState.update { it.copy(filterMinecraftVersion = clean, page = 0) }
+        val next = if (clean.isNotBlank() && clean == _uiState.value.filterMinecraftVersion) "" else clean
+        if (next == _uiState.value.filterMinecraftVersion) return
+        _uiState.update { it.copy(filterMinecraftVersion = next, page = 0) }
+        searchPage(0)
+    }
+
+    fun clearMinecraftVersionFilter() {
+        if (_uiState.value.filterMinecraftVersion.isBlank()) return
+        _uiState.update { it.copy(filterMinecraftVersion = "", page = 0) }
         searchPage(0)
     }
 
     fun selectLoaderFilter(loaderLabel: String) {
         val isAll = loaderLabel.isBlank() || loaderLabel.equals("All", ignoreCase = true) || loaderLabel.equals("Todos", ignoreCase = true) || loaderLabel.equals("Todas", ignoreCase = true)
-        val chosen = if (isAll) null else ClientType.entries.find { it.displayName == loaderLabel }
-        if (chosen == _uiState.value.filterLoader) return
-        _uiState.update { it.copy(filterLoader = chosen, page = 0) }
+        val chosen = if (isAll) null else ClientType.entries.find { it.displayName == loaderLabel || it.name.equals(loaderLabel, ignoreCase = true) }
+        val next = if (chosen != null && chosen == _uiState.value.filterLoader) null else chosen
+        _uiState.update { state ->
+            state.copy(
+                filterLoader = next,
+                excludedLoaders = if (next != null) state.excludedLoaders - next else state.excludedLoaders,
+                page = 0,
+            )
+        }
+        searchPage(0)
+    }
+
+    fun toggleExcludeLoader(loader: ClientType) {
+        _uiState.update { state ->
+            val wasExcluded = loader in state.excludedLoaders
+            val nextExcluded = if (wasExcluded) state.excludedLoaders - loader else state.excludedLoaders + loader
+            state.copy(
+                filterLoader = if (!wasExcluded && state.filterLoader == loader) null else state.filterLoader,
+                excludedLoaders = nextExcluded,
+                page = 0,
+            )
+        }
+        searchPage(0)
+    }
+
+    fun clearLoaderFilters() {
+        if (_uiState.value.filterLoader == null && _uiState.value.excludedLoaders.isEmpty()) return
+        _uiState.update { it.copy(filterLoader = null, excludedLoaders = emptySet(), page = 0) }
+        searchPage(0)
+    }
+
+    fun toggleEnvironment(env: ResourceEnvironment) {
+        _uiState.update { state ->
+            val next = if (env in state.selectedEnvironments) state.selectedEnvironments - env else state.selectedEnvironments + env
+            state.copy(selectedEnvironments = next, page = 0)
+        }
+        searchPage(0)
+    }
+
+    fun clearEnvironmentFilters() {
+        if (_uiState.value.selectedEnvironments.isEmpty()) return
+        _uiState.update { it.copy(selectedEnvironments = emptySet(), page = 0) }
         searchPage(0)
     }
 
@@ -225,8 +283,38 @@ class ModsViewModel(
                 it.name.equals(categoryLabel, ignoreCase = true) ||
                 it.slug.equals(categoryLabel, ignoreCase = true)
         } ?: ResourceCategoryOption.ALL
-        if (chosen == _uiState.value.filterCategory) return
-        _uiState.update { it.copy(filterCategory = chosen, page = 0) }
+        val next = if (chosen != ResourceCategoryOption.ALL && chosen == _uiState.value.filterCategory) {
+            ResourceCategoryOption.ALL
+        } else {
+            chosen
+        }
+        _uiState.update { state ->
+            state.copy(
+                filterCategory = next,
+                excludedCategories = if (next != ResourceCategoryOption.ALL) state.excludedCategories - next else state.excludedCategories,
+                page = 0,
+            )
+        }
+        searchPage(0)
+    }
+
+    fun toggleExcludeCategory(category: ResourceCategoryOption) {
+        if (category == ResourceCategoryOption.ALL) return
+        _uiState.update { state ->
+            val wasExcluded = category in state.excludedCategories
+            val nextExcluded = if (wasExcluded) state.excludedCategories - category else state.excludedCategories + category
+            state.copy(
+                filterCategory = if (!wasExcluded && state.filterCategory == category) ResourceCategoryOption.ALL else state.filterCategory,
+                excludedCategories = nextExcluded,
+                page = 0,
+            )
+        }
+        searchPage(0)
+    }
+
+    fun clearCategoryFilters() {
+        if (_uiState.value.filterCategory == ResourceCategoryOption.ALL && _uiState.value.excludedCategories.isEmpty()) return
+        _uiState.update { it.copy(filterCategory = ResourceCategoryOption.ALL, excludedCategories = emptySet(), page = 0) }
         searchPage(0)
     }
 
@@ -235,7 +323,10 @@ class ModsViewModel(
             it.copy(
                 filterMinecraftVersion = "",
                 filterLoader = null,
+                excludedLoaders = emptySet(),
+                selectedEnvironments = emptySet(),
                 filterCategory = ResourceCategoryOption.ALL,
+                excludedCategories = emptySet(),
                 page = 0,
             )
         }
@@ -309,6 +400,9 @@ class ModsViewModel(
                         sort = state.sortOption,
                         page = targetPage.coerceAtLeast(0),
                         pageSize = state.pageSize,
+                        excludedLoaders = state.excludedLoaders,
+                        excludedCategories = state.excludedCategories.map { it.slug }.toSet(),
+                        environments = state.selectedEnvironments,
                     )
                 }
             }

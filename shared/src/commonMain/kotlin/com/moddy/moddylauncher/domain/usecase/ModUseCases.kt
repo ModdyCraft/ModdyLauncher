@@ -41,6 +41,9 @@ class SearchResourcesUseCase(
         sort: ResourceSortOption = ResourceSortOption.RELEVANCE,
         page: Int = 0,
         pageSize: Int = 12,
+        excludedLoaders: Set<ClientType> = emptySet(),
+        excludedCategories: Set<String> = emptySet(),
+        environments: Set<com.moddy.moddylauncher.domain.model.ResourceEnvironment> = emptySet(),
     ): ResourceSearchPage {
         return modCatalogRepository.searchResources(
             platform = platform,
@@ -52,6 +55,9 @@ class SearchResourcesUseCase(
             sort = sort,
             page = page,
             pageSize = pageSize,
+            excludedLoaders = excludedLoaders,
+            excludedCategories = excludedCategories,
+            environments = environments,
         )
     }
 }

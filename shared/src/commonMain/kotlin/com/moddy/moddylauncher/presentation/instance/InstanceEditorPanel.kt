@@ -308,43 +308,12 @@ fun InstanceEditorPanelContent(
                     )
                 }
 
-                // Horizontal Mod Loader Pill Bar (matching Instance Detail style)
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    SupportedModLoaders.forEach { loader ->
-                        val active = uiState.clientFilter == loader
-                        val pillShape = RoundedCornerShape(8.dp)
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(pillShape)
-                                .background(
-                                    if (active) ModdyColors.Accent.copy(alpha = 0.16f) else ModdyColors.InputBg,
-                                )
-                                .border(
-                                    width = if (active) 1.5.dp else 1.dp,
-                                    color = if (active) ModdyColors.Accent else ModdyColors.Border,
-                                    shape = pillShape,
-                                )
-                                .clickable(enabled = !isVersionLocked) { onClientFilterChange(loader.name) }
-                                .pointerHoverIcon(if (isVersionLocked) PointerIcon.Default else PointerIcon.Hand)
-                                .padding(horizontal = 8.dp, vertical = 10.dp),
-                        ) {
-                            Text(
-                                text = loader.displayName,
-                                color = if (active) ModdyColors.Accent else ModdyColors.TextPrimary,
-                                fontSize = 12.5.sp,
-                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
+                // Modern Modloader Card Selector with official-style loader icons
+                ModLoaderCardSelector(
+                    selectedLoader = uiState.clientFilter,
+                    onSelect = onClientFilterChange,
+                    enabled = !isVersionLocked,
+                )
 
                 if (uiState.availableVersionTypes.size > 1) {
                     ModdySegmentedChoice(
@@ -631,6 +600,7 @@ internal fun ModLoaderCardSelector(
             SupportedModLoaders.forEach { loader ->
                 val active = loader == selectedLoader
                 val accent = loaderAccentColor(loader)
+                val loaderIcon = ModdyIcons.forLoader(loader)
                 val interaction = remember { MutableInteractionSource() }
                 val hovered by interaction.collectIsHoveredAsState()
                 Column(
@@ -641,7 +611,7 @@ internal fun ModLoaderCardSelector(
                         .clip(cardShape)
                         .background(
                             when {
-                                active -> accent.copy(alpha = if (enabled) 0.16f else 0.08f)
+                                active -> accent.copy(alpha = if (enabled) 0.18f else 0.08f)
                                 hovered && enabled -> ModdyColors.SurfaceHover
                                 else -> ModdyColors.InputBg
                             },
@@ -658,18 +628,26 @@ internal fun ModLoaderCardSelector(
                         .hoverable(interaction)
                         .clickable(enabled = enabled) { onSelect(loader.name) }
                         .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default)
-                        .padding(vertical = 10.dp, horizontal = 6.dp),
+                        .padding(vertical = 12.dp, horizontal = 8.dp),
                 ) {
                     Box(
+                        contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(if (active) accent else accent.copy(alpha = 0.45f)),
-                    )
+                            .size(30.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (active) accent.copy(alpha = 0.22f) else ModdyColors.SurfaceElevated),
+                    ) {
+                        Icon(
+                            imageVector = loaderIcon,
+                            contentDescription = loader.displayName,
+                            tint = if (active) accent else ModdyColors.TextSecondary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                     Text(
                         text = loader.displayName,
                         color = if (active) ModdyColors.TextPrimary else ModdyColors.TextSecondary,
-                        fontSize = 11.5.sp,
+                        fontSize = 12.sp,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -700,12 +678,16 @@ internal fun LoaderVersionSelectorBlock(
     val alphaTag = tr("loader.stability_alpha")
 
     fun formatEntry(entry: ModLoaderVersion): String {
-        val tag = when (entry.stability) {
-            LoaderVersionStability.RELEASE -> releaseTag
-            LoaderVersionStability.BETA -> betaTag
-            LoaderVersionStability.ALPHA -> alphaTag
+        val badges = buildList {
+            if (entry.recommended) add("Recommended")
+            if (entry.isLatest && !entry.recommended) add("Latest")
+            when (entry.stability) {
+                LoaderVersionStability.BETA -> add(betaTag)
+                LoaderVersionStability.ALPHA -> add(alphaTag)
+                LoaderVersionStability.RELEASE -> if (!entry.recommended && !entry.isLatest) add(releaseTag)
+            }
         }
-        return "${entry.version}  [$tag]"
+        return if (badges.isEmpty()) entry.version else "${entry.version}  [${badges.joinToString(" • ")}]"
     }
 
     val labeledToRaw = remember(entries, releaseTag, betaTag, alphaTag) {
@@ -742,14 +724,26 @@ internal fun LoaderVersionSelectorBlock(
             horizontalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            selectedEntry?.let { entry ->
-                val (badgeText, badgeColor) = when (entry.stability) {
-                    LoaderVersionStability.RELEASE -> releaseTag to ModdyColors.StatusReady
-                    LoaderVersionStability.BETA -> betaTag to ModdyColors.AccentBright
-                    LoaderVersionStability.ALPHA -> alphaTag to ModdyColors.DangerBright
-                }
-                ModdyBadge(text = badgeText, accentColor = badgeColor)
-            } ?: Spacer(Modifier.width(1.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                selectedEntry?.let { entry ->
+                    if (entry.recommended) {
+                        ModdyBadge(text = "Recommended", accentColor = Color(0xFF1BD96A))
+                    } else if (entry.isLatest) {
+                        ModdyBadge(text = "Latest", accentColor = ModdyColors.Info)
+                    }
+                    val (badgeText, badgeColor) = when (entry.stability) {
+                        LoaderVersionStability.RELEASE -> releaseTag to ModdyColors.StatusReady
+                        LoaderVersionStability.BETA -> betaTag to ModdyColors.AccentBright
+                        LoaderVersionStability.ALPHA -> alphaTag to ModdyColors.DangerBright
+                    }
+                    if (!entry.recommended || entry.stability != LoaderVersionStability.RELEASE) {
+                        ModdyBadge(text = badgeText, accentColor = badgeColor)
+                    }
+                } ?: Spacer(Modifier.width(1.dp))
+            }
 
             if (hasUnstableBuilds || entries.any { it.stability != LoaderVersionStability.RELEASE }) {
                 Row(

@@ -381,7 +381,9 @@ class MinecraftRepositoryImpl(
             } else {
                 val targetJavaVersion = resolveJavaMajorVersion(instance, baseVersion)
                 val chosenJavaNum = targetJavaVersion.toIntOrNull()
-                if (chosenJavaNum != null && chosenJavaNum < requiredJava) {
+                if (targetJavaVersion == AdoptiumRepositoryImpl.LEGACY_JAVA8_VERSION) {
+                    output("[JRE] Legacy Forge ${instance.loaderVersion} on Minecraft ${baseVersion.id} requires Java 8 (< 8u321) to avoid ManifestEntryVerifier crash; using managed Temurin 8u312.")
+                } else if (chosenJavaNum != null && chosenJavaNum < requiredJava) {
                     output("[WARN] Instance is configured for Java $chosenJavaNum, but Minecraft ${baseVersion.id} recommends Java $requiredJava+.")
                 }
                 downloadTracker.updateProgress(
@@ -545,8 +547,19 @@ class MinecraftRepositoryImpl(
     }
 
     private fun resolveJavaMajorVersion(instance: InstanceData, version: VersionManifest): String {
+        val isLegacyForge1165 = requiresLegacyJava8ForForge(
+            clientFilter = instance.clientFilter,
+            mcVersion = version.id,
+            loaderVersion = instance.loaderVersion,
+        )
         if (!instance.javaExec.equals("Default", ignoreCase = true) && instance.javaExec.isNotBlank()) {
+            if (isLegacyForge1165 && instance.javaExec.trim() == "8") {
+                return AdoptiumRepositoryImpl.LEGACY_JAVA8_VERSION
+            }
             return instance.javaExec
+        }
+        if (isLegacyForge1165) {
+            return AdoptiumRepositoryImpl.LEGACY_JAVA8_VERSION
         }
         return resolveRequiredJavaMajor(version.id, version).toString()
     }
@@ -707,6 +720,23 @@ class MinecraftRepositoryImpl(
     }
 
     companion object {
+        /**
+         * Older Forge 1.16.5 builds (< 36.2.34, ModLauncher 8.0.9) crash on Java 8u321+ with
+         * `NoSuchMethodError: sun.security.util.ManifestEntryVerifier.<init>`.
+         * Automatically routes those builds to managed Temurin `8u312`.
+         */
+        fun requiresLegacyJava8ForForge(
+            clientFilter: String,
+            mcVersion: String,
+            loaderVersion: String,
+        ): Boolean {
+            if (ClientType.fromName(clientFilter) != ClientType.forge) return false
+            if (mcVersion.trim() != "1.16.5") return false
+            val cleanLoader = loaderVersion.trim().removePrefix("1.16.5-")
+            if (cleanLoader.isBlank()) return false
+            return ModLoaderRepositoryImpl.compareLoaderVersionsAsc(cleanLoader, "36.2.34") < 0
+        }
+
         /**
          * Resolves the required Java major version for a Minecraft version:
          * uses the manifest's `javaVersion.majorVersion` when present, falling back to

@@ -17,6 +17,7 @@ val NetworkModule = module {
         Json {
             ignoreUnknownKeys = true
             isLenient = true
+            coerceInputValues = true
             prettyPrint = false
         }
     }

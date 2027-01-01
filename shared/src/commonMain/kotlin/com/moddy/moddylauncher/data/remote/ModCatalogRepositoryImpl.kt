@@ -71,6 +71,9 @@ class ModCatalogRepositoryImpl(
         sort: ResourceSortOption,
         page: Int,
         pageSize: Int,
+        excludedLoaders: Set<ClientType>,
+        excludedCategories: Set<String>,
+        environments: Set<com.moddy.moddylauncher.domain.model.ResourceEnvironment>,
     ): ResourceSearchPage = when (platform) {
         ModPlatform.MODRINTH -> searchModrinth(
             resourceType = resourceType,
@@ -81,6 +84,9 @@ class ModCatalogRepositoryImpl(
             sort = sort,
             page = page,
             pageSize = pageSize,
+            excludedLoaders = excludedLoaders,
+            excludedCategories = excludedCategories,
+            environments = environments,
         )
 
         ModPlatform.CURSEFORGE -> searchCurseForge(
@@ -725,9 +731,20 @@ class ModCatalogRepositoryImpl(
         sort: ResourceSortOption,
         page: Int,
         pageSize: Int,
+        excludedLoaders: Set<ClientType> = emptySet(),
+        excludedCategories: Set<String> = emptySet(),
+        environments: Set<com.moddy.moddylauncher.domain.model.ResourceEnvironment> = emptySet(),
     ): ResourceSearchPage {
         val safePage = page.coerceAtLeast(0)
-        val facets = buildModrinthFacets(resourceType, minecraftVersion, loader, category)
+        val facets = buildModrinthFacets(
+            resourceType = resourceType,
+            minecraftVersion = minecraftVersion,
+            loader = loader,
+            category = category,
+            excludedLoaders = excludedLoaders,
+            excludedCategories = excludedCategories,
+            environments = environments,
+        )
         val response = httpClient.get("https://api.modrinth.com/v2/search") {
             header(HttpHeaders.UserAgent, "${AppConfig.APP_NAME}/${AppConfig.APP_VERSION} (github.com/${AppConfig.GITHUB_OWNER}/${AppConfig.GITHUB_REPO})")
             if (query.isNotBlank()) parameter("query", query.trim())
@@ -1189,6 +1206,9 @@ class ModCatalogRepositoryImpl(
             minecraftVersion: String = "",
             loader: ClientType? = null,
             category: String = "",
+            excludedLoaders: Set<ClientType> = emptySet(),
+            excludedCategories: Set<String> = emptySet(),
+            environments: Set<com.moddy.moddylauncher.domain.model.ResourceEnvironment> = emptySet(),
         ): String {
             val parts = mutableListOf("""["project_type:${resourceType.modrinthProjectType}"]""")
             if (minecraftVersion.isNotBlank()) {
@@ -1199,8 +1219,26 @@ class ModCatalogRepositoryImpl(
                     parts += """["categories:$slug"]"""
                 }
             }
+            if (resourceType == ResourceType.MOD || resourceType == ResourceType.MODPACK) {
+                excludedLoaders.forEach { excluded ->
+                    if (excluded != loader) {
+                        modrinthLoaderSlug(excluded)?.let { slug ->
+                            parts += """["categories!=$slug"]"""
+                        }
+                    }
+                }
+            }
             if (category.isNotBlank()) {
                 parts += """["categories:${category.trim().lowercase()}"]"""
+            }
+            excludedCategories.forEach { excludedSlug ->
+                val clean = excludedSlug.trim().lowercase()
+                if (clean.isNotBlank() && clean != category.trim().lowercase()) {
+                    parts += """["categories!=$clean"]"""
+                }
+            }
+            environments.forEach { env ->
+                parts += """["${env.modrinthFacetKey}:required","${env.modrinthFacetKey}:optional"]"""
             }
             return "[${parts.joinToString(",")}]"
         }

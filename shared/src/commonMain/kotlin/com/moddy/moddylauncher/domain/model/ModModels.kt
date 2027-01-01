@@ -55,6 +55,8 @@ data class ModLoaderVersion(
     val version: String,
     val stable: Boolean = true,
     val stability: LoaderVersionStability = LoaderVersionStability.infer(version, stable),
+    val recommended: Boolean = false,
+    val isLatest: Boolean = false,
 )
 
 data class PendingResourceUpdate(
@@ -390,19 +392,27 @@ data class ModrinthModpackFile(
     val fileSize: Long = 0L,
 )
 
+enum class ResourceEnvironment(val displayName: String, val modrinthFacetKey: String) {
+    CLIENT("Client", "client_side"),
+    SERVER("Server", "server_side"),
+}
+
 enum class ResourceCategoryOption(val slug: String, val displayName: String) {
-    ALL("", "Todas"),
-    OPTIMIZATION("optimization", "Optimizacion"),
-    ADVENTURE("adventure", "Aventura"),
-    MAGIC("magic", "Magia"),
-    TECHNOLOGY("technology", "Tecnologia"),
-    DECORATION("decoration", "Decoracion"),
-    UTILITY("utility", "Utilidad"),
-    EQUIPMENT("equipment", "Equipamiento"),
+    ALL("", "All"),
+    ADVENTURE("adventure", "Adventure"),
+    COMBAT("combat", "Combat"),
+    CHALLENGING("challenging", "Challenging"),
+    LIGHTWEIGHT("lightweight", "Lightweight"),
+    OPTIMIZATION("optimization", "Optimization"),
+    MAGIC("magic", "Magic"),
+    TECHNOLOGY("technology", "Technology"),
+    DECORATION("decoration", "Decoration"),
+    UTILITY("utility", "Utility"),
+    EQUIPMENT("equipment", "Equipment"),
     MOBS("mobs", "Mobs"),
-    WORLDGEN("worldgen", "Mundo"),
-    STORAGE("storage", "Almacenamiento"),
-    TRANSPORTATION("transportation", "Transporte"),
+    WORLDGEN("worldgen", "World Generation"),
+    STORAGE("storage", "Storage"),
+    TRANSPORTATION("transportation", "Transportation"),
 }
 
 data class CatalogFilterPreset(

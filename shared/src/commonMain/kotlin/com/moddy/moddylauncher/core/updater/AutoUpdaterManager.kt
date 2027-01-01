@@ -15,6 +15,12 @@ import java.security.MessageDigest
  *    atomically if missing or outdated (preserving +x permissions on Linux/macOS).
  * 2. On mandatory update completion, spawns `autoupdater` as a detached process passing
  *    `--archive`, `--install-dir`, `--relaunch`, `--pid`, `--log-file`, and `--sha256`.
+ * 3. Dynamically resolves an existing Java executable across the current process, `java.home`,
+ *    managed launcher JREs, `JAVA_HOME`, and system `PATH`. When packaged via `jpackage`
+ *    (which strips `runtime/bin/java(w).exe`) and no standalone Java binary is available,
+ *    falls back cleanly to a native detached OS updater script (PowerShell on Windows, POSIX sh
+ *    on Linux/macOS), with automatic UAC elevation on Windows if the install directory is read-only
+ *    (e.g. `C:\Program Files\ModdyLauncher`).
  */
 object AutoUpdaterManager {
 
@@ -83,44 +89,122 @@ object AutoUpdaterManager {
             "Downloaded update archive is missing or empty: ${archiveFile.absolutePath}"
         }
 
+        updaterDir.mkdirs()
+        logFile.parentFile?.mkdirs()
+
         val updaterJar = syncBundledUpdater(updaterDir)
             ?: File(updaterDir, INSTALLED_JAR_NAME).takeIf { it.isFile && it.length() > 0L }
-            ?: error("Bundled autoupdater.jar is unavailable.")
 
-        val javaExe = resolveJavaExecutable()
+        val javaExe = resolveJavaExecutableOrNull()
         val (installDir, relaunchExe) = resolveInstallDirAndExecutable()
         val currentPid = ProcessHandle.current().pid()
         val archiveSha256 = sha256Hex(archiveFile)
+        val needsElevation = LauncherPaths.isWindows && !canWriteToDirectory(installDir)
 
-        val command = listOf(
-            javaExe.absolutePath,
-            "-Dfile.encoding=UTF-8",
-            "-jar",
-            updaterJar.absolutePath,
-            "--archive",
-            archiveFile.canonicalPath,
-            "--install-dir",
-            installDir.canonicalPath,
-            "--relaunch",
-            relaunchExe.canonicalPath,
-            "--pid",
-            currentPid.toString(),
-            "--log-file",
-            logFile.canonicalPath,
-            "--sha256",
-            archiveSha256,
-        )
+        if (javaExe != null && updaterJar != null) {
+            val jarArgs = listOf(
+                "-Dfile.encoding=UTF-8",
+                "-jar",
+                updaterJar.absolutePath,
+                "--archive",
+                archiveFile.canonicalPath,
+                "--install-dir",
+                installDir.canonicalPath,
+                "--relaunch",
+                relaunchExe.canonicalPath,
+                "--pid",
+                currentPid.toString(),
+                "--log-file",
+                logFile.canonicalPath,
+                "--sha256",
+                archiveSha256,
+            )
 
+            LauncherActivityLogger.info(
+                "UPDATER",
+                "Spawning detached Java autoupdater via ${javaExe.absolutePath} for ${archiveFile.name} " +
+                    "(pid=$currentPid, installDir=${installDir.absolutePath}, elevated=$needsElevation)",
+            )
+
+            if (needsElevation) {
+                launchElevatedWindowsProcess(
+                    updaterDir = updaterDir,
+                    executable = javaExe.absolutePath,
+                    arguments = jarArgs,
+                )
+            } else {
+                ProcessBuilder(listOf(javaExe.absolutePath) + jarArgs)
+                    .directory(updaterDir)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .redirectError(ProcessBuilder.Redirect.DISCARD)
+                    .start()
+            }
+            return true
+        }
+
+        // Fallback for jpackage native builds where runtime/bin/java(w).exe is stripped and no standalone JRE is installed
         LauncherActivityLogger.info(
             "UPDATER",
-            "Spawning detached autoupdater for ${archiveFile.name} (pid=$currentPid, installDir=${installDir.absolutePath})",
+            "No standalone Java executable available (java.home=${System.getProperty("java.home")}); " +
+                "using native OS autoupdater script (pid=$currentPid, installDir=${installDir.absolutePath}, elevated=$needsElevation).",
         )
 
-        val pb = ProcessBuilder(command)
-            .directory(updaterDir)
-            .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-            .redirectError(ProcessBuilder.Redirect.DISCARD)
-        pb.start()
+        if (LauncherPaths.isWindows) {
+            val scriptFile = writeWindowsNativeUpdaterScript(updaterDir)
+            val psExe = resolvePowerShellExecutable()
+            val psArgs = listOf(
+                "-NoProfile",
+                "-NonInteractive",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-WindowStyle",
+                "Hidden",
+                "-File",
+                scriptFile.absolutePath,
+                "-Archive",
+                archiveFile.canonicalPath,
+                "-InstallDir",
+                installDir.canonicalPath,
+                "-Relaunch",
+                relaunchExe.canonicalPath,
+                "-ParentPid",
+                currentPid.toString(),
+                "-LogFile",
+                logFile.canonicalPath,
+                "-ExpectedSha256",
+                archiveSha256,
+            )
+            if (needsElevation) {
+                launchElevatedWindowsProcess(
+                    updaterDir = updaterDir,
+                    executable = psExe,
+                    arguments = psArgs,
+                )
+            } else {
+                ProcessBuilder(listOf(psExe) + psArgs)
+                    .directory(updaterDir)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .redirectError(ProcessBuilder.Redirect.DISCARD)
+                    .start()
+            }
+        } else {
+            val scriptFile = writeUnixNativeUpdaterScript(updaterDir)
+            val command = listOf(
+                "/bin/sh",
+                scriptFile.absolutePath,
+                archiveFile.canonicalPath,
+                installDir.canonicalPath,
+                relaunchExe.canonicalPath,
+                currentPid.toString(),
+                logFile.canonicalPath,
+                archiveSha256,
+            )
+            ProcessBuilder(command)
+                .directory(updaterDir)
+                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                .redirectError(ProcessBuilder.Redirect.DISCARD)
+                .start()
+        }
         return true
     }
 
@@ -130,25 +214,170 @@ object AutoUpdaterManager {
     }
 
     private fun writePlatformWrapper(updaterDir: File, updaterJar: File) {
+        val javaCmd = resolveJavaExecutableOrNull()?.absolutePath ?: "java"
         if (LauncherPaths.isWindows) {
             val bat = File(updaterDir, "autoupdater.bat")
             bat.writeText(
-                "@echo off\r\njava -Dfile.encoding=UTF-8 -jar \"${updaterJar.absolutePath}\" %*\r\n",
+                "@echo off\r\n\"$javaCmd\" -Dfile.encoding=UTF-8 -jar \"${updaterJar.absolutePath}\" %*\r\n",
                 Charsets.UTF_8,
             )
         } else {
             val sh = File(updaterDir, "autoupdater")
             sh.writeText(
-                "#!/usr/bin/env sh\nexec java -Dfile.encoding=UTF-8 -jar \"${updaterJar.absolutePath}\" \"\$@\"\n",
+                "#!/usr/bin/env sh\nexec \"$javaCmd\" -Dfile.encoding=UTF-8 -jar \"${updaterJar.absolutePath}\" \"\$@\"\n",
                 Charsets.UTF_8,
             )
             sh.setExecutable(true, false)
         }
     }
 
-    private fun resolveJavaExecutable(): File {
-        val javaHome = File(System.getProperty("java.home"))
-        return LauncherPaths.resolveJavaExecutable(javaHome)
+    /**
+     * Dynamically resolves an existing Java executable (`javaw.exe`/`java.exe`/`java`).
+     * Returns `null` if none exists on disk (e.g. a `jpackage` install whose bundled runtime
+     * stripped `bin/java(w).exe` on a machine without a separate JDK/JRE).
+     */
+    internal fun resolveJavaExecutableOrNull(
+        currentProcessCmd: String? = runCatching { ProcessHandle.current().info().command().orElse(null) }.getOrNull(),
+        javaHomeProp: String? = System.getProperty("java.home"),
+        managedJreDir: File = LauncherPaths.javaJRE,
+        envJavaHome: String? = System.getenv("JAVA_HOME"),
+        envPath: String? = System.getenv("PATH"),
+        isWindows: Boolean = LauncherPaths.isWindows,
+        isMac: Boolean = LauncherPaths.isMac,
+    ): File? {
+        // 1. Current process command if it is already a java/javaw binary
+        currentProcessCmd?.takeIf { it.isNotBlank() }?.let(::File)?.let { cmdFile ->
+            val lower = cmdFile.name.lowercase()
+            if (cmdFile.isFile && (lower == "java" || lower == "java.exe" || lower == "javaw" || lower == "javaw.exe")) {
+                return cmdFile
+            }
+        }
+
+        // 2. Current JVM's java.home (verifying the binary actually exists)
+        javaHomeProp?.takeIf { it.isNotBlank() }?.let { home ->
+            findExistingJavaInHome(File(home), isWindows, isMac)?.let { return it }
+        }
+
+        // 3. Managed JREs downloaded by ModdyLauncher (prefer newest major version)
+        if (managedJreDir.isDirectory) {
+            val jreDirs = managedJreDir.listFiles()
+                ?.filter { it.isDirectory }
+                ?.sortedByDescending { dir ->
+                    dir.name.substringBefore('-').toIntOrNull() ?: 0
+                }
+                .orEmpty()
+            for (dir in jreDirs) {
+                findExistingJavaInHome(dir, isWindows, isMac)?.let { return it }
+            }
+        }
+
+        // 4. System JAVA_HOME environment variable
+        envJavaHome?.takeIf { it.isNotBlank() }?.let { home ->
+            findExistingJavaInHome(File(home), isWindows, isMac)?.let { return it }
+        }
+
+        // 5. System PATH scan
+        if (!envPath.isNullOrBlank()) {
+            val names = if (isWindows) listOf("javaw.exe", "java.exe") else listOf("java")
+            for (entry in envPath.split(File.pathSeparatorChar)) {
+                val trimmed = entry.trim().trim('"')
+                if (trimmed.isBlank()) continue
+                val dir = File(trimmed)
+                if (!dir.isDirectory) continue
+                for (name in names) {
+                    val candidate = File(dir, name)
+                    if (candidate.isFile) return candidate
+                }
+            }
+        }
+
+        return null
+    }
+
+    private fun findExistingJavaInHome(jreRoot: File, isWindows: Boolean, isMac: Boolean): File? {
+        if (!jreRoot.isDirectory) return null
+        val candidates = when {
+            isWindows -> listOf(
+                jreRoot.resolve("bin").resolve("javaw.exe"),
+                jreRoot.resolve("bin").resolve("java.exe"),
+            )
+            isMac -> listOf(
+                jreRoot.resolve("Contents").resolve("Home").resolve("bin").resolve("java"),
+                jreRoot.resolve("bin").resolve("java"),
+            )
+            else -> listOf(
+                jreRoot.resolve("bin").resolve("java"),
+            )
+        }
+        return candidates.firstOrNull { it.isFile }
+    }
+
+    internal fun canWriteToDirectory(dir: File): Boolean {
+        val existing = generateSequence(dir) { it.parentFile }.firstOrNull { it.exists() } ?: return false
+        if (!existing.isDirectory) return false
+        return runCatching {
+            val probe = File(existing, ".moddy-write-probe-${System.nanoTime()}.tmp")
+            val created = probe.createNewFile()
+            if (created) {
+                probe.delete()
+            }
+            created
+        }.getOrDefault(false)
+    }
+
+    private fun resolvePowerShellExecutable(): String {
+        val sysRoot = System.getenv("SystemRoot") ?: "C:\\Windows"
+        val full = File(sysRoot, "System32\\WindowsPowerShell\\v1.0\\powershell.exe")
+        return if (full.isFile) full.absolutePath else "powershell.exe"
+    }
+
+    private fun launchElevatedWindowsProcess(
+        updaterDir: File,
+        executable: String,
+        arguments: List<String>,
+    ) {
+        val elevateScript = File(updaterDir, "autoupdater-elevate.ps1")
+        val quotedArgs = arguments.joinToString(", ") { "'${psSingleQuoteEscape(it)}'" }
+        val content = buildString {
+            appendLine("\$ErrorActionPreference = 'Stop'")
+            appendLine("\$exe = '${psSingleQuoteEscape(executable)}'")
+            appendLine("\$workDir = '${psSingleQuoteEscape(updaterDir.canonicalPath)}'")
+            appendLine("\$argList = @($quotedArgs)")
+            appendLine("Start-Process -FilePath \$exe -ArgumentList \$argList -WorkingDirectory \$workDir -Verb RunAs -WindowStyle Hidden")
+        }
+        elevateScript.writeText(content, Charsets.UTF_8)
+        ProcessBuilder(
+            resolvePowerShellExecutable(),
+            "-NoProfile",
+            "-NonInteractive",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-WindowStyle",
+            "Hidden",
+            "-File",
+            elevateScript.absolutePath,
+        )
+            .directory(updaterDir)
+            .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+            .redirectError(ProcessBuilder.Redirect.DISCARD)
+            .start()
+    }
+
+    private fun psSingleQuoteEscape(value: String): String = value.replace("'", "''")
+
+    internal fun writeWindowsNativeUpdaterScript(updaterDir: File): File {
+        updaterDir.mkdirs()
+        val script = File(updaterDir, "autoupdater-native.ps1")
+        script.writeText(WINDOWS_NATIVE_UPDATER_PS1, Charsets.UTF_8)
+        return script
+    }
+
+    internal fun writeUnixNativeUpdaterScript(updaterDir: File): File {
+        updaterDir.mkdirs()
+        val script = File(updaterDir, "autoupdater-native.sh")
+        script.writeText(UNIX_NATIVE_UPDATER_SH, Charsets.UTF_8)
+        script.setExecutable(true, false)
+        return script
     }
 
     /**
@@ -175,7 +404,7 @@ object AutoUpdaterManager {
         val codeDir = runCatching {
             File(AutoUpdaterManager::class.java.protectionDomain.codeSource.location.toURI()).parentFile
         }.getOrNull() ?: LauncherPaths.launcher
-        val fallbackExe = processCmd ?: resolveJavaExecutable()
+        val fallbackExe = processCmd ?: resolveJavaExecutableOrNull() ?: File(codeDir, "ModdyLauncher")
         return codeDir to fallbackExe
     }
 
@@ -199,4 +428,242 @@ object AutoUpdaterManager {
         }
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
+
+    private val WINDOWS_NATIVE_UPDATER_PS1 = """
+        param(
+            [Parameter(Mandatory=${'$'}true)][string]${'$'}Archive,
+            [Parameter(Mandatory=${'$'}true)][string]${'$'}InstallDir,
+            [Parameter(Mandatory=${'$'}true)][string]${'$'}Relaunch,
+            [long]${'$'}ParentPid = -1,
+            [string]${'$'}LogFile = "",
+            [string]${'$'}ExpectedSha256 = "",
+            [switch]${'$'}SkipRelaunch
+        )
+
+        ${'$'}ErrorActionPreference = 'Stop'
+
+        function Write-Log([string]${'$'}level, [string]${'$'}msg) {
+            ${'$'}line = "[{0}] [{1}] {2}" -f ([DateTime]::UtcNow.ToString("o")), ${'$'}level, ${'$'}msg
+            if (-not [string]::IsNullOrWhiteSpace(${'$'}LogFile)) {
+                try {
+                    ${'$'}logParent = Split-Path -Parent ${'$'}LogFile
+                    if (-not [string]::IsNullOrWhiteSpace(${'$'}logParent)) {
+                        New-Item -ItemType Directory -Force -Path ${'$'}logParent | Out-Null
+                    }
+                    Add-Content -LiteralPath ${'$'}LogFile -Value ${'$'}line -Encoding UTF8
+                } catch {}
+            }
+        }
+
+        ${'$'}protected = @(
+            'profiles','settings.json','accounts.json','instance_stats.json','languages',
+            'cache','icons','skins','logs','meta','jre','updates','updater',
+            '.offline_bypass','.instance.lock','.instance.port'
+        )
+
+        ${'$'}stagingDir = ${'$'}null
+        Write-Log "INFO" "=== ModdyLauncher Native Windows AutoUpdater started ==="
+        Write-Log "INFO" "archive=${'$'}Archive"
+        Write-Log "INFO" "installDir=${'$'}InstallDir"
+        Write-Log "INFO" "relaunch=${'$'}Relaunch, parentPid=${'$'}ParentPid"
+
+        try {
+            if (-not (Test-Path -LiteralPath ${'$'}Archive -PathType Leaf)) {
+                throw "Update archive is missing: ${'$'}Archive"
+            }
+            if ((Get-Item -LiteralPath ${'$'}Archive).Length -le 0) {
+                throw "Update archive is empty: ${'$'}Archive"
+            }
+            if (-not [string]::IsNullOrWhiteSpace(${'$'}ExpectedSha256)) {
+                ${'$'}actual = (Get-FileHash -LiteralPath ${'$'}Archive -Algorithm SHA256).Hash.ToLowerInvariant()
+                if (${'$'}actual -ne ${'$'}ExpectedSha256.Trim().ToLowerInvariant()) {
+                    throw "SHA-256 mismatch! expected=${'$'}ExpectedSha256, actual=${'$'}actual"
+                }
+                Write-Log "INFO" "Archive SHA-256 verified (${'$'}actual)"
+            }
+
+            if (${'$'}ParentPid -gt 0) {
+                ${'$'}deadline = [DateTime]::UtcNow.AddSeconds(30)
+                while ([DateTime]::UtcNow -lt ${'$'}deadline) {
+                    ${'$'}proc = Get-Process -Id ${'$'}ParentPid -ErrorAction SilentlyContinue
+                    if (${'$'}null -eq ${'$'}proc) { break }
+                    Start-Sleep -Milliseconds 250
+                }
+                Start-Sleep -Milliseconds 500
+                Write-Log "INFO" "Parent PID ${'$'}ParentPid wait completed."
+            }
+
+            ${'$'}archiveParent = Split-Path -Parent ${'$'}Archive
+            if ([string]::IsNullOrWhiteSpace(${'$'}archiveParent)) { ${'$'}archiveParent = ${'$'}InstallDir }
+            ${'$'}stagingDir = Join-Path ${'$'}archiveParent (".moddy-update-staging-" + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())
+            New-Item -ItemType Directory -Force -Path ${'$'}stagingDir | Out-Null
+
+            Write-Log "INFO" "Extracting archive into staging dir: ${'$'}stagingDir"
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+            [System.IO.Compression.ZipFile]::ExtractToDirectory(${'$'}Archive, ${'$'}stagingDir)
+
+            ${'$'}children = @(Get-ChildItem -LiteralPath ${'$'}stagingDir -Force | Where-Object { ${'$'}_.Name -ne '__MACOSX' })
+            if (${'$'}children.Count -eq 1 -and ${'$'}children[0].PSIsContainer -and -not ${'$'}children[0].Name.EndsWith('.app', [StringComparison]::OrdinalIgnoreCase)) {
+                ${'$'}payloadRoot = ${'$'}children[0].FullName
+            } else {
+                ${'$'}payloadRoot = ${'$'}stagingDir
+            }
+            Write-Log "INFO" "Resolved staged payload root: ${'$'}payloadRoot"
+
+            New-Item -ItemType Directory -Force -Path ${'$'}InstallDir | Out-Null
+            ${'$'}copied = 0
+            ${'$'}files = Get-ChildItem -LiteralPath ${'$'}payloadRoot -Recurse -File -Force
+            foreach (${'$'}src in ${'$'}files) {
+                ${'$'}rel = ${'$'}src.FullName.Substring(${'$'}payloadRoot.Length).TrimStart('\', '/')
+                ${'$'}topLevel = (${'$'}rel -split '[/\\]')[0].ToLowerInvariant()
+                if (${'$'}protected -contains ${'$'}topLevel) {
+                    Write-Log "INFO" "Preserving user data entry: ${'$'}rel"
+                    continue
+                }
+                ${'$'}target = Join-Path ${'$'}InstallDir ${'$'}rel
+                ${'$'}targetDir = Split-Path -Parent ${'$'}target
+                if (-not [string]::IsNullOrWhiteSpace(${'$'}targetDir)) {
+                    New-Item -ItemType Directory -Force -Path ${'$'}targetDir | Out-Null
+                }
+                ${'$'}ok = ${'$'}false
+                ${'$'}lastErr = ${'$'}null
+                for (${'$'}attempt = 1; ${'$'}attempt -le 10; ${'$'}attempt++) {
+                    try {
+                        [System.IO.File]::Copy(${'$'}src.FullName, ${'$'}target, ${'$'}true)
+                        ${'$'}ok = ${'$'}true
+                        break
+                    } catch {
+                        ${'$'}lastErr = ${'$'}_
+                        Start-Sleep -Milliseconds (300 * [Math]::Min(${'$'}attempt, 4))
+                    }
+                }
+                if (-not ${'$'}ok) { throw ${'$'}lastErr }
+                ${'$'}copied++
+            }
+            Write-Log "INFO" "Applied ${'$'}copied updated application file(s) into ${'$'}InstallDir"
+
+            for (${'$'}i = 0; ${'$'}i -lt 6; ${'$'}i++) {
+                if (-not (Test-Path -LiteralPath ${'$'}Archive)) { break }
+                try { Remove-Item -LiteralPath ${'$'}Archive -Force -ErrorAction Stop; break } catch { Start-Sleep -Milliseconds 250 }
+            }
+            Remove-Item -LiteralPath ${'$'}stagingDir -Recurse -Force -ErrorAction SilentlyContinue
+            ${'$'}stagingDir = ${'$'}null
+
+            if (-not ${'$'}SkipRelaunch -and -not [string]::IsNullOrWhiteSpace(${'$'}Relaunch) -and (Test-Path -LiteralPath ${'$'}Relaunch -PathType Leaf)) {
+                Write-Log "INFO" "Relaunching updated launcher: ${'$'}Relaunch"
+                Start-Process -FilePath ${'$'}Relaunch -WorkingDirectory ${'$'}InstallDir
+            }
+
+            Write-Log "INFO" "=== Update completed successfully ==="
+            exit 0
+        } catch {
+            Write-Log "ERROR" ("Update failed: " + ${'$'}_.Exception.Message)
+            if (${'$'}null -ne ${'$'}stagingDir) {
+                Remove-Item -LiteralPath ${'$'}stagingDir -Recurse -Force -ErrorAction SilentlyContinue
+            }
+            exit 1
+        }
+    """.trimIndent() + "\n"
+
+    private val UNIX_NATIVE_UPDATER_SH = """
+        #!/usr/bin/env sh
+        set -eu
+
+        ARCHIVE="${'$'}1"
+        INSTALL_DIR="${'$'}2"
+        RELAUNCH="${'$'}3"
+        PARENT_PID="${'$'}4"
+        LOG_FILE="${'$'}5"
+        EXPECTED_SHA256="${'$'}6"
+
+        log() {
+            mkdir -p "${'$'}(dirname "${'$'}LOG_FILE")" 2>/dev/null || true
+            printf '[%s] [%s] %s\n' "${'$'}(date -u +%Y-%m-%dT%H:%M:%SZ)" "${'$'}1" "${'$'}2" >> "${'$'}LOG_FILE" 2>/dev/null || true
+        }
+
+        log INFO "=== ModdyLauncher Native Unix AutoUpdater started ==="
+        log INFO "archive=${'$'}ARCHIVE installDir=${'$'}INSTALL_DIR relaunch=${'$'}RELAUNCH parentPid=${'$'}PARENT_PID"
+
+        if [ ! -f "${'$'}ARCHIVE" ] || [ ! -s "${'$'}ARCHIVE" ]; then
+            log ERROR "Update archive is missing or empty: ${'$'}ARCHIVE"
+            exit 1
+        fi
+
+        if [ -n "${'$'}EXPECTED_SHA256" ]; then
+            ACTUAL=""
+            if command -v sha256sum >/dev/null 2>&1; then
+                ACTUAL="${'$'}(sha256sum "${'$'}ARCHIVE" | awk '{print tolower(${'$'}1)}')"
+            elif command -v shasum >/dev/null 2>&1; then
+                ACTUAL="${'$'}(shasum -a 256 "${'$'}ARCHIVE" | awk '{print tolower(${'$'}1)}')"
+            fi
+            if [ -n "${'$'}ACTUAL" ] && [ "${'$'}ACTUAL" != "${'$'}EXPECTED_SHA256" ]; then
+                log ERROR "SHA-256 mismatch! expected=${'$'}EXPECTED_SHA256 actual=${'$'}ACTUAL"
+                exit 1
+            fi
+        fi
+
+        if [ "${'$'}PARENT_PID" -gt 0 ] 2>/dev/null; then
+            COUNT=0
+            while kill -0 "${'$'}PARENT_PID" 2>/dev/null && [ "${'$'}COUNT" -lt 120 ]; do
+                sleep 0.25
+                COUNT=${'$'}((COUNT + 1))
+            done
+            sleep 0.2
+        fi
+
+        STAGING="${'$'}(dirname "${'$'}ARCHIVE")/.moddy-update-staging-${'$'}(date +%s)"
+        mkdir -p "${'$'}STAGING"
+        cleanup() { rm -rf "${'$'}STAGING" 2>/dev/null || true; }
+        trap cleanup EXIT
+
+        case "${'$'}ARCHIVE" in
+            *.tar.gz|*.tgz) tar -xzf "${'$'}ARCHIVE" -C "${'$'}STAGING" ;;
+            *.zip) unzip -oq "${'$'}ARCHIVE" -d "${'$'}STAGING" ;;
+            *) log ERROR "Unsupported archive: ${'$'}ARCHIVE"; exit 1 ;;
+        esac
+
+        PAYLOAD="${'$'}STAGING"
+        ENTRIES=0
+        SINGLE=""
+        for entry in "${'$'}STAGING"/*; do
+            [ -e "${'$'}entry" ] || continue
+            base="${'$'}(basename "${'$'}entry")"
+            [ "${'$'}base" = "__MACOSX" ] && continue
+            ENTRIES=${'$'}((ENTRIES + 1))
+            SINGLE="${'$'}entry"
+        done
+        if [ "${'$'}ENTRIES" -eq 1 ] && [ -d "${'$'}SINGLE" ]; then
+            case "${'$'}SINGLE" in
+                *.app) ;;
+                *) PAYLOAD="${'$'}SINGLE" ;;
+            esac
+        fi
+
+        mkdir -p "${'$'}INSTALL_DIR"
+        for item in "${'$'}PAYLOAD"/*; do
+            [ -e "${'$'}item" ] || continue
+            name="${'$'}(basename "${'$'}item")"
+            case "${'$'}name" in
+                profiles|settings.json|accounts.json|instance_stats.json|languages|cache|icons|skins|logs|meta|jre|updates|updater|.offline_bypass|.instance.lock|.instance.port)
+                    log INFO "Preserving user data entry: ${'$'}name"
+                    continue
+                    ;;
+            esac
+            cp -R "${'$'}item" "${'$'}INSTALL_DIR/"
+        done
+
+        [ -f "${'$'}RELAUNCH" ] && chmod +x "${'$'}RELAUNCH" 2>/dev/null || true
+        rm -f "${'$'}ARCHIVE" 2>/dev/null || true
+
+        if [ -e "${'$'}RELAUNCH" ]; then
+            log INFO "Relaunching updated launcher: ${'$'}RELAUNCH"
+            case "${'$'}RELAUNCH" in
+                *.app) open "${'$'}RELAUNCH" >/dev/null 2>&1 & ;;
+                *) (cd "${'$'}INSTALL_DIR" && "${'$'}RELAUNCH" >/dev/null 2>&1 &) ;;
+            esac
+        fi
+
+        log INFO "=== Update completed successfully ==="
+        exit 0
+    """.trimIndent() + "\n"
 }

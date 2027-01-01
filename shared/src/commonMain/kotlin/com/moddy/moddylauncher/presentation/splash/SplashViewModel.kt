@@ -175,8 +175,11 @@ class SplashViewModel(
                 update
             }
 
-            // Mandatory update: lock splash and automatically begin downloading immediately (no skip)
-            if (updateResult is UpdateCheckResult.UpdateAvailable) {
+            // Mandatory update: only lock splash when a downloadable compatible asset is present
+            if (updateResult is UpdateCheckResult.UpdateAvailable &&
+                !updateResult.info.downloadUrl.isNullOrBlank() &&
+                !updateResult.info.assetName.isNullOrBlank()
+            ) {
                 _uiState.update {
                     it.copy(
                         statusKey = "splash.update_available",

@@ -13,6 +13,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class AutoUpdaterSystemTest {
@@ -37,6 +38,133 @@ class AutoUpdaterSystemTest {
             "ModdyLauncher-1.2.27-macos-arm64.tar.gz",
             GitHubUpdaterRepositoryImpl.selectPortableAsset(assets, isWindows = false, isMac = true, osArch = "arm64")?.name,
         )
+    }
+
+    @Test
+    fun selectAssetReturnsNullWhenCurrentOsOrArchAssetIsMissing() {
+        val linuxOnlyAssets = listOf(
+            GitHubReleaseAsset("ModdyLauncher-1.3.1-linux-x64.tar.gz", "https://example/linux-x64.tar.gz", 100),
+            GitHubReleaseAsset("ModdyLauncher-1.3.1-linux-x64.deb", "https://example/linux-x64.deb", 100),
+        )
+        assertNull(
+            GitHubUpdaterRepositoryImpl.selectPortableAsset(linuxOnlyAssets, isWindows = true, isMac = false, osArch = "amd64"),
+        )
+        assertNull(
+            GitHubUpdaterRepositoryImpl.selectPlatformAsset(linuxOnlyAssets, isWindows = true, isMac = false, osArch = "amd64"),
+        )
+
+        val macX64Only = listOf(
+            GitHubReleaseAsset("ModdyLauncher-1.3.1-macos-x64.tar.gz", "https://example/mac-x64.tar.gz", 100),
+            GitHubReleaseAsset("ModdyLauncher-1.3.1-macos-x64.dmg", "https://example/mac-x64.dmg", 100),
+        )
+        assertNull(
+            GitHubUpdaterRepositoryImpl.selectPortableAsset(macX64Only, isWindows = false, isMac = true, osArch = "arm64"),
+        )
+        assertNull(
+            GitHubUpdaterRepositoryImpl.selectPlatformAsset(macX64Only, isWindows = false, isMac = true, osArch = "arm64"),
+        )
+    }
+
+    @Test
+    fun resolveJavaExecutableOrNullHandlesStrippedJpackageRuntimeAndFallbacks() {
+        val tempDir = Files.createTempDirectory("moddy-java-resolve-test").toFile()
+        try {
+            // Simulate a jpackage runtime without bin/javaw.exe or bin/java.exe
+            val strippedRuntime = File(tempDir, "runtime").apply { File(this, "bin").mkdirs() }
+            val fakeLauncherExe = File(tempDir, "ModdyLauncher.exe").apply { writeText("exe") }
+            val emptyManagedJre = File(tempDir, "jre").apply { mkdirs() }
+
+            val noneFound = AutoUpdaterManager.resolveJavaExecutableOrNull(
+                currentProcessCmd = fakeLauncherExe.absolutePath,
+                javaHomeProp = strippedRuntime.absolutePath,
+                managedJreDir = emptyManagedJre,
+                envJavaHome = null,
+                envPath = "",
+                isWindows = true,
+                isMac = false,
+            )
+            assertNull(noneFound, "Must return null instead of a non-existent runtime/bin/javaw.exe path")
+
+            // Add managed JREs (17 and 21) and verify it prefers the newest existing one
+            val jre17Java = File(emptyManagedJre, "17-jre/bin/javaw.exe").apply { parentFile.mkdirs(); writeText("17") }
+            val jre21Java = File(emptyManagedJre, "21-jre/bin/javaw.exe").apply { parentFile.mkdirs(); writeText("21") }
+            val resolvedManaged = AutoUpdaterManager.resolveJavaExecutableOrNull(
+                currentProcessCmd = fakeLauncherExe.absolutePath,
+                javaHomeProp = strippedRuntime.absolutePath,
+                managedJreDir = emptyManagedJre,
+                envJavaHome = null,
+                envPath = "",
+                isWindows = true,
+                isMac = false,
+            )
+            assertEquals(jre21Java.canonicalPath, resolvedManaged?.canonicalPath)
+            assertTrue(jre17Java.isFile)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun windowsNativePowerShellFallbackAppliesPortableZipAndPreservesUserData() {
+        if (!LauncherPaths.isWindows) return
+        val tempDir = Files.createTempDirectory("moddy-ps-updater-e2e").toFile()
+        try {
+            val updaterDir = File(tempDir, "updater").apply { mkdirs() }
+            val scriptFile = AutoUpdaterManager.writeWindowsNativeUpdaterScript(updaterDir)
+            assertTrue(scriptFile.isFile)
+
+            val installDir = File(tempDir, "install").apply { mkdirs() }
+            File(installDir, "app/ModdyLauncher.jar").apply { parentFile.mkdirs(); writeText("old-v1") }
+            File(installDir, "settings.json").writeText("""{"language":"es"}""")
+            File(installDir, "profiles/my-world/instance.json").apply { parentFile.mkdirs(); writeText("""{"id":1}""") }
+
+            val archiveZip = File(tempDir, "ModdyLauncher-1.3.1-windows-x64.zip")
+            ZipOutputStream(FileOutputStream(archiveZip)).use { zos ->
+                zos.putNextEntry(ZipEntry("ModdyLauncher/app/ModdyLauncher.jar"))
+                zos.write("new-v2".toByteArray(Charsets.UTF_8))
+                zos.closeEntry()
+                zos.putNextEntry(ZipEntry("ModdyLauncher/settings.json"))
+                zos.write("""{"language":"corrupted"}""".toByteArray(Charsets.UTF_8))
+                zos.closeEntry()
+            }
+            val archiveSha = AutoUpdaterManager.sha256Hex(archiveZip)
+            val logFile = File(tempDir, "logs/updater.log")
+
+            val proc = ProcessBuilder(
+                "powershell.exe",
+                "-NoProfile",
+                "-NonInteractive",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                scriptFile.absolutePath,
+                "-Archive",
+                archiveZip.absolutePath,
+                "-InstallDir",
+                installDir.absolutePath,
+                "-Relaunch",
+                File(installDir, "NonExistentForTest.exe").absolutePath,
+                "-ParentPid",
+                "-1",
+                "-LogFile",
+                logFile.absolutePath,
+                "-ExpectedSha256",
+                archiveSha,
+                "-SkipRelaunch",
+            ).redirectErrorStream(true).start()
+
+            val output = proc.inputStream.bufferedReader().readText()
+            val exitCode = proc.waitFor()
+            assertEquals(0, exitCode, "PowerShell native updater must exit 0. Output:\n$output\nLog:\n${logFile.takeIf { it.exists() }?.readText().orEmpty()}")
+
+            assertEquals("new-v2", File(installDir, "app/ModdyLauncher.jar").readText(Charsets.UTF_8))
+            assertEquals("""{"language":"es"}""", File(installDir, "settings.json").readText(Charsets.UTF_8))
+            assertTrue(File(installDir, "profiles/my-world/instance.json").isFile)
+            assertFalse(archiveZip.exists(), "Downloaded update archive must be deleted after successful update")
+            assertTrue(logFile.isFile && logFile.readText(Charsets.UTF_8).contains("Update completed successfully"))
+        } finally {
+            tempDir.deleteRecursively()
+        }
     }
 
     @Test

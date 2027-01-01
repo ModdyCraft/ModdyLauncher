@@ -4,4 +4,8 @@ interface Platform {
     val name: String
 }
 
-expect fun getPlatform(): Platform
+class JVMPlatform : Platform {
+    override val name: String = "Java ${System.getProperty("java.version")}"
+}
+
+fun getPlatform(): Platform = JVMPlatform()

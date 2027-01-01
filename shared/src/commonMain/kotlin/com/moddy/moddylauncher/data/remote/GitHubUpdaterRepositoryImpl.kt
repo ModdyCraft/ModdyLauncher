@@ -2,6 +2,7 @@ package com.moddy.moddylauncher.data.remote
 
 import com.moddy.moddylauncher.core.config.AppConfig
 import com.moddy.moddylauncher.core.config.LauncherPaths
+import com.moddy.moddylauncher.core.logging.LauncherActivityLogger
 import com.moddy.moddylauncher.core.util.ByteFormatter
 import com.moddy.moddylauncher.domain.model.GitHubRelease
 import com.moddy.moddylauncher.domain.model.GitHubReleaseAsset
@@ -17,7 +18,6 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import java.awt.Desktop
 import java.io.File
-import java.net.URI
 
 class GitHubUpdaterRepositoryImpl(
     private val httpClient: HttpClient,
@@ -50,6 +50,14 @@ class GitHubUpdaterRepositoryImpl(
             }
 
             val asset = selectPortableAsset(release.assets) ?: selectPlatformAsset(release.assets)
+            if (asset == null || asset.downloadUrl.isBlank()) {
+                LauncherActivityLogger.info(
+                    "UPDATER",
+                    "Release ${release.tagName} has no compatible asset for current OS/arch; skipping update.",
+                )
+                return UpdateCheckResult.UpToDate(AppConfig.APP_VERSION)
+            }
+
             UpdateCheckResult.UpdateAvailable(
                 UpdateInfo(
                     currentVersion = AppConfig.APP_VERSION,
@@ -57,9 +65,9 @@ class GitHubUpdaterRepositoryImpl(
                     releaseName = release.name.ifBlank { "Version ${release.tagName}" },
                     releaseNotes = release.body.trim().ifBlank { "Nueva actualizacion disponible en GitHub." },
                     htmlUrl = release.htmlUrl,
-                    assetName = asset?.name,
-                    downloadUrl = asset?.downloadUrl,
-                    assetSizeBytes = asset?.size ?: 0L,
+                    assetName = asset.name,
+                    downloadUrl = asset.downloadUrl,
+                    assetSizeBytes = asset.size,
                 ),
             )
         } catch (e: Exception) {
@@ -85,9 +93,11 @@ class GitHubUpdaterRepositoryImpl(
         val name = info.assetName
 
         if (url.isNullOrBlank() || name.isNullOrBlank()) {
-            // No matching OS binary attached: open the GitHub release page cleanly
-            openExternalUrl(info.htmlUrl)
-            return LauncherPaths.updatesDir
+            LauncherActivityLogger.info(
+                "UPDATER",
+                "No compatible update asset for ${info.latestVersion}; skipping update without opening browser.",
+            )
+            error("No compatible update asset available for current OS/architecture.")
         }
 
         LauncherPaths.updatesDir.mkdirs()
@@ -155,15 +165,6 @@ class GitHubUpdaterRepositoryImpl(
         }
     }
 
-    private fun openExternalUrl(url: String) {
-        if (url.isBlank()) return
-        runCatching {
-            if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
-                Desktop.getDesktop().browse(URI(url))
-            }
-        }
-    }
-
     companion object {
         /**
          * Prefers portable archives (`.zip` on Windows, `.tar.gz`/`.tgz`/`.zip` on Linux/macOS)
@@ -189,6 +190,7 @@ class GitHubUpdaterRepositoryImpl(
             }
             val isArm64 = osArch.contains("aarch64") || osArch.contains("arm64")
             val preferredArchHints = if (isArm64) listOf("arm64", "aarch64") else listOf("x64", "amd64", "x86_64")
+            val oppositeArchHints = if (isArm64) listOf("x64", "amd64", "x86_64") else listOf("arm64", "aarch64")
 
             fun String.hasAny(tokens: List<String>): Boolean {
                 val lower = lowercase()
@@ -201,8 +203,9 @@ class GitHubUpdaterRepositoryImpl(
                 val osMatches = matches.filter { it.name.hasAny(osHints) }
                 val archMatch = osMatches.firstOrNull { it.name.hasAny(preferredArchHints) }
                 if (archMatch != null) return archMatch
-                if (osMatches.isNotEmpty()) return osMatches.first()
-                val neutral = matches.firstOrNull { !it.name.hasAny(oppositeHints) }
+                val archNeutralOsMatch = osMatches.firstOrNull { !it.name.hasAny(oppositeArchHints) }
+                if (archNeutralOsMatch != null) return archNeutralOsMatch
+                val neutral = matches.firstOrNull { !it.name.hasAny(oppositeHints) && !it.name.hasAny(oppositeArchHints) }
                 if (neutral != null) return neutral
             }
             return null
@@ -212,6 +215,7 @@ class GitHubUpdaterRepositoryImpl(
             assets: List<GitHubReleaseAsset>,
             isWindows: Boolean = LauncherPaths.isWindows,
             isMac: Boolean = LauncherPaths.isMac,
+            osArch: String = System.getProperty("os.arch").orEmpty().lowercase(),
         ): GitHubReleaseAsset? {
             if (assets.isEmpty()) return null
             val preferredExtensions = when {
@@ -229,6 +233,9 @@ class GitHubUpdaterRepositoryImpl(
                 isMac -> listOf("win", "windows", "linux")
                 else -> listOf("win", "windows", "mac", "osx", "darwin")
             }
+            val isArm64 = osArch.contains("aarch64") || osArch.contains("arm64")
+            val preferredArchHints = if (isArm64) listOf("arm64", "aarch64") else listOf("x64", "amd64", "x86_64")
+            val oppositeArchHints = if (isArm64) listOf("x64", "amd64", "x86_64") else listOf("arm64", "aarch64")
 
             fun String.hasAny(tokens: List<String>): Boolean {
                 val lower = lowercase()
@@ -238,9 +245,12 @@ class GitHubUpdaterRepositoryImpl(
             for (ext in preferredExtensions) {
                 val extMatches = assets.filter { it.name.endsWith(ext, ignoreCase = true) }
                 if (extMatches.isEmpty()) continue
-                val osExact = extMatches.firstOrNull { it.name.hasAny(currentHints) }
-                if (osExact != null) return osExact
-                val neutral = extMatches.firstOrNull { !it.name.hasAny(oppositeHints) }
+                val osMatches = extMatches.filter { it.name.hasAny(currentHints) }
+                val archMatch = osMatches.firstOrNull { it.name.hasAny(preferredArchHints) }
+                if (archMatch != null) return archMatch
+                val archNeutralOsMatch = osMatches.firstOrNull { !it.name.hasAny(oppositeArchHints) }
+                if (archNeutralOsMatch != null) return archNeutralOsMatch
+                val neutral = extMatches.firstOrNull { !it.name.hasAny(oppositeHints) && !it.name.hasAny(oppositeArchHints) }
                 if (neutral != null) return neutral
             }
             return null

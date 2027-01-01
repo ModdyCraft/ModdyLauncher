@@ -123,6 +123,7 @@ class ModsViewModel(
     private val saveInstanceUseCase: SaveInstanceUseCase,
     private val observeSettingsUseCase: ObserveSettingsUseCase,
     private val hasCurseForgeKeyUseCase: HasCurseForgeKeyUseCase,
+    private val startupPreloadCache: com.moddy.moddylauncher.core.cache.StartupPreloadCache,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ModsUiState())
@@ -154,9 +155,54 @@ class ModsViewModel(
         if (!initialized) {
             initialized = true
             loadMcVersionsCatalog()
-            searchPage(0)
+            val current = _uiState.value
+            val cachedPage1 = if (isDefaultPage1Query(current)) {
+                startupPreloadCache.getBrowsePage1(current.platform, current.resourceType)
+            } else {
+                null
+            }
+            if (cachedPage1 != null) {
+                _uiState.update {
+                    it.copy(
+                        results = cachedPage1.items,
+                        page = 0,
+                        totalHits = cachedPage1.totalHits,
+                        searching = false,
+                        error = null,
+                    )
+                }
+                // Immediately refresh page 1 in the background without flickering
+                searchPage(0, silentRefresh = true)
+            } else {
+                searchPage(0)
+            }
+            return
+        }
+
+        // Re-entering Browse: show cached page 1 immediately if on default page 1, then refresh in background
+        val current = _uiState.value
+        if (current.page == 0 && isDefaultPage1Query(current)) {
+            val cachedPage1 = startupPreloadCache.getBrowsePage1(current.platform, current.resourceType)
+            if (cachedPage1 != null) {
+                _uiState.update {
+                    it.copy(
+                        results = cachedPage1.items,
+                        page = 0,
+                        totalHits = cachedPage1.totalHits,
+                        error = null,
+                    )
+                }
+                searchPage(0, silentRefresh = true)
+            } else if (current.results.isEmpty() && !current.searching) {
+                searchPage(0)
+            }
         }
     }
+
+    private fun isDefaultPage1Query(state: ModsUiState): Boolean =
+        state.query.isBlank() &&
+            !state.hasActiveFilters &&
+            state.sortOption == ResourceSortOption.RELEVANCE
 
     private fun loadMcVersionsCatalog() {
         viewModelScope.launch {
@@ -361,7 +407,7 @@ class ModsViewModel(
         }
     }
 
-    private fun searchPage(targetPage: Int) {
+    private fun searchPage(targetPage: Int, silentRefresh: Boolean = false) {
         val state = _uiState.value
         val hasKey = hasCurseForgeKeyUseCase()
         if (state.platform == ModPlatform.CURSEFORGE && !hasKey) {
@@ -378,7 +424,7 @@ class ModsViewModel(
 
         _uiState.update {
             it.copy(
-                searching = true,
+                searching = !silentRefresh || it.results.isEmpty(),
                 page = targetPage.coerceAtLeast(0),
                 hasCurseForgeKey = hasKey,
                 error = null,
@@ -410,6 +456,9 @@ class ModsViewModel(
             _uiState.update { current ->
                 if (result.isSuccess) {
                     val pageData = result.getOrThrow()
+                    if (pageData.page == 0 && isDefaultPage1Query(state)) {
+                        startupPreloadCache.updateBrowsePage1(state.platform, state.resourceType, pageData)
+                    }
                     current.copy(
                         searching = false,
                         results = pageData.items,
@@ -417,12 +466,15 @@ class ModsViewModel(
                         totalHits = pageData.totalHits,
                         error = null,
                     )
+                } else if (silentRefresh && current.results.isNotEmpty()) {
+                    // Keep cached results visible if background refresh fails (e.g. offline)
+                    current.copy(searching = false)
                 } else {
                     current.copy(
                         searching = false,
                         results = emptyList(),
                         totalHits = 0,
-                        error = result.exceptionOrNull()?.message ?: "Error buscando contenido.",
+                        error = result.exceptionOrNull()?.message ?: "Could not search resources.",
                     )
                 }
             }

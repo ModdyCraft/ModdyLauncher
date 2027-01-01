@@ -3,6 +3,9 @@ package com.moddy.moddylauncher.presentation.splash
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moddy.moddylauncher.core.cache.StartupPreloadCache
+import com.moddy.moddylauncher.domain.model.ModPlatform
+import com.moddy.moddylauncher.domain.model.ResourceSortOption
+import com.moddy.moddylauncher.domain.model.ResourceType
 import com.moddy.moddylauncher.domain.model.UpdateCheckResult
 import com.moddy.moddylauncher.domain.model.UpdateInfo
 import com.moddy.moddylauncher.domain.model.VersionType
@@ -18,6 +21,7 @@ import com.moddy.moddylauncher.domain.usecase.GetMinecraftVersionsUseCase
 import com.moddy.moddylauncher.domain.usecase.InstallAppUpdateUseCase
 import com.moddy.moddylauncher.domain.usecase.ObserveSettingsUseCase
 import com.moddy.moddylauncher.domain.usecase.PrepareInstanceUseCase
+import com.moddy.moddylauncher.domain.usecase.SearchResourcesUseCase
 import com.moddy.moddylauncher.presentation.navigation.Route
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -58,6 +62,7 @@ class SplashViewModel(
     private val observeSettings: ObserveSettingsUseCase,
     private val checkForUpdates: CheckForUpdatesUseCase,
     private val installAppUpdate: InstallAppUpdateUseCase,
+    private val searchResources: SearchResourcesUseCase,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SplashUiState())
@@ -143,7 +148,24 @@ class SplashViewModel(
                     onTaskCompleted()
                 }
 
-                // 4. Check GitHub Releases in parallel with offline timeout (skip silently on error/timeout)
+                // 4. Preload Resource Browser page 1 asynchronously (short timeout, never blocks/fails startup)
+                val browsePreloadJob = async(Dispatchers.IO) {
+                    withTimeoutOrNull(BROWSE_PRELOAD_TIMEOUT_MS) {
+                        runCatching {
+                            val page1 = searchResources(
+                                platform = ModPlatform.MODRINTH,
+                                resourceType = ResourceType.MOD,
+                                query = "",
+                                sort = ResourceSortOption.RELEVANCE,
+                                page = 0,
+                                pageSize = 12,
+                            )
+                            startupPreloadCache.updateBrowsePage1(ModPlatform.MODRINTH, ResourceType.MOD, page1)
+                        }
+                    }
+                }
+
+                // 5. Check GitHub Releases in parallel with offline timeout (skip silently on error/timeout)
                 val updateJob = if (autoUpdateEnabled) {
                     async(Dispatchers.IO) {
                         val res = withTimeoutOrNull(NETWORK_TIMEOUT_MS) {
@@ -159,6 +181,7 @@ class SplashViewModel(
                 localDataJob.await()
                 val manifestOnline = manifestJob.await()
                 jreJob.await()
+                browsePreloadJob.await()
                 val update = updateJob?.await()
 
                 if (!manifestOnline && update !is UpdateCheckResult.UpdateAvailable) {
@@ -272,5 +295,6 @@ class SplashViewModel(
 
     companion object {
         const val NETWORK_TIMEOUT_MS = 4_000L
+        const val BROWSE_PRELOAD_TIMEOUT_MS = 2_500L
     }
 }

@@ -71,6 +71,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SharedLogicDesktopTest {
@@ -1784,6 +1785,54 @@ class SharedLogicDesktopTest {
         assertEquals("1.21.1 NeoForge", com.moddy.moddylauncher.presentation.instance.InstanceEditorViewModel.defaultInstanceName("1.21.1", ClientType.neo_forge))
         assertEquals("1.20.4 Quilt", com.moddy.moddylauncher.presentation.instance.InstanceEditorViewModel.defaultInstanceName("1.20.4", ClientType.quilt))
         assertTrue(com.moddy.moddylauncher.domain.model.InstanceIcon.entries.size >= 16)
+    }
+
+    @Test
+    fun startupPreloadCacheStoresBrowsePage1AndClearsOnlyDisposableCacheOnExit() {
+        val tempRoot = Files.createTempDirectory("moddy-cache-cleanup-test").toFile()
+        try {
+            val cache = com.moddy.moddylauncher.core.cache.StartupPreloadCache()
+            val samplePage = ResourceSearchPage(
+                items = listOf(
+                    ModSearchItem(
+                        id = "AANobbMI",
+                        slug = "sodium",
+                        title = "Sodium",
+                        description = "Rendering optimization",
+                        author = "jellysquid3",
+                        downloads = 10_000_000,
+                        iconUrl = null,
+                        platform = ModPlatform.MODRINTH,
+                        resourceType = ResourceType.MOD,
+                    ),
+                ),
+                page = 0,
+                pageSize = 12,
+                totalHits = 500,
+            )
+
+            cache.updateBrowsePage1(ModPlatform.MODRINTH, ResourceType.MOD, samplePage)
+            assertEquals("Sodium", cache.getBrowsePage1(ModPlatform.MODRINTH, ResourceType.MOD)?.items?.firstOrNull()?.title)
+
+            cache.clearAll()
+            assertNull(cache.getBrowsePage1(ModPlatform.MODRINTH, ResourceType.MOD))
+
+            // Disk cache cleanup must delete only files inside cache/ and preserve all user data
+            val cacheDir = File(tempRoot, "cache").apply { mkdirs() }
+            val cachedImg = File(cacheDir, "images/abc123.img").apply { parentFile.mkdirs(); writeText("bytes") }
+            val tempCacheFile = File(cacheDir, "browse_tmp.json").apply { writeText("{}") }
+            val userSettings = File(tempRoot, "settings.json").apply { writeText("""{"language":"en"}""") }
+            val userProfile = File(tempRoot, "profiles/my-world/instance.json").apply { parentFile.mkdirs(); writeText("""{"id":1}""") }
+
+            val deleted = com.moddy.moddylauncher.core.cache.StartupPreloadCache.clearSessionDiskCache(cacheDir)
+            assertTrue(deleted >= 2)
+            assertFalse(cachedImg.exists())
+            assertFalse(tempCacheFile.exists())
+            assertTrue(userSettings.isFile)
+            assertTrue(userProfile.isFile)
+        } finally {
+            tempRoot.deleteRecursively()
+        }
     }
 
     private class FakeMicrosoftAuthRepository : MicrosoftAuthRepository {

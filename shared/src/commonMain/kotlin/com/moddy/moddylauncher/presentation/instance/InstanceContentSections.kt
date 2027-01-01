@@ -1,4 +1,4 @@
-﻿package com.moddy.moddylauncher.presentation.instance
+package com.moddy.moddylauncher.presentation.instance
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -24,6 +24,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moddy.moddylauncher.core.util.ByteFormatter
 import com.moddy.moddylauncher.domain.model.InstalledModFile
+import com.moddy.moddylauncher.domain.model.InstalledResourceCompatibility
+import com.moddy.moddylauncher.domain.model.InstanceData
 import com.moddy.moddylauncher.domain.model.InstanceWorldInfo
 import com.moddy.moddylauncher.presentation.components.*
 import com.moddy.moddylauncher.presentation.theme.ModdyColors
@@ -36,10 +38,12 @@ import java.util.*
 internal fun InstanceResourcesSection(
     uiState: InstanceDetailUiState,
     onSelectCategory: (InstanceResourceCategory) -> Unit,
+    onResourceSearchChange: (String) -> Unit,
     onToggleResource: (String) -> Unit,
     onUpdateResource: (String) -> Unit,
     onUpdateAllResources: () -> Unit,
     onDeleteResource: (String) -> Unit,
+    onFindAlternative: (InstalledModFile) -> Unit,
     onOpenFolder: () -> Unit,
     onRefresh: () -> Unit,
     onOpenCatalog: () -> Unit,
@@ -48,6 +52,7 @@ internal fun InstanceResourcesSection(
     onConfirmDeleteWorld: (String) -> Unit,
 ) {
     val catShape = RoundedCornerShape(ModdyTheme.style.buttonCornerRadiusDp.coerceAtMost(12f).dp)
+    val isSearching = uiState.resourceSearchQuery.isNotBlank()
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -97,10 +102,15 @@ internal fun InstanceResourcesSection(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val count = if (uiState.resourceCategory == InstanceResourceCategory.WORLDS) {
+            val totalCount = if (uiState.resourceCategory == InstanceResourceCategory.WORLDS) {
                 uiState.worlds.size
             } else {
                 uiState.installedResources.size
+            }
+            val visibleCount = if (uiState.resourceCategory == InstanceResourceCategory.WORLDS) {
+                uiState.filteredWorlds.size
+            } else {
+                uiState.filteredInstalledResources.size
             }
             val activeCatLabel = when (uiState.resourceCategory) {
                 InstanceResourceCategory.MODS -> tr("detail.cat_mods")
@@ -109,8 +119,9 @@ internal fun InstanceResourcesSection(
                 InstanceResourceCategory.DATAPACKS -> tr("detail.cat_datapacks")
                 InstanceResourceCategory.WORLDS -> tr("detail.cat_worlds")
             }
+            val countText = if (isSearching) "$visibleCount / $totalCount" else "$totalCount"
             Text(
-                text = "${activeCatLabel.uppercase()} ($count)",
+                text = "${activeCatLabel.uppercase()} ($countText)",
                 color = ModdyColors.TextSecondary,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
@@ -150,11 +161,35 @@ internal fun InstanceResourcesSection(
             }
         }
 
+        Spacer(Modifier.height(8.dp))
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            ModdyTextField(
+                value = uiState.resourceSearchQuery,
+                onValueChange = onResourceSearchChange,
+                label = "",
+                placeholder = tr("detail.search_installed_placeholder"),
+                modifier = Modifier.weight(1f),
+            )
+            if (isSearching) {
+                ModdyButton(
+                    text = tr("common.clear"),
+                    icon = ModdyIcons.Close,
+                    variant = ModdyButtonVariant.Ghost,
+                    onClick = { onResourceSearchChange("") },
+                )
+            }
+        }
+
         Spacer(Modifier.height(10.dp))
 
         if (uiState.resourceCategory == InstanceResourceCategory.WORLDS) {
             InstanceWorldsList(
-                worlds = uiState.worlds,
+                worlds = uiState.filteredWorlds,
                 iconKey = uiState.iconKey,
                 pendingDeleteWorld = uiState.pendingDeleteWorld,
                 onRequestDelete = onRequestDeleteWorld,
@@ -165,12 +200,16 @@ internal fun InstanceResourcesSection(
         } else {
             InstanceInstalledFilesList(
                 categoryTitle = uiState.resourceCategory.title,
-                items = uiState.installedResources,
+                items = uiState.filteredInstalledResources,
+                searchQuery = uiState.resourceSearchQuery,
+                instance = uiState.instance,
+                incompatibleFileReasons = uiState.incompatibleFileReasons,
                 updatingFileName = uiState.updatingFileName,
                 updatingAll = uiState.updatingAll,
                 onToggle = onToggleResource,
                 onUpdate = onUpdateResource,
                 onDelete = onDeleteResource,
+                onFindAlternative = onFindAlternative,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )
         }
@@ -427,17 +466,25 @@ internal fun InstanceScreenshotsSection(
 internal fun InstanceInstalledFilesList(
     categoryTitle: String,
     items: List<InstalledModFile>,
+    searchQuery: String,
+    instance: InstanceData?,
+    incompatibleFileReasons: Map<String, String>,
     updatingFileName: String?,
     updatingAll: Boolean,
     onToggle: (String) -> Unit,
     onUpdate: (String) -> Unit,
     onDelete: (String) -> Unit,
+    onFindAlternative: (InstalledModFile) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (items.isEmpty()) {
         Box(contentAlignment = Alignment.Center, modifier = modifier) {
             Text(
-                text = "NO ${categoryTitle.uppercase()} INSTALLED IN THIS INSTANCE",
+                text = if (searchQuery.isNotBlank()) {
+                    tr("detail.search_installed_empty", searchQuery.trim()).uppercase()
+                } else {
+                    "NO ${categoryTitle.uppercase()} INSTALLED IN THIS INSTANCE"
+                },
                 color = ModdyColors.TextDim,
                 fontSize = 11.sp,
                 fontFamily = FontFamily.Monospace,
@@ -453,6 +500,15 @@ internal fun InstanceInstalledFilesList(
     ) {
         items(items, key = { it.fileName }) { file ->
             val isUpdating = updatingFileName == file.fileName
+            val compat = if (instance != null) {
+                InstalledResourceCompatibility.evaluate(
+                    file = file,
+                    instance = instance,
+                    dynamicIncompatibleReason = incompatibleFileReasons[file.fileName],
+                )
+            } else {
+                com.moddy.moddylauncher.domain.model.ResourceCompatibilityCheck(compatible = true)
+            }
             val cardShape = RoundedCornerShape(ModdyTheme.style.inputCornerRadiusDp.dp)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -461,7 +517,11 @@ internal fun InstanceInstalledFilesList(
                     .fillMaxWidth()
                     .clip(cardShape)
                     .background(if (file.enabled) ModdyColors.PanelBg else ModdyColors.InputBg)
-                    .border(1.dp, ModdyColors.Border, cardShape)
+                    .border(
+                        width = 1.dp,
+                        color = if (!compat.compatible) ModdyColors.DangerBright.copy(alpha = 0.55f) else ModdyColors.Border,
+                        shape = cardShape,
+                    )
                     .padding(10.dp),
             ) {
                 RemoteResourceLogo(
@@ -507,6 +567,15 @@ internal fun InstanceInstalledFilesList(
                                 accentColor = ModdyColors.Info,
                             )
                         }
+                        if (!compat.compatible) {
+                            val badgeLabel = compat.reason?.takeIf { it.isNotBlank() }?.let {
+                                "${tr("detail.incompatible_badge")} • $it"
+                            } ?: tr("detail.incompatible_badge")
+                            ModdyBadge(
+                                text = badgeLabel,
+                                accentColor = ModdyColors.DangerBright,
+                            )
+                        }
                     }
 
                     if (file.description.isNotBlank()) {
@@ -533,6 +602,14 @@ internal fun InstanceInstalledFilesList(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    if (!compat.compatible) {
+                        ModdyButton(
+                            text = tr("detail.find_alternative"),
+                            icon = ModdyIcons.Search,
+                            variant = ModdyButtonVariant.Secondary,
+                            onClick = { onFindAlternative(file) },
+                        )
+                    }
                     ModdyButton(
                         text = if (isUpdating) "..." else tr("common.update"),
                         icon = ModdyIcons.Refresh,

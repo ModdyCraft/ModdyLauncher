@@ -1,4 +1,4 @@
-﻿package com.moddy.moddylauncher.presentation.home
+package com.moddy.moddylauncher.presentation.home
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -561,16 +561,22 @@ fun HomeScreenContent(
                 }
             }
 
-            // Floating In-App Download Toast (only when not already viewing Downloads)
-            if (uiState.activePanel != MenuPanel.Downloads) {
-                DownloadNotificationHud(
-                    state = uiState.downloadState,
-                    onDismiss = onDismissNotification,
-                    onOpenDownloads = onOpenDownloads,
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(bottom = 20.dp, end = 24.dp),
-                )
+            // Floating In-App Toast & Download Notification Stack
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalAlignment = Alignment.End,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(bottom = 20.dp, end = 24.dp),
+            ) {
+                LauncherToastHost()
+                if (uiState.activePanel != MenuPanel.Downloads) {
+                    DownloadNotificationHud(
+                        state = uiState.downloadState,
+                        onDismiss = onDismissNotification,
+                        onOpenDownloads = onOpenDownloads,
+                    )
+                }
             }
 
             // Modrinth-style Categorized Global Settings Modal Overlay (shared SettingsModalShell)

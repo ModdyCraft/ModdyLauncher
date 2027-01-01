@@ -1,4 +1,4 @@
-﻿package com.moddy.moddylauncher.presentation.instance
+package com.moddy.moddylauncher.presentation.instance
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -69,6 +69,9 @@ fun InstanceSettingsModal(
     onIconSelect: (String) -> Unit,
     onClientFilterChange: (String) -> Unit,
     onLoaderVersionChange: (String) -> Unit,
+    onVersionFilterChange: (String) -> Unit = {},
+    onVersionChange: (String) -> Unit = {},
+    onToggleUnstableLoaders: (Boolean) -> Unit = {},
     onSelectRamGb: (Int) -> Unit,
     onJavaChange: (String) -> Unit,
     onJvmArgsChange: (String) -> Unit,
@@ -457,10 +460,66 @@ fun InstanceSettingsModal(
                                     KeyValueRow("Loader version", uiState.loaderVersion.ifBlank { "Default / Vanilla" })
                                 }
 
+                                val versionOptions = remember(uiState.versions, uiState.version) {
+                                    buildList {
+                                        if (uiState.version.isNotBlank() && uiState.version !in uiState.versions) {
+                                            add(uiState.version)
+                                        }
+                                        addAll(uiState.versions)
+                                    }
+                                }
+                                val versionChanged = uiState.version.isNotBlank() && uiState.version != instance.version
+                                val loaderChanged = uiState.clientFilter != ClientType.fromName(instance.clientFilter)
+
+                                FlatSettingsSection(
+                                    title = tr("inst_settings.mc_version_title"),
+                                    description = tr("inst_settings.mc_version_desc"),
+                                ) {
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        if (uiState.availableVersionTypes.size > 1) {
+                                            ModdyDropdown(
+                                                label = tr("inst_settings.mc_channel_label"),
+                                                options = uiState.availableVersionTypes.map { it.displayName },
+                                                selectedOption = uiState.versionFilter.displayName,
+                                                onSelect = { chosen ->
+                                                    uiState.availableVersionTypes
+                                                        .find { it.displayName == chosen }
+                                                        ?.let { onVersionFilterChange(it.id) }
+                                                },
+                                                enabled = !isRunning && !isDownloading && !uiState.loading,
+                                                modifier = Modifier.weight(0.75f),
+                                            )
+                                        }
+                                        ModdyDropdown(
+                                            label = tr("editor.mc_version"),
+                                            options = versionOptions,
+                                            selectedOption = uiState.version.ifBlank { versionOptions.firstOrNull().orEmpty() },
+                                            onSelect = onVersionChange,
+                                            enabled = !isRunning && !isDownloading && !uiState.loading && versionOptions.isNotEmpty(),
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+                                    if (versionChanged) {
+                                        Spacer(Modifier.height(6.dp))
+                                        Text(
+                                            text = tr("inst_settings.mc_version_change_hint"),
+                                            color = ModdyColors.AccentBright,
+                                            fontSize = 11.5.sp,
+                                            lineHeight = 16.sp,
+                                        )
+                                    }
+                                }
+
                                 FlatSettingsSection(
                                     title = "Mod Loader & Version",
                                     description = "Switch loader or update to the latest compatible build for Minecraft ${uiState.version}.",
                                 ) {
+                                    val visibleLoaderVersions = remember(uiState.visibleLoaderEntries, uiState.loaderVersions) {
+                                        uiState.visibleLoaderEntries.map { it.version }.ifEmpty { uiState.loaderVersions }
+                                    }
                                     Row(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         verticalAlignment = Alignment.CenterVertically
@@ -470,17 +529,39 @@ fun InstanceSettingsModal(
                                             options = listOf("Vanilla", "Fabric", "Forge", "NeoForge", "Quilt"),
                                             selectedOption = uiState.clientFilter.displayName,
                                             onSelect = onClientFilterChange,
+                                            enabled = !isRunning && !isDownloading,
                                             modifier = Modifier.weight(1f),
                                         )
-                                        if (uiState.loaderVersions.isNotEmpty()) {
+                                        if (uiState.needsLoaderVersion) {
                                             ModdyDropdown(
                                                 label = "Loader Version",
-                                                options = uiState.loaderVersions,
-                                                selectedOption = uiState.loaderVersion.ifBlank { uiState.loaderVersions.first() },
+                                                options = visibleLoaderVersions,
+                                                selectedOption = uiState.loaderVersion.ifBlank {
+                                                    visibleLoaderVersions.firstOrNull().orEmpty()
+                                                },
                                                 onSelect = onLoaderVersionChange,
+                                                enabled = !isRunning && !isDownloading && !uiState.loadingLoaderVersions && visibleLoaderVersions.isNotEmpty(),
                                                 modifier = Modifier.weight(1f),
                                             )
                                         }
+                                    }
+                                    if (uiState.needsLoaderVersion && uiState.hasUnstableLoaderBuilds) {
+                                        Spacer(Modifier.height(6.dp))
+                                        OrangeSwitchRow(
+                                            title = tr("loader.show_beta_toggle"),
+                                            description = "Include beta and alpha loader builds for Minecraft ${uiState.version}.",
+                                            checked = uiState.showUnstableLoaders,
+                                            onCheckedChange = onToggleUnstableLoaders,
+                                        )
+                                    }
+                                    if (uiState.needsLoaderVersion && !uiState.loadingLoaderVersions && visibleLoaderVersions.isEmpty()) {
+                                        Spacer(Modifier.height(6.dp))
+                                        Text(
+                                            text = tr("inst_settings.loader_incompatible_hint", uiState.clientFilter.displayName, uiState.version),
+                                            color = ModdyColors.DangerBright,
+                                            fontSize = 11.5.sp,
+                                            lineHeight = 16.sp,
+                                        )
                                     }
                                     Spacer(Modifier.height(6.dp))
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -489,7 +570,7 @@ fun InstanceSettingsModal(
                                                 text = "Update loader",
                                                 icon = ModdyIcons.Refresh,
                                                 variant = ModdyButtonVariant.Primary,
-                                                enabled = !isRunning && !isDownloading && !uiState.updatingLoader,
+                                                enabled = !isRunning && !isDownloading && !uiState.updatingLoader && !versionChanged && !loaderChanged,
                                                 onClick = onUpdateLoader,
                                             )
                                         }
@@ -866,10 +947,17 @@ fun InstanceSettingsModal(
                             onClick = requestClose,
                         )
                         Spacer(Modifier.width(10.dp))
+                        val canSave = !uiState.loading &&
+                            !uiState.loadingLoaderVersions &&
+                            !uiState.saving &&
+                            !isRunning &&
+                            uiState.version.isNotBlank() &&
+                            (!uiState.needsLoaderVersion || uiState.loaderVersion.isNotBlank())
                         ModdyButton(
                             text = tr("common.save"),
                             icon = ModdyIcons.Check,
                             variant = ModdyButtonVariant.Primary,
+                            enabled = canSave,
                             onClick = {
                                 onSaveChanges()
                                 requestClose()

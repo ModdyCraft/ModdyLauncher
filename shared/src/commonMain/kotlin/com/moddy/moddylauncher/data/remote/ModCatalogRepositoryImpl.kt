@@ -173,6 +173,16 @@ class ModCatalogRepositoryImpl(
                 installMrpackIntoInstance(instance, destination, resource.title)
             } else if (destination.exists()) {
                 val sha1 = runCatching { computeSha1(destination) }.getOrNull()
+                val resolvedGameVersions = resolvedModrinthVersion?.gameVersions
+                    ?.takeIf { it.isNotEmpty() }
+                    ?: listOfNotNull(instance.version.takeIf { it.isNotBlank() })
+                val resolvedLoaders = resolvedModrinthVersion?.loaders
+                    ?.takeIf { it.isNotEmpty() }
+                    ?: if (resource.resourceType == ResourceType.MOD) {
+                        listOfNotNull(modrinthLoaderSlug(loader))
+                    } else {
+                        emptyList()
+                    }
                 saveResourceMetadata(
                     instance = instance,
                     metadata = InstalledResourceMetadata(
@@ -187,6 +197,8 @@ class ModCatalogRepositoryImpl(
                         versionNumber = fileInfo.versionNumber,
                         resourceType = resource.resourceType.name,
                         sha1 = sha1,
+                        gameVersions = resolvedGameVersions,
+                        loaders = resolvedLoaders,
                     ),
                 )
             }
@@ -471,12 +483,38 @@ class ModCatalogRepositoryImpl(
                     )
                 },
             )
+            val existingMeta = loadResourceMetadataMap(instance)[cleanCurrentName]
             if (currentFile.exists() && currentFile.canonicalFile != targetFile.canonicalFile) {
                 currentFile.delete()
             } else if (targetFile.exists()) {
                 targetFile.delete()
             }
             tempFile.renameTo(targetFile)
+
+            val newBaseName = targetFile.name.removeSuffix(".disabled")
+            if (!newBaseName.equals(cleanCurrentName, ignoreCase = true)) {
+                removeResourceMetadata(instance, cleanCurrentName)
+            }
+            val newSha1 = runCatching { computeSha1(targetFile) }.getOrNull()
+            saveResourceMetadata(
+                instance = instance,
+                metadata = InstalledResourceMetadata(
+                    fileName = newBaseName,
+                    platform = existingMeta?.platform?.ifBlank { ModPlatform.MODRINTH.name } ?: ModPlatform.MODRINTH.name,
+                    projectId = existingMeta?.projectId.orEmpty(),
+                    slug = existingMeta?.slug.orEmpty(),
+                    title = existingMeta?.title.orEmpty(),
+                    author = existingMeta?.author.orEmpty(),
+                    description = existingMeta?.description.orEmpty(),
+                    iconUrl = existingMeta?.iconUrl,
+                    versionNumber = latestVersion.versionNumber,
+                    resourceType = existingMeta?.resourceType?.ifBlank { resourceType.name } ?: resourceType.name,
+                    sha1 = newSha1,
+                    gameVersions = latestVersion.gameVersions.ifEmpty { listOfNotNull(instance.version.takeIf { it.isNotBlank() }) },
+                    loaders = latestVersion.loaders.ifEmpty { loaders },
+                ),
+            )
+
             downloadTracker.complete("Actualizado a ${latestVersion.versionNumber}.")
             return ResourceUpdateResult(
                 updated = true,
@@ -658,6 +696,12 @@ class ModCatalogRepositoryImpl(
                 val platform = meta?.platform?.takeIf { it.isNotBlank() }?.let { raw ->
                     runCatching { ModPlatform.valueOf(raw) }.getOrNull()
                 }
+                val resolvedLoaders = meta?.loaders?.takeIf { it.isNotEmpty() }
+                    ?: if (resourceType == ResourceType.MOD && baseFileName.endsWith(".jar", ignoreCase = true)) {
+                        detectJarLoaders(file)
+                    } else {
+                        emptyList()
+                    }
                 InstalledModFile(
                     fileName = file.name,
                     displayName = cleanName,
@@ -672,9 +716,22 @@ class ModCatalogRepositoryImpl(
                     iconUrl = meta?.iconUrl,
                     versionNumber = meta?.versionNumber.orEmpty(),
                     sha1 = meta?.sha1,
+                    gameVersions = meta?.gameVersions.orEmpty(),
+                    loaders = resolvedLoaders,
                 )
             }
     }
+
+    private fun detectJarLoaders(file: File): List<String> = runCatching {
+        ZipFile(file).use { zip ->
+            buildList {
+                if (zip.getEntry("fabric.mod.json") != null) add("fabric")
+                if (zip.getEntry("quilt.mod.json") != null) add("quilt")
+                if (zip.getEntry("META-INF/neoforge.mods.toml") != null) add("neoforge")
+                if (zip.getEntry("META-INF/mods.toml") != null) add("forge")
+            }
+        }
+    }.getOrDefault(emptyList())
 
     override fun toggleResourceEnabled(instance: InstanceData, resourceType: ResourceType, fileName: String) {
         val dir = directoryFor(instance, resourceType)

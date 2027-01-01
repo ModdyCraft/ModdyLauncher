@@ -723,4 +723,14 @@
     <string name="splash.mandatory_update_title">Required Update: v%s</string>
     <string name="splash.handoff_updater">Applying update &amp; restarting...</string>
     <string name="splash.retry_update">Retry Download</string>
+    <string name="common.clear">Clear</string>
+    <string name="inst_settings.mc_version_title">Minecraft Version</string>
+    <string name="inst_settings.mc_version_desc">Change the base Minecraft version for this instance. Compatible loader versions refresh automatically.</string>
+    <string name="inst_settings.mc_channel_label">Release Channel</string>
+    <string name="inst_settings.mc_version_change_hint">Changing the Minecraft version may require updating your mod loader and installed mods.</string>
+    <string name="inst_settings.loader_incompatible_hint">No compatible %1$s builds were found for Minecraft %2$s. Choose another loader or version.</string>
+    <string name="detail.search_installed_placeholder">Search installed by name, file, or author...</string>
+    <string name="detail.search_installed_empty">No installed items match "%s"</string>
+    <string name="detail.incompatible_badge">Incompatible</string>
+    <string name="detail.find_alternative">Find Alternative</string>
 </resources>

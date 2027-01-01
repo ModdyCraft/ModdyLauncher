@@ -707,4 +707,14 @@
     <string name="splash.mandatory_update_title">Actualización obligatoria: v%s</string>
     <string name="splash.handoff_updater">Aplicando actualización y reiniciando...</string>
     <string name="splash.retry_update">Reintentar descarga</string>
+    <string name="common.clear">Limpiar</string>
+    <string name="inst_settings.mc_version_title">Versión de Minecraft</string>
+    <string name="inst_settings.mc_version_desc">Cambia la versión base de Minecraft de esta instancia. Las versiones compatibles del loader se actualizan automáticamente.</string>
+    <string name="inst_settings.mc_channel_label">Canal</string>
+    <string name="inst_settings.mc_version_change_hint">Cambiar la versión de Minecraft puede requerir actualizar el mod loader y los mods instalados.</string>
+    <string name="inst_settings.loader_incompatible_hint">No se encontraron versiones compatibles de %1$s para Minecraft %2$s. Elige otro loader o versión.</string>
+    <string name="detail.search_installed_placeholder">Buscar instalados por nombre, archivo o autor...</string>
+    <string name="detail.search_installed_empty">Ningún elemento coincide con "%s"</string>
+    <string name="detail.incompatible_badge">Incompatible</string>
+    <string name="detail.find_alternative">Buscar alternativa</string>
 </resources>

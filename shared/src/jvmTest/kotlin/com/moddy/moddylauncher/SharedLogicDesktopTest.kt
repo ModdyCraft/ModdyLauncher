@@ -1879,6 +1879,125 @@ class SharedLogicDesktopTest {
         }
     }
 
+    @Test
+    fun instanceManagementSearchCompatibilityAndToastsWork() {
+        // 1. InstalledResourceCompatibility evaluates version, loader, vanilla, and dynamic mismatches
+        val fabric1214 = InstanceData(
+            id = 10,
+            instanceName = "Main Fabric",
+            versionFilter = VersionType.Release.id,
+            clientFilter = ClientType.Fabric.id,
+            version = "1.21.4",
+            loaderVersion = "0.16.10",
+        )
+        val compatibleMod = InstalledModFile(
+            fileName = "sodium-fabric-0.6.5+mc1.21.4.jar",
+            displayName = "Sodium",
+            sizeBytes = 1024L,
+            enabled = true,
+            resourceType = ResourceType.MOD,
+            platform = ModPlatform.MODRINTH,
+            author = "jellysquid3",
+            gameVersions = listOf("1.21.4"),
+            loaders = listOf("fabric"),
+        )
+        assertTrue(InstalledResourceCompatibility.evaluate(compatibleMod, fabric1214).compatible)
+
+        val oldMcMod = compatibleMod.copy(gameVersions = listOf("1.20.4"))
+        val mcMismatch = InstalledResourceCompatibility.evaluate(oldMcMod, fabric1214)
+        assertFalse(mcMismatch.compatible)
+        assertEquals("MC 1.20.4", mcMismatch.reason)
+
+        val forgeMod = compatibleMod.copy(loaders = listOf("forge"))
+        val loaderMismatch = InstalledResourceCompatibility.evaluate(forgeMod, fabric1214)
+        assertFalse(loaderMismatch.compatible)
+        assertEquals("Forge", loaderMismatch.reason)
+
+        val vanillaInst = fabric1214.copy(clientFilter = ClientType.Vanilla.id)
+        val vanillaMismatch = InstalledResourceCompatibility.evaluate(compatibleMod, vanillaInst)
+        assertFalse(vanillaMismatch.compatible)
+
+        val dynamicMismatch = InstalledResourceCompatibility.evaluate(
+            compatibleMod,
+            fabric1214,
+            dynamicIncompatibleReason = "No build for MC 1.21.4",
+        )
+        assertFalse(dynamicMismatch.compatible)
+        assertEquals("No build for MC 1.21.4", dynamicMismatch.reason)
+
+        // 2. Alternative search query strips version/loader noise cleanly
+        assertEquals(
+            "Sodium",
+            InstalledResourceCompatibility.alternativeSearchQuery(compatibleMod),
+        )
+        assertEquals(
+            "iris shaders",
+            InstalledResourceCompatibility.alternativeSearchQuery(
+                compatibleMod.copy(
+                    fileName = "iris-shaders-fabric-1.8.0+mc1.21.4.jar",
+                    displayName = "iris-shaders-fabric-1.8.0+mc1.21.4",
+                ),
+            ),
+        )
+
+        // 3. InstanceDetailUiState filters installed resources by name, filename, author, and slug
+        val irisMod = InstalledModFile(
+            fileName = "iris-mc1.21.4.jar",
+            displayName = "Iris Shaders",
+            sizeBytes = 2048L,
+            enabled = true,
+            author = "coderbot",
+            slug = "iris",
+        )
+        val detailState = com.moddy.moddylauncher.presentation.instance.InstanceDetailUiState(
+            instance = fabric1214,
+            installedResources = listOf(compatibleMod, irisMod),
+            resourceSearchQuery = "coderbot",
+        )
+        assertEquals(listOf("Iris Shaders"), detailState.filteredInstalledResources.map { it.displayName })
+        assertEquals(
+            listOf("Sodium"),
+            detailState.copy(resourceSearchQuery = "0.6.5").filteredInstalledResources.map { it.displayName },
+        )
+
+        // 4. LauncherToastBus queues, caps, and dismisses toasts cleanly
+        com.moddy.moddylauncher.presentation.components.LauncherToastBus.clear()
+        val t1 = com.moddy.moddylauncher.presentation.components.LauncherToastBus.show("Sodium", "Enabled")
+        val t2 = com.moddy.moddylauncher.presentation.components.LauncherToastBus.show("Iris", "Disabled")
+        assertEquals(2, com.moddy.moddylauncher.presentation.components.LauncherToastBus.toasts.value.size)
+        com.moddy.moddylauncher.presentation.components.LauncherToastBus.dismiss(t1)
+        assertEquals(listOf(t2), com.moddy.moddylauncher.presentation.components.LauncherToastBus.toasts.value.map { it.id })
+        com.moddy.moddylauncher.presentation.components.LauncherToastBus.clear()
+
+        // 5. New EN & ES localization keys exist
+        val tempDir = Files.createTempDirectory("moddy-instance-i18n-test").toFile()
+        try {
+            val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+            val settingsRepo = SettingsRepositoryImpl(json, File(tempDir, "settings.json"))
+            val translationRepo = TranslationRepositoryImpl(settingsRepo, File(tempDir, "languages"))
+            val requiredKeys = listOf(
+                "common.clear",
+                "inst_settings.mc_version_title",
+                "inst_settings.mc_version_desc",
+                "inst_settings.mc_channel_label",
+                "inst_settings.mc_version_change_hint",
+                "inst_settings.loader_incompatible_hint",
+                "detail.search_installed_placeholder",
+                "detail.search_installed_empty",
+                "detail.incompatible_badge",
+                "detail.find_alternative",
+            )
+            translationRepo.setLanguage("en")
+            val enCatalog = translationRepo.getCurrentCatalog()
+            requiredKeys.forEach { key -> assertTrue(enCatalog.get(key) != key, "Missing EN key: $key") }
+            translationRepo.setLanguage("es")
+            val esCatalog = translationRepo.getCurrentCatalog()
+            requiredKeys.forEach { key -> assertTrue(esCatalog.get(key) != key, "Missing ES key: $key") }
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
     private class FakeMicrosoftAuthRepository : MicrosoftAuthRepository {
         override suspend fun requestDeviceCode(): MicrosoftDeviceCodeInfo =
             MicrosoftDeviceCodeInfo("ABCD-1234", "dev", "https://microsoft.com/link", 900, 5, "")

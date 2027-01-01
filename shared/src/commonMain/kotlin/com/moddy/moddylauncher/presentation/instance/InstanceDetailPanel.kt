@@ -1,4 +1,4 @@
-﻿package com.moddy.moddylauncher.presentation.instance
+package com.moddy.moddylauncher.presentation.instance
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -84,6 +84,7 @@ fun InstanceDetailPanel(
         onBack = onBack,
         onSelectTab = viewModel::selectTab,
         onSelectResourceCategory = viewModel::selectResourceCategory,
+        onResourceSearchChange = viewModel::setResourceSearchQuery,
         onNameChange = viewModel::setInstanceName,
         onIconSelect = viewModel::setIconKey,
         onClientFilterChange = viewModel::setClientFilter,
@@ -150,6 +151,7 @@ fun InstanceDetailPanelContent(
     onBack: () -> Unit,
     onSelectTab: (InstanceDetailTab) -> Unit,
     onSelectResourceCategory: (InstanceResourceCategory) -> Unit,
+    onResourceSearchChange: (String) -> Unit = {},
     onNameChange: (String) -> Unit,
     onIconSelect: (String) -> Unit,
     onClientFilterChange: (String) -> Unit,
@@ -213,6 +215,7 @@ fun InstanceDetailPanelContent(
         uiState.clientFilter.displayName
     }
     var scopedBrowserType by remember(instance?.id) { mutableStateOf<ResourceType?>(null) }
+    var scopedBrowserInitialQuery by remember(instance?.id) { mutableStateOf("") }
     var overflowMenuOpen by remember { mutableStateOf(false) }
     var instanceSettingsOpen by remember { mutableStateOf(false) }
     val isConsoleTab = uiState.activeTab == InstanceDetailTab.CONSOLE
@@ -547,6 +550,9 @@ fun InstanceDetailPanelContent(
                 onIconSelect = onIconSelect,
                 onClientFilterChange = onClientFilterChange,
                 onLoaderVersionChange = onLoaderVersionChange,
+                onVersionFilterChange = onVersionFilterChange,
+                onVersionChange = onVersionChange,
+                onToggleUnstableLoaders = onToggleUnstableLoaders,
                 onSelectRamGb = onSelectRamGb,
                 onJavaChange = onJavaChange,
                 onJvmArgsChange = onJvmArgsChange,
@@ -634,35 +640,7 @@ fun InstanceDetailPanelContent(
             }
         }
 
-        // 3. Inline Feedback Banners (Success / Error)
-        if (!uiState.statusMessage.isNullOrBlank()) {
-            val bannerShape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 22.dp, vertical = 10.dp)
-                    .clip(bannerShape)
-                    .background(ModdyColors.StatusReady.copy(alpha = 0.14f))
-                    .border(1.dp, ModdyColors.StatusReady.copy(alpha = 0.45f), bannerShape)
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-            ) {
-                Icon(
-                    imageVector = ModdyIcons.Check,
-                    contentDescription = null,
-                    tint = ModdyColors.StatusReady,
-                    modifier = Modifier.size(15.dp),
-                )
-                Text(
-                    text = uiState.statusMessage,
-                    color = ModdyColors.StatusReady,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-        }
-
+        // 3. Inline Error Banner (Success / status feedback uses floating LauncherToastHost)
         if (!uiState.error.isNullOrBlank()) {
             Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 10.dp)) {
                 EditorInlineErrorBanner(uiState.error)
@@ -717,9 +695,11 @@ fun InstanceDetailPanelContent(
                         InstanceScopedContentBrowser(
                             instance = instance,
                             initialResourceType = activeScopedType,
+                            initialQuery = scopedBrowserInitialQuery,
                             onResourceInstalled = onRefreshResources,
                             onClose = {
                                 scopedBrowserType = null
+                                scopedBrowserInitialQuery = ""
                                 onRefreshResources()
                             },
                             modifier = Modifier.fillMaxSize(),
@@ -728,13 +708,19 @@ fun InstanceDetailPanelContent(
                         InstanceResourcesSection(
                             uiState = uiState,
                             onSelectCategory = onSelectResourceCategory,
+                            onResourceSearchChange = onResourceSearchChange,
                             onToggleResource = onToggleResource,
                             onUpdateResource = onUpdateResource,
                             onUpdateAllResources = onUpdateAllResources,
                             onDeleteResource = onDeleteResource,
+                            onFindAlternative = { file ->
+                                scopedBrowserInitialQuery = com.moddy.moddylauncher.domain.model.InstalledResourceCompatibility.alternativeSearchQuery(file)
+                                scopedBrowserType = file.resourceType
+                            },
                             onOpenFolder = onOpenResourceFolder,
                             onRefresh = onRefreshResources,
                             onOpenCatalog = {
+                                scopedBrowserInitialQuery = ""
                                 scopedBrowserType = uiState.resourceCategory.resourceType ?: ResourceType.MOD
                             },
                             onRequestDeleteWorld = onRequestDeleteWorld,

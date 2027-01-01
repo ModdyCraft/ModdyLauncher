@@ -1,4 +1,4 @@
-﻿package com.moddy.moddylauncher.presentation.instance
+package com.moddy.moddylauncher.presentation.instance
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -53,6 +53,7 @@ fun InstanceScopedContentBrowser(
     onResourceInstalled: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    initialQuery: String = "",
 ) {
     val searchResources: SearchResourcesUseCase = koinInject()
     val installResource: InstallResourceUseCase = koinInject()
@@ -71,14 +72,13 @@ fun InstanceScopedContentBrowser(
     var platform by remember { mutableStateOf(ModPlatform.MODRINTH) }
     var sortOption by remember { mutableStateOf(ResourceSortOption.RELEVANCE) }
     var category by remember { mutableStateOf(ResourceCategoryOption.ALL) }
-    var query by remember { mutableStateOf("") }
+    var query by remember(initialResourceType, initialQuery) { mutableStateOf(initialQuery) }
     var page by remember { mutableStateOf(0) }
     val pageSize = 12
     var totalHits by remember { mutableStateOf(0) }
     var searching by remember { mutableStateOf(false) }
     var results by remember { mutableStateOf<List<ModSearchItem>>(emptyList()) }
     var error by remember { mutableStateOf<String?>(null) }
-    var statusMessage by remember { mutableStateOf<String?>(null) }
     var installingId by remember { mutableStateOf<String?>(null) }
     var installedResources by remember { mutableStateOf<List<InstalledModFile>>(emptyList()) }
     var hideInstalled by remember { mutableStateOf(false) }
@@ -159,7 +159,6 @@ fun InstanceScopedContentBrowser(
         }
         installingId = item.id
         error = null
-        statusMessage = null
         scope.launch {
             val res = runCatching {
                 withContext(Dispatchers.IO) {
@@ -171,7 +170,11 @@ fun InstanceScopedContentBrowser(
                 installedResources = withContext(Dispatchers.IO) {
                     getInstalledResources(instance, resourceType)
                 }
-                statusMessage = strings.get("scoped.installed_toast", item.title, instance.instanceName)
+                LauncherToastBus.show(
+                    title = item.title,
+                    message = strings.get("scoped.installed_toast", item.title, instance.instanceName),
+                    kind = LauncherToastKind.SUCCESS,
+                )
                 onResourceInstalled()
             } else {
                 error = res.exceptionOrNull()?.message ?: strings.get("scoped.install_error", item.title)
@@ -179,7 +182,7 @@ fun InstanceScopedContentBrowser(
         }
     }
 
-    LaunchedEffect(instance.id, resourceType, platform, sortOption, category) {
+    LaunchedEffect(instance.id, resourceType, platform, sortOption, category, initialQuery) {
         runSearch(0)
     }
 
@@ -381,13 +384,6 @@ fun InstanceScopedContentBrowser(
             Text(
                 text = error.orEmpty(),
                 color = ModdyColors.DangerBright,
-                fontSize = 11.5.sp,
-            )
-            Spacer(Modifier.height(6.dp))
-        } else if (!statusMessage.isNullOrBlank()) {
-            Text(
-                text = statusMessage.orEmpty(),
-                color = ModdyColors.StatusReady,
                 fontSize = 11.5.sp,
             )
             Spacer(Modifier.height(6.dp))

@@ -632,9 +632,7 @@ fun InstanceDetailPanelContent(
                         )
                     }
                     Text(
-                        text = tr("detail.delete_confirm_prompt", targetName).ifBlank {
-                            "Are you sure you want to permanently delete \"$targetName\"? All worlds, mods, configs, and files in this instance will be permanently removed from disk."
-                        },
+                        text = tr("detail.delete_confirm_prompt", targetName),
                         color = ModdyColors.TextSecondary,
                         fontSize = 13.sp,
                         lineHeight = 19.sp,

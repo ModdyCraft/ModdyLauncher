@@ -120,7 +120,7 @@ class ModCatalogRepositoryImpl(
     ): File {
         val loader = ClientType.fromName(instance.clientFilter)
         if (resource.resourceType == ResourceType.MOD && loader == ClientType.vanilla) {
-            error("Esta instancia es Vanilla. Cambiala a Fabric, Forge, NeoForge o Quilt para instalar mods.")
+            error("This instance uses Vanilla. Switch it to Fabric, Forge, NeoForge, or Quilt to install mods.")
         }
 
         // Prevent duplicate installation of an already-installed resource in this instance
@@ -134,7 +134,7 @@ class ModCatalogRepositoryImpl(
         downloadTracker.start(
             instanceId = instance.id,
             title = resource.title,
-            stage = "Buscando archivo compatible (${resource.resourceType.displayName})...",
+            stage = "Finding compatible file (${resource.resourceType.displayName})...",
         )
 
         try {
@@ -165,7 +165,7 @@ class ModCatalogRepositoryImpl(
             val destination = File(targetDir, fileInfo.fileName)
 
             downloadTracker.updateProgress(
-                stage = "Descargando ${resource.title}...",
+                stage = "Downloading ${resource.title}...",
                 detail = fileInfo.fileName,
                 progress = 0.15f,
             )
@@ -182,7 +182,7 @@ class ModCatalogRepositoryImpl(
                         ByteFormatter.format(downloaded)
                     }
                     downloadTracker.updateProgress(
-                        stage = "Descargando ${resource.title}...",
+                        stage = "Downloading ${resource.title}...",
                         detail = detail,
                         progress = 0.15f + ratio * 0.55f,
                     )
@@ -242,7 +242,7 @@ class ModCatalogRepositoryImpl(
             downloadTracker.complete("${resource.title}$depSuffix instalado en ${instance.instanceName}.")
             return destination
         } catch (e: Exception) {
-            downloadTracker.fail(e.message ?: "Error instalando ${resource.title}")
+            downloadTracker.fail(e.message ?: "Error installing ${resource.title}")
             throw e
         }
     }
@@ -402,7 +402,7 @@ class ModCatalogRepositoryImpl(
         val dir = directoryFor(instance, resourceType)
         val currentFile = File(dir, fileName)
         if (!currentFile.exists() || !currentFile.isFile) {
-            return ResourceUpdateResult(false, "El archivo ya no existe en disco.")
+            return ResourceUpdateResult(false, "File no longer exists on disk.")
         }
 
         val sha1 = computeSha1(currentFile)
@@ -429,16 +429,16 @@ class ModCatalogRepositoryImpl(
         if (response.status == HttpStatusCode.NotFound) {
             return ResourceUpdateResult(
                 updated = false,
-                message = "No encontrado en Modrinth (archivo manual o de CurseForge).",
+                message = "Not found on Modrinth (manual or CurseForge file).",
             )
         }
         if (!response.status.isSuccess()) {
-            error("Modrinth devolvio HTTP ${response.status.value} al buscar actualizacion.")
+            error("Modrinth returned HTTP ${response.status.value} while checking for updates.")
         }
 
         val latestVersion = response.body<ModrinthVersion>()
         val latestFile = latestVersion.files.firstOrNull { it.primary } ?: latestVersion.files.firstOrNull()
-            ?: return ResourceUpdateResult(false, "La version mas reciente no contiene archivos.")
+            ?: return ResourceUpdateResult(false, "The latest version does not contain any files.")
 
         val wasDisabled = fileName.endsWith(".disabled", ignoreCase = true)
         val cleanCurrentName = fileName.removeSuffix(".disabled")
@@ -466,7 +466,7 @@ class ModCatalogRepositoryImpl(
                     val expected = if (total > 0) total else latestFile.size
                     val ratio = if (expected > 0) downloaded.toFloat() / expected else 0.5f
                     downloadTracker.updateProgress(
-                        stage = "Actualizando a ${latestVersion.versionNumber}...",
+                        stage = "Updating to ${latestVersion.versionNumber}...",
                         detail = latestFile.filename,
                         progress = 0.1f + ratio * 0.85f,
                     )
@@ -486,7 +486,7 @@ class ModCatalogRepositoryImpl(
             )
         } catch (e: Exception) {
             tempFile.delete()
-            downloadTracker.fail(e.message ?: "Error al actualizar $cleanCurrentName")
+            downloadTracker.fail(e.message ?: "Error updating $cleanCurrentName")
             throw e
         }
     }
@@ -604,8 +604,8 @@ class ModCatalogRepositoryImpl(
 
         if (packFiles.isNotEmpty()) {
             downloadTracker.updateProgress(
-                stage = "Instalando archivos de $packTitle...",
-                detail = "0 / ${packFiles.size} archivos",
+                stage = "Installing files for $packTitle...",
+                detail = "0 / ${packFiles.size} files",
                 progress = 0.72f,
             )
             downloader.downloadFilesInParallel(
@@ -614,8 +614,8 @@ class ModCatalogRepositoryImpl(
                 onBatchProgress = { done, total ->
                     val ratio = if (total > 0) done.toFloat() / total else 1f
                     downloadTracker.updateProgress(
-                        stage = "Instalando archivos de $packTitle...",
-                        detail = "$done / $total archivos",
+                        stage = "Installing files for $packTitle...",
+                        detail = "$done / $total files",
                         progress = 0.72f + ratio * 0.26f,
                     )
                 },
@@ -737,7 +737,7 @@ class ModCatalogRepositoryImpl(
             parameter("limit", pageSize)
         }
         if (!response.status.isSuccess()) {
-            error("Modrinth devolvio HTTP ${response.status.value}")
+            error("Modrinth returned HTTP ${response.status.value}")
         }
         val body = response.body<ModrinthSearchResponse>()
         val items = body.hits.map { hit ->
@@ -767,7 +767,7 @@ class ModCatalogRepositoryImpl(
             header(HttpHeaders.UserAgent, "${AppConfig.APP_NAME}/${AppConfig.APP_VERSION}")
         }
         if (!projectResp.status.isSuccess()) {
-            error("Modrinth devolvio HTTP ${projectResp.status.value} al verificar compatibilidad.")
+            error("Modrinth returned HTTP ${projectResp.status.value} while checking compatibility.")
         }
         val detail = projectResp.body<ModrinthProjectDetail>()
 
@@ -846,7 +846,7 @@ class ModCatalogRepositoryImpl(
             if (minecraftVersion.isNotBlank()) parameter("game_versions", """["$minecraftVersion"]""")
         }
         if (!response.status.isSuccess()) {
-            error("Modrinth devolvio HTTP ${response.status.value}")
+            error("Modrinth returned HTTP ${response.status.value}")
         }
 
         val versions = response.body<List<ModrinthVersion>>()
@@ -854,7 +854,7 @@ class ModCatalogRepositoryImpl(
             ?: fetchAnyModrinthVersionFallback(projectId)
             ?: error("No hay version compatible para $minecraftVersion en Modrinth.")
         val file = chosenVersion.files.firstOrNull { it.primary } ?: chosenVersion.files.firstOrNull()
-            ?: error("La version seleccionada en Modrinth no contiene archivos.")
+            ?: error("The selected Modrinth version does not contain any files.")
 
         return chosenVersion to ModFileDownload(
             fileName = file.filename,
@@ -888,7 +888,7 @@ class ModCatalogRepositoryImpl(
     ): ResourceSearchPage {
         val apiKey = resolveCurseForgeKey()
         require(apiKey.isNotBlank()) {
-            "Configura tu CurseForge API Key en Configuracion -> General para buscar en CurseForge."
+            "Configure your CurseForge API Key in Settings -> General to search CurseForge."
         }
 
         val safePage = page.coerceAtLeast(0)
@@ -912,7 +912,7 @@ class ModCatalogRepositoryImpl(
             parameter("pageSize", pageSize)
         }
         if (!response.status.isSuccess()) {
-            error("CurseForge devolvio HTTP ${response.status.value}. Verifica tu API Key.")
+            error("CurseForge returned HTTP ${response.status.value}. Please check your API Key.")
         }
 
         val body = response.body<CurseForgeSearchResponse>()
@@ -951,7 +951,7 @@ class ModCatalogRepositoryImpl(
             parameter("pageSize", 50)
         }
         if (!filesResp.status.isSuccess()) {
-            error("CurseForge devolvio HTTP ${filesResp.status.value} al verificar compatibilidad.")
+            error("CurseForge returned HTTP ${filesResp.status.value} while checking compatibility.")
         }
 
         val files = filesResp.body<CurseForgeFilesResponse>().data
@@ -1023,7 +1023,7 @@ class ModCatalogRepositoryImpl(
             parameter("pageSize", 10)
         }
         if (!response.status.isSuccess()) {
-            error("CurseForge devolvio HTTP ${response.status.value}")
+            error("CurseForge returned HTTP ${response.status.value}")
         }
 
         val files = response.body<CurseForgeFilesResponse>().data
@@ -1047,7 +1047,7 @@ class ModCatalogRepositoryImpl(
             header(HttpHeaders.UserAgent, "${AppConfig.APP_NAME}/${AppConfig.APP_VERSION}")
         }
         if (!response.status.isSuccess()) {
-            error("Modrinth devolvio HTTP ${response.status.value} al cargar detalles.")
+            error("Modrinth returned HTTP ${response.status.value} while loading details.")
         }
         val detail = response.body<ModrinthProjectDetail>()
         val slugOrId = detail.slug.ifBlank { mod.slug.ifBlank { mod.id } }
@@ -1093,7 +1093,7 @@ class ModCatalogRepositoryImpl(
             header(HttpHeaders.Accept, "application/json")
         }
         if (!detailResp.status.isSuccess()) {
-            error("CurseForge devolvio HTTP ${detailResp.status.value} al cargar el recurso.")
+            error("CurseForge returned HTTP ${detailResp.status.value} while loading resource.")
         }
         val detail = detailResp.body<CurseForgeModDetailResponse>().data
 

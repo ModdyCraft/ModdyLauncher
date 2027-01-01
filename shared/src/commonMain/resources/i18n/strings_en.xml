@@ -29,6 +29,7 @@
     <string name="common.no">No</string>
     <string name="common.back">Back</string>
     <string name="common.refresh">Refresh</string>
+    <string name="common.retry">Retry</string>
     <string name="common.folder">Folder</string>
     <string name="common.add">Add</string>
     <string name="common.copy">Copy</string>
@@ -189,9 +190,11 @@
     <!-- Instance Detail -->
     <string name="detail.title_fallback">Instance detail</string>
     <string name="detail.loading">Loading instance...</string>
+    <string name="detail.delete_confirm_prompt">Are you sure you want to permanently delete "%1$s"? All worlds, mods, configs, and files in this instance will be permanently removed from disk.</string>
     <string name="detail.tab_config">Settings</string>
     <string name="detail.tab_resources">Resources</string>
     <string name="detail.tab_console">Console</string>
+    <string name="instance.tab_console">Console</string>
     <string name="detail.tab_logs">Logs</string>
     <string name="detail.tab_screenshots">Screenshots</string>
     <string name="detail.cat_mods">Mods</string>
@@ -572,7 +575,7 @@
     <string name="instance_io.export_continue">Choose Destination &amp; Export</string>
     <string name="instance_io.import_sandbox_default_hint">For your safety, Sandbox Mode will be enabled by default for this imported instance.</string>
     <string name="instance_io.import_sandbox_notice_title">Sandbox Mode Enabled by Default</string>
-    <string name="instance_io.import_sandbox_notice_body">"%1$s" was imported with Sandbox Mode enabled automatically to protect your PC from untrusted mods or configs. You can adjust this anytime in the instance's Config tab.</string>
+    <string name="instance_io.import_sandbox_notice_body">"%1$s" was imported with Sandbox Mode enabled automatically to protect your PC from untrusted mods or configs. You can adjust this anytime in the instance's Settings.</string>
 
     <!-- 3D Skin Editor / Viewer -->
     <string name="skins.title">3D Skin Library</string>

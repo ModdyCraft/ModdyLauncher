@@ -256,7 +256,7 @@ class InstanceDetailViewModel(
                     it.copy(
                         instance = null,
                         loading = false,
-                        error = "No se encontro la instancia seleccionada.",
+                        error = "Selected instance not found.",
                     )
                 }
                 return@launch
@@ -644,7 +644,7 @@ class InstanceDetailViewModel(
                 _uiState.update {
                     it.copy(
                         busyAction = false,
-                        statusMessage = "Instancia duplicada como '${clone.instanceName}'.",
+                        statusMessage = "Instance duplicated as '${clone.instanceName}'.",
                     )
                 }
                 onDuplicated(clone.id)
@@ -652,7 +652,7 @@ class InstanceDetailViewModel(
                 _uiState.update {
                     it.copy(
                         busyAction = false,
-                        error = result.exceptionOrNull()?.message ?: "No se pudo duplicar la instancia.",
+                        error = result.exceptionOrNull()?.message ?: "Could not duplicate the instance.",
                     )
                 }
             }
@@ -797,7 +797,7 @@ class InstanceDetailViewModel(
         viewModelScope.launch {
             withContext(Dispatchers.IO) { deleteInstalledResource(instance, type, fileName) }
             refreshCurrentResources(instance, state.resourceCategory)
-            _uiState.update { it.copy(statusMessage = "Archivo eliminado.") }
+            _uiState.update { it.copy(statusMessage = "File deleted.") }
         }
     }
 
@@ -824,7 +824,7 @@ class InstanceDetailViewModel(
                 } else {
                     current.copy(
                         updatingFileName = null,
-                        error = result.exceptionOrNull()?.message ?: "Error buscando actualizacion.",
+                        error = result.exceptionOrNull()?.message ?: "Error checking for updates.",
                     )
                 }
             }
@@ -842,7 +842,7 @@ class InstanceDetailViewModel(
             it.copy(
                 updatingAll = true,
                 error = null,
-                statusMessage = "Buscando actualizaciones para ${files.size} archivos...",
+                statusMessage = "Checking updates for ${files.size} files...",
             )
         }
 
@@ -868,8 +868,8 @@ class InstanceDetailViewModel(
                 it.copy(
                     updatingAll = false,
                     updatingFileName = null,
-                    statusMessage = "Revision completa: $updated actualizados, $upToDate al dia" +
-                        if (skipped > 0) ", $skipped omitidos." else ".",
+                    statusMessage = "Check complete: $updated updated, $upToDate up to date" +
+                        if (skipped > 0) ", $skipped skipped." else ".",
                 )
             }
         }
@@ -893,8 +893,8 @@ class InstanceDetailViewModel(
             _uiState.update {
                 it.copy(
                     pendingDeleteWorld = null,
-                    statusMessage = if (deleted) "Mundo eliminado." else null,
-                    error = if (!deleted) "No se pudo eliminar el mundo." else null,
+                    statusMessage = if (deleted) "World deleted." else null,
+                    error = if (!deleted) "Could not delete the world." else null,
                 )
             }
             if (deleted) onWorldsChanged()
@@ -1171,7 +1171,7 @@ class InstanceDetailViewModel(
             }
         }.onFailure {
             _uiState.update { state ->
-                state.copy(error = "No se pudo abrir: ${dir.absolutePath}")
+                state.copy(error = "Could not open: ${dir.absolutePath}")
             }
         }
     }

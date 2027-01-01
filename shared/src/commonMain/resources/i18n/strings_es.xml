@@ -13,6 +13,7 @@
     <string name="common.no">No</string>
     <string name="common.back">Volver</string>
     <string name="common.refresh">Recargar</string>
+    <string name="common.retry">Reintentar</string>
     <string name="common.folder">Carpeta</string>
     <string name="common.add">Añadir</string>
     <string name="common.copy">Copiar</string>
@@ -28,13 +29,13 @@
     <string name="common.play">Jugar</string>
     <string name="common.console">Consola</string>
     <string name="common.official">Oficial</string>
-    <string name="common.offline">Sin conexion</string>
-    <string name="common.open_folder">Abrir Folder</string>
+    <string name="common.offline">Sin conexión</string>
+    <string name="common.open_folder">Abrir carpeta</string>
     <string name="common.active">Activo</string>
     <string name="common.ready">Listo</string>
     <string name="common.pending">Pendiente</string>
     <string name="common.not_downloaded">Sin descargar</string>
-    <string name="common.running">En ejecucion</string>
+    <string name="common.running">En ejecución</string>
     <string name="common.disabled">Desactivado</string>
     <string name="common.enabled">Activado</string>
     <string name="common.update">Actualizar</string>
@@ -45,20 +46,20 @@
     <string name="splash.preparing">Preparando launcher...</string>
 
     <!-- Pantalla de inicio de sesion -->
-    <string name="auth.title">Iniciar sesion</string>
-    <string name="auth.subtitle">Cuenta oficial de Microsoft / Minecraft o modo sin conexion.</string>
+    <string name="auth.title">Iniciar sesión</string>
+    <string name="auth.subtitle">Cuenta oficial de Microsoft / Minecraft o modo sin conexión.</string>
     <string name="auth.tab_official">Cuenta oficial</string>
-    <string name="auth.tab_offline">Sin conexion</string>
-    <string name="auth.ms_intro">Inicia sesion con tu cuenta Microsoft para jugar en servidores oficiales con tu skin real, UUID y sesion de Xbox Live.</string>
+    <string name="auth.tab_offline">Sin conexión</string>
+    <string name="auth.ms_intro">Inicia sesión con tu cuenta Microsoft para jugar en servidores oficiales con tu skin real, UUID y sesión de Xbox Live.</string>
     <string name="auth.ms_button">Iniciar con Microsoft</string>
-    <string name="auth.ms_step1">1. Copia este codigo e ingresalo en Microsoft</string>
-    <string name="auth.ms_step2">2. Abre %1$s en tu navegador y autoriza ModdyLauncher. Esperando confirmacion...</string>
+    <string name="auth.ms_step1">1. Copia este código e ingrésalo en Microsoft</string>
+    <string name="auth.ms_step2">2. Abre %1$s en tu navegador y autoriza ModdyLauncher. Esperando confirmación...</string>
     <string name="auth.ms_open_browser">Abrir navegador</string>
-    <string name="auth.ms_requesting">Solicitando codigo a Microsoft...</string>
+    <string name="auth.ms_requesting">Solicitando código a Microsoft...</string>
     <string name="auth.ms_exchanging">Verificando Xbox Live y licencia de Minecraft...</string>
     <string name="auth.offline_label">Nombre de jugador</string>
     <string name="auth.offline_placeholder">Hasta 16 caracteres</string>
-    <string name="auth.offline_hint">El modo sin conexion permite jugar mundos locales y servidores no-premium sin cuenta Microsoft.</string>
+    <string name="auth.offline_hint">El modo sin conexión permite jugar mundos locales y servidores no-premium sin cuenta Microsoft.</string>
     <string name="auth.offline_enter">Entrar al launcher</string>
 
     <!-- Menu principal -->
@@ -69,10 +70,10 @@
     <string name="menu.additional_content_sub">Mods, modpacks, shaders y packs</string>
     <string name="menu.downloads">Descargas</string>
     <string name="menu.downloads_active">%1$d activas</string>
-    <string name="menu.settings">Configuracion</string>
+    <string name="menu.settings">Configuración</string>
     <string name="menu.accounts">Cuentas</string>
     <string name="menu.console">Consola del juego</string>
-    <string name="menu.console_running">Minecraft en ejecucion</string>
+    <string name="menu.console_running">Minecraft en ejecución</string>
     <string name="menu.exit">Salir</string>
     <string name="footer.player">Jugador: %1$s</string>
     <string name="account.microsoft_official">Microsoft Oficial</string>
@@ -173,9 +174,11 @@
     <!-- Detalle de instancia -->
     <string name="detail.title_fallback">Detalle de instancia</string>
     <string name="detail.loading">Cargando instancia...</string>
-    <string name="detail.tab_config">Configuracion</string>
+    <string name="detail.delete_confirm_prompt">¿Seguro que quieres eliminar permanentemente "%1$s"? Todos los mundos, mods, configuraciones y archivos de esta instancia se borrarán del disco.</string>
+    <string name="detail.tab_config">Configuración</string>
     <string name="detail.tab_resources">Recursos</string>
     <string name="detail.tab_console">Consola</string>
+    <string name="instance.tab_console">Consola</string>
     <string name="detail.tab_logs">Registros</string>
     <string name="detail.tab_screenshots">Capturas</string>
     <string name="detail.cat_mods">Mods</string>
@@ -316,7 +319,7 @@
     <string name="catalog.create_modpack_title">Crear instancia desde Modpack</string>
 
     <!-- Configuracion -->
-    <string name="settings.title">Configuracion</string>
+    <string name="settings.title">Configuración</string>
     <string name="settings.subtitle">Ajustes globales del launcher, temas oficiales, idioma, addons, Java y actualizaciones.</string>
     <string name="settings.tab_general">General</string>
     <string name="settings.tab_instances">Instancias</string>
@@ -348,11 +351,11 @@
     <string name="java.section_title">Runtimes de Java Requeridos</string>
     <string name="java.installed">Instalado</string>
     <string name="java.install">Instalar JRE</string>
-    <string name="updates.section_title">Actualizador automatico GitHub</string>
-    <string name="updates.current_version">Version actual: v%1$s</string>
+    <string name="updates.section_title">Actualizador automático de GitHub</string>
+    <string name="updates.current_version">Versión actual: v%1$s</string>
     <string name="updates.check_now">Buscar actualizaciones</string>
-    <string name="updates.install_now">Descargar e instalar actualizacion</string>
-    <string name="updates.banner_available">Actualizacion disponible: v%1$s</string>
+    <string name="updates.install_now">Descargar e instalar actualización</string>
+    <string name="updates.banner_available">Actualización disponible: v%1$s</string>
 
     <!-- Personalization, Factory Reset, Modpack Picker, Scoped Search & Sandbox Mode -->
     <string name="common.edit">Editar</string>

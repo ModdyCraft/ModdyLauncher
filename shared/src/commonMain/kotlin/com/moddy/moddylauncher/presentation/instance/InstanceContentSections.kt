@@ -248,7 +248,7 @@ internal fun InstanceLogsSection(
                 val selectedLabel = uiState.logFiles.find { it.path == uiState.selectedLogPath }?.name
                     ?: uiState.logFiles.first().name
                 ModdyDropdown(
-                    label = "Archivo de registro",
+                    label = "Log file",
                     options = uiState.logFiles.map { it.name },
                     selectedOption = selectedLabel,
                     onSelect = { chosenName ->
@@ -261,20 +261,20 @@ internal fun InstanceLogsSection(
             ModdyTextField(
                 value = uiState.logFilterQuery,
                 onValueChange = onFilterChange,
-                label = "Filtrar lineas",
+                label = tr("detail.logs_filter"),
                 placeholder = "ERROR, WARN, Exception...",
                 modifier = Modifier.weight(1f),
             )
 
             ModdyButton(
-                text = "Copiar",
+                text = tr("common.copy"),
                 icon = ModdyIcons.Copy,
                 variant = ModdyButtonVariant.Secondary,
                 enabled = uiState.logContent.isNotBlank(),
                 onClick = onCopyLog,
             )
             ModdyButton(
-                text = "Carpeta",
+                text = tr("common.folder"),
                 icon = ModdyIcons.Folder,
                 variant = ModdyButtonVariant.Ghost,
                 onClick = onOpenFolder,
@@ -295,7 +295,7 @@ internal fun InstanceLogsSection(
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "AUN NO HAY REGISTROS NI CRASH REPORTS",
+                        text = tr("detail.logs_empty").uppercase(),
                         color = ModdyColors.TextDim,
                         fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
@@ -303,7 +303,7 @@ internal fun InstanceLogsSection(
                     )
                     Spacer(Modifier.height(10.dp))
                     ModdyButton(
-                        text = "Recargar",
+                        text = tr("common.refresh"),
                         icon = ModdyIcons.Refresh,
                         variant = ModdyButtonVariant.Secondary,
                         onClick = onRefresh,
@@ -351,7 +351,7 @@ internal fun InstanceScreenshotsSection(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "GALERIA DE CAPTURAS (${uiState.screenshots.size})",
+                text = "${tr("detail.tab_screenshots").uppercase()} (${uiState.screenshots.size})",
                 color = ModdyColors.TextSecondary,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
@@ -359,13 +359,13 @@ internal fun InstanceScreenshotsSection(
             )
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 ModdyButton(
-                    text = "Recargar",
+                    text = tr("common.refresh"),
                     icon = ModdyIcons.Refresh,
                     variant = ModdyButtonVariant.Ghost,
                     onClick = onRefresh,
                 )
                 ModdyButton(
-                    text = "Abrir carpeta",
+                    text = tr("common.open_folder"),
                     icon = ModdyIcons.Folder,
                     variant = ModdyButtonVariant.Secondary,
                     onClick = onOpenFolder,
@@ -455,7 +455,7 @@ internal fun InstanceScreenshotsSection(
                                     )
                                     Icon(
                                         imageVector = ModdyIcons.Delete,
-                                        contentDescription = "Eliminar captura",
+                                        contentDescription = tr("common.delete"),
                                         tint = ModdyColors.DangerBright,
                                         modifier = Modifier
                                             .size(14.dp)
@@ -489,7 +489,7 @@ internal fun InstanceInstalledFilesList(
     if (items.isEmpty()) {
         Box(contentAlignment = Alignment.Center, modifier = modifier) {
             Text(
-                text = "NO HAY ${categoryTitle.uppercase()} INSTALADOS EN ESTA INSTANCIA",
+                text = "NO ${categoryTitle.uppercase()} INSTALLED IN THIS INSTANCE",
                 color = ModdyColors.TextDim,
                 fontSize = 11.sp,
                 fontFamily = FontFamily.Monospace,
@@ -572,7 +572,7 @@ internal fun InstanceInstalledFilesList(
                     }
 
                     Text(
-                        text = "${file.fileName}  \u2022  ${ByteFormatter.format(file.sizeBytes)}  \u2022  ${if (file.enabled) "ACTIVO" else "DESACTIVADO"}",
+                        text = "${file.fileName}  \u2022  ${ByteFormatter.format(file.sizeBytes)}  \u2022  ${if (file.enabled) tr("common.enabled").uppercase() else tr("common.disabled").uppercase()}",
                         color = if (file.enabled) ModdyColors.StatusReady else ModdyColors.TextDim,
                         fontSize = 10.sp,
                         fontFamily = FontFamily.Monospace,
@@ -586,7 +586,7 @@ internal fun InstanceInstalledFilesList(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     ModdyButton(
-                        text = if (isUpdating) "..." else "Actualizar",
+                        text = if (isUpdating) "..." else tr("common.update"),
                         icon = ModdyIcons.Refresh,
                         variant = ModdyButtonVariant.Secondary,
                         enabled = !updatingAll && updatingFileName == null,
@@ -604,7 +604,7 @@ internal fun InstanceInstalledFilesList(
                     )
                     Icon(
                         imageVector = ModdyIcons.Delete,
-                        contentDescription = "Eliminar",
+                        contentDescription = tr("common.delete"),
                         tint = ModdyColors.DangerBright,
                         modifier = Modifier
                             .size(18.dp)
@@ -630,7 +630,7 @@ internal fun InstanceWorldsList(
     if (worlds.isEmpty()) {
         Box(contentAlignment = Alignment.Center, modifier = modifier) {
             Text(
-                text = "NO HAY MUNDOS GUARDADOS EN ESTA INSTANCIA",
+                text = "NO SAVED WORLDS IN THIS INSTANCE",
                 color = ModdyColors.TextDim,
                 fontSize = 11.sp,
                 fontFamily = FontFamily.Monospace,
@@ -696,12 +696,12 @@ internal fun InstanceWorldsList(
                 if (confirming) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         ModdyButton(
-                            text = "Eliminar",
+                            text = tr("common.delete"),
                             variant = ModdyButtonVariant.Danger,
                             onClick = { onConfirmDelete(world.folderName) },
                         )
                         ModdyButton(
-                            text = "No",
+                            text = tr("common.no"),
                             variant = ModdyButtonVariant.Secondary,
                             onClick = onCancelDelete,
                         )
@@ -709,7 +709,7 @@ internal fun InstanceWorldsList(
                 } else {
                     Icon(
                         imageVector = ModdyIcons.Delete,
-                        contentDescription = "Eliminar mundo",
+                        contentDescription = tr("common.delete"),
                         tint = ModdyColors.DangerBright,
                         modifier = Modifier
                             .size(18.dp)

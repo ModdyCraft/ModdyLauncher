@@ -575,20 +575,20 @@ object AutoUpdaterManager {
                 Set-Location -LiteralPath ${'$'}UpdaterDir
             }
 
-            Write-Log "INFO" "Iniciando actualizacion de ModdyLauncher..." ([ConsoleColor]::Cyan)
-            Write-Log "INFO" "Archivo: ${'$'}Archive" ([ConsoleColor]::DarkGray)
-            Write-Log "INFO" "Destino: ${'$'}InstallDir" ([ConsoleColor]::DarkGray)
+            Write-Log "INFO" "Starting ModdyLauncher update..." ([ConsoleColor]::Cyan)
+            Write-Log "INFO" "Archive: ${'$'}Archive" ([ConsoleColor]::DarkGray)
+            Write-Log "INFO" "Target:  ${'$'}InstallDir" ([ConsoleColor]::DarkGray)
             Write-Log "INFO" "Log:     ${'$'}LogFile" ([ConsoleColor]::DarkGray)
 
             if (-not (Test-Path -LiteralPath ${'$'}Archive -PathType Leaf)) {
-                throw "No se encontro el archivo de actualizacion: ${'$'}Archive"
+                throw "Update archive not found: ${'$'}Archive"
             }
             if ((Get-Item -LiteralPath ${'$'}Archive).Length -le 0) {
-                throw "El archivo de actualizacion esta vacio: ${'$'}Archive"
+                throw "Update archive is empty: ${'$'}Archive"
             }
 
             if (${'$'}ParentPid -gt 0) {
-                Write-Log "INFO" "Esperando a que se cierre ModdyLauncher (PID ${'$'}ParentPid)..." ([ConsoleColor]::Yellow)
+                Write-Log "INFO" "Waiting for ModdyLauncher to exit (PID ${'$'}ParentPid)..." ([ConsoleColor]::Yellow)
                 ${'$'}deadline = [DateTime]::UtcNow.AddSeconds(30)
                 while ([DateTime]::UtcNow -lt ${'$'}deadline) {
                     ${'$'}proc = Get-Process -Id ${'$'}ParentPid -ErrorAction SilentlyContinue
@@ -596,7 +596,7 @@ object AutoUpdaterManager {
                     Start-Sleep -Milliseconds 250
                 }
                 Start-Sleep -Milliseconds 1000
-                Write-Log "INFO" "ModdyLauncher cerrado correctamente." ([ConsoleColor]::Green)
+                Write-Log "INFO" "ModdyLauncher exited cleanly." ([ConsoleColor]::Green)
             }
 
             ${'$'}useJavaUpdater = (
@@ -608,7 +608,7 @@ object AutoUpdaterManager {
             )
 
             if (${'$'}useJavaUpdater) {
-                Write-Log "INFO" "Ejecutando instalador de actualizacion (autoupdater.jar)..." ([ConsoleColor]::Cyan)
+                Write-Log "INFO" "Running update installer (autoupdater.jar)..." ([ConsoleColor]::Cyan)
                 & ${'$'}JavaExe `
                     '-Dfile.encoding=UTF-8' `
                     '-jar' ${'$'}UpdaterJar `
@@ -620,16 +620,16 @@ object AutoUpdaterManager {
                     '--sha256' ${'$'}ExpectedSha256 `
                     '--skip-relaunch'
                 if (${'$'}LASTEXITCODE -ne 0) {
-                    throw "autoupdater.jar termino con codigo de error ${'$'}LASTEXITCODE. Revisa el log en: ${'$'}LogFile"
+                    throw "autoupdater.jar exited with error code ${'$'}LASTEXITCODE. Check the log at: ${'$'}LogFile"
                 }
             } else {
                 if (-not [string]::IsNullOrWhiteSpace(${'$'}ExpectedSha256)) {
-                    Write-Log "INFO" "Verificando integridad SHA-256 del paquete..." ([ConsoleColor]::Cyan)
+                    Write-Log "INFO" "Verifying package SHA-256 integrity..." ([ConsoleColor]::Cyan)
                     ${'$'}actual = (Get-FileHash -LiteralPath ${'$'}Archive -Algorithm SHA256).Hash.ToLowerInvariant()
                     if (${'$'}actual -ne ${'$'}ExpectedSha256.Trim().ToLowerInvariant()) {
-                        throw "Error de integridad SHA-256. Esperado=${'$'}ExpectedSha256, Actual=${'$'}actual"
+                        throw "SHA-256 integrity mismatch. Expected=${'$'}ExpectedSha256, Actual=${'$'}actual"
                     }
-                    Write-Log "INFO" "Integridad SHA-256 verificada." ([ConsoleColor]::Green)
+                    Write-Log "INFO" "SHA-256 integrity verified." ([ConsoleColor]::Green)
                 }
 
                 ${'$'}archiveParent = Split-Path -Parent ${'$'}Archive
@@ -637,7 +637,7 @@ object AutoUpdaterManager {
                 ${'$'}stagingDir = Join-Path ${'$'}archiveParent (".moddy-update-staging-" + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())
                 New-Item -ItemType Directory -Force -Path ${'$'}stagingDir | Out-Null
 
-                Write-Log "INFO" "Extrayendo nueva version..." ([ConsoleColor]::Cyan)
+                Write-Log "INFO" "Extracting new version..." ([ConsoleColor]::Cyan)
                 Add-Type -AssemblyName System.IO.Compression.FileSystem
                 [System.IO.Compression.ZipFile]::ExtractToDirectory(${'$'}Archive, ${'$'}stagingDir)
 
@@ -648,7 +648,7 @@ object AutoUpdaterManager {
                     ${'$'}payloadRoot = ${'$'}stagingDir
                 }
 
-                Write-Log "INFO" "Instalando archivos en ${'$'}InstallDir..." ([ConsoleColor]::Cyan)
+                Write-Log "INFO" "Installing files into ${'$'}InstallDir..." ([ConsoleColor]::Cyan)
                 New-Item -ItemType Directory -Force -Path ${'$'}InstallDir | Out-Null
                 ${'$'}copied = 0
                 ${'$'}files = Get-ChildItem -LiteralPath ${'$'}payloadRoot -Recurse -File -Force
@@ -656,7 +656,7 @@ object AutoUpdaterManager {
                     ${'$'}rel = ${'$'}src.FullName.Substring(${'$'}payloadRoot.Length).TrimStart('\', '/')
                     ${'$'}topLevel = (${'$'}rel -split '[/\\]')[0].ToLowerInvariant()
                     if (${'$'}protected -contains ${'$'}topLevel) {
-                        Write-Log "INFO" "Conservando datos de usuario: ${'$'}rel" ([ConsoleColor]::DarkGray)
+                        Write-Log "INFO" "Preserving user data: ${'$'}rel" ([ConsoleColor]::DarkGray)
                         continue
                     }
                     ${'$'}target = Join-Path ${'$'}InstallDir ${'$'}rel
@@ -679,7 +679,7 @@ object AutoUpdaterManager {
                     if (-not ${'$'}ok) { throw ${'$'}lastErr }
                     ${'$'}copied++
                 }
-                Write-Log "INFO" "Se actualizaron ${'$'}copied archivo(s) correctamente." ([ConsoleColor]::Green)
+                Write-Log "INFO" "Updated ${'$'}copied file(s) successfully." ([ConsoleColor]::Green)
 
                 for (${'$'}i = 0; ${'$'}i -lt 6; ${'$'}i++) {
                     if (-not (Test-Path -LiteralPath ${'$'}Archive)) { break }
@@ -692,7 +692,7 @@ object AutoUpdaterManager {
             Write-Log "INFO" "=== Update completed successfully ===" ([ConsoleColor]::Green)
 
             if (-not ${'$'}SkipRelaunch -and -not [string]::IsNullOrWhiteSpace(${'$'}Relaunch) -and (Test-Path -LiteralPath ${'$'}Relaunch -PathType Leaf)) {
-                Write-Log "INFO" "Actualizacion completada. Iniciando ModdyLauncher..." ([ConsoleColor]::Green)
+                Write-Log "INFO" "Update complete. Launching ModdyLauncher..." ([ConsoleColor]::Green)
                 if (${'$'}IsElevated) {
                     # Delegate launch to desktop explorer.exe so ModdyLauncher starts without admin elevation
                     Start-Process -FilePath 'explorer.exe' -ArgumentList ('"' + ${'$'}Relaunch + '"')
@@ -704,15 +704,15 @@ object AutoUpdaterManager {
 
             exit 0
         } catch {
-            Write-Log "ERROR" ("ERROR durante la actualizacion: " + ${'$'}_.Exception.Message) ([ConsoleColor]::Red)
+            Write-Log "ERROR" ("Update failed: " + ${'$'}_.Exception.Message) ([ConsoleColor]::Red)
             if (${'$'}null -ne ${'$'}stagingDir) {
                 Remove-Item -LiteralPath ${'$'}stagingDir -Recurse -Force -ErrorAction SilentlyContinue
             }
             Write-Host ""
-            Write-Host "Revisa el registro completo en: ${'$'}LogFile" -ForegroundColor Yellow
+            Write-Host "See the full log at: ${'$'}LogFile" -ForegroundColor Yellow
             if (${'$'}PauseOnError) {
                 Write-Host ""
-                try { Read-Host "Presiona ENTER para cerrar esta ventana" | Out-Null } catch {}
+                try { Read-Host "Press ENTER to close this window" | Out-Null } catch {}
             }
             exit 1
         }
@@ -727,12 +727,12 @@ object AutoUpdaterManager {
         [ -d "${'$'}UPDATER_DIR" ] && cd "${'$'}UPDATER_DIR"
 
         if [ ! -f "${'$'}ARCHIVE" ] || [ ! -s "${'$'}ARCHIVE" ]; then
-            log ERROR "No se encontro el archivo de actualizacion o esta vacio: ${'$'}ARCHIVE"
+            log ERROR "Update archive not found or empty: ${'$'}ARCHIVE"
             exit 1
         fi
 
         if [ -n "${'$'}JAVA_EXE" ] && [ -x "${'$'}JAVA_EXE" ] && [ -n "${'$'}UPDATER_JAR" ] && [ -f "${'$'}UPDATER_JAR" ]; then
-            log INFO "Ejecutando instalador de actualizacion (autoupdater.jar)..."
+            log INFO "Running update installer (autoupdater.jar)..."
             "${'$'}JAVA_EXE" -Dfile.encoding=UTF-8 -jar "${'$'}UPDATER_JAR" \
                 --archive "${'$'}ARCHIVE" \
                 --install-dir "${'$'}INSTALL_DIR" \
@@ -744,10 +744,10 @@ object AutoUpdaterManager {
             exit 0
         fi
 
-        log INFO "Aplicando actualizacion mediante script nativo Unix..."
+        log INFO "Applying update via native Unix script..."
 
         if [ -n "${'$'}EXPECTED_SHA256" ]; then
-            log INFO "Verificando integridad SHA-256 del paquete..."
+            log INFO "Verifying package SHA-256 integrity..."
             ACTUAL=""
             if command -v sha256sum >/dev/null 2>&1; then
                 ACTUAL="${'$'}(sha256sum "${'$'}ARCHIVE" | awk '{print tolower(${'$'}1)}')"
@@ -755,10 +755,10 @@ object AutoUpdaterManager {
                 ACTUAL="${'$'}(shasum -a 256 "${'$'}ARCHIVE" | awk '{print tolower(${'$'}1)}')"
             fi
             if [ -n "${'$'}ACTUAL" ] && [ "${'$'}ACTUAL" != "${'$'}EXPECTED_SHA256" ]; then
-                log ERROR "Error de integridad SHA-256! esperado=${'$'}EXPECTED_SHA256 actual=${'$'}ACTUAL"
+                log ERROR "SHA-256 integrity mismatch! expected=${'$'}EXPECTED_SHA256 actual=${'$'}ACTUAL"
                 exit 1
             fi
-            log INFO "Integridad SHA-256 verificada."
+            log INFO "SHA-256 integrity verified."
         fi
 
         STAGING="${'$'}(dirname "${'$'}ARCHIVE")/.moddy-update-staging-${'$'}(date +%s)"
@@ -766,11 +766,11 @@ object AutoUpdaterManager {
         cleanup() { rm -rf "${'$'}STAGING" 2>/dev/null || true; }
         trap cleanup EXIT
 
-        log INFO "Extrayendo nueva version..."
+        log INFO "Extracting new version..."
         case "${'$'}ARCHIVE" in
             *.tar.gz|*.tgz) tar -xzf "${'$'}ARCHIVE" -C "${'$'}STAGING" ;;
             *.zip) unzip -oq "${'$'}ARCHIVE" -d "${'$'}STAGING" ;;
-            *) log ERROR "Formato de archivo no soportado: ${'$'}ARCHIVE"; exit 1 ;;
+            *) log ERROR "Unsupported archive format: ${'$'}ARCHIVE"; exit 1 ;;
         esac
 
         PAYLOAD="${'$'}STAGING"
@@ -797,14 +797,14 @@ object AutoUpdaterManager {
             esac
         fi
 
-        log INFO "Instalando archivos en ${'$'}INSTALL_DIR..."
+        log INFO "Installing files into ${'$'}INSTALL_DIR..."
         mkdir -p "${'$'}INSTALL_DIR"
         for item in "${'$'}PAYLOAD"/*; do
             [ -e "${'$'}item" ] || continue
             name="${'$'}(basename "${'$'}item")"
             case "${'$'}name" in
                 profiles|settings.json|accounts.json|instance_stats.json|languages|cache|icons|skins|logs|meta|jre|updates|updater|.offline_bypass|.instance.lock|.instance.port)
-                    log INFO "Conservando datos de usuario: ${'$'}name"
+                    log INFO "Preserving user data: ${'$'}name"
                     continue
                     ;;
             esac
@@ -845,30 +845,30 @@ object AutoUpdaterManager {
         printf '           ModdyLauncher AutoUpdater              \n'
         printf '==================================================\n\n'
 
-        log INFO "Iniciando actualizacion de ModdyLauncher..."
-        log INFO "Destino: ${'$'}INSTALL_DIR"
-        log INFO "Log:     ${'$'}LOG_FILE"
+        log INFO "Starting ModdyLauncher update..."
+        log INFO "Target: ${'$'}INSTALL_DIR"
+        log INFO "Log:    ${'$'}LOG_FILE"
 
         if [ "${'$'}PARENT_PID" -gt 0 ] 2>/dev/null; then
-            log INFO "Esperando a que se cierre ModdyLauncher (PID ${'$'}PARENT_PID)..."
+            log INFO "Waiting for ModdyLauncher to exit (PID ${'$'}PARENT_PID)..."
             COUNT=0
             while kill -0 "${'$'}PARENT_PID" 2>/dev/null && [ "${'$'}COUNT" -lt 30 ]; do
                 sleep 1
                 COUNT=${'$'}((COUNT + 1))
             done
             sleep 1
-            log INFO "ModdyLauncher cerrado correctamente."
+            log INFO "ModdyLauncher exited cleanly."
         fi
 
         APPLY_STATUS=0
         if [ "${'$'}NEEDS_ELEVATION" = "1" ]; then
-            log INFO "Se requieren permisos de administrador para actualizar ${'$'}INSTALL_DIR..."
+            log INFO "Administrator privileges required to update ${'$'}INSTALL_DIR..."
             if [ "${'$'}IS_MAC" = "1" ]; then
                 osascript -e "do shell script \"/bin/sh \" & quoted form of \"${'$'}APPLY_SCRIPT\" with administrator privileges" || APPLY_STATUS=${'$'}?
             elif command -v pkexec >/dev/null 2>&1; then
                 pkexec /bin/sh "${'$'}APPLY_SCRIPT" || APPLY_STATUS=${'$'}?
             else
-                log ERROR "No se encontro pkexec para elevar permisos en ${'$'}INSTALL_DIR."
+                log ERROR "pkexec was not found to elevate permissions for ${'$'}INSTALL_DIR."
                 APPLY_STATUS=1
             fi
         else
@@ -876,20 +876,20 @@ object AutoUpdaterManager {
         fi
 
         if [ "${'$'}APPLY_STATUS" -ne 0 ]; then
-            log ERROR "ERROR durante la actualizacion (codigo ${'$'}APPLY_STATUS). Revisa el log en: ${'$'}LOG_FILE"
+            log ERROR "Update failed (exit code ${'$'}APPLY_STATUS). Check the log at: ${'$'}LOG_FILE"
             if [ -t 0 ]; then
-                printf '\nRevisa el registro completo en: %s\n' "${'$'}LOG_FILE"
-                printf 'Presiona ENTER para cerrar esta ventana...'
+                printf '\nSee the full log at: %s\n' "${'$'}LOG_FILE"
+                printf 'Press ENTER to close this window...'
                 read -r _ || true
             elif [ "${'$'}IS_MAC" = "1" ] && command -v osascript >/dev/null 2>&1; then
-                osascript -e "display alert \"ModdyLauncher AutoUpdater\" message \"Error al actualizar (codigo ${'$'}APPLY_STATUS). Revisa el log en: ${'$'}LOG_FILE\" as critical" 2>/dev/null || true
+                osascript -e "display alert \"ModdyLauncher AutoUpdater\" message \"Update failed (exit code ${'$'}APPLY_STATUS). See log at: ${'$'}LOG_FILE\" as critical" 2>/dev/null || true
             fi
             exit "${'$'}APPLY_STATUS"
         fi
 
         # Relaunch ALWAYS runs here as the original non-root user (never elevated)
         if [ "${'$'}SKIP_RELAUNCH" != "1" ]; then
-            log INFO "Actualizacion completada. Iniciando ModdyLauncher..."
+            log INFO "Update complete. Launching ModdyLauncher..."
             if [ "${'$'}IS_MAC" = "1" ]; then
                 case "${'$'}INSTALL_DIR" in
                     *.app|*.APP)

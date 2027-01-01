@@ -112,9 +112,9 @@ internal fun LoadingCompatibilityCard(
                 )
                 Text(
                     text = if (resource.resourceType == ResourceType.MODPACK) {
-                        "Leyendo metadatos del modpack (version y loader)..."
+                        "Reading modpack metadata (version and loader)..."
                     } else {
-                        "Verificando versiones y modloaders compatibles..."
+                        "Checking compatible versions and mod loaders..."
                     },
                     color = ModdyColors.TextSecondary,
                     fontSize = 11.sp,
@@ -129,7 +129,7 @@ internal fun LoadingCompatibilityCard(
         )
         Spacer(Modifier.height(14.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            ModdyButton(text = "Cancelar", variant = ModdyButtonVariant.Ghost, onClick = onCancel)
+            ModdyButton(text = tr("common.cancel"), variant = ModdyButtonVariant.Ghost, onClick = onCancel)
         }
     }
 }
@@ -147,11 +147,11 @@ internal fun SelectCompatibleInstanceModal(
         .takeLast(4)
         .reversed()
         .joinToString(", ")
-        .ifBlank { "Cualquier version" }
+        .ifBlank { "Any version" }
     val loaderSummary = if (modal.resource.resourceType.requiresModLoader) {
         compat.supportedLoaders.joinToString(", ") { it.displayName }.ifBlank { "Fabric / Forge / NeoForge" }
     } else {
-        "Vanilla o Modded"
+        "Vanilla or Modded"
     }
 
     Column(
@@ -176,7 +176,7 @@ internal fun SelectCompatibleInstanceModal(
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "INSTALAR ${modal.resource.resourceType.displayName.uppercase()}",
+                        text = "${tr("common.install").uppercase()} ${modal.resource.resourceType.displayName.uppercase()}",
                         color = ModdyColors.AccentBright,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold,
@@ -194,7 +194,7 @@ internal fun SelectCompatibleInstanceModal(
             }
             Icon(
                 imageVector = ModdyIcons.Close,
-                contentDescription = "Cerrar",
+                contentDescription = tr("common.close"),
                 tint = ModdyColors.TextSecondary,
                 modifier = Modifier
                     .size(20.dp)
@@ -206,7 +206,7 @@ internal fun SelectCompatibleInstanceModal(
         Spacer(Modifier.height(10.dp))
 
         Text(
-            text = "Compatible con: $loaderSummary  \u2022  MC $versionSummary",
+            text = "Compatible with: $loaderSummary  \u2022  MC $versionSummary",
             color = ModdyColors.TextSecondary,
             fontSize = 11.sp,
             fontFamily = FontFamily.Monospace,
@@ -230,9 +230,9 @@ internal fun SelectCompatibleInstanceModal(
             ) {
                 Text(
                     text = if (modal.totalInstanceCount == 0) {
-                        "NO TIENES INSTANCIAS CREADAS"
+                        "NO INSTANCES CREATED YET"
                     } else {
-                        "NINGUNA INSTANCIA ES COMPATIBLE"
+                        "NO COMPATIBLE INSTANCES"
                     },
                     color = ModdyColors.AccentBright,
                     fontSize = 12.sp,
@@ -241,19 +241,19 @@ internal fun SelectCompatibleInstanceModal(
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "Este recurso requiere $loaderSummary para Minecraft $versionSummary. Crea una instancia con estos requisitos para instalarlo.",
+                    text = "This resource requires $loaderSummary for Minecraft $versionSummary. Create a compatible instance to install it.",
                     color = ModdyColors.TextSecondary,
                     fontSize = 12.sp,
                 )
                 Spacer(Modifier.height(14.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ModdyButton(
-                        text = "Cancelar",
+                        text = tr("common.cancel"),
                         variant = ModdyButtonVariant.Secondary,
                         onClick = onDismiss,
                     )
                     ModdyButton(
-                        text = "Crear instancia compatible",
+                        text = tr("catalog.create_compatible"),
                         icon = ModdyIcons.Add,
                         variant = ModdyButtonVariant.Primary,
                         onClick = onCreateCompatible,
@@ -262,7 +262,7 @@ internal fun SelectCompatibleInstanceModal(
             }
         } else {
             Text(
-                text = "ELIGE UNA INSTANCIA COMPATIBLE (${modal.compatibleInstances.size})",
+                text = "${tr("catalog.select_instance_title").uppercase()} (${modal.compatibleInstances.size})",
                 color = ModdyColors.TextSecondary,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
@@ -314,7 +314,7 @@ internal fun SelectCompatibleInstanceModal(
                             }
                         }
                         ModdyButton(
-                            text = "Instalar",
+                            text = tr("common.install"),
                             icon = ModdyIcons.Download,
                             variant = ModdyButtonVariant.Primary,
                             onClick = { onSelectInstance(instance) },
@@ -330,13 +330,13 @@ internal fun SelectCompatibleInstanceModal(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ModdyButton(
-                    text = "Crear otra instancia",
+                    text = "Create another instance",
                     icon = ModdyIcons.Add,
                     variant = ModdyButtonVariant.Ghost,
                     onClick = onCreateCompatible,
                 )
                 ModdyButton(
-                    text = "Cancelar",
+                    text = tr("common.cancel"),
                     variant = ModdyButtonVariant.Secondary,
                     onClick = onDismiss,
                 )

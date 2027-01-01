@@ -361,7 +361,7 @@ class ModsViewModel(
                     it.copy(
                         installModal = InstallModalState.Hidden,
                         error = compatResult.exceptionOrNull()?.message
-                            ?: "No se pudo verificar compatibilidad de ${resource.title}.",
+                            ?: "Could not verify compatibility for ${resource.title}.",
                     )
                 }
                 return@launch
@@ -499,7 +499,7 @@ class ModsViewModel(
                 _uiState.update {
                     it.copy(
                         installingId = null,
-                        error = result.exceptionOrNull()?.message ?: "No se pudo instalar ${resource.title}.",
+                        error = result.exceptionOrNull()?.message ?: "Could not install ${resource.title}.",
                     )
                 }
             }
@@ -649,13 +649,13 @@ class ModsViewModel(
                         installingId = null,
                         installModal = InstallModalState.Hidden,
                         installedIdsThisSession = it.installedIdsThisSession + modal.modpack.id,
-                        statusMessage = "Instancia '${created.instanceName}' creada con ${modal.modpack.title}.",
+                        statusMessage = "Instance '${created.instanceName}' created with ${modal.modpack.title}.",
                     )
                 }
                 onInstanceCreated(created.id)
             } else {
                 val errMsg = createdResult.exceptionOrNull()?.message
-                    ?: "No se pudo crear e instalar el modpack."
+                    ?: "Could not create and install the modpack."
                 _uiState.update { state ->
                     val currentModal = state.installModal as? InstallModalState.CreateModpackInstance
                     state.copy(

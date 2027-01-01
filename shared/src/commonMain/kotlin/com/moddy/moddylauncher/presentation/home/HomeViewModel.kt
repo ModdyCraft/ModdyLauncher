@@ -1171,7 +1171,7 @@ class HomeViewModel(
                     )
                 }
             } catch (e: Exception) {
-                val msg = e.message ?: "Error conectando con Microsoft."
+                val msg = e.message ?: "Error connecting to Microsoft."
                 _uiState.update {
                     it.copy(
                         msAuthStep = MicrosoftAuthStep.Error(msg),

@@ -54,7 +54,7 @@ class MicrosoftAuthRepositoryImpl(
         val parsed = runCatching { json.decodeFromString<MsDeviceCodeResponse>(raw) }.getOrNull()
         if (!response.status.isSuccess() || parsed == null || parsed.userCode.isBlank()) {
             val detail = parsed?.errorDescription ?: parsed?.error ?: "HTTP ${response.status.value}"
-            error("No se pudo iniciar el inicio de sesion Microsoft: $detail")
+            error("Could not start Microsoft sign-in: $detail")
         }
 
         return MicrosoftDeviceCodeInfo(
@@ -188,7 +188,7 @@ class MicrosoftAuthRepositoryImpl(
         val xbl = xblResp.body<XboxAuthResponse>()
         val uhs = xbl.displayClaims?.xui?.firstOrNull()?.uhs.orEmpty()
         if (xbl.token.isBlank() || uhs.isBlank()) {
-            error("Xbox Live no devolvio un token valido.")
+            error("Xbox Live did not return a valid token.")
         }
 
         // 2. XSTS Token
@@ -232,7 +232,7 @@ class MicrosoftAuthRepositoryImpl(
         }
         val mcLogin = mcLoginResp.body<McLoginWithXboxResponse>()
         if (mcLogin.accessToken.isBlank()) {
-            error("Minecraft Services no devolvio un token de acceso.")
+            error("Minecraft Services did not return an access token.")
         }
 
         // 4. Fetch Official Minecraft Profile (verifies Java Edition ownership + UUID + Username + Skin)
@@ -244,7 +244,7 @@ class MicrosoftAuthRepositoryImpl(
             error("Esta cuenta Microsoft no posee Minecraft Java Edition (o no ha creado perfil de jugador).")
         }
         if (!profileResp.status.isSuccess()) {
-            error("No se pudo obtener tu perfil oficial de Minecraft (HTTP ${profileResp.status.value}).")
+            error("Could not fetch your official Minecraft profile (HTTP ${profileResp.status.value}).")
         }
 
         val profile = profileResp.body<McProfileResponse>()
@@ -368,7 +368,7 @@ class MicrosoftAuthRepositoryImpl(
             2148916235L -> "Xbox Live no esta disponible en tu pais o region."
             2148916236L, 2148916237L -> "La cuenta requiere verificacion de adulto en Xbox Live."
             2148916238L -> "Cuenta de menor de edad: un adulto debe agregarla a un grupo familiar de Microsoft."
-            else -> fallback?.takeIf { it.isNotBlank() } ?: "Error al autorizar con Xbox Live (XSTS)."
+            else -> fallback?.takeIf { it.isNotBlank() } ?: "Failed to authorize with Xbox Live (XSTS)."
         }
     }
 }

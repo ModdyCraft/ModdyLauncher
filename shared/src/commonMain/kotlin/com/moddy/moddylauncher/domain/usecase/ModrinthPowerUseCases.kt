@@ -160,10 +160,10 @@ class ImportMrpackUseCase(
     private val json: Json,
 ) {
     fun inspect(mrpackFile: File): MrpackPreviewInfo {
-        require(mrpackFile.exists() && mrpackFile.isFile) { "Archivo .mrpack no encontrado." }
+        require(mrpackFile.exists() && mrpackFile.isFile) { "Modpack (.mrpack) file not found." }
         val parsedIndex = ZipFile(mrpackFile).use { zip ->
             val entry = zip.getEntry("modrinth.index.json")
-                ?: error("El archivo .mrpack no contiene modrinth.index.json valido.")
+                ?: error("The .mrpack file does not contain a valid modrinth.index.json.")
             json.decodeFromString<ModrinthModpackIndex>(zip.getInputStream(entry).bufferedReader().readText())
         }
         val deps = parsedIndex.dependencies
@@ -188,11 +188,11 @@ class ImportMrpackUseCase(
         profilesDir: File = LauncherPaths.profiles,
         iconsDir: File = LauncherPaths.iconsDir,
     ): InstanceData {
-        require(mrpackFile.exists() && mrpackFile.isFile) { "Archivo .mrpack no encontrado." }
+        require(mrpackFile.exists() && mrpackFile.isFile) { "Modpack (.mrpack) file not found." }
 
         val parsedIndex = ZipFile(mrpackFile).use { zip ->
             val entry = zip.getEntry("modrinth.index.json")
-                ?: error("El archivo .mrpack no contiene modrinth.index.json valido.")
+                ?: error("The .mrpack file does not contain a valid modrinth.index.json.")
             json.decodeFromString<ModrinthModpackIndex>(zip.getInputStream(entry).bufferedReader().readText())
         }
 
@@ -231,7 +231,7 @@ class ImportMrpackUseCase(
         downloadTracker.start(
             instanceId = created.id,
             title = created.instanceName,
-            stage = "Extrayendo overrides de ${mrpackFile.name}...",
+            stage = "Extracting overrides from ${mrpackFile.name}...",
         )
 
         try {
@@ -267,7 +267,7 @@ class ImportMrpackUseCase(
 
             if (filesToDownload.isNotEmpty()) {
                 downloadTracker.updateProgress(
-                    stage = "Descargando archivos de ${created.instanceName}...",
+                    stage = "Downloading files for ${created.instanceName}...",
                     detail = "0 / ${filesToDownload.size}",
                     progress = 0.25f,
                 )
@@ -277,8 +277,8 @@ class ImportMrpackUseCase(
                     onBatchProgress = { done, total ->
                         val ratio = if (total > 0) done.toFloat() / total else 1f
                         downloadTracker.updateProgress(
-                            stage = "Descargando archivos de ${created.instanceName}...",
-                            detail = "$done / $total archivos",
+                            stage = "Downloading files for ${created.instanceName}...",
+                            detail = "$done / $total files",
                             progress = 0.25f + ratio * 0.72f,
                         )
                     },
@@ -345,7 +345,7 @@ class GetInstanceLogsUseCase {
 
     fun readTail(filePath: String, maxLines: Int = 500): String {
         val file = File(filePath)
-        if (!file.exists() || !file.isFile) return "Archivo de registro no encontrado."
+        if (!file.exists() || !file.isFile) return "Log file not found."
         return runCatching {
             val all = file.readLines()
             if (all.size > maxLines) {
@@ -354,7 +354,7 @@ class GetInstanceLogsUseCase {
             } else {
                 all.joinToString("\n")
             }
-        }.getOrElse { "No se pudo leer el archivo: ${it.message}" }
+        }.getOrElse { "Could not read file: ${it.message}" }
     }
 }
 

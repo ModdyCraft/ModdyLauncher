@@ -35,7 +35,7 @@ class GitHubUpdaterRepositoryImpl(
             val release: GitHubRelease? = when (response.status) {
                 HttpStatusCode.OK -> response.body()
                 HttpStatusCode.NotFound -> fetchLatestFromAllReleases()
-                else -> return UpdateCheckResult.Error("GitHub devolvio HTTP ${response.status.value}")
+                else -> return UpdateCheckResult.Error("GitHub returned HTTP ${response.status.value}")
             }
 
             if (release == null) {
@@ -63,7 +63,7 @@ class GitHubUpdaterRepositoryImpl(
                     currentVersion = AppConfig.APP_VERSION,
                     latestVersion = release.tagName.removePrefix("v").removePrefix("V"),
                     releaseName = release.name.ifBlank { "Version ${release.tagName}" },
-                    releaseNotes = release.body.trim().ifBlank { "Nueva actualizacion disponible en GitHub." },
+                    releaseNotes = release.body.trim().ifBlank { "A new update is available on GitHub." },
                     htmlUrl = release.htmlUrl,
                     assetName = asset.name,
                     downloadUrl = asset.downloadUrl,
@@ -71,7 +71,7 @@ class GitHubUpdaterRepositoryImpl(
                 ),
             )
         } catch (e: Exception) {
-            UpdateCheckResult.Error(e.message ?: "No se pudo consultar GitHub Releases.")
+            UpdateCheckResult.Error(e.message ?: "Could not check GitHub Releases.")
         }
     }
 
@@ -106,7 +106,7 @@ class GitHubUpdaterRepositoryImpl(
             destination.delete()
         }
 
-        onProgress(0.02f, "Conectando con GitHub...")
+        onProgress(0.02f, "Connecting to GitHub...")
 
         downloader.downloadFile(
             url = url,

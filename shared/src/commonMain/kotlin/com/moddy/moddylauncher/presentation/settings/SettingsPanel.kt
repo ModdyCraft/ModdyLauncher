@@ -76,7 +76,8 @@ import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
 fun SettingsPanel(
-    @Suppress("UNUSED_PARAMETER") onClose: () -> Unit = {},
+    onClose: () -> Unit = {},
+    showFooterClose: Boolean = false,
     onLauncherReset: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = koinViewModel(),
@@ -85,6 +86,8 @@ fun SettingsPanel(
 
     SettingsPanelContent(
         uiState = uiState,
+        showFooterClose = showFooterClose,
+        onClose = onClose,
         onSelectTab = viewModel::selectTab,
         onSelectLanguage = viewModel::setLanguage,
         onOpenLanguagesFolder = viewModel::openLanguagesFolder,
@@ -132,6 +135,8 @@ fun SettingsPanel(
 @Composable
 fun SettingsPanelContent(
     uiState: SettingsUiState,
+    showFooterClose: Boolean = false,
+    onClose: () -> Unit = {},
     onSelectTab: (SettingsTab) -> Unit,
     onSelectLanguage: (String) -> Unit = {},
     onOpenLanguagesFolder: () -> Unit = {},
@@ -215,6 +220,14 @@ fun SettingsPanelContent(
                     .verticalScroll(navScroll)
                     .padding(10.dp),
             ) {
+                Text(
+                    text = "LAUNCHER",
+                    color = ModdyColors.TextDim,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                )
                 SettingsTab.entries.forEach { tab ->
                     com.moddy.moddylauncher.presentation.components.SettingsModalNavItem(
                         label = tr(tab.titleKey),
@@ -232,14 +245,8 @@ fun SettingsPanelContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(verCardShape)
-                        .background(ModdyColors.InputBg)
-                        .then(
-                            if (style.showBorders) {
-                                Modifier.border(style.borderWidthDp.dp, ModdyColors.Border, verCardShape)
-                            } else {
-                                Modifier
-                            },
-                        )
+                        .background(ModdyColors.PanelBg)
+                        .border(1.dp, ModdyColors.Border, verCardShape)
                         .padding(10.dp),
                 ) {
                     Text(
@@ -257,9 +264,8 @@ fun SettingsPanelContent(
                 }
             }
 
-            // Right Scrollable Settings Content Pane
+            // Right Floating Rounded Content Container Card (matches InstanceSettingsModal)
             Column(
-                verticalArrangement = Arrangement.spacedBy((14f * style.spacingScale).dp),
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
@@ -271,10 +277,16 @@ fun SettingsPanelContent(
                         } else {
                             Modifier
                         },
-                    )
-                    .verticalScroll(scrollState)
-                    .padding((22f * style.spacingScale).dp),
+                    ),
             ) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy((14f * style.spacingScale).dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(scrollState)
+                        .padding((22f * style.spacingScale).dp),
+                ) {
                 when (uiState.activeTab) {
                     SettingsTab.GENERAL -> GeneralSettingsSection(
                         uiState = uiState,
@@ -340,6 +352,24 @@ fun SettingsPanelContent(
                         onOpenLogsDirectory = onOpenLogsDirectory,
                         onRegisterFileAssociation = onRegisterFileAssociation,
                     )
+                }
+                }
+
+                if (showFooterClose) {
+                    HorizontalDivider(color = ModdyColors.Border, thickness = 1.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.End,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 22.dp, vertical = 14.dp),
+                    ) {
+                        ModdyButton(
+                            text = tr("common.close"),
+                            variant = ModdyButtonVariant.Secondary,
+                            onClick = onClose,
+                        )
+                    }
                 }
             }
         }

@@ -213,9 +213,18 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxSize(),
             )
         },
-        settingsContent = {
+        settingsContent = { onRequestClose ->
             SettingsPanel(
-                onClose = viewModel::closePanel,
+                onClose = {
+                    if (onRequestClose != null) {
+                        onRequestClose()
+                    } else if (uiState.settingsModalOpen) {
+                        viewModel.closeSettingsModal()
+                    } else {
+                        viewModel.closePanel()
+                    }
+                },
+                showFooterClose = onRequestClose != null || uiState.settingsModalOpen,
                 onLauncherReset = onLauncherReset,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -317,7 +326,7 @@ fun HomeScreenContent(
     createInstanceContent: @Composable (preset: InstanceCreatePreset?) -> Unit = {},
     instanceDetailContent: @Composable (instanceId: Int, openConsole: Boolean) -> Unit = { _, _ -> },
     resourcesContent: @Composable (preset: CatalogFilterPreset?) -> Unit = {},
-    settingsContent: @Composable () -> Unit = {},
+    settingsContent: @Composable (onRequestClose: (() -> Unit)?) -> Unit = { _ -> },
     onPersistSkinSelection: (String, com.moddy.moddylauncher.core.skin.SkinModelType) -> Unit = { _, _ -> },
     onApplySkinToAccount: (com.moddy.moddylauncher.core.skin.SkinEntry, com.moddy.moddylauncher.core.skin.SkinModelType) -> Unit = { _, _ -> },
 ) {
@@ -582,7 +591,7 @@ fun HomeScreenContent(
 
                                 is MenuPanel.Resources -> resourcesContent(panel.filterPreset)
 
-                                MenuPanel.Settings -> settingsContent()
+                                MenuPanel.Settings -> settingsContent(null)
 
                                 MenuPanel.About -> com.moddy.moddylauncher.presentation.about.AboutPanel(
                                     modifier = Modifier.fillMaxSize(),
@@ -628,69 +637,35 @@ fun HomeScreenContent(
                 )
             }
 
-            // Modrinth-style Categorized Global Settings Modal Overlay (#FF7719 accent)
+            // Modrinth-style Categorized Global Settings Modal Overlay (shared SettingsModalShell)
             if (uiState.settingsModalOpen) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.45f))
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = onCloseSettingsModal,
+                com.moddy.moddylauncher.presentation.components.SettingsModalShell(
+                    onDismiss = onCloseSettingsModal,
+                    headerContent = {
+                        Text(
+                            text = tr("app.name"),
+                            color = ModdyColors.TextSecondary,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
-                        .padding(horizontal = 24.dp, vertical = 20.dp),
-                ) {
-                    val modalShape = RoundedCornerShape(14.dp)
-                    Column(
-                        modifier = Modifier
-                            .widthIn(max = 1040.dp)
-                            .heightIn(max = 920.dp)
-                            .fillMaxWidth(0.92f)
-                            .fillMaxHeight(0.86f)
-                            .clip(modalShape)
-                            .background(ModdyColors.Background)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = {},
-                            ),
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(ModdyColors.InputBg)
-                                .padding(horizontal = 20.dp, vertical = 14.dp),
-                        ) {
-                            Text(
-                                text = tr("menu.settings"),
-                                color = ModdyColors.TextPrimary,
-                                fontSize = 14.5.sp,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .size(30.dp)
-                                    .clip(androidx.compose.foundation.shape.CircleShape)
-                                    .background(ModdyColors.PanelBg)
-                                    .clickable(onClick = onCloseSettingsModal)
-                                    .pointerHoverIcon(PointerIcon.Hand),
-                            ) {
-                                Icon(
-                                    imageVector = ModdyIcons.Close,
-                                    contentDescription = tr("common.close"),
-                                    tint = ModdyColors.TextPrimary,
-                                    modifier = Modifier.size(14.dp),
-                                )
-                            }
-                        }
-                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                            settingsContent()
-                        }
+                        Icon(
+                            imageVector = ModdyIcons.ChevronRight,
+                            contentDescription = null,
+                            tint = ModdyColors.TextDim,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Text(
+                            text = tr("menu.settings"),
+                            color = ModdyColors.TextPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    },
+                ) { requestClose ->
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        settingsContent(requestClose)
                     }
                 }
             }

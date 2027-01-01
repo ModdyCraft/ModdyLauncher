@@ -66,6 +66,7 @@ import com.moddy.moddylauncher.presentation.components.ModdyIcons
 import com.moddy.moddylauncher.presentation.components.ModdyTextField
 import com.moddy.moddylauncher.presentation.components.SettingsModalCard
 import com.moddy.moddylauncher.presentation.components.SettingsModalNavItem
+import com.moddy.moddylauncher.presentation.components.SettingsModalShell
 import com.moddy.moddylauncher.presentation.theme.ModdyColors
 import com.moddy.moddylauncher.presentation.theme.ModdyTheme
 import com.moddy.moddylauncher.presentation.theme.contrastOn
@@ -124,7 +125,6 @@ fun InstanceSettingsModal(
     onDismiss: () -> Unit,
 ) {
     val instance = uiState.instance ?: return
-    com.moddy.moddylauncher.presentation.components.RegisterModalBlur()
     val scope = rememberCoroutineScope()
     var activeCategory by remember { mutableStateOf(InstanceSettingsCategory.GENERAL) }
     var updateChannel by remember { mutableStateOf("Stable") }
@@ -144,87 +144,44 @@ fun InstanceSettingsModal(
     var syncHotbars by remember { mutableStateOf(false) }
     var feedbackBanner by remember { mutableStateOf<String?>(null) }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        val style = ModdyTheme.style
-        val modalShape = RoundedCornerShape(14.dp)
-        val panelShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
-        val outerHPad = (28f * style.spacingScale).dp
-        val outerVPad = (20f * style.spacingScale).dp
-        val displayName = uiState.instanceName.ifBlank { instance.instanceName }
+    val style = ModdyTheme.style
+    val panelShape = RoundedCornerShape(style.panelCornerRadiusDp.dp)
+    val outerHPad = (28f * style.spacingScale).dp
+    val outerVPad = (20f * style.spacingScale).dp
+    val displayName = uiState.instanceName.ifBlank { instance.instanceName }
 
+    SettingsModalShell(
+        onDismiss = onDismiss,
+        headerContent = {
+            Text(
+                text = displayName,
+                color = ModdyColors.TextSecondary,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Icon(
+                imageVector = ModdyIcons.ChevronRight,
+                contentDescription = null,
+                tint = ModdyColors.TextDim,
+                modifier = Modifier.size(14.dp),
+            )
+            Text(
+                text = tr("detail.tab_config"),
+                color = ModdyColors.TextPrimary,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        },
+    ) { requestClose ->
+        // Inner Modal Stage (matches Global Settings: Header + Floating Sidebar Card + Floating Content Card)
         Column(
             modifier = Modifier
-                .widthIn(max = 1040.dp)
-                .heightIn(max = 920.dp)
-                .fillMaxWidth(0.92f)
-                .fillMaxHeight(0.86f)
-                .clip(modalShape)
-                .background(ModdyColors.Background),
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(horizontal = outerHPad, vertical = outerVPad),
         ) {
-            // Top Breadcrumb Header + Circular X Close Button (matches Global Settings modal chrome)
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(ModdyColors.InputBg)
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text(
-                        text = displayName,
-                        color = ModdyColors.TextSecondary,
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Icon(
-                        imageVector = ModdyIcons.ChevronRight,
-                        contentDescription = null,
-                        tint = ModdyColors.TextDim,
-                        modifier = Modifier.size(14.dp),
-                    )
-                    Text(
-                        text = tr("detail.tab_config"),
-                        color = ModdyColors.TextPrimary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(30.dp)
-                        .clip(CircleShape)
-                        .background(ModdyColors.PanelBg)
-                        .clickable(onClick = onDismiss)
-                        .pointerHoverIcon(PointerIcon.Hand),
-                ) {
-                    Icon(
-                        imageVector = ModdyIcons.Close,
-                        contentDescription = tr("common.close"),
-                        tint = ModdyColors.TextPrimary,
-                        modifier = Modifier.size(14.dp),
-                    )
-                }
-            }
-
-            // Inner Modal Stage (matches Global Settings: Header + Floating Sidebar Card + Floating Content Card)
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(horizontal = outerHPad, vertical = outerVPad),
-            ) {
                 Text(
                     text = displayName,
                     color = ModdyColors.TextPrimary,
@@ -816,7 +773,7 @@ fun InstanceSettingsModal(
                             ModdyButton(
                                 text = tr("common.cancel"),
                                 variant = ModdyButtonVariant.Secondary,
-                                onClick = onDismiss,
+                                onClick = requestClose,
                             )
                             Spacer(Modifier.width(10.dp))
                             ModdyButton(
@@ -825,7 +782,7 @@ fun InstanceSettingsModal(
                                 variant = ModdyButtonVariant.Primary,
                                 onClick = {
                                     onSaveChanges()
-                                    onDismiss()
+                                    requestClose()
                                 },
                             )
                         }
@@ -834,7 +791,6 @@ fun InstanceSettingsModal(
             }
         }
     }
-}
 
 @Composable
 private fun SettingsSidebarGroupTitle(title: String) {

@@ -11,67 +11,20 @@ import com.moddy.moddylauncher.core.util.ColorHexUtil
 import com.moddy.moddylauncher.core.util.LaunchArgResolver
 import com.moddy.moddylauncher.core.util.MarkdownToHtmlConverter
 import com.moddy.moddylauncher.data.download.DownloadStateTrackerImpl
-import com.moddy.moddylauncher.data.local.AccountRepositoryImpl
-import com.moddy.moddylauncher.data.local.InstanceStatsRepositoryImpl
-import com.moddy.moddylauncher.data.local.MinecraftLauncherImpl
-import com.moddy.moddylauncher.data.local.ModLoaderRepositoryImpl
-import com.moddy.moddylauncher.data.local.SettingsRepositoryImpl
-import com.moddy.moddylauncher.data.local.TranslationRepositoryImpl
+import com.moddy.moddylauncher.data.local.*
 import com.moddy.moddylauncher.data.remote.GitHubUpdaterRepositoryImpl
 import com.moddy.moddylauncher.data.remote.MicrosoftAuthRepositoryImpl
 import com.moddy.moddylauncher.data.remote.ModCatalogRepositoryImpl
-import com.moddy.moddylauncher.domain.model.AccountType
-import com.moddy.moddylauncher.domain.model.BorderIntensity
-import com.moddy.moddylauncher.domain.model.ClientType
-import com.moddy.moddylauncher.domain.model.CornerRadiusPreset
-import com.moddy.moddylauncher.domain.model.CurseForgeFile
-import com.moddy.moddylauncher.domain.model.GitHubReleaseAsset
-import com.moddy.moddylauncher.domain.model.InstanceData
-import com.moddy.moddylauncher.domain.model.InstanceIcon
-import com.moddy.moddylauncher.domain.model.InstanceViewMode
-import com.moddy.moddylauncher.domain.model.LauncherSettings
-import com.moddy.moddylauncher.domain.model.LauncherVisualStyle
-import com.moddy.moddylauncher.domain.model.SidebarStyle
-import com.moddy.moddylauncher.domain.model.ThemeMode
-import com.moddy.moddylauncher.domain.model.UiScalePreset
-import com.moddy.moddylauncher.domain.model.MicrosoftAuthStep
-import com.moddy.moddylauncher.domain.model.MicrosoftDeviceCodeInfo
-import com.moddy.moddylauncher.domain.model.MinecraftAccount
-import com.moddy.moddylauncher.domain.model.ModPlatform
-import com.moddy.moddylauncher.domain.model.ModSearchItem
-import com.moddy.moddylauncher.domain.model.ResourceCompatibilityInfo
-import com.moddy.moddylauncher.domain.model.ResourceSearchPage
-import com.moddy.moddylauncher.domain.model.ResourceType
-import com.moddy.moddylauncher.domain.model.UserData
-import com.moddy.moddylauncher.domain.model.VersionType
+import com.moddy.moddylauncher.domain.model.*
 import com.moddy.moddylauncher.domain.repository.InstanceRepository
 import com.moddy.moddylauncher.domain.repository.MicrosoftAuthRepository
 import com.moddy.moddylauncher.domain.repository.UserRepository
-import com.moddy.moddylauncher.domain.usecase.CreateUserUseCase
-import com.moddy.moddylauncher.domain.usecase.DeleteInstanceScreenshotUseCase
-import com.moddy.moddylauncher.domain.usecase.DeleteInstanceUseCase
-import com.moddy.moddylauncher.domain.usecase.DeleteInstanceWorldUseCase
-import com.moddy.moddylauncher.domain.usecase.DuplicateInstanceUseCase
-import com.moddy.moddylauncher.domain.usecase.ExportMrpackUseCase
-import com.moddy.moddylauncher.domain.usecase.GetInstanceDiskSummaryUseCase
-import com.moddy.moddylauncher.domain.usecase.GetInstanceLogsUseCase
-import com.moddy.moddylauncher.domain.usecase.GetInstanceScreenshotsUseCase
-import com.moddy.moddylauncher.domain.usecase.GetInstanceWorldsUseCase
-import com.moddy.moddylauncher.domain.usecase.GetInstancesUseCase
-import com.moddy.moddylauncher.domain.usecase.GetRecentWorldsUseCase
-import com.moddy.moddylauncher.domain.usecase.ImportMrpackUseCase
-import com.moddy.moddylauncher.domain.usecase.PlaytimeFormatter
-import com.moddy.moddylauncher.domain.usecase.ResourceCompatibilityMatcher
-import com.moddy.moddylauncher.domain.usecase.SaveInstanceUseCase
+import com.moddy.moddylauncher.domain.usecase.*
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.nio.file.Files
 import java.util.zip.ZipFile
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
+import kotlin.test.*
 
 class SharedLogicDesktopTest {
 
@@ -105,8 +58,8 @@ class SharedLogicDesktopTest {
         save(
             InstanceData(
                 instanceName = "Survival",
-                versionFilter = VersionType.release.name,
-                clientFilter = ClientType.vanilla.name,
+                versionFilter = VersionType.Release.name,
+                clientFilter = ClientType.Vanilla.name,
                 version = "1.21.4",
                 iconKey = InstanceIcon.SURVIVAL.key,
             ),
@@ -163,7 +116,7 @@ class SharedLogicDesktopTest {
         assertTrue(reloaded.enableOldVersions)
 
         val allowed = VersionType.availableFor(reloaded.enableSnapshots, reloaded.enableOldVersions)
-        assertEquals(listOf(VersionType.release, VersionType.old_beta, VersionType.old_alpha), allowed)
+        assertEquals(listOf(VersionType.Release, VersionType.OldBeta, VersionType.OldAlpha), allowed)
 
         tempDir.deleteRecursively()
     }
@@ -258,28 +211,28 @@ class SharedLogicDesktopTest {
     fun modrinthAndCurseForgeHelpersBuildCorrectQueriesAndUrls() {
         assertEquals(
             """[["project_type:mod"],["versions:1.21.4"],["categories:fabric"]]""",
-            ModCatalogRepositoryImpl.buildModrinthFacets(ResourceType.MOD, "1.21.4", ClientType.fabric),
+            ModCatalogRepositoryImpl.buildModrinthFacets(ResourceType.MOD, "1.21.4", ClientType.Fabric),
         )
         assertEquals(
             """[["project_type:mod"],["versions:1.21.1"],["categories:neoforge"]]""",
-            ModCatalogRepositoryImpl.buildModrinthFacets(ResourceType.MOD, "1.21.1", ClientType.neo_forge),
+            ModCatalogRepositoryImpl.buildModrinthFacets(ResourceType.MOD, "1.21.1", ClientType.NeoForge),
         )
         assertEquals(
             """[["project_type:modpack"],["versions:1.21.4"],["categories:fabric"]]""",
-            ModCatalogRepositoryImpl.buildModrinthFacets(ResourceType.MODPACK, "1.21.4", ClientType.fabric),
+            ModCatalogRepositoryImpl.buildModrinthFacets(ResourceType.MODPACK, "1.21.4", ClientType.Fabric),
         )
         assertEquals(
             """[["project_type:shader"],["versions:1.21.4"]]""",
-            ModCatalogRepositoryImpl.buildModrinthFacets(ResourceType.SHADER, "1.21.4", ClientType.fabric),
+            ModCatalogRepositoryImpl.buildModrinthFacets(ResourceType.SHADER, "1.21.4", ClientType.Fabric),
         )
         assertEquals(
             """[["project_type:resourcepack"],["versions:1.21.4"]]""",
-            ModCatalogRepositoryImpl.buildModrinthFacets(ResourceType.RESOURCE_PACK, "1.21.4", ClientType.vanilla),
+            ModCatalogRepositoryImpl.buildModrinthFacets(ResourceType.RESOURCE_PACK, "1.21.4", ClientType.Vanilla),
         )
-        assertEquals(1, ModCatalogRepositoryImpl.curseForgeLoaderId(ClientType.forge))
-        assertEquals(4, ModCatalogRepositoryImpl.curseForgeLoaderId(ClientType.fabric))
-        assertEquals(6, ModCatalogRepositoryImpl.curseForgeLoaderId(ClientType.neo_forge))
-        assertEquals(null, ModCatalogRepositoryImpl.curseForgeLoaderId(ClientType.vanilla))
+        assertEquals(1, ModCatalogRepositoryImpl.curseForgeLoaderId(ClientType.Forge))
+        assertEquals(4, ModCatalogRepositoryImpl.curseForgeLoaderId(ClientType.Fabric))
+        assertEquals(6, ModCatalogRepositoryImpl.curseForgeLoaderId(ClientType.NeoForge))
+        assertEquals(null, ModCatalogRepositoryImpl.curseForgeLoaderId(ClientType.Vanilla))
 
         val directFile = CurseForgeFile(id = 5123456, fileName = "jei.jar", downloadUrl = "https://cdn.example/jei.jar")
         assertEquals("https://cdn.example/jei.jar", ModCatalogRepositoryImpl.resolveCurseForgeDownloadUrl(directFile))
@@ -395,7 +348,7 @@ class SharedLogicDesktopTest {
         )
         assertEquals(
             """[["project_type:datapack"],["versions:1.21.4"]]""",
-            ModCatalogRepositoryImpl.buildModrinthFacets(ResourceType.DATAPACK, "1.21.4", ClientType.fabric),
+            ModCatalogRepositoryImpl.buildModrinthFacets(ResourceType.DATAPACK, "1.21.4", ClientType.Fabric),
         )
     }
 
@@ -420,7 +373,7 @@ class SharedLogicDesktopTest {
         val modCompat = ResourceCompatibilityInfo(
             resource = modItem,
             supportedGameVersions = setOf("1.21.4"),
-            supportedLoaders = setOf(ClientType.fabric, ClientType.neo_forge),
+            supportedLoaders = setOf(ClientType.Fabric, ClientType.NeoForge),
         )
         val matchedMod = ResourceCompatibilityMatcher.filterCompatibleInstances(all, modCompat)
         assertEquals(listOf(2), matchedMod.map { it.id })
@@ -559,11 +512,11 @@ class SharedLogicDesktopTest {
     fun quiltFacetsCategoryFilterDuplicateExportMrpackLogsAndScreenshots() {
         assertEquals(
             """[["project_type:mod"],["versions:1.21.4"],["categories:quilt"],["categories:optimization"]]""",
-            ModCatalogRepositoryImpl.buildModrinthFacets(ResourceType.MOD, "1.21.4", ClientType.quilt, "optimization"),
+            ModCatalogRepositoryImpl.buildModrinthFacets(ResourceType.MOD, "1.21.4", ClientType.Quilt, "optimization"),
         )
-        assertEquals(5, ModCatalogRepositoryImpl.curseForgeLoaderId(ClientType.quilt))
+        assertEquals(5, ModCatalogRepositoryImpl.curseForgeLoaderId(ClientType.Quilt))
         assertEquals(
-            ClientType.quilt to "0.26.0",
+            ClientType.Quilt to "0.26.0",
             ImportMrpackUseCase.resolveLoaderFromDependencies(mapOf("minecraft" to "1.21.1", "quilt-loader" to "0.26.0")),
         )
 
@@ -576,7 +529,7 @@ class SharedLogicDesktopTest {
                 InstanceData(
                     instanceName = "Alpha Pack",
                     versionFilter = "release",
-                    clientFilter = ClientType.fabric.name,
+                    clientFilter = ClientType.Fabric.name,
                     version = "1.21.4",
                     loaderVersion = "0.16.10",
                 ),
@@ -644,7 +597,7 @@ class SharedLogicDesktopTest {
                 InstanceData(
                     instanceName = "TempWorld",
                     versionFilter = "release",
-                    clientFilter = ClientType.fabric.name,
+                    clientFilter = ClientType.Fabric.name,
                     version = "1.21.4",
                 ),
             )
@@ -666,7 +619,7 @@ class SharedLogicDesktopTest {
                 InstanceData(
                     instanceName = "Rogue",
                     versionFilter = "release",
-                    clientFilter = ClientType.vanilla.name,
+                    clientFilter = ClientType.Vanilla.name,
                     version = "1.21.4",
                     directory = tempDir.absolutePath,
                 ),
@@ -790,15 +743,15 @@ class SharedLogicDesktopTest {
                 override suspend fun playVersion(instance: InstanceData, output: (String) -> Unit, sandboxOverride: Boolean?) = error("unused")
             }
             val procMgr = com.moddy.moddylauncher.core.process.InstanceProcessManager(
-                launchMinecraft = com.moddy.moddylauncher.domain.usecase.LaunchMinecraftUseCase(dummyMcRepo),
-                getInstanceById = com.moddy.moddylauncher.domain.usecase.GetInstanceByIdUseCase(instRepo),
+                launchMinecraft = LaunchMinecraftUseCase(dummyMcRepo),
+                getInstanceById = GetInstanceByIdUseCase(instRepo),
                 instanceStatsRepository = statsRepo,
             )
 
             File(tempDir, "logs").apply { mkdirs(); File(this, "launcher.log").writeText("old") }
             val profileDir = File(tempDir, "profiles/1").apply { mkdirs(); File(this, "options.txt").writeText("fov:90") }
 
-            val resetUseCase = com.moddy.moddylauncher.domain.usecase.FactoryResetLauncherUseCase(
+            val resetUseCase = FactoryResetLauncherUseCase(
                 settingsRepository = settingsRepo,
                 accountRepository = accountRepo,
                 userRepository = userRepo,
@@ -996,8 +949,18 @@ class SharedLogicDesktopTest {
 
             // 5. ModpackReleaseOption groups distinct Minecraft versions cleanly
             val releases = listOf(
-                com.moddy.moddylauncher.domain.model.ModpackReleaseOption("v2::1.21.4", "2.0.0", "1.21.4", ClientType.fabric),
-                com.moddy.moddylauncher.domain.model.ModpackReleaseOption("v1::1.20.1", "1.5.0", "1.20.1", ClientType.forge),
+                ModpackReleaseOption(
+                    "v2::1.21.4",
+                    "2.0.0",
+                    "1.21.4",
+                    ClientType.Fabric
+                ),
+                ModpackReleaseOption(
+                    "v1::1.20.1",
+                    "1.5.0",
+                    "1.20.1",
+                    ClientType.Forge
+                ),
             )
             assertEquals(listOf("1.21.4", "1.20.1"), releases.map { it.minecraftVersion }.distinct())
 
@@ -1034,7 +997,7 @@ class SharedLogicDesktopTest {
 
         val taskId = tracker.enqueueTask(
             title = "Fabric 1.21.4",
-            kind = com.moddy.moddylauncher.domain.model.DownloadTaskKind.INSTANCE_PREP,
+            kind = DownloadTaskKind.INSTANCE_PREP,
             stage = "Preparing...",
             instanceId = 42,
             onCancel = { cancelled = true },
@@ -1063,7 +1026,7 @@ class SharedLogicDesktopTest {
 
         tracker.cancelTask(taskId)
         assertTrue(cancelled)
-        assertEquals(com.moddy.moddylauncher.domain.model.DownloadTaskStatus.CANCELLED, tracker.tasks.value.first().status)
+        assertEquals(DownloadTaskStatus.CANCELLED, tracker.tasks.value.first().status)
 
         tracker.retryTask(taskId)
         assertTrue(retried)
@@ -1071,7 +1034,7 @@ class SharedLogicDesktopTest {
 
         val doneId = tracker.enqueueTask(
             title = "Sodium",
-            kind = com.moddy.moddylauncher.domain.model.DownloadTaskKind.MOD,
+            kind = DownloadTaskKind.MOD,
         )
         tracker.completeTask(doneId, "Installed")
         // Completed tasks are automatically cleared from the Downloads queue
@@ -1080,12 +1043,12 @@ class SharedLogicDesktopTest {
 
         val failId = tracker.enqueueTask(
             title = "BrokenMod",
-            kind = com.moddy.moddylauncher.domain.model.DownloadTaskKind.MOD,
+            kind = DownloadTaskKind.MOD,
             onRetry = {},
         )
         tracker.failTask(failId, "Network timeout")
         assertEquals(1, tracker.tasks.value.size)
-        assertEquals(com.moddy.moddylauncher.domain.model.DownloadTaskStatus.FAILED, tracker.tasks.value.first().status)
+        assertEquals(DownloadTaskStatus.FAILED, tracker.tasks.value.first().status)
         tracker.clearCompleted()
         assertEquals(1, tracker.tasks.value.size) // Failed item stays for retry
 
@@ -1141,14 +1104,14 @@ class SharedLogicDesktopTest {
             id = 1,
             instanceName = "Alpha Fabric",
             versionFilter = "release",
-            clientFilter = ClientType.fabric.name,
+            clientFilter = ClientType.Fabric.name,
             version = "1.21.4",
         )
         val inst2 = InstanceData(
             id = 2,
             instanceName = "Retro Forge",
             versionFilter = "release",
-            clientFilter = ClientType.forge.name,
+            clientFilter = ClientType.Forge.name,
             version = "1.20.1",
         )
         val state = com.moddy.moddylauncher.presentation.home.HomeUiState(
@@ -1382,34 +1345,34 @@ class SharedLogicDesktopTest {
         assertEquals(listOf("21.4."), ModLoaderRepositoryImpl.neoForgePrefixesFor("1.21.4"))
         assertEquals(listOf("21.0."), ModLoaderRepositoryImpl.neoForgePrefixesFor("1.21"))
         assertEquals(
-            com.moddy.moddylauncher.domain.model.LoaderVersionStability.BETA,
-            com.moddy.moddylauncher.domain.model.LoaderVersionStability.infer("26.1.0.5-beta"),
+            LoaderVersionStability.BETA,
+            LoaderVersionStability.infer("26.1.0.5-beta"),
         )
         assertEquals(
-            com.moddy.moddylauncher.domain.model.LoaderVersionStability.ALPHA,
-            com.moddy.moddylauncher.domain.model.LoaderVersionStability.infer("0.28.0-alpha.1"),
+            LoaderVersionStability.ALPHA,
+            LoaderVersionStability.infer("0.28.0-alpha.1"),
         )
         assertEquals(
-            com.moddy.moddylauncher.domain.model.LoaderVersionStability.RELEASE,
-            com.moddy.moddylauncher.domain.model.LoaderVersionStability.infer("0.16.10", stableFlag = true),
+            LoaderVersionStability.RELEASE,
+            LoaderVersionStability.infer("0.16.10", stableFlag = true),
         )
 
         // 2. Java runtime inference (26.1+ -> Java 25, 1.20.5+ -> Java 21, 1.17-1.20.4 -> Java 17, <=1.16.5 -> Java 8)
-        assertEquals(25, com.moddy.moddylauncher.data.local.MinecraftRepositoryImpl.resolveRequiredJavaMajor("26.1"))
-        assertEquals(25, com.moddy.moddylauncher.data.local.MinecraftRepositoryImpl.resolveRequiredJavaMajor("26.1.1"))
-        assertEquals(25, com.moddy.moddylauncher.data.local.MinecraftRepositoryImpl.resolveRequiredJavaMajor("26w02a"))
-        assertEquals(21, com.moddy.moddylauncher.data.local.MinecraftRepositoryImpl.resolveRequiredJavaMajor("1.21.4"))
-        assertEquals(21, com.moddy.moddylauncher.data.local.MinecraftRepositoryImpl.resolveRequiredJavaMajor("1.20.5"))
-        assertEquals(17, com.moddy.moddylauncher.data.local.MinecraftRepositoryImpl.resolveRequiredJavaMajor("1.20.4"))
-        assertEquals(8, com.moddy.moddylauncher.data.local.MinecraftRepositoryImpl.resolveRequiredJavaMajor("1.16.5"))
+        assertEquals(25, MinecraftRepositoryImpl.resolveRequiredJavaMajor("26.1"))
+        assertEquals(25, MinecraftRepositoryImpl.resolveRequiredJavaMajor("26.1.1"))
+        assertEquals(25, MinecraftRepositoryImpl.resolveRequiredJavaMajor("26w02a"))
+        assertEquals(21, MinecraftRepositoryImpl.resolveRequiredJavaMajor("1.21.4"))
+        assertEquals(21, MinecraftRepositoryImpl.resolveRequiredJavaMajor("1.20.5"))
+        assertEquals(17, MinecraftRepositoryImpl.resolveRequiredJavaMajor("1.20.4"))
+        assertEquals(8, MinecraftRepositoryImpl.resolveRequiredJavaMajor("1.16.5"))
 
         // 3. Modular Forge/NeoForge detection + classifier-preserving library dedupe
-        val neoProfile = com.moddy.moddylauncher.domain.model.ModLoaderProfile(
+        val neoProfile = ModLoaderProfile(
             id = "neoforge-26.1.0.5-beta",
             mainClass = "cpw.mods.bootstraplauncher.BootstrapLauncher",
         )
         assertTrue(ModLoaderRepositoryImpl.isModularBootstrapLoader(neoProfile))
-        val fabricProfile = com.moddy.moddylauncher.domain.model.ModLoaderProfile(
+        val fabricProfile = ModLoaderProfile(
             id = "fabric-loader-0.16.10-1.21.4",
             mainClass = "net.fabricmc.loader.impl.launch.knot.KnotClient",
         )
@@ -1435,14 +1398,14 @@ class SharedLogicDesktopTest {
 
         assertEquals(
             listOf("--username", "Alex", "--version", "26.1"),
-            com.moddy.moddylauncher.data.local.MinecraftLauncherImpl.stripEmptyOptionPairs(
+            MinecraftLauncherImpl.stripEmptyOptionPairs(
                 listOf("--username", "Alex", "--width", "", "--height", "", "--version", "26.1"),
                 setOf("--width", "--height"),
             ),
         )
         assertEquals(
             listOf("-Xmx4G", "-Dmy.path=/tmp/my folder/lib"),
-            com.moddy.moddylauncher.data.local.MinecraftLauncherImpl.parseJvmArgs(
+            MinecraftLauncherImpl.parseJvmArgs(
                 """-Xmx4G "-Dmy.path=/tmp/my folder/lib"""",
             ),
         )
@@ -1472,8 +1435,8 @@ class SharedLogicDesktopTest {
             val expectedSha1 = java.security.MessageDigest.getInstance("SHA-1")
                 .digest("hello-minecraft".toByteArray())
                 .joinToString("") { "%02x".format(it) }
-            assertTrue(com.moddy.moddylauncher.data.local.MinecraftRepositoryImpl.verifyFileSha1(sample, expectedSha1))
-            assertFalse(com.moddy.moddylauncher.data.local.MinecraftRepositoryImpl.verifyFileSha1(sample, "0000000000000000000000000000000000000000"))
+            assertTrue(MinecraftRepositoryImpl.verifyFileSha1(sample, expectedSha1))
+            assertFalse(MinecraftRepositoryImpl.verifyFileSha1(sample, "0000000000000000000000000000000000000000"))
 
             val settingsRepo = SettingsRepositoryImpl(json, File(tempDir, "settings.json"))
             val translationRepo = TranslationRepositoryImpl(settingsRepo, File(tempDir, "languages"))
@@ -1567,16 +1530,16 @@ class SharedLogicDesktopTest {
             val instA = InstanceData(id = 1, instanceName = "Alpha", versionFilter = "release", clientFilter = "fabric", version = "1.21.4")
             val instB = InstanceData(id = 2, instanceName = "Beta", versionFilter = "release", clientFilter = "vanilla", version = "1.20.4")
             val today = java.time.LocalDate.of(2026, 12, 20)
-            val statsSummary = com.moddy.moddylauncher.domain.model.LauncherStatsCalculator.compute(
+            val statsSummary = LauncherStatsCalculator.compute(
                 instances = listOf(instA, instB),
                 statsMap = mapOf(
-                    1 to com.moddy.moddylauncher.domain.model.InstancePlayStats(
+                    1 to InstancePlayStats(
                         playTimeSeconds = 7200L,
                         lastPlayedEpochMillis = 2000L,
                         sessionCount = 4,
                         activeDays = setOf("2026-12-18", "2026-12-19", "2026-12-20"),
                     ),
-                    2 to com.moddy.moddylauncher.domain.model.InstancePlayStats(
+                    2 to InstancePlayStats(
                         playTimeSeconds = 3600L,
                         lastPlayedEpochMillis = 1000L,
                         sessionCount = 2,
@@ -1607,7 +1570,7 @@ class SharedLogicDesktopTest {
                     logsDir,
                 )
                 assertTrue(zipExport.exists() && zipExport.length() > 0L)
-                java.util.zip.ZipFile(zipExport).use { z ->
+                ZipFile(zipExport).use { z ->
                     assertTrue(z.getEntry("system_summary.txt") != null)
                 }
             } finally {
@@ -1632,11 +1595,11 @@ class SharedLogicDesktopTest {
                 ),
             )
             File(profilesDir, "${sourceInst.id}/mods").apply { mkdirs() }.resolve("demo.jar").writeText("jar-bytes")
-            val exporter = com.moddy.moddylauncher.domain.usecase.ExportInstanceArchiveUseCase(testJson)
+            val exporter = ExportInstanceArchiveUseCase(testJson)
             val archiveFile = exporter(sourceInst, File(tempDir, "pack_backup.moddyinst"), profilesDir = profilesDir)
             assertTrue(archiveFile.exists())
 
-            val importer = com.moddy.moddylauncher.domain.usecase.ImportInstanceArchiveUseCase(saveUseCase, settingsRepo, testJson)
+            val importer = ImportInstanceArchiveUseCase(saveUseCase, settingsRepo, testJson)
             val importedInst = importer(archiveFile, profilesDir = profilesDir, iconsDir = iconsDir)
             assertTrue(importedInst.sandboxEnabled, "Imported instances MUST enable Sandbox Mode by default")
             assertEquals("1.21.4", importedInst.version)
@@ -1693,7 +1656,7 @@ class SharedLogicDesktopTest {
 
             // 5b. InstalledResourceMatcher duplicate detection (projectId, slug, filename)
             val installedList = listOf(
-                com.moddy.moddylauncher.domain.model.InstalledModFile(
+                InstalledModFile(
                     fileName = "sodium-fabric-0.6.0.jar",
                     displayName = "Sodium",
                     sizeBytes = 1024L,
@@ -1705,13 +1668,13 @@ class SharedLogicDesktopTest {
                 ),
             )
             assertTrue(
-                com.moddy.moddylauncher.domain.model.InstalledResourceMatcher.isInstalled(
+                InstalledResourceMatcher.isInstalled(
                     ModSearchItem(id = "AANobbMI", slug = "sodium", title = "Sodium", description = "", author = "jellysquid3", downloads = 1, iconUrl = null, platform = ModPlatform.MODRINTH, resourceType = ResourceType.MOD),
                     installedList,
                 ),
             )
             assertFalse(
-                com.moddy.moddylauncher.domain.model.InstalledResourceMatcher.isInstalled(
+                InstalledResourceMatcher.isInstalled(
                     ModSearchItem(id = "gvQqBUqZ", slug = "lithium", title = "Lithium", description = "", author = "jellysquid3", downloads = 1, iconUrl = null, platform = ModPlatform.MODRINTH, resourceType = ResourceType.MOD),
                     installedList,
                 ),
@@ -1724,6 +1687,410 @@ class SharedLogicDesktopTest {
                 listOf(com.moddy.moddylauncher.core.files.FilePickerFilter("Archive", listOf("moddyinst"))),
             )
             assertEquals("backup.moddyinst", normalized.name)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun forgeProfileWithoutJvmArgumentsDeserializesAndLegacyJava8DetectionWorks() {
+        val json = Json { ignoreUnknownKeys = true; isLenient = true; coerceInputValues = true }
+        val forge1165Json = """
+            {
+              "id": "1.16.5-forge-36.0.0",
+              "inheritsFrom": "1.16.5",
+              "mainClass": "cpw.mods.modlauncher.Launcher",
+              "arguments": {
+                "game": ["--launchTarget", "fmlclient"]
+              },
+              "libraries": []
+            }
+        """.trimIndent()
+        val profile = json.decodeFromString<ModLoaderProfile>(forge1165Json)
+        assertEquals("1.16.5-forge-36.0.0", profile.id)
+        assertEquals(2, profile.arguments?.game?.size)
+        assertTrue(profile.arguments?.jvm?.isEmpty() == true)
+
+        // Forge version sorting places newest first
+        val sorted = listOf("36.0.0", "36.2.34", "36.2.42", "36.1.0")
+            .sortedWith(ModLoaderRepositoryImpl::compareLoaderVersionsDesc)
+        assertEquals(listOf("36.2.42", "36.2.34", "36.1.0", "36.0.0"), sorted)
+
+        // Legacy Forge 1.16.5 (< 36.2.34) triggers automatic Temurin 8u312
+        assertTrue(MinecraftRepositoryImpl.requiresLegacyJava8ForForge("forge", "1.16.5", "36.0.0"))
+        assertTrue(MinecraftRepositoryImpl.requiresLegacyJava8ForForge("forge", "1.16.5", "36.2.20"))
+        assertFalse(MinecraftRepositoryImpl.requiresLegacyJava8ForForge("forge", "1.16.5", "36.2.34"))
+        assertFalse(MinecraftRepositoryImpl.requiresLegacyJava8ForForge("forge", "1.16.5", "36.2.42"))
+        assertFalse(MinecraftRepositoryImpl.requiresLegacyJava8ForForge("fabric", "1.16.5", "0.14.21"))
+
+        // Modrinth facets support excluded loaders, excluded categories, and Client/Server environments
+        val facets = ModCatalogRepositoryImpl.buildModrinthFacets(
+            resourceType = ResourceType.MOD,
+            minecraftVersion = "1.16.5",
+            loader = ClientType.Forge,
+            category = "adventure",
+            excludedLoaders = setOf(ClientType.Fabric),
+            excludedCategories = setOf("magic"),
+            environments = setOf(ResourceEnvironment.CLIENT),
+        )
+        assertTrue(facets.contains(""""versions:1.16.5""""))
+        assertTrue(facets.contains(""""categories:forge""""))
+        assertTrue(facets.contains(""""categories!=fabric""""))
+        assertTrue(facets.contains(""""categories:adventure""""))
+        assertTrue(facets.contains(""""categories!=magic""""))
+        assertTrue(facets.contains(""""client_side:required","client_side:optional""""))
+
+        // Smart default instance naming & expanded built-in icon library
+        assertEquals(
+            "1.21.1",
+            com.moddy.moddylauncher.presentation.instance.InstanceEditorViewModel.defaultInstanceName(
+                "1.21.1",
+                ClientType.Vanilla
+            )
+        )
+        assertEquals(
+            "1.16.5 Forge",
+            com.moddy.moddylauncher.presentation.instance.InstanceEditorViewModel.defaultInstanceName(
+                "1.16.5",
+                ClientType.Forge
+            )
+        )
+        assertEquals(
+            "1.21.1 Fabric",
+            com.moddy.moddylauncher.presentation.instance.InstanceEditorViewModel.defaultInstanceName(
+                "1.21.1",
+                ClientType.Fabric
+            )
+        )
+        assertEquals(
+            "1.21.1 NeoForge",
+            com.moddy.moddylauncher.presentation.instance.InstanceEditorViewModel.defaultInstanceName(
+                "1.21.1",
+                ClientType.NeoForge
+            )
+        )
+        assertEquals(
+            "1.20.4 Quilt",
+            com.moddy.moddylauncher.presentation.instance.InstanceEditorViewModel.defaultInstanceName(
+                "1.20.4",
+                ClientType.Quilt
+            )
+        )
+        assertTrue(InstanceIcon.entries.size >= 16)
+    }
+
+    @Test
+    fun startupPreloadCacheStoresBrowsePage1AndClearsOnlyDisposableCacheOnExit() {
+        val tempRoot = Files.createTempDirectory("moddy-cache-cleanup-test").toFile()
+        try {
+            val cache = com.moddy.moddylauncher.core.cache.StartupPreloadCache()
+            val samplePage = ResourceSearchPage(
+                items = listOf(
+                    ModSearchItem(
+                        id = "AANobbMI",
+                        slug = "sodium",
+                        title = "Sodium",
+                        description = "Rendering optimization",
+                        author = "jellysquid3",
+                        downloads = 10_000_000,
+                        iconUrl = null,
+                        platform = ModPlatform.MODRINTH,
+                        resourceType = ResourceType.MOD,
+                    ),
+                ),
+                page = 0,
+                pageSize = 12,
+                totalHits = 500,
+            )
+
+            cache.updateBrowsePage1(ModPlatform.MODRINTH, ResourceType.MOD, samplePage)
+            assertEquals("Sodium", cache.getBrowsePage1(ModPlatform.MODRINTH, ResourceType.MOD)?.items?.firstOrNull()?.title)
+
+            cache.clearAll()
+            assertNull(cache.getBrowsePage1(ModPlatform.MODRINTH, ResourceType.MOD))
+
+            // Disk cache cleanup must delete only files inside cache/ and preserve all user data
+            val cacheDir = File(tempRoot, "cache").apply { mkdirs() }
+            val cachedImg = File(cacheDir, "images/abc123.img").apply { parentFile.mkdirs(); writeText("bytes") }
+            val tempCacheFile = File(cacheDir, "browse_tmp.json").apply { writeText("{}") }
+            val userSettings = File(tempRoot, "settings.json").apply { writeText("""{"language":"en"}""") }
+            val userProfile = File(tempRoot, "profiles/my-world/instance.json").apply { parentFile.mkdirs(); writeText("""{"id":1}""") }
+
+            val deleted = com.moddy.moddylauncher.core.cache.StartupPreloadCache.clearSessionDiskCache(cacheDir)
+            assertTrue(deleted >= 2)
+            assertFalse(cachedImg.exists())
+            assertFalse(tempCacheFile.exists())
+            assertTrue(userSettings.isFile)
+            assertTrue(userProfile.isFile)
+        } finally {
+            tempRoot.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun auditFixesKoinGraphEnumIdsAndXmlXxeProtectionWork() {
+        // 1. Canonical Mojang/on-disk IDs and backward-compatible fromName parsing
+        assertEquals("release", VersionType.Release.id)
+        assertEquals("snapshot", VersionType.Snapshot.id)
+        assertEquals("old_beta", VersionType.OldBeta.id)
+        assertEquals("old_alpha", VersionType.OldAlpha.id)
+        assertEquals(VersionType.OldBeta, VersionType.fromName("old_beta"))
+        assertEquals(VersionType.OldBeta, VersionType.fromName("OldBeta"))
+        assertEquals(VersionType.OldAlpha, VersionType.fromName("old_alpha"))
+        assertEquals(VersionType.OldAlpha, VersionType.fromName("OldAlpha"))
+
+        assertEquals("neo_forge", ClientType.NeoForge.id)
+        assertEquals("fabric", ClientType.Fabric.id)
+        assertEquals(ClientType.NeoForge, ClientType.fromName("neo_forge"))
+        assertEquals(ClientType.NeoForge, ClientType.fromName("NeoForge"))
+        assertEquals(ClientType.Fabric, ClientType.fromName("fabric"))
+        assertEquals(ClientType.Fabric, ClientType.fromName("Fabric"))
+
+        // 2. TranslationXmlCodec must reject DOCTYPE declarations (XXE protection active)
+        val xxePayload = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <!DOCTYPE foo [ <!ENTITY xxe "pwned"> ]>
+            <resources lang="en" name="English"><string name="test">&xxe;</string></resources>
+        """.trimIndent()
+        assertFailsWith<Exception> {
+            com.moddy.moddylauncher.core.i18n.TranslationXmlCodec.parse(xxePayload)
+        }
+
+        // 3. Koin DI graph resolves all repositories, services, and use cases with default params
+        val koinApp = org.koin.dsl.koinApplication {
+            modules(
+                com.moddy.moddylauncher.di.NetworkModule,
+                com.moddy.moddylauncher.di.RepositoryModule,
+                com.moddy.moddylauncher.di.UseCaseModule,
+                com.moddy.moddylauncher.di.ViewModelModule,
+            )
+        }
+        try {
+            val koin = koinApp.koin
+            assertNotNull(koin.get<com.moddy.moddylauncher.domain.repository.SettingsRepository>())
+            assertNotNull(koin.get<com.moddy.moddylauncher.domain.repository.TranslationRepository>())
+            assertNotNull(koin.get<com.moddy.moddylauncher.domain.repository.InstanceStatsRepository>())
+            assertNotNull(koin.get<com.moddy.moddylauncher.core.discord.DiscordRpcManager>())
+            assertNotNull(koin.get<DeleteInstanceUseCase>())
+            assertNotNull(koin.get<com.moddy.moddylauncher.domain.usecase.FactoryResetLauncherUseCase>())
+            assertNotNull(koin.get<com.moddy.moddylauncher.domain.repository.MinecraftLauncher>())
+        } finally {
+            koinApp.close()
+        }
+    }
+
+    @Test
+    fun instanceManagementSearchCompatibilityAndToastsWork() {
+        // 1. InstalledResourceCompatibility evaluates version, loader, vanilla, and dynamic mismatches
+        val fabric1214 = InstanceData(
+            id = 10,
+            instanceName = "Main Fabric",
+            versionFilter = VersionType.Release.id,
+            clientFilter = ClientType.Fabric.id,
+            version = "1.21.4",
+            loaderVersion = "0.16.10",
+        )
+        val compatibleMod = InstalledModFile(
+            fileName = "sodium-fabric-0.6.5+mc1.21.4.jar",
+            displayName = "Sodium",
+            sizeBytes = 1024L,
+            enabled = true,
+            resourceType = ResourceType.MOD,
+            platform = ModPlatform.MODRINTH,
+            author = "jellysquid3",
+            gameVersions = listOf("1.21.4"),
+            loaders = listOf("fabric"),
+        )
+        assertTrue(InstalledResourceCompatibility.evaluate(compatibleMod, fabric1214).compatible)
+
+        val oldMcMod = compatibleMod.copy(gameVersions = listOf("1.20.4"))
+        val mcMismatch = InstalledResourceCompatibility.evaluate(oldMcMod, fabric1214)
+        assertFalse(mcMismatch.compatible)
+        assertEquals("MC 1.20.4", mcMismatch.reason)
+
+        val forgeMod = compatibleMod.copy(loaders = listOf("forge"))
+        val loaderMismatch = InstalledResourceCompatibility.evaluate(forgeMod, fabric1214)
+        assertFalse(loaderMismatch.compatible)
+        assertEquals("Forge", loaderMismatch.reason)
+
+        val vanillaInst = fabric1214.copy(clientFilter = ClientType.Vanilla.id)
+        val vanillaMismatch = InstalledResourceCompatibility.evaluate(compatibleMod, vanillaInst)
+        assertFalse(vanillaMismatch.compatible)
+
+        val dynamicMismatch = InstalledResourceCompatibility.evaluate(
+            compatibleMod,
+            fabric1214,
+            dynamicIncompatibleReason = "No build for MC 1.21.4",
+        )
+        assertFalse(dynamicMismatch.compatible)
+        assertEquals("No build for MC 1.21.4", dynamicMismatch.reason)
+
+        // 2. Alternative search query strips version/loader noise cleanly
+        assertEquals(
+            "Sodium",
+            InstalledResourceCompatibility.alternativeSearchQuery(compatibleMod),
+        )
+        assertEquals(
+            "iris shaders",
+            InstalledResourceCompatibility.alternativeSearchQuery(
+                compatibleMod.copy(
+                    fileName = "iris-shaders-fabric-1.8.0+mc1.21.4.jar",
+                    displayName = "iris-shaders-fabric-1.8.0+mc1.21.4",
+                ),
+            ),
+        )
+
+        // 3. InstanceDetailUiState filters installed resources by name, filename, author, and slug
+        val irisMod = InstalledModFile(
+            fileName = "iris-mc1.21.4.jar",
+            displayName = "Iris Shaders",
+            sizeBytes = 2048L,
+            enabled = true,
+            author = "coderbot",
+            slug = "iris",
+        )
+        val detailState = com.moddy.moddylauncher.presentation.instance.InstanceDetailUiState(
+            instance = fabric1214,
+            installedResources = listOf(compatibleMod, irisMod),
+            resourceSearchQuery = "coderbot",
+        )
+        assertEquals(listOf("Iris Shaders"), detailState.filteredInstalledResources.map { it.displayName })
+        assertEquals(
+            listOf("Sodium"),
+            detailState.copy(resourceSearchQuery = "0.6.5").filteredInstalledResources.map { it.displayName },
+        )
+
+        // 4. LauncherToastBus queues, caps, and dismisses toasts cleanly
+        com.moddy.moddylauncher.presentation.components.LauncherToastBus.clear()
+        val t1 = com.moddy.moddylauncher.presentation.components.LauncherToastBus.show("Sodium", "Enabled")
+        val t2 = com.moddy.moddylauncher.presentation.components.LauncherToastBus.show("Iris", "Disabled")
+        assertEquals(2, com.moddy.moddylauncher.presentation.components.LauncherToastBus.toasts.value.size)
+        com.moddy.moddylauncher.presentation.components.LauncherToastBus.dismiss(t1)
+        assertEquals(listOf(t2), com.moddy.moddylauncher.presentation.components.LauncherToastBus.toasts.value.map { it.id })
+        com.moddy.moddylauncher.presentation.components.LauncherToastBus.clear()
+
+        // 5. New EN & ES localization keys exist
+        val tempDir = Files.createTempDirectory("moddy-instance-i18n-test").toFile()
+        try {
+            val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+            val settingsRepo = SettingsRepositoryImpl(json, File(tempDir, "settings.json"))
+            val translationRepo = TranslationRepositoryImpl(settingsRepo, File(tempDir, "languages"))
+            val requiredKeys = listOf(
+                "common.clear",
+                "inst_settings.mc_version_title",
+                "inst_settings.mc_version_desc",
+                "inst_settings.mc_channel_label",
+                "inst_settings.mc_version_change_hint",
+                "inst_settings.loader_incompatible_hint",
+                "detail.search_installed_placeholder",
+                "detail.search_installed_empty",
+                "detail.incompatible_badge",
+                "detail.find_alternative",
+            )
+            translationRepo.setLanguage("en")
+            val enCatalog = translationRepo.getCurrentCatalog()
+            requiredKeys.forEach { key -> assertTrue(enCatalog.get(key) != key, "Missing EN key: $key") }
+            translationRepo.setLanguage("es")
+            val esCatalog = translationRepo.getCurrentCatalog()
+            requiredKeys.forEach { key -> assertTrue(esCatalog.get(key) != key, "Missing ES key: $key") }
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun settingsModalDraftDirtyStateAndI18nWork() {
+        // 1. Global SettingsUiState tracks draft vs saved changes accurately
+        val saved = LauncherSettings(themeMode = ThemeMode.DARK, defaultRamGb = 4)
+        val cleanGlobal = com.moddy.moddylauncher.presentation.settings.SettingsUiState(
+            savedSettings = saved,
+            settings = saved,
+        )
+        assertFalse(cleanGlobal.hasUnsavedChanges)
+
+        val dirtyGlobal = cleanGlobal.copy(settings = saved.copy(themeMode = ThemeMode.LIGHT))
+        assertTrue(dirtyGlobal.hasUnsavedChanges)
+
+        val revertedGlobal = dirtyGlobal.copy(settings = saved)
+        assertFalse(revertedGlobal.hasUnsavedChanges)
+
+        // 2. InstanceDetailUiState tracks draft edits against configBaseline accurately
+        val baseline = com.moddy.moddylauncher.presentation.instance.InstanceConfigSnapshot(
+            instanceName = "Survival",
+            iconKey = "default",
+            versionFilter = VersionType.Release,
+            clientFilter = ClientType.Fabric,
+            version = "1.21.4",
+            loaderVersion = "0.16.10",
+            javaExecutable = "Default",
+            jvmArgs = AppConfig.DEFAULT_JVM_ARGS,
+            width = "",
+            height = "",
+            fullWindow = false,
+            sandboxEnabled = false,
+        )
+        val cleanInst = com.moddy.moddylauncher.presentation.instance.InstanceDetailUiState(
+            configBaseline = baseline,
+            instanceName = "Survival",
+            iconKey = "default",
+            versionFilter = VersionType.Release,
+            clientFilter = ClientType.Fabric,
+            version = "1.21.4",
+            loaderVersion = "0.16.10",
+            javaExecutable = "Default",
+            jvmArgs = AppConfig.DEFAULT_JVM_ARGS,
+            width = "",
+            height = "",
+            fullWindow = false,
+            sandboxEnabled = false,
+        )
+        assertFalse(cleanInst.hasUnsavedConfigChanges)
+        assertFalse(cleanInst.hasVersionOrLoaderChange)
+        assertTrue(cleanInst.copy(version = "1.21.5").hasUnsavedConfigChanges)
+        assertTrue(cleanInst.copy(version = "1.21.5").hasVersionOrLoaderChange)
+        assertTrue(cleanInst.copy(loaderVersion = "0.16.12").hasVersionOrLoaderChange)
+        assertTrue(cleanInst.copy(clientFilter = ClientType.NeoForge).hasVersionOrLoaderChange)
+        assertTrue(cleanInst.copy(sandboxEnabled = true).hasUnsavedConfigChanges)
+        assertFalse(cleanInst.copy(sandboxEnabled = true).hasVersionOrLoaderChange)
+        assertFalse(cleanInst.copy(version = "1.21.5").copy(version = "1.21.4").hasUnsavedConfigChanges)
+
+        // 3. New EN & ES settings modal localization keys exist
+        val tempDir = Files.createTempDirectory("moddy-settings-modal-i18n-test").toFile()
+        try {
+            val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+            val settingsRepo = SettingsRepositoryImpl(json, File(tempDir, "settings.json"))
+            val translationRepo = TranslationRepositoryImpl(settingsRepo, File(tempDir, "languages"))
+            val requiredKeys = listOf(
+                "settings.apply",
+                "settings.discard",
+                "settings.unsaved_changes_label",
+                "settings.unsaved_tab_warning",
+                "inst_settings.syncing_resources",
+                "inst_settings.save_update_sync",
+                "sync_modal.title_sync",
+                "sync_modal.title_repair",
+                "sync_modal.step_files",
+                "sync_modal.step_repair_files",
+                "sync_modal.step_resources",
+                "sync_modal.step_updates",
+                "sync_modal.complete_sync",
+                "sync_modal.complete_repair",
+                "sync_modal.in_progress_hint",
+                "sync_modal.review_updates",
+                "sync_modal.updates_badge",
+            )
+            translationRepo.setLanguage("en")
+            val enCatalog = translationRepo.getCurrentCatalog()
+            requiredKeys.forEach { key -> assertTrue(enCatalog.get(key) != key, "Missing EN key: $key") }
+            assertEquals("5482 files checked", enCatalog.get("repair.checked_badge", 5482))
+            assertEquals("1 repaired", enCatalog.get("repair.repaired_badge", 1))
+            assertEquals("3 updates", enCatalog.get("sync_modal.updates_badge", 3))
+            translationRepo.setLanguage("es")
+            val esCatalog = translationRepo.getCurrentCatalog()
+            requiredKeys.forEach { key -> assertTrue(esCatalog.get(key) != key, "Missing ES key: $key") }
+            assertEquals("5482 archivos verificados", esCatalog.get("repair.checked_badge", 5482))
+            assertEquals("1 reparados", esCatalog.get("repair.repaired_badge", 1))
+            assertEquals("3 actualizaciones", esCatalog.get("sync_modal.updates_badge", 3))
         } finally {
             tempDir.deleteRecursively()
         }

@@ -1,6 +1,9 @@
 package com.moddy.moddylauncher.core.icon
 
 import com.moddy.moddylauncher.core.config.LauncherPaths
+import com.moddy.moddylauncher.core.files.FilePickerController
+import com.moddy.moddylauncher.core.files.FilePickerFilter
+import com.moddy.moddylauncher.core.files.FilePickerMode
 import java.awt.AlphaComposite
 import java.awt.RenderingHints
 import java.awt.image.BufferedImage
@@ -11,9 +14,6 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.util.zip.ZipFile
-import com.moddy.moddylauncher.core.files.FilePickerController
-import com.moddy.moddylauncher.core.files.FilePickerFilter
-import com.moddy.moddylauncher.core.files.FilePickerMode
 import javax.imageio.ImageIO
 import kotlin.math.min
 
@@ -68,7 +68,7 @@ object InstanceIconManager {
             .filter { it.contains("instance", ignoreCase = true) }
             .distinct()
             .sortedWith(
-                compareBy<String>(
+                compareBy(
                     { !it.equals("INSTANCE_DEFAULT", ignoreCase = true) },
                     { it.lowercase() },
                 ),
@@ -398,11 +398,9 @@ object InstanceIconManager {
         // 2. Skiko fallback (handles WebP and edge-case encodings in Desktop runtime)
         return runCatching {
             val skiaImg = org.jetbrains.skia.Image.makeFromEncoded(bytes)
-            try {
+            skiaImg.use { skiaImg ->
                 val pngData = skiaImg.encodeToData(org.jetbrains.skia.EncodedImageFormat.PNG) ?: return@runCatching null
                 ImageIO.read(ByteArrayInputStream(pngData.bytes))
-            } finally {
-                skiaImg.close()
             }
         }.getOrNull()?.takeIf { it.width > 0 && it.height > 0 }
     }

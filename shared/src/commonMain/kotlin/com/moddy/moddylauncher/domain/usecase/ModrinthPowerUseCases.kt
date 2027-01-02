@@ -1,17 +1,12 @@
 package com.moddy.moddylauncher.domain.usecase
 
 import com.moddy.moddylauncher.core.config.LauncherPaths
-import com.moddy.moddylauncher.domain.model.ClientType
-import com.moddy.moddylauncher.domain.model.InstanceData
-import com.moddy.moddylauncher.domain.model.InstanceIcon
-import com.moddy.moddylauncher.domain.model.InstanceLogFileInfo
-import com.moddy.moddylauncher.domain.model.InstanceScreenshotInfo
-import com.moddy.moddylauncher.domain.model.ModrinthModpackIndex
-import com.moddy.moddylauncher.domain.model.VersionType
+import com.moddy.moddylauncher.domain.model.*
 import com.moddy.moddylauncher.domain.repository.DownloadRepository
 import com.moddy.moddylauncher.domain.repository.DownloadStateTracker
 import com.moddy.moddylauncher.domain.repository.SettingsRepository
-import kotlinx.serialization.encodeToString
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.FileOutputStream
@@ -81,10 +76,10 @@ class ExportMrpackUseCase(
             if (instance.version.isNotBlank()) put("minecraft", instance.version)
             val loaderVer = instance.loaderVersion.ifBlank { "latest" }
             when (loader) {
-                ClientType.fabric -> put("fabric-loader", loaderVer)
-                ClientType.quilt -> put("quilt-loader", loaderVer)
-                ClientType.forge -> put("forge", loaderVer)
-                ClientType.neo_forge -> put("neoforge", loaderVer)
+                ClientType.Fabric -> put("fabric-loader", loaderVer)
+                ClientType.Quilt -> put("quilt-loader", loaderVer)
+                ClientType.Forge -> put("forge", loaderVer)
+                ClientType.NeoForge -> put("neoforge", loaderVer)
                 else -> Unit
             }
         }
@@ -190,10 +185,12 @@ class ImportMrpackUseCase(
     ): InstanceData {
         require(mrpackFile.exists() && mrpackFile.isFile) { "Modpack (.mrpack) file not found." }
 
-        val parsedIndex = ZipFile(mrpackFile).use { zip ->
-            val entry = zip.getEntry("modrinth.index.json")
-                ?: error("The .mrpack file does not contain a valid modrinth.index.json.")
-            json.decodeFromString<ModrinthModpackIndex>(zip.getInputStream(entry).bufferedReader().readText())
+        val parsedIndex = withContext(Dispatchers.IO) {
+            ZipFile(mrpackFile).use { zip ->
+                val entry = zip.getEntry("modrinth.index.json")
+                    ?: error("The .mrpack file does not contain a valid modrinth.index.json.")
+                json.decodeFromString<ModrinthModpackIndex>(zip.getInputStream(entry).bufferedReader().readText())
+            }
         }
 
         val deps = parsedIndex.dependencies
@@ -213,8 +210,8 @@ class ImportMrpackUseCase(
         val created = saveInstance(
             InstanceData(
                 instanceName = instanceName,
-                versionFilter = VersionType.release.name,
-                clientFilter = loader.name,
+                versionFilter = VersionType.Release.id,
+                clientFilter = loader.id,
                 version = mcVersion,
                 loaderVersion = loaderVersion,
                 javaExec = settings.defaultJavaExec,
@@ -235,24 +232,26 @@ class ImportMrpackUseCase(
         )
 
         try {
-            ZipFile(mrpackFile).use { zip ->
-                val entries = zip.entries()
-                while (entries.hasMoreElements()) {
-                    val entry = entries.nextElement()
-                    val rel = when {
-                        entry.name.startsWith("overrides/") -> entry.name.removePrefix("overrides/")
-                        entry.name.startsWith("client-overrides/") -> entry.name.removePrefix("client-overrides/")
-                        else -> null
-                    } ?: continue
-                    if (rel.isBlank()) continue
-                    val target = File(profileRoot, rel).canonicalFile
-                    if (!target.path.startsWith(profileRoot.path + File.separator)) continue
-                    if (entry.isDirectory) {
-                        target.mkdirs()
-                    } else {
-                        target.parentFile?.mkdirs()
-                        zip.getInputStream(entry).buffered().use { input ->
-                            target.outputStream().buffered().use { output -> input.copyTo(output) }
+            withContext(Dispatchers.IO) {
+                ZipFile(mrpackFile).use { zip ->
+                    val entries = zip.entries()
+                    while (entries.hasMoreElements()) {
+                        val entry = entries.nextElement()
+                        val rel = when {
+                            entry.name.startsWith("overrides/") -> entry.name.removePrefix("overrides/")
+                            entry.name.startsWith("client-overrides/") -> entry.name.removePrefix("client-overrides/")
+                            else -> null
+                        } ?: continue
+                        if (rel.isBlank()) continue
+                        val target = File(profileRoot, rel).canonicalFile
+                        if (!target.path.startsWith(profileRoot.path + File.separator)) continue
+                        if (entry.isDirectory) {
+                            target.mkdirs()
+                        } else {
+                            target.parentFile?.mkdirs()
+                            zip.getInputStream(entry).buffered().use { input ->
+                                target.outputStream().buffered().use { output -> input.copyTo(output) }
+                            }
                         }
                     }
                 }
@@ -295,11 +294,11 @@ class ImportMrpackUseCase(
 
     companion object {
         fun resolveLoaderFromDependencies(deps: Map<String, String>): Pair<ClientType, String> = when {
-            !deps["fabric-loader"].isNullOrBlank() -> ClientType.fabric to deps.getValue("fabric-loader")
-            !deps["quilt-loader"].isNullOrBlank() -> ClientType.quilt to deps.getValue("quilt-loader")
-            !deps["neoforge"].isNullOrBlank() -> ClientType.neo_forge to deps.getValue("neoforge")
-            !deps["forge"].isNullOrBlank() -> ClientType.forge to deps.getValue("forge")
-            else -> ClientType.vanilla to ""
+            !deps["fabric-loader"].isNullOrBlank() -> ClientType.Fabric to deps.getValue("fabric-loader")
+            !deps["quilt-loader"].isNullOrBlank() -> ClientType.Quilt to deps.getValue("quilt-loader")
+            !deps["neoforge"].isNullOrBlank() -> ClientType.NeoForge to deps.getValue("neoforge")
+            !deps["forge"].isNullOrBlank() -> ClientType.Forge to deps.getValue("forge")
+            else -> ClientType.Vanilla to ""
         }
     }
 }

@@ -1,27 +1,15 @@
 package com.moddy.moddylauncher.data.local
 
 import com.moddy.moddylauncher.core.config.LauncherPaths
-import com.moddy.moddylauncher.core.util.LaunchArgResolver
-import com.moddy.moddylauncher.domain.model.ClientType
-import com.moddy.moddylauncher.domain.model.FabricLoaderEntry
-import com.moddy.moddylauncher.domain.model.LoaderVersionStability
-import com.moddy.moddylauncher.domain.model.ModLoaderLibrary
-import com.moddy.moddylauncher.domain.model.ModLoaderProfile
-import com.moddy.moddylauncher.domain.model.ModLoaderVersion
-import com.moddy.moddylauncher.domain.model.NeoForgeVersionsResponse
+import com.moddy.moddylauncher.domain.model.*
 import com.moddy.moddylauncher.domain.repository.DownloadRepository
 import com.moddy.moddylauncher.domain.repository.ModLoaderRepository
-import io.ktor.client.HttpClient
-import io.ktor.client.call.body
-import io.ktor.client.request.get
-import io.ktor.client.statement.bodyAsText
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.jsonObject
+import io.ktor.client.*
+import io.ktor.client.call.*
+import io.ktor.client.request.*
+import io.ktor.client.statement.*
+import kotlinx.coroutines.*
+import kotlinx.serialization.json.*
 import java.io.File
 import java.util.zip.ZipFile
 
@@ -32,6 +20,7 @@ class ModLoaderRepositoryImpl(
 ) : ModLoaderRepository {
 
     private var cachedForgeVersions: List<String>? = null
+    private var cachedForgePromotions: Map<String, String>? = null
     private var cachedNeoForgeVersions: List<String>? = null
 
     override suspend fun getLoaderVersions(
@@ -40,10 +29,10 @@ class ModLoaderRepositoryImpl(
     ): List<ModLoaderVersion> {
         if (minecraftVersion.isBlank()) return emptyList()
         return when (loader) {
-            ClientType.fabric -> fetchFabricVersions(minecraftVersion)
-            ClientType.quilt -> fetchQuiltVersions(minecraftVersion)
-            ClientType.neo_forge -> fetchNeoForgeVersions(minecraftVersion)
-            ClientType.forge -> fetchForgeVersions(minecraftVersion)
+            ClientType.Fabric -> fetchFabricVersions(minecraftVersion)
+            ClientType.Quilt -> fetchQuiltVersions(minecraftVersion)
+            ClientType.NeoForge -> fetchNeoForgeVersions(minecraftVersion)
+            ClientType.Forge -> fetchForgeVersions(minecraftVersion)
             else -> emptyList()
         }
     }
@@ -53,14 +42,17 @@ class ModLoaderRepositoryImpl(
         minecraftVersion: String,
         loaderVersion: String,
     ): Boolean {
-        if (loader == ClientType.vanilla || loader == ClientType.optifine) return true
+        if (loader == ClientType.Vanilla || loader == ClientType.Optifine) return true
         if (loaderVersion.isBlank()) return false
         val profileFile = profileFileFor(loader, minecraftVersion, loaderVersion)
         if (!profileFile.exists() || profileFile.length() == 0L) return false
         return when (loader) {
-            ClientType.fabric, ClientType.quilt -> true
-            ClientType.forge, ClientType.neo_forge -> installedMarkerFor(loader, minecraftVersion, loaderVersion).exists()
-            ClientType.vanilla, ClientType.optifine -> true
+            ClientType.Fabric, ClientType.Quilt -> true
+            ClientType.Forge, ClientType.NeoForge -> installedMarkerFor(
+                loader,
+                minecraftVersion,
+                loaderVersion
+            ).exists()
         }
     }
 
@@ -72,7 +64,7 @@ class ModLoaderRepositoryImpl(
         output: (String) -> Unit,
         forceReinstall: Boolean,
     ): ModLoaderProfile? {
-        if (loader == ClientType.vanilla || loader == ClientType.optifine) return null
+        if (loader == ClientType.Vanilla || loader == ClientType.Optifine) return null
 
         val resolvedLoaderVersion = loaderVersion.ifBlank {
             getLoaderVersions(loader, minecraftVersion).firstOrNull()?.version
@@ -80,10 +72,10 @@ class ModLoaderRepositoryImpl(
         }
 
         return when (loader) {
-            ClientType.fabric -> prepareFabric(minecraftVersion, resolvedLoaderVersion, output, forceReinstall)
-            ClientType.quilt -> prepareQuilt(minecraftVersion, resolvedLoaderVersion, output, forceReinstall)
-            ClientType.neo_forge -> prepareInstallerLoader(
-                loader = ClientType.neo_forge,
+            ClientType.Fabric -> prepareFabric(minecraftVersion, resolvedLoaderVersion, output, forceReinstall)
+            ClientType.Quilt -> prepareQuilt(minecraftVersion, resolvedLoaderVersion, output, forceReinstall)
+            ClientType.NeoForge -> prepareInstallerLoader(
+                loader = ClientType.NeoForge,
                 minecraftVersion = minecraftVersion,
                 loaderVersion = resolvedLoaderVersion,
                 installerUrl = "https://maven.neoforged.net/releases/net/neoforged/neoforge/$resolvedLoaderVersion/neoforge-$resolvedLoaderVersion-installer.jar",
@@ -93,14 +85,14 @@ class ModLoaderRepositoryImpl(
                 forceReinstall = forceReinstall,
             )
 
-            ClientType.forge -> {
+            ClientType.Forge -> {
                 val fullForgeId = if (resolvedLoaderVersion.startsWith("$minecraftVersion-")) {
                     resolvedLoaderVersion
                 } else {
                     "$minecraftVersion-$resolvedLoaderVersion"
                 }
                 prepareInstallerLoader(
-                    loader = ClientType.forge,
+                    loader = ClientType.Forge,
                     minecraftVersion = minecraftVersion,
                     loaderVersion = resolvedLoaderVersion,
                     installerUrl = "https://maven.minecraftforge.net/net/minecraftforge/forge/$fullForgeId/forge-$fullForgeId-installer.jar",
@@ -111,7 +103,7 @@ class ModLoaderRepositoryImpl(
                 )
             }
 
-            ClientType.vanilla, ClientType.optifine -> null
+            ClientType.Vanilla, ClientType.Optifine -> null
         }
     }
 
@@ -123,13 +115,18 @@ class ModLoaderRepositoryImpl(
         val entries = httpClient
             .get("https://meta.fabricmc.net/v2/versions/loader/$minecraftVersion")
             .body<List<FabricLoaderEntry>>()
-        return entries.map {
-            val stability = LoaderVersionStability.infer(it.loader.version, it.loader.stable)
+        val firstStableVersion = entries.firstOrNull {
+            LoaderVersionStability.infer(it.loader.version, it.loader.stable) == LoaderVersionStability.RELEASE
+        }?.loader?.version
+        return entries.mapIndexed { idx, entry ->
+            val stability = LoaderVersionStability.infer(entry.loader.version, entry.loader.stable)
             ModLoaderVersion(
-                loader = ClientType.fabric,
-                version = it.loader.version,
+                loader = ClientType.Fabric,
+                version = entry.loader.version,
                 stable = stability == LoaderVersionStability.RELEASE,
                 stability = stability,
+                recommended = entry.loader.version == firstStableVersion,
+                isLatest = idx == 0,
             )
         }
     }
@@ -138,13 +135,18 @@ class ModLoaderRepositoryImpl(
         val entries = httpClient
             .get("https://meta.quiltmc.org/v3/versions/loader/$minecraftVersion")
             .body<List<FabricLoaderEntry>>()
-        return entries.map {
-            val stability = LoaderVersionStability.infer(it.loader.version, it.loader.stable)
+        val firstStableVersion = entries.firstOrNull {
+            LoaderVersionStability.infer(it.loader.version, it.loader.stable) == LoaderVersionStability.RELEASE
+        }?.loader?.version
+        return entries.mapIndexed { idx, entry ->
+            val stability = LoaderVersionStability.infer(entry.loader.version, entry.loader.stable)
             ModLoaderVersion(
-                loader = ClientType.quilt,
-                version = it.loader.version,
+                loader = ClientType.Quilt,
+                version = entry.loader.version,
                 stable = stability == LoaderVersionStability.RELEASE,
                 stability = stability,
+                recommended = entry.loader.version == firstStableVersion,
+                isLatest = idx == 0,
             )
         }
     }
@@ -155,7 +157,7 @@ class ModLoaderRepositoryImpl(
         output: (String) -> Unit,
         forceReinstall: Boolean,
     ): ModLoaderProfile {
-        val profileFile = profileFileFor(ClientType.fabric, minecraftVersion, loaderVersion)
+        val profileFile = profileFileFor(ClientType.Fabric, minecraftVersion, loaderVersion)
         val profile = if (!forceReinstall && profileFile.exists() && profileFile.length() > 0L) {
             output("[FABRIC] Using cached Fabric profile $loaderVersion")
             json.decodeFromString<ModLoaderProfile>(profileFile.readText())
@@ -184,7 +186,7 @@ class ModLoaderRepositoryImpl(
         output: (String) -> Unit,
         forceReinstall: Boolean,
     ): ModLoaderProfile {
-        val profileFile = profileFileFor(ClientType.quilt, minecraftVersion, loaderVersion)
+        val profileFile = profileFileFor(ClientType.Quilt, minecraftVersion, loaderVersion)
         val profile = if (!forceReinstall && profileFile.exists() && profileFile.length() > 0L) {
             output("[QUILT] Using cached Quilt profile $loaderVersion")
             json.decodeFromString<ModLoaderProfile>(profileFile.readText())
@@ -227,17 +229,41 @@ class ModLoaderRepositoryImpl(
             .firstOrNull { it.isNotEmpty() }
             .orEmpty()
 
-        return matched
-            .reversed()
-            .map { version ->
-                val stability = LoaderVersionStability.infer(version)
-                ModLoaderVersion(
-                    loader = ClientType.neo_forge,
-                    version = version,
-                    stable = stability == LoaderVersionStability.RELEASE,
-                    stability = stability,
-                )
+        val sorted = matched.sortedWith(::compareLoaderVersionsDesc)
+        val firstStableVersion = sorted.firstOrNull { LoaderVersionStability.infer(it) == LoaderVersionStability.RELEASE }
+        return sorted.mapIndexed { idx, version ->
+            val stability = LoaderVersionStability.infer(version)
+            ModLoaderVersion(
+                loader = ClientType.NeoForge,
+                version = version,
+                stable = stability == LoaderVersionStability.RELEASE,
+                stability = stability,
+                recommended = version == firstStableVersion,
+                isLatest = idx == 0,
+            )
+        }
+    }
+
+    private suspend fun fetchForgePromotions(): Map<String, String> {
+        cachedForgePromotions?.let { return it }
+        val promos = runCatching {
+            val raw = httpClient
+                .get("https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json")
+                .bodyAsText()
+            val root = json.parseToJsonElement(raw).jsonObject
+            val mapObj = root["promos"]?.jsonObject ?: return@runCatching emptyMap()
+            mapObj.entries.mapNotNull { (k, v) ->
+                (v as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() }?.let { k to it }
+            }.toMap()
+        }.onFailure {
+            if (it is CancellationException) {
+                currentCoroutineContext().ensureActive()
             }
+        }.getOrDefault(emptyMap())
+        if (promos.isNotEmpty()) {
+            cachedForgePromotions = promos
+        }
+        return promos
     }
 
     private suspend fun fetchForgeVersions(minecraftVersion: String): List<ModLoaderVersion> {
@@ -247,20 +273,31 @@ class ModLoaderRepositoryImpl(
                 .bodyAsText(),
         ).also { cachedForgeVersions = it }
 
+        val promos = fetchForgePromotions()
+        val promoRecommended = promos["$minecraftVersion-recommended"]
+        val promoLatest = promos["$minecraftVersion-latest"]
+
         val prefix = "$minecraftVersion-"
-        return all
+        val sorted = all
             .filter { it.startsWith(prefix) }
             .map { it.removePrefix(prefix) }
-            .reversed()
-            .map { version ->
-                val stability = LoaderVersionStability.infer(version)
-                ModLoaderVersion(
-                    loader = ClientType.forge,
-                    version = version,
-                    stable = stability == LoaderVersionStability.RELEASE,
-                    stability = stability,
-                )
-            }
+            .distinct()
+            .sortedWith(::compareLoaderVersionsDesc)
+
+        val fallbackRecommended = promoRecommended
+            ?: sorted.firstOrNull { LoaderVersionStability.infer(it) == LoaderVersionStability.RELEASE }
+
+        return sorted.mapIndexed { idx, version ->
+            val stability = LoaderVersionStability.infer(version)
+            ModLoaderVersion(
+                loader = ClientType.Forge,
+                version = version,
+                stable = stability == LoaderVersionStability.RELEASE,
+                stability = stability,
+                recommended = version == fallbackRecommended,
+                isLatest = idx == 0 || version == promoLatest,
+            )
+        }
     }
 
     private suspend fun prepareInstallerLoader(
@@ -283,7 +320,7 @@ class ModLoaderRepositoryImpl(
 
         if (forceReinstall || !profileFile.exists() || !installedMarker.exists()) {
             val installersDir = File(LauncherPaths.meta, "installers").apply { mkdirs() }
-            val installerJar = File(installersDir, "${loader.name}-$minecraftVersion-$loaderVersion-installer.jar")
+            val installerJar = File(installersDir, "${loader.id}-$minecraftVersion-$loaderVersion-installer.jar")
 
             output("[${loader.displayName.uppercase()}] Downloading installer $loaderVersion...")
             downloader.downloadFile(
@@ -442,12 +479,12 @@ class ModLoaderRepositoryImpl(
     }
 
     private fun profileFileFor(loader: ClientType, mcVersion: String, loaderVersion: String): File {
-        val safeName = "${loader.name}-$mcVersion-$loaderVersion".replace(Regex("[^a-zA-Z0-9._-]"), "_")
+        val safeName = "${loader.id}-$mcVersion-$loaderVersion".replace(Regex("[^a-zA-Z0-9._-]"), "_")
         return File(LauncherPaths.versions, "$safeName.json")
     }
 
     private fun installedMarkerFor(loader: ClientType, mcVersion: String, loaderVersion: String): File {
-        val safeName = "${loader.name}-$mcVersion-$loaderVersion".replace(Regex("[^a-zA-Z0-9._-]"), "_")
+        val safeName = "${loader.id}-$mcVersion-$loaderVersion".replace(Regex("[^a-zA-Z0-9._-]"), "_")
         return File(LauncherPaths.versions, "$safeName.installed")
     }
 
@@ -459,12 +496,11 @@ class ModLoaderRepositoryImpl(
             val rules = lib.rules ?: return true
             if (rules.isEmpty()) return true
             var allowed = false
-            for (rule in rules) {
-                val os = rule.os
+            for ((action, os) in rules) {
                 if (os == null) {
-                    allowed = rule.action == "allow"
+                    allowed = action == "allow"
                 } else if (os.name.equals(currentOs, ignoreCase = true)) {
-                    allowed = rule.action == "allow"
+                    allowed = action == "allow"
                 }
             }
             return allowed
@@ -607,6 +643,36 @@ class ModLoaderRepositoryImpl(
                 .map { it.groupValues[1].trim() }
                 .filter { it.isNotEmpty() }
                 .toList()
+        }
+
+        /**
+         * Compares two loader version strings numerically (newest first), e.g.
+         * `36.2.42` > `36.2.34` > `36.0.0`, and stable `21.4.0` > prerelease `21.4.0-beta`.
+         */
+        fun compareLoaderVersionsDesc(a: String, b: String): Int = compareLoaderVersionsAsc(b, a)
+
+        fun compareLoaderVersionsAsc(a: String, b: String): Int {
+            val (aCore, aPre) = splitVersionCore(a)
+            val (bCore, bPre) = splitVersionCore(b)
+            val maxLen = maxOf(aCore.size, bCore.size)
+            for (i in 0 until maxLen) {
+                val n1 = aCore.getOrElse(i) { 0 }
+                val n2 = bCore.getOrElse(i) { 0 }
+                if (n1 != n2) return n1.compareTo(n2)
+            }
+            if (aPre == null && bPre != null) return 1
+            if (aPre != null && bPre == null) return -1
+            if (aPre != null && bPre != null) return aPre.compareTo(bPre)
+            return a.compareTo(b)
+        }
+
+        private fun splitVersionCore(version: String): Pair<List<Int>, String?> {
+            val trimmed = version.trim()
+            val dashIdx = trimmed.indexOf('-')
+            val core = if (dashIdx >= 0) trimmed.substring(0, dashIdx) else trimmed
+            val pre = if (dashIdx >= 0) trimmed.substring(dashIdx + 1).lowercase().takeIf { it.isNotBlank() } else null
+            val numbers = core.split('.').map { it.filter(Char::isDigit).toIntOrNull() ?: 0 }
+            return numbers to pre
         }
     }
 }

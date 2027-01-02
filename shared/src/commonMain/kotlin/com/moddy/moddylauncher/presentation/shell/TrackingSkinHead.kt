@@ -5,13 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.FilterQuality
@@ -23,9 +17,9 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import org.jetbrains.compose.resources.imageResource
 import moddylauncher.shared.generated.resources.Res
 import moddylauncher.shared.generated.resources.skin
+import org.jetbrains.compose.resources.imageResource
 import kotlin.math.abs
 
 /**
@@ -59,12 +53,11 @@ fun TrackingSkinHead(
     var centerInRoot by remember { mutableStateOf(Offset.Zero) }
 
     val target = remember(pointerPositionInRoot, centerInRoot) {
-        val p = pointerPositionInRoot
-        if (p == null || centerInRoot == Offset.Zero) {
+        if (pointerPositionInRoot == null || centerInRoot == Offset.Zero) {
             0f to 0f
         } else {
-            val dx = p.x - centerInRoot.x
-            val dy = p.y - centerInRoot.y
+            val dx = pointerPositionInRoot.x - centerInRoot.x
+            val dy = pointerPositionInRoot.y - centerInRoot.y
             // Limit rotation so it stays subtle/unobtrusive.
             val yaw = (dx / 220f).coerceIn(-1f, 1f) * 28f
             val pitch = (dy / 220f).coerceIn(-1f, 1f) * 18f

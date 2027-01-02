@@ -3,62 +3,56 @@ package com.moddy.moddylauncher.domain.model
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-enum class VersionType(val displayName: String) {
-    release("Release"),
-    snapshot("Snapshot"),
-    old_beta("Old Beta"),
-    old_alpha("Old Alpha"),
+enum class VersionType(val id: String, val displayName: String) {
+    Release("release", "Release"),
+    Snapshot("snapshot", "Snapshot"),
+    OldBeta("old_beta", "Old Beta"),
+    OldAlpha("old_alpha", "Old Alpha"),
     ;
 
     companion object {
         fun fromName(name: String): VersionType =
-            entries.find { it.name.equals(name, ignoreCase = true) } ?: release
+            entries.find {
+                it.id.equals(name, ignoreCase = true) ||
+                    it.name.equals(name, ignoreCase = true)
+            } ?: Release
 
         fun availableFor(enableSnapshots: Boolean, enableOldVersions: Boolean): List<VersionType> = buildList {
-            add(release)
-            if (enableSnapshots) add(snapshot)
+            add(Release)
+            if (enableSnapshots) add(Snapshot)
             if (enableOldVersions) {
-                add(old_beta)
-                add(old_alpha)
+                add(OldBeta)
+                add(OldAlpha)
             }
         }
     }
 }
 
-enum class ClientType(val displayName: String) {
-    vanilla("Vanilla"),
-    forge("Forge"),
-    neo_forge("NeoForge"),
-    optifine("OptiFine"),
-    fabric("Fabric"),
-    quilt("Quilt"),
+enum class ClientType(val id: String, val displayName: String) {
+    Vanilla("vanilla", "Vanilla"),
+    Forge("forge", "Forge"),
+    NeoForge("neo_forge", "NeoForge"),
+    Optifine("optifine", "OptiFine"),
+    Fabric("fabric", "Fabric"),
+    Quilt("quilt", "Quilt"),
     ;
 
     companion object {
         fun fromName(name: String): ClientType =
-            entries.find { it.name.equals(name, ignoreCase = true) } ?: vanilla
+            entries.find {
+                it.id.equals(name, ignoreCase = true) ||
+                    it.name.equals(name, ignoreCase = true)
+            } ?: Vanilla
     }
 }
 
 @Serializable
-enum class MemoryRam(val gb: Int, val flagValue: String) {
-    @SerialName("1G")
-    G1(1, "1G"),
-
+enum class MemoryRam(val flagValue: String) {
     @SerialName("2G")
-    G2(2, "2G"),
+    G2("2G"),
 
     @SerialName("4G")
-    G4(4, "4G"),
-
-    @SerialName("6G")
-    G6(6, "6G"),
-
-    @SerialName("8G")
-    G8(8, "8G"),
-
-    @SerialName("12G")
-    G12(12, "12G"),
+    G4("4G"),
 }
 
 @Serializable
@@ -109,6 +103,15 @@ enum class InstanceIcon(val key: String, val label: String) {
     REDSTONE("redstone", "Redstone"),
     HARDCORE("hardcore", "Hardcore"),
     MODDED("modded", "Modded"),
+    CREEPER("creeper", "Creeper"),
+    DIAMOND("diamond", "Diamond"),
+    EMERALD("emerald", "Emerald"),
+    ENCHANTED("enchanted", "Enchanted"),
+    OCEAN("ocean", "Ocean"),
+    CHERRY("cherry", "Cherry"),
+    SNOW("snow", "Snow"),
+    AMETHYST("amethyst", "Amethyst"),
+    SCULK("sculk", "Sculk"),
     ;
 
     companion object {

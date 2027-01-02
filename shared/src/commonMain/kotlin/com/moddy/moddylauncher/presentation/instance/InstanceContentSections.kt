@@ -1,97 +1,49 @@
-﻿package com.moddy.moddylauncher.presentation.instance
+package com.moddy.moddylauncher.presentation.instance
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.hoverable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moddy.moddylauncher.core.util.ByteFormatter
-import com.moddy.moddylauncher.domain.model.CatalogFilterPreset
-import com.moddy.moddylauncher.domain.model.ClientType
 import com.moddy.moddylauncher.domain.model.InstalledModFile
+import com.moddy.moddylauncher.domain.model.InstalledResourceCompatibility
+import com.moddy.moddylauncher.domain.model.InstanceData
 import com.moddy.moddylauncher.domain.model.InstanceWorldInfo
-import com.moddy.moddylauncher.presentation.components.InstanceIconImage
-import com.moddy.moddylauncher.presentation.components.InstanceIconPicker
-import com.moddy.moddylauncher.presentation.components.ModdyBadge
-import com.moddy.moddylauncher.presentation.components.ModdyButton
-import com.moddy.moddylauncher.presentation.components.ModdyButtonVariant
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.window.Dialog
-import com.moddy.moddylauncher.domain.model.PendingResourceUpdate
-import com.moddy.moddylauncher.domain.model.ResourceType
-import com.moddy.moddylauncher.presentation.components.ModdyDropdown
-import com.moddy.moddylauncher.presentation.components.ModdyIcons
-import com.moddy.moddylauncher.presentation.components.ModdySegmentedChoice
-import com.moddy.moddylauncher.presentation.components.ModdyTextField
-import com.moddy.moddylauncher.presentation.components.LocalFileBitmap
-import com.moddy.moddylauncher.presentation.components.loaderAccentColor
-import com.moddy.moddylauncher.presentation.console.EmbeddedInstanceConsole
+import com.moddy.moddylauncher.presentation.components.*
 import com.moddy.moddylauncher.presentation.theme.ModdyColors
 import com.moddy.moddylauncher.presentation.theme.ModdyTheme
 import com.moddy.moddylauncher.presentation.theme.tr
-import org.koin.compose.viewmodel.koinViewModel
 import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import java.util.*
 
 @Composable
 internal fun InstanceResourcesSection(
     uiState: InstanceDetailUiState,
     onSelectCategory: (InstanceResourceCategory) -> Unit,
+    onResourceSearchChange: (String) -> Unit,
     onToggleResource: (String) -> Unit,
     onUpdateResource: (String) -> Unit,
     onUpdateAllResources: () -> Unit,
     onDeleteResource: (String) -> Unit,
+    onFindAlternative: (InstalledModFile) -> Unit,
     onOpenFolder: () -> Unit,
     onRefresh: () -> Unit,
     onOpenCatalog: () -> Unit,
@@ -100,6 +52,7 @@ internal fun InstanceResourcesSection(
     onConfirmDeleteWorld: (String) -> Unit,
 ) {
     val catShape = RoundedCornerShape(ModdyTheme.style.buttonCornerRadiusDp.coerceAtMost(12f).dp)
+    val isSearching = uiState.resourceSearchQuery.isNotBlank()
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -149,10 +102,15 @@ internal fun InstanceResourcesSection(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val count = if (uiState.resourceCategory == InstanceResourceCategory.WORLDS) {
+            val totalCount = if (uiState.resourceCategory == InstanceResourceCategory.WORLDS) {
                 uiState.worlds.size
             } else {
                 uiState.installedResources.size
+            }
+            val visibleCount = if (uiState.resourceCategory == InstanceResourceCategory.WORLDS) {
+                uiState.filteredWorlds.size
+            } else {
+                uiState.filteredInstalledResources.size
             }
             val activeCatLabel = when (uiState.resourceCategory) {
                 InstanceResourceCategory.MODS -> tr("detail.cat_mods")
@@ -161,8 +119,9 @@ internal fun InstanceResourcesSection(
                 InstanceResourceCategory.DATAPACKS -> tr("detail.cat_datapacks")
                 InstanceResourceCategory.WORLDS -> tr("detail.cat_worlds")
             }
+            val countText = if (isSearching) "$visibleCount / $totalCount" else "$totalCount"
             Text(
-                text = "${activeCatLabel.uppercase()} ($count)",
+                text = "${activeCatLabel.uppercase()} ($countText)",
                 color = ModdyColors.TextSecondary,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
@@ -202,11 +161,35 @@ internal fun InstanceResourcesSection(
             }
         }
 
+        Spacer(Modifier.height(8.dp))
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            ModdyTextField(
+                value = uiState.resourceSearchQuery,
+                onValueChange = onResourceSearchChange,
+                label = "",
+                placeholder = tr("detail.search_installed_placeholder"),
+                modifier = Modifier.weight(1f),
+            )
+            if (isSearching) {
+                ModdyButton(
+                    text = tr("common.clear"),
+                    icon = ModdyIcons.Close,
+                    variant = ModdyButtonVariant.Ghost,
+                    onClick = { onResourceSearchChange("") },
+                )
+            }
+        }
+
         Spacer(Modifier.height(10.dp))
 
         if (uiState.resourceCategory == InstanceResourceCategory.WORLDS) {
             InstanceWorldsList(
-                worlds = uiState.worlds,
+                worlds = uiState.filteredWorlds,
                 iconKey = uiState.iconKey,
                 pendingDeleteWorld = uiState.pendingDeleteWorld,
                 onRequestDelete = onRequestDeleteWorld,
@@ -217,12 +200,16 @@ internal fun InstanceResourcesSection(
         } else {
             InstanceInstalledFilesList(
                 categoryTitle = uiState.resourceCategory.title,
-                items = uiState.installedResources,
+                items = uiState.filteredInstalledResources,
+                searchQuery = uiState.resourceSearchQuery,
+                instance = uiState.instance,
+                incompatibleFileReasons = uiState.incompatibleFileReasons,
                 updatingFileName = uiState.updatingFileName,
                 updatingAll = uiState.updatingAll,
                 onToggle = onToggleResource,
                 onUpdate = onUpdateResource,
                 onDelete = onDeleteResource,
+                onFindAlternative = onFindAlternative,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )
         }
@@ -479,17 +466,25 @@ internal fun InstanceScreenshotsSection(
 internal fun InstanceInstalledFilesList(
     categoryTitle: String,
     items: List<InstalledModFile>,
+    searchQuery: String,
+    instance: InstanceData?,
+    incompatibleFileReasons: Map<String, String>,
     updatingFileName: String?,
     updatingAll: Boolean,
     onToggle: (String) -> Unit,
     onUpdate: (String) -> Unit,
     onDelete: (String) -> Unit,
+    onFindAlternative: (InstalledModFile) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (items.isEmpty()) {
         Box(contentAlignment = Alignment.Center, modifier = modifier) {
             Text(
-                text = "NO ${categoryTitle.uppercase()} INSTALLED IN THIS INSTANCE",
+                text = if (searchQuery.isNotBlank()) {
+                    tr("detail.search_installed_empty", searchQuery.trim()).uppercase()
+                } else {
+                    "NO ${categoryTitle.uppercase()} INSTALLED IN THIS INSTANCE"
+                },
                 color = ModdyColors.TextDim,
                 fontSize = 11.sp,
                 fontFamily = FontFamily.Monospace,
@@ -505,6 +500,15 @@ internal fun InstanceInstalledFilesList(
     ) {
         items(items, key = { it.fileName }) { file ->
             val isUpdating = updatingFileName == file.fileName
+            val compat = if (instance != null) {
+                InstalledResourceCompatibility.evaluate(
+                    file = file,
+                    instance = instance,
+                    dynamicIncompatibleReason = incompatibleFileReasons[file.fileName],
+                )
+            } else {
+                com.moddy.moddylauncher.domain.model.ResourceCompatibilityCheck(compatible = true)
+            }
             val cardShape = RoundedCornerShape(ModdyTheme.style.inputCornerRadiusDp.dp)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -513,10 +517,14 @@ internal fun InstanceInstalledFilesList(
                     .fillMaxWidth()
                     .clip(cardShape)
                     .background(if (file.enabled) ModdyColors.PanelBg else ModdyColors.InputBg)
-                    .border(1.dp, ModdyColors.Border, cardShape)
+                    .border(
+                        width = 1.dp,
+                        color = if (!compat.compatible) ModdyColors.DangerBright.copy(alpha = 0.55f) else ModdyColors.Border,
+                        shape = cardShape,
+                    )
                     .padding(10.dp),
             ) {
-                com.moddy.moddylauncher.presentation.components.RemoteResourceLogo(
+                RemoteResourceLogo(
                     url = file.iconUrl,
                     fallbackLetter = file.displayName,
                     modifier = Modifier.size(44.dp),
@@ -559,6 +567,15 @@ internal fun InstanceInstalledFilesList(
                                 accentColor = ModdyColors.Info,
                             )
                         }
+                        if (!compat.compatible) {
+                            val badgeLabel = compat.reason?.takeIf { it.isNotBlank() }?.let {
+                                "${tr("detail.incompatible_badge")} • $it"
+                            } ?: tr("detail.incompatible_badge")
+                            ModdyBadge(
+                                text = badgeLabel,
+                                accentColor = ModdyColors.DangerBright,
+                            )
+                        }
                     }
 
                     if (file.description.isNotBlank()) {
@@ -585,6 +602,14 @@ internal fun InstanceInstalledFilesList(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    if (!compat.compatible) {
+                        ModdyButton(
+                            text = tr("detail.find_alternative"),
+                            icon = ModdyIcons.Search,
+                            variant = ModdyButtonVariant.Secondary,
+                            onClick = { onFindAlternative(file) },
+                        )
+                    }
                     ModdyButton(
                         text = if (isUpdating) "..." else tr("common.update"),
                         icon = ModdyIcons.Refresh,

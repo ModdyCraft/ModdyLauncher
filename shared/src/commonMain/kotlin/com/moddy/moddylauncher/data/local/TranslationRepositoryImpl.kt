@@ -3,11 +3,7 @@ package com.moddy.moddylauncher.data.local
 import com.moddy.moddylauncher.core.config.LauncherPaths
 import com.moddy.moddylauncher.core.i18n.ParsedTranslationDocument
 import com.moddy.moddylauncher.core.i18n.TranslationXmlCodec
-import com.moddy.moddylauncher.domain.repository.LanguageInfo
-import com.moddy.moddylauncher.domain.repository.SettingsRepository
-import com.moddy.moddylauncher.domain.repository.TranslationCatalog
-import com.moddy.moddylauncher.domain.repository.TranslationEntry
-import com.moddy.moddylauncher.domain.repository.TranslationRepository
+import com.moddy.moddylauncher.domain.repository.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -116,31 +112,6 @@ class TranslationRepositoryImpl(
             languageName = "Custom Language",
             entries = masterDoc.entries,
             includeUntranslatable = false,
-        )
-        targetFile.writeText(xml)
-        return targetFile
-    }
-
-    override fun exportCurrentLanguageXml(targetFile: File): File {
-        targetFile.parentFile?.mkdirs()
-        val current = _catalog.value
-        val entries = masterDoc.entries.map { masterEntry ->
-            val value = if (!masterEntry.translatable) {
-                masterEntry.value
-            } else {
-                current.strings[masterEntry.key] ?: masterEntry.value
-            }
-            TranslationEntry(
-                key = masterEntry.key,
-                value = value,
-                translatable = masterEntry.translatable,
-            )
-        }
-        val xml = TranslationXmlCodec.serialize(
-            languageCode = current.languageCode,
-            languageName = current.languageName,
-            entries = entries,
-            includeUntranslatable = true,
         )
         targetFile.writeText(xml)
         return targetFile

@@ -1,4 +1,4 @@
-﻿package com.moddy.moddylauncher.presentation.skins
+package com.moddy.moddylauncher.presentation.skins
 
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -12,13 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -44,6 +38,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.time.Duration.Companion.milliseconds
 
 private data class Vec3(val x: Float, val y: Float, val z: Float)
 
@@ -57,7 +52,6 @@ private data class CubePart(
     val offset: Vec3,      // Center relative to pivot
     val rotX: Float = 0f,
     val rotY: Float = 0f,
-    val rotZ: Float = 0f,
     val frontUv: UvRect,
     val backUv: UvRect,
     val leftUv: UvRect,
@@ -121,7 +115,7 @@ fun Skin3DViewport(
         }
         while (true) {
             walkPhase = (walkPhase + 0.085f) % (2f * PI.toFloat())
-            delay(16L)
+            delay(16L.milliseconds)
         }
     }
 
@@ -440,14 +434,14 @@ private fun DrawScope.renderPlayer3D(
     // Painter's algorithm: draw farthest Z first, closest Z last
     texels.sortBy { it.depth }
     val path = Path()
-    for (t in texels) {
+    for ((p0, p1, p2, p3, _, color) in texels) {
         path.reset()
-        path.moveTo(t.p0.x, t.p0.y)
-        path.lineTo(t.p1.x, t.p1.y)
-        path.lineTo(t.p2.x, t.p2.y)
-        path.lineTo(t.p3.x, t.p3.y)
+        path.moveTo(p0.x, p0.y)
+        path.lineTo(p1.x, p1.y)
+        path.lineTo(p2.x, p2.y)
+        path.lineTo(p3.x, p3.y)
         path.close()
-        drawPath(path = path, color = t.color)
+        drawPath(path = path, color = color)
     }
 }
 

@@ -55,6 +55,8 @@ data class ModLoaderVersion(
     val version: String,
     val stable: Boolean = true,
     val stability: LoaderVersionStability = LoaderVersionStability.infer(version, stable),
+    val recommended: Boolean = false,
+    val isLatest: Boolean = false,
 )
 
 data class PendingResourceUpdate(
@@ -103,7 +105,7 @@ data class InstanceDiskSummary(
 data class InstanceCreatePreset(
     val suggestedName: String = "",
     val minecraftVersion: String = "",
-    val loader: ClientType = ClientType.vanilla,
+    val loader: ClientType = ClientType.Vanilla,
     val iconKey: String = InstanceIcon.DEFAULT.key,
 )
 
@@ -123,8 +125,7 @@ data class ResourceCompatibilityInfo(
     val supportedLoaders: Set<ClientType> = emptySet(),
     val rawLoaders: List<String> = emptyList(),
     val recommendedMinecraftVersion: String = "",
-    val recommendedLoader: ClientType = ClientType.vanilla,
-    val recommendedLoaderVersion: String = "",
+    val recommendedLoader: ClientType = ClientType.Vanilla,
     val availableReleases: List<ModpackReleaseOption> = emptyList(),
 )
 
@@ -185,6 +186,8 @@ data class InstalledResourceMetadata(
     val versionNumber: String = "",
     val resourceType: String = ResourceType.MOD.name,
     val sha1: String? = null,
+    val gameVersions: List<String> = emptyList(),
+    val loaders: List<String> = emptyList(),
 )
 
 data class InstalledModFile(
@@ -201,7 +204,85 @@ data class InstalledModFile(
     val iconUrl: String? = null,
     val versionNumber: String = "",
     val sha1: String? = null,
+    val gameVersions: List<String> = emptyList(),
+    val loaders: List<String> = emptyList(),
 )
+
+data class ResourceCompatibilityCheck(
+    val compatible: Boolean,
+    val reason: String? = null,
+)
+
+/**
+ * Evaluates whether an installed mod or resource matches the instance's current
+ * Minecraft version and mod loader, and derives clean search queries for finding alternatives.
+ */
+object InstalledResourceCompatibility {
+
+    private fun normalizeLoaderSlug(raw: String): String =
+        when (raw.trim().lowercase()) {
+            "neo_forge", "neoforge" -> "neoforge"
+            "fabric" -> "fabric"
+            "forge" -> "forge"
+            "quilt" -> "quilt"
+            "vanilla" -> "vanilla"
+            else -> raw.trim().lowercase()
+        }
+
+    fun evaluate(
+        file: InstalledModFile,
+        instance: InstanceData,
+        dynamicIncompatibleReason: String? = null,
+    ): ResourceCompatibilityCheck {
+        if (!dynamicIncompatibleReason.isNullOrBlank()) {
+            return ResourceCompatibilityCheck(compatible = false, reason = dynamicIncompatibleReason)
+        }
+
+        val instanceLoader = ClientType.fromName(instance.clientFilter)
+        if (file.resourceType == ResourceType.MOD) {
+            if (instanceLoader == ClientType.Vanilla) {
+                return ResourceCompatibilityCheck(compatible = false, reason = "Vanilla")
+            }
+            if (file.loaders.isNotEmpty()) {
+                val targetSlug = normalizeLoaderSlug(instanceLoader.id)
+                val normalized = file.loaders.map(::normalizeLoaderSlug).toSet()
+                val matches = targetSlug in normalized || (targetSlug == "quilt" && "fabric" in normalized)
+                if (!matches) {
+                    val expected = file.loaders.joinToString("/") { it.replaceFirstChar(Char::uppercase) }
+                    return ResourceCompatibilityCheck(compatible = false, reason = expected)
+                }
+            }
+        }
+
+        if (file.gameVersions.isNotEmpty() && instance.version.isNotBlank()) {
+            val matchesVersion = file.gameVersions.any { it.equals(instance.version, ignoreCase = true) }
+            if (!matchesVersion) {
+                val targetVersion = file.gameVersions.last()
+                return ResourceCompatibilityCheck(compatible = false, reason = "MC $targetVersion")
+            }
+        }
+
+        return ResourceCompatibilityCheck(compatible = true, reason = null)
+    }
+
+    fun alternativeSearchQuery(file: InstalledModFile): String {
+        val base = file.displayName.trim().ifBlank {
+            file.fileName
+                .removeSuffix(".disabled")
+                .removeSuffix(".jar")
+                .removeSuffix(".zip")
+                .removeSuffix(".mrpack")
+        }
+        return base
+            .replace(Regex("""(?i)[-_+\s]+(fabric|forge|neoforge|quilt|mc\d[\d.]*)\b.*$"""), "")
+            .replace(Regex("""(?i)[-_+\s]+v?\d+\.\d+[\d.\-+a-z]*$"""), "")
+            .replace(Regex("""[\[\(][^\]\)]*[\]\)]"""), " ")
+            .replace(Regex("""[_-]+"""), " ")
+            .replace(Regex("""\s+"""), " ")
+            .trim()
+            .ifBlank { base }
+    }
+}
 
 /**
  * Matches catalog items against already-installed instance resources using
@@ -390,19 +471,27 @@ data class ModrinthModpackFile(
     val fileSize: Long = 0L,
 )
 
+enum class ResourceEnvironment(val displayName: String, val modrinthFacetKey: String) {
+    CLIENT("Client", "client_side"),
+    SERVER("Server", "server_side"),
+}
+
 enum class ResourceCategoryOption(val slug: String, val displayName: String) {
-    ALL("", "Todas"),
-    OPTIMIZATION("optimization", "Optimizacion"),
-    ADVENTURE("adventure", "Aventura"),
-    MAGIC("magic", "Magia"),
-    TECHNOLOGY("technology", "Tecnologia"),
-    DECORATION("decoration", "Decoracion"),
-    UTILITY("utility", "Utilidad"),
-    EQUIPMENT("equipment", "Equipamiento"),
+    ALL("", "All"),
+    ADVENTURE("adventure", "Adventure"),
+    COMBAT("combat", "Combat"),
+    CHALLENGING("challenging", "Challenging"),
+    LIGHTWEIGHT("lightweight", "Lightweight"),
+    OPTIMIZATION("optimization", "Optimization"),
+    MAGIC("magic", "Magic"),
+    TECHNOLOGY("technology", "Technology"),
+    DECORATION("decoration", "Decoration"),
+    UTILITY("utility", "Utility"),
+    EQUIPMENT("equipment", "Equipment"),
     MOBS("mobs", "Mobs"),
-    WORLDGEN("worldgen", "Mundo"),
-    STORAGE("storage", "Almacenamiento"),
-    TRANSPORTATION("transportation", "Transporte"),
+    WORLDGEN("worldgen", "World Generation"),
+    STORAGE("storage", "Storage"),
+    TRANSPORTATION("transportation", "Transportation"),
 }
 
 data class CatalogFilterPreset(

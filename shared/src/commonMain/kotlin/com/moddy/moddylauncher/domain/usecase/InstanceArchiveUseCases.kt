@@ -7,7 +7,6 @@ import com.moddy.moddylauncher.domain.model.InstanceData
 import com.moddy.moddylauncher.domain.model.InstanceIcon
 import com.moddy.moddylauncher.domain.repository.SettingsRepository
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.FileOutputStream

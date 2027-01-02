@@ -5,8 +5,7 @@ import com.moddy.moddylauncher.domain.model.InstanceData
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import java.util.*
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
@@ -68,7 +67,7 @@ class CreateInstanceBackupUseCase {
             }
         }
 
-        // Prune oldest backups beyond MAX_BACKUPS_PER_INSTANCE to prevent unbounded disk growth
+        // Prune the oldest backups beyond MAX_BACKUPS_PER_INSTANCE to prevent unbounded disk growth
         backupsDir.listFiles { f -> f.isFile && f.name.endsWith(".zip", ignoreCase = true) }
             .orEmpty()
             .sortedByDescending { it.lastModified() }

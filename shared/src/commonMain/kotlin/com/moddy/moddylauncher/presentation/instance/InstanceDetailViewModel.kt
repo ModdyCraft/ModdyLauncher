@@ -3,59 +3,22 @@ package com.moddy.moddylauncher.presentation.instance
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moddy.moddylauncher.core.config.AppConfig
-import com.moddy.moddylauncher.core.config.LauncherPaths
-import com.moddy.moddylauncher.core.process.InstanceConsoleSession
-import com.moddy.moddylauncher.core.process.InstanceProcessManager
-import com.moddy.moddylauncher.domain.model.ClientType
-import com.moddy.moddylauncher.domain.model.InstalledModFile
-import com.moddy.moddylauncher.domain.model.InstanceData
-import com.moddy.moddylauncher.domain.model.InstanceIcon
-import com.moddy.moddylauncher.domain.model.InstanceLogFileInfo
-import com.moddy.moddylauncher.domain.model.InstanceRepairReport
-import com.moddy.moddylauncher.domain.model.InstanceScreenshotInfo
-import com.moddy.moddylauncher.domain.model.InstanceWorldInfo
-import com.moddy.moddylauncher.domain.model.LoaderVersionStability
-import com.moddy.moddylauncher.domain.model.ModLoaderVersion
-import com.moddy.moddylauncher.domain.model.PendingResourceUpdate
-import com.moddy.moddylauncher.domain.model.ResourceType
-import com.moddy.moddylauncher.domain.model.VersionType
-import com.moddy.moddylauncher.domain.repository.InstanceStatsRepository
-import com.moddy.moddylauncher.domain.usecase.CheckInstalledResourceUpdatesUseCase
-import com.moddy.moddylauncher.domain.usecase.DeleteInstalledResourceUseCase
-import com.moddy.moddylauncher.domain.usecase.DeleteInstanceScreenshotUseCase
-import com.moddy.moddylauncher.domain.usecase.DeleteInstanceUseCase
-import com.moddy.moddylauncher.domain.usecase.DeleteInstanceWorldUseCase
-import com.moddy.moddylauncher.domain.usecase.DuplicateInstanceUseCase
-import com.moddy.moddylauncher.domain.usecase.ExportMrpackUseCase
-import com.moddy.moddylauncher.domain.usecase.GetInstalledResourcesUseCase
-import com.moddy.moddylauncher.domain.usecase.GetInstanceByIdUseCase
-import com.moddy.moddylauncher.domain.usecase.GetInstanceLogsUseCase
-import com.moddy.moddylauncher.domain.usecase.GetInstanceScreenshotsUseCase
-import com.moddy.moddylauncher.domain.usecase.GetInstanceWorldsUseCase
-import com.moddy.moddylauncher.domain.usecase.GetJreListUseCase
-import com.moddy.moddylauncher.domain.usecase.GetLoaderVersionsUseCase
-import com.moddy.moddylauncher.domain.usecase.GetMinecraftVersionsUseCase
-import com.moddy.moddylauncher.domain.usecase.InstallLoaderVersionUseCase
-import com.moddy.moddylauncher.domain.usecase.ObserveSettingsUseCase
-import com.moddy.moddylauncher.domain.usecase.PlaytimeFormatter
-import com.moddy.moddylauncher.domain.usecase.RepairInstanceUseCase
-import com.moddy.moddylauncher.domain.usecase.ResourceCompatibilityMatcher
-import com.moddy.moddylauncher.domain.usecase.SaveInstanceUseCase
-import com.moddy.moddylauncher.domain.usecase.ToggleResourceUseCase
-import com.moddy.moddylauncher.domain.usecase.UpdateInstalledResourceUseCase
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import com.moddy.moddylauncher.core.files.FilePickerController
 import com.moddy.moddylauncher.core.files.FilePickerFilter
 import com.moddy.moddylauncher.core.files.FilePickerMode
 import com.moddy.moddylauncher.core.logging.LauncherActivityLogger
-import com.moddy.moddylauncher.domain.usecase.ExportInstanceArchiveUseCase
+import com.moddy.moddylauncher.core.process.InstanceConsoleSession
+import com.moddy.moddylauncher.core.process.InstanceProcessManager
+import com.moddy.moddylauncher.domain.model.*
+import com.moddy.moddylauncher.domain.repository.InstanceStatsRepository
+import com.moddy.moddylauncher.domain.usecase.*
+import com.moddy.moddylauncher.presentation.components.LauncherToastBus
+import com.moddy.moddylauncher.presentation.components.LauncherToastKind
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import java.awt.Desktop
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
@@ -83,6 +46,21 @@ enum class InstanceResourceCategory(val title: String, val resourceType: Resourc
     WORLDS("Mundos", null),
 }
 
+data class InstanceConfigSnapshot(
+    val instanceName: String,
+    val iconKey: String,
+    val versionFilter: VersionType,
+    val clientFilter: ClientType,
+    val version: String,
+    val loaderVersion: String,
+    val javaExecutable: String,
+    val jvmArgs: String,
+    val width: String,
+    val height: String,
+    val fullWindow: Boolean,
+    val sandboxEnabled: Boolean,
+)
+
 data class PostLoaderUpdateSummary(
     val loaderName: String,
     val previousVersion: String,
@@ -95,19 +73,56 @@ data class PostLoaderUpdateSummary(
     val error: String? = null,
 )
 
+enum class InstanceSyncOperationMode {
+    VERSION_SYNC,
+    REPAIR,
+}
+
+enum class SyncStepStatus {
+    PENDING,
+    IN_PROGRESS,
+    DONE,
+    WARNING,
+    FAILED,
+}
+
+data class InstanceSyncStep(
+    val id: String,
+    val labelKey: String,
+    val status: SyncStepStatus = SyncStepStatus.PENDING,
+    val detail: String = "",
+)
+
+data class InstanceSyncModalState(
+    val mode: InstanceSyncOperationMode,
+    val instanceName: String,
+    val subtitle: String,
+    val steps: List<InstanceSyncStep>,
+    val recentLogs: List<String> = emptyList(),
+    val inProgress: Boolean = true,
+    val completed: Boolean = false,
+    val checkedFiles: Int = 0,
+    val repairedFiles: Int = 0,
+    val loaderVerified: Boolean = false,
+    val pendingUpdateCount: Int = 0,
+    val deferredPostLoaderUpdate: PostLoaderUpdateSummary? = null,
+    val error: String? = null,
+)
+
 data class InstanceDetailUiState(
     val instance: InstanceData? = null,
-    val activeTab: InstanceDetailTab = InstanceDetailTab.CONFIG,
+    val activeTab: InstanceDetailTab = InstanceDetailTab.RESOURCES,
     val resourceCategory: InstanceResourceCategory = InstanceResourceCategory.MODS,
     val playtimeLabel: String = "Sin jugar",
     // Embedded Console session
     val consoleSession: InstanceConsoleSession? = null,
-    // Config fields
+    // Config fields (draft until Save/Apply)
+    val configBaseline: InstanceConfigSnapshot? = null,
     val instanceName: String = "",
     val iconKey: String = InstanceIcon.DEFAULT.key,
-    val availableVersionTypes: List<VersionType> = listOf(VersionType.release),
-    val versionFilter: VersionType = VersionType.release,
-    val clientFilter: ClientType = ClientType.vanilla,
+    val availableVersionTypes: List<VersionType> = listOf(VersionType.Release),
+    val versionFilter: VersionType = VersionType.Release,
+    val clientFilter: ClientType = ClientType.Vanilla,
     val version: String = "",
     val versions: List<String> = emptyList(),
     val loaderVersion: String = "",
@@ -131,6 +146,8 @@ data class InstanceDetailUiState(
     // Installed resources & worlds
     val installedResources: List<InstalledModFile> = emptyList(),
     val worlds: List<InstanceWorldInfo> = emptyList(),
+    val resourceSearchQuery: String = "",
+    val incompatibleFileReasons: Map<String, String> = emptyMap(),
     val updatingFileName: String? = null,
     val updatingAll: Boolean = false,
     val pendingDeleteWorld: String? = null,
@@ -142,8 +159,10 @@ data class InstanceDetailUiState(
     val logFilterQuery: String = "",
     // Screenshots
     val screenshots: List<InstanceScreenshotInfo> = emptyList(),
-    // Repair & Update Loader workflows
+    // Repair, Sync & Update Loader workflows
     val repairing: Boolean = false,
+    val syncingResources: Boolean = false,
+    val syncModalState: InstanceSyncModalState? = null,
     val repairReport: InstanceRepairReport? = null,
     val updatingLoader: Boolean = false,
     val postLoaderUpdate: PostLoaderUpdateSummary? = null,
@@ -151,10 +170,38 @@ data class InstanceDetailUiState(
     val loading: Boolean = false,
     val saving: Boolean = false,
     val busyAction: Boolean = false,
-    val statusMessage: String? = null,
     val error: String? = null,
 ) {
-    val needsLoaderVersion: Boolean get() = clientFilter != ClientType.vanilla
+    val needsLoaderVersion: Boolean get() = clientFilter != ClientType.Vanilla
+
+    val currentConfigSnapshot: InstanceConfigSnapshot
+        get() = InstanceConfigSnapshot(
+            instanceName = instanceName,
+            iconKey = iconKey,
+            versionFilter = versionFilter,
+            clientFilter = clientFilter,
+            version = version,
+            loaderVersion = if (needsLoaderVersion) loaderVersion else "",
+            javaExecutable = javaExecutable.ifBlank { "Default" },
+            jvmArgs = jvmArgs,
+            width = width,
+            height = height,
+            fullWindow = fullWindow,
+            sandboxEnabled = sandboxEnabled,
+        )
+
+    val hasUnsavedConfigChanges: Boolean
+        get() = configBaseline != null && currentConfigSnapshot != configBaseline
+
+    val hasVersionOrLoaderChange: Boolean
+        get() {
+            val base = configBaseline ?: return false
+            val current = currentConfigSnapshot
+            return current.versionFilter != base.versionFilter ||
+                current.version != base.version ||
+                current.clientFilter != base.clientFilter ||
+                current.loaderVersion != base.loaderVersion
+        }
 
     val visibleLoaderEntries: List<ModLoaderVersion>
         get() = if (showUnstableLoaders) {
@@ -182,6 +229,29 @@ data class InstanceDetailUiState(
             val savedVersion = instance?.loaderVersion.orEmpty()
             val latest = latestAvailableLoader?.version.orEmpty()
             return needsLoaderVersion && latest.isNotBlank() && savedVersion.isNotBlank() && latest != savedVersion
+        }
+
+    val filteredInstalledResources: List<InstalledModFile>
+        get() {
+            val q = resourceSearchQuery.trim()
+            if (q.isEmpty()) return installedResources
+            return installedResources.filter { file ->
+                file.displayName.contains(q, ignoreCase = true) ||
+                    file.fileName.contains(q, ignoreCase = true) ||
+                    file.author.contains(q, ignoreCase = true) ||
+                    file.description.contains(q, ignoreCase = true) ||
+                    file.slug?.contains(q, ignoreCase = true) == true
+            }
+        }
+
+    val filteredWorlds: List<InstanceWorldInfo>
+        get() {
+            val q = resourceSearchQuery.trim()
+            if (q.isEmpty()) return worlds
+            return worlds.filter { world ->
+                world.displayName.contains(q, ignoreCase = true) ||
+                    world.folderName.contains(q, ignoreCase = true)
+            }
         }
 
     val filteredLogContent: String
@@ -225,12 +295,15 @@ class InstanceDetailViewModel(
     private val _uiState = MutableStateFlow(InstanceDetailUiState())
     val uiState: StateFlow<InstanceDetailUiState> = _uiState.asStateFlow()
 
+    private var loadJob: Job? = null
     private var loaderFetchJob: Job? = null
     private var consoleObserveJob: Job? = null
 
     fun load(instanceId: Int, initialTab: InstanceDetailTab? = null) {
+        loadJob?.cancel()
+        loaderFetchJob?.cancel()
         observeConsoleSession(instanceId)
-        viewModelScope.launch {
+        loadJob = viewModelScope.launch {
             val globalSettings = observeSettings().value
             val allowedTypes = VersionType.availableFor(
                 enableSnapshots = globalSettings.enableSnapshots,
@@ -238,15 +311,27 @@ class InstanceDetailViewModel(
             )
 
             _uiState.update {
+                val switchingInstance = it.instance?.id != instanceId
                 it.copy(
                     activeTab = initialTab ?: it.activeTab,
                     loading = true,
                     error = null,
-                    statusMessage = null,
                     confirmingDeleteInstance = false,
                     pendingDeleteWorld = null,
+                    showExportWarningDialog = false,
                     baseVersionUnlocked = false,
                     repairReport = null,
+                    postLoaderUpdate = if (switchingInstance) null else it.postLoaderUpdate,
+                    syncModalState = if (switchingInstance && it.syncModalState?.inProgress != true) null else it.syncModalState,
+                    resourceSearchQuery = if (switchingInstance) "" else it.resourceSearchQuery,
+                    incompatibleFileReasons = if (switchingInstance) emptyMap() else it.incompatibleFileReasons,
+                    installedResources = if (switchingInstance) emptyList() else it.installedResources,
+                    worlds = if (switchingInstance) emptyList() else it.worlds,
+                    logFiles = if (switchingInstance) emptyList() else it.logFiles,
+                    selectedLogPath = if (switchingInstance) null else it.selectedLogPath,
+                    logContent = if (switchingInstance) "" else it.logContent,
+                    logFilterQuery = if (switchingInstance) "" else it.logFilterQuery,
+                    screenshots = if (switchingInstance) emptyList() else it.screenshots,
                 )
             }
 
@@ -272,6 +357,10 @@ class InstanceDetailViewModel(
 
             val jres = runCatching {
                 withContext(Dispatchers.IO) { getJreList() }
+            }.onFailure {
+                if (it is CancellationException) {
+                    ensureActive()
+                }
             }.getOrDefault(emptyList())
             val jreOptions = buildList {
                 add("Default")
@@ -280,6 +369,10 @@ class InstanceDetailViewModel(
 
             val versionsList = runCatching {
                 withContext(Dispatchers.IO) { getVersions(targetFilter).map { it.id } }
+            }.onFailure {
+                if (it is CancellationException) {
+                    ensureActive()
+                }
             }.getOrDefault(emptyList())
             val finalVersions = buildList {
                 if (instance.version.isNotBlank() && instance.version !in versionsList) {
@@ -293,9 +386,28 @@ class InstanceDetailViewModel(
                 ResourceCompatibilityMatcher.parseRamGb(effectiveJvmArgs, globalSettings.defaultRamGb),
             )
 
+            val effectiveJavaExec = instance.javaExec.ifBlank { globalSettings.defaultJavaExec }
+            val effectiveWidth = instance.width.takeIf { w -> w > 0 }?.toString().orEmpty()
+            val effectiveHeight = instance.height.takeIf { h -> h > 0 }?.toString().orEmpty()
+            val baseline = InstanceConfigSnapshot(
+                instanceName = instance.instanceName,
+                iconKey = instance.iconKey,
+                versionFilter = targetFilter,
+                clientFilter = targetClient,
+                version = instance.version,
+                loaderVersion = if (targetClient != ClientType.Vanilla) instance.loaderVersion else "",
+                javaExecutable = effectiveJavaExec.ifBlank { "Default" },
+                jvmArgs = effectiveJvmArgs,
+                width = effectiveWidth,
+                height = effectiveHeight,
+                fullWindow = instance.fullWindow,
+                sandboxEnabled = instance.sandboxEnabled,
+            )
+
             _uiState.update { current ->
                 current.copy(
                     instance = instance,
+                    configBaseline = baseline,
                     playtimeLabel = PlaytimeFormatter.format(stats.playTimeSeconds),
                     instanceName = instance.instanceName,
                     iconKey = instance.iconKey,
@@ -306,11 +418,11 @@ class InstanceDetailViewModel(
                     versions = finalVersions,
                     loaderVersion = instance.loaderVersion,
                     ramGb = parsedRam,
-                    javaExecutable = instance.javaExec.ifBlank { globalSettings.defaultJavaExec },
+                    javaExecutable = effectiveJavaExec,
                     jreList = jreOptions,
                     jvmArgs = effectiveJvmArgs,
-                    width = instance.width.takeIf { w -> w > 0 }?.toString().orEmpty(),
-                    height = instance.height.takeIf { h -> h > 0 }?.toString().orEmpty(),
+                    width = effectiveWidth,
+                    height = effectiveHeight,
                     fullWindow = instance.fullWindow,
                     sandboxEnabled = instance.sandboxEnabled,
                     instanceFolderPath = profileDir.absolutePath,
@@ -319,7 +431,7 @@ class InstanceDetailViewModel(
             }
 
             refreshCurrentResources(instance, _uiState.value.resourceCategory)
-            if (targetClient != ClientType.vanilla && instance.version.isNotBlank()) {
+            if (targetClient != ClientType.Vanilla && instance.version.isNotBlank()) {
                 refreshLoaderVersions(targetClient, instance.version, preferred = instance.loaderVersion)
             }
         }
@@ -346,6 +458,10 @@ class InstanceDetailViewModel(
 
     /** Releases large transient lists/logs/screenshots when navigating away from the instance detail panel. */
     fun clearTransientState() {
+        loadJob?.cancel()
+        loadJob = null
+        loaderFetchJob?.cancel()
+        loaderFetchJob = null
         consoleObserveJob?.cancel()
         consoleObserveJob = null
         _uiState.update {
@@ -353,14 +469,22 @@ class InstanceDetailViewModel(
                 consoleSession = null,
                 installedResources = emptyList(),
                 worlds = emptyList(),
+                resourceSearchQuery = "",
+                incompatibleFileReasons = emptyMap(),
                 logFiles = emptyList(),
                 selectedLogPath = null,
                 logContent = "",
+                logFilterQuery = "",
                 screenshots = emptyList(),
                 loaderVersionEntries = emptyList(),
                 loaderVersions = emptyList(),
                 postLoaderUpdate = null,
+                syncModalState = if (it.syncModalState?.inProgress == true) it.syncModalState else null,
+                showExportWarningDialog = false,
+                confirmingDeleteInstance = false,
+                pendingDeleteWorld = null,
                 repairReport = null,
+                error = null,
             )
         }
     }
@@ -370,7 +494,8 @@ class InstanceDetailViewModel(
             val next = state.copy(showUnstableLoaders = show)
             val visible = next.visibleLoaderEntries
             val currentStillVisible = visible.any { it.version == next.loaderVersion }
-            val adjusted = if (currentStillVisible) next.loaderVersion else visible.firstOrNull()?.version ?: next.loaderVersion
+            val adjusted =
+                if (currentStillVisible) next.loaderVersion else visible.firstOrNull()?.version ?: next.loaderVersion
             next.copy(loaderVersion = adjusted)
         }
     }
@@ -380,7 +505,7 @@ class InstanceDetailViewModel(
     }
 
     fun selectTab(tab: InstanceDetailTab) {
-        _uiState.update { it.copy(activeTab = tab, error = null, statusMessage = null) }
+        _uiState.update { it.copy(activeTab = tab, error = null) }
         val instance = _uiState.value.instance ?: return
         when (tab) {
             InstanceDetailTab.RESOURCES -> refreshCurrentResources(instance, _uiState.value.resourceCategory)
@@ -394,12 +519,16 @@ class InstanceDetailViewModel(
         _uiState.update {
             it.copy(
                 resourceCategory = category,
+                resourceSearchQuery = "",
                 pendingDeleteWorld = null,
                 error = null,
-                statusMessage = null,
             )
         }
         _uiState.value.instance?.let { refreshCurrentResources(it, category) }
+    }
+
+    fun setResourceSearchQuery(query: String) {
+        _uiState.update { it.copy(resourceSearchQuery = query) }
     }
 
     fun refreshResources() {
@@ -461,7 +590,11 @@ class InstanceDetailViewModel(
         if (text.isBlank()) return
         runCatching {
             Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)
-            _uiState.update { it.copy(statusMessage = "Registro copiado al portapapeles.") }
+            LauncherToastBus.show(
+                title = "Logs",
+                message = "Copied log to clipboard.",
+                kind = LauncherToastKind.SUCCESS,
+            )
         }
     }
 
@@ -489,7 +622,11 @@ class InstanceDetailViewModel(
         viewModelScope.launch {
             withContext(Dispatchers.IO) { deleteInstanceScreenshot(instance, fileName) }
             refreshScreenshots(instance)
-            _uiState.update { it.copy(statusMessage = "Captura eliminada.") }
+            LauncherToastBus.show(
+                title = fileName,
+                message = "Screenshot deleted.",
+                kind = LauncherToastKind.INFO,
+            )
         }
     }
 
@@ -503,46 +640,50 @@ class InstanceDetailViewModel(
     // ==============================
 
     fun setInstanceName(value: String) {
-        _uiState.update { it.copy(instanceName = value, statusMessage = null) }
+        _uiState.update { it.copy(instanceName = value) }
     }
 
     fun setIconKey(key: String) {
-        _uiState.update { it.copy(iconKey = key, statusMessage = null) }
+        _uiState.update { it.copy(iconKey = key) }
     }
 
     fun setClientFilter(clientName: String) {
         val loader = ClientType.fromName(clientName)
         if (loader == _uiState.value.clientFilter) return
-        _uiState.update { it.copy(clientFilter = loader, error = null, statusMessage = null) }
+        _uiState.update { it.copy(clientFilter = loader, error = null) }
         refreshLoaderVersions(loader, _uiState.value.version)
     }
 
     fun setLoaderVersion(loaderVer: String) {
-        _uiState.update { it.copy(loaderVersion = loaderVer, statusMessage = null) }
+        _uiState.update { it.copy(loaderVersion = loaderVer) }
     }
 
     fun setVersionFilter(filterName: String) {
         val filter = VersionType.fromName(filterName)
         if (filter == _uiState.value.versionFilter) return
-        _uiState.update { it.copy(versionFilter = filter, loading = true, error = null, statusMessage = null) }
+        _uiState.update { it.copy(versionFilter = filter, loading = true, error = null) }
         viewModelScope.launch {
             val ids = runCatching {
                 withContext(Dispatchers.IO) { getVersions(filter).map { it.id } }
+            }.onFailure {
+                if (it is CancellationException) {
+                    ensureActive()
+                }
             }.getOrDefault(emptyList())
             var chosen = ""
             _uiState.update { state ->
                 chosen = state.version.takeIf(ids::contains) ?: ids.firstOrNull().orEmpty()
                 state.copy(versions = ids, version = chosen, loading = false)
             }
-            if (_uiState.value.clientFilter != ClientType.vanilla) {
+            if (_uiState.value.clientFilter != ClientType.Vanilla) {
                 refreshLoaderVersions(_uiState.value.clientFilter, chosen)
             }
         }
     }
 
     fun setVersion(version: String) {
-        _uiState.update { it.copy(version = version, statusMessage = null) }
-        if (_uiState.value.clientFilter != ClientType.vanilla) {
+        _uiState.update { it.copy(version = version) }
+        if (_uiState.value.clientFilter != ClientType.Vanilla) {
             refreshLoaderVersions(_uiState.value.clientFilter, version)
         }
     }
@@ -552,13 +693,12 @@ class InstanceDetailViewModel(
             state.copy(
                 ramGb = ramGb,
                 jvmArgs = ResourceCompatibilityMatcher.applyRamGb(state.jvmArgs, ramGb),
-                statusMessage = null,
             )
         }
     }
 
     fun setJavaExecutable(javaExec: String) {
-        _uiState.update { it.copy(javaExecutable = javaExec, statusMessage = null) }
+        _uiState.update { it.copy(javaExecutable = javaExec) }
     }
 
     fun setJvmArgs(args: String) {
@@ -566,25 +706,71 @@ class InstanceDetailViewModel(
             it.copy(
                 jvmArgs = args,
                 ramGb = ResourceCompatibilityMatcher.parseRamGb(args, it.ramGb),
-                statusMessage = null,
             )
         }
     }
 
     fun setWidth(width: String) {
-        _uiState.update { it.copy(width = width.filter(Char::isDigit), statusMessage = null) }
+        _uiState.update { it.copy(width = width.filter(Char::isDigit)) }
     }
 
     fun setHeight(height: String) {
-        _uiState.update { it.copy(height = height.filter(Char::isDigit), statusMessage = null) }
+        _uiState.update { it.copy(height = height.filter(Char::isDigit)) }
     }
 
     fun toggleFullWindow(enabled: Boolean) {
-        _uiState.update { it.copy(fullWindow = enabled, statusMessage = null) }
+        _uiState.update { it.copy(fullWindow = enabled) }
     }
 
     fun toggleInstanceSandbox(enabled: Boolean) {
-        _uiState.update { it.copy(sandboxEnabled = enabled, statusMessage = null) }
+        _uiState.update { it.copy(sandboxEnabled = enabled) }
+    }
+
+    fun discardConfigChanges() {
+        val state = _uiState.value
+        val baseline = state.configBaseline ?: return
+        val versionFilterChanged = state.versionFilter != baseline.versionFilter
+        val loaderContextChanged = state.clientFilter != baseline.clientFilter || state.version != baseline.version
+        val restoredRam = com.moddy.moddylauncher.core.system.SystemHardware.clampRamGb(
+            ResourceCompatibilityMatcher.parseRamGb(baseline.jvmArgs, state.ramGb),
+        )
+        _uiState.update {
+            it.copy(
+                instanceName = baseline.instanceName,
+                iconKey = baseline.iconKey,
+                versionFilter = baseline.versionFilter,
+                clientFilter = baseline.clientFilter,
+                version = baseline.version,
+                loaderVersion = baseline.loaderVersion,
+                ramGb = restoredRam,
+                javaExecutable = baseline.javaExecutable,
+                jvmArgs = baseline.jvmArgs,
+                width = baseline.width,
+                height = baseline.height,
+                fullWindow = baseline.fullWindow,
+                sandboxEnabled = baseline.sandboxEnabled,
+                error = null,
+            )
+        }
+        if (versionFilterChanged) {
+            viewModelScope.launch {
+                val ids = runCatching {
+                    withContext(Dispatchers.IO) { getVersions(baseline.versionFilter).map { it.id } }
+                }.onFailure {
+                    if (it is CancellationException) {
+                        ensureActive()
+                    }
+                }.getOrDefault(emptyList())
+                val finalVersions = buildList {
+                    if (baseline.version.isNotBlank() && baseline.version !in ids) add(baseline.version)
+                    addAll(ids)
+                }
+                _uiState.update { it.copy(versions = finalVersions) }
+            }
+        }
+        if (loaderContextChanged && baseline.clientFilter != ClientType.Vanilla && baseline.version.isNotBlank()) {
+            refreshLoaderVersions(baseline.clientFilter, baseline.version, preferred = baseline.loaderVersion)
+        }
     }
 
     fun saveChanges(onSaved: () -> Unit) {
@@ -599,12 +785,12 @@ class InstanceDetailViewModel(
             return
         }
 
-        _uiState.update { it.copy(saving = true, error = null, statusMessage = null) }
+        _uiState.update { it.copy(saving = true, error = null) }
         viewModelScope.launch {
             val updated = existing.copy(
                 instanceName = state.instanceName.trim().ifEmpty { existing.instanceName },
-                versionFilter = state.versionFilter.name,
-                clientFilter = state.clientFilter.name,
+                versionFilter = state.versionFilter.id,
+                clientFilter = state.clientFilter.id,
                 version = state.version,
                 loaderVersion = if (state.needsLoaderVersion) state.loaderVersion else "",
                 javaExec = state.javaExecutable.ifBlank { "Default" },
@@ -615,17 +801,290 @@ class InstanceDetailViewModel(
                 iconKey = state.iconKey,
                 sandboxEnabled = state.sandboxEnabled,
             )
+            val versionOrLoaderChanged = updated.version != existing.version ||
+                updated.clientFilter != existing.clientFilter ||
+                updated.loaderVersion != existing.loaderVersion
+            val previousSummary = buildString {
+                append(existing.version)
+                val prevLoader = ClientType.fromName(existing.clientFilter)
+                if (prevLoader != ClientType.Vanilla && existing.loaderVersion.isNotBlank()) {
+                    append(" • ${prevLoader.displayName} ${existing.loaderVersion}")
+                }
+            }
+            val newBaseline = InstanceConfigSnapshot(
+                instanceName = updated.instanceName,
+                iconKey = updated.iconKey,
+                versionFilter = VersionType.fromName(updated.versionFilter),
+                clientFilter = ClientType.fromName(updated.clientFilter),
+                version = updated.version,
+                loaderVersion = updated.loaderVersion,
+                javaExecutable = updated.javaExec.ifBlank { "Default" },
+                jvmArgs = updated.jvmArgs,
+                width = updated.width.takeIf { w -> w > 0 }?.toString().orEmpty(),
+                height = updated.height.takeIf { h -> h > 0 }?.toString().orEmpty(),
+                fullWindow = updated.fullWindow,
+                sandboxEnabled = updated.sandboxEnabled,
+            )
             withContext(Dispatchers.IO) { saveInstance(updated) }
-            LauncherActivityLogger.info("INSTANCE", "Saved config for '${updated.instanceName}' (sandboxEnabled=${updated.sandboxEnabled})")
+            LauncherActivityLogger.info(
+                "INSTANCE",
+                "Saved config for '${updated.instanceName}' (mc=${updated.version}, loader=${updated.clientFilter}:${updated.loaderVersion}, sandboxEnabled=${updated.sandboxEnabled})"
+            )
             _uiState.update {
                 it.copy(
                     instance = updated,
+                    configBaseline = newBaseline,
                     instanceName = updated.instanceName,
                     saving = false,
-                    statusMessage = "Configuracion guardada.",
+                    incompatibleFileReasons = if (versionOrLoaderChanged) emptyMap() else it.incompatibleFileReasons,
                 )
             }
             onSaved()
+
+            if (versionOrLoaderChanged) {
+                syncInstanceResourcesAfterVersionChange(
+                    updated = updated,
+                    previousSummary = previousSummary,
+                    onSynced = onSaved,
+                )
+            } else {
+                LauncherToastBus.show(
+                    title = updated.instanceName,
+                    message = "Settings applied.",
+                    kind = LauncherToastKind.SUCCESS,
+                )
+            }
+        }
+    }
+
+    fun dismissSyncModal() {
+        val modal = _uiState.value.syncModalState ?: return
+        if (modal.inProgress) return
+        _uiState.update { it.copy(syncModalState = null) }
+    }
+
+    fun openDeferredPostLoaderUpdates() {
+        val modal = _uiState.value.syncModalState ?: return
+        if (modal.inProgress) return
+        _uiState.update {
+            it.copy(
+                syncModalState = null,
+                postLoaderUpdate = modal.deferredPostLoaderUpdate ?: it.postLoaderUpdate,
+            )
+        }
+    }
+
+    private fun updateSyncModalStep(
+        stepId: String,
+        status: SyncStepStatus,
+        detail: String? = null,
+    ) {
+        _uiState.update { current ->
+            val modal = current.syncModalState ?: return@update current
+            current.copy(
+                syncModalState = modal.copy(
+                    steps = modal.steps.map { step ->
+                        if (step.id == stepId) {
+                            step.copy(
+                                status = status,
+                                detail = detail ?: step.detail,
+                            )
+                        } else {
+                            step
+                        }
+                    },
+                ),
+            )
+        }
+    }
+
+    private fun appendSyncModalLog(line: String) {
+        val trimmed = line.trim()
+        if (trimmed.isEmpty()) return
+        _uiState.update { current ->
+            val modal = current.syncModalState ?: return@update current
+            current.copy(
+                syncModalState = modal.copy(
+                    recentLogs = (modal.recentLogs + trimmed).takeLast(12),
+                ),
+            )
+        }
+    }
+
+    private fun syncInstanceResourcesAfterVersionChange(
+        updated: InstanceData,
+        previousSummary: String,
+        onSynced: () -> Unit,
+    ) {
+        val loader = ClientType.fromName(updated.clientFilter)
+        val targetSummary = buildString {
+            append("MC ${updated.version}")
+            if (loader != ClientType.Vanilla) {
+                append(" • ${loader.displayName}")
+                if (updated.loaderVersion.isNotBlank()) append(" ${updated.loaderVersion}")
+            }
+        }
+
+        val initialSteps = listOf(
+            InstanceSyncStep(
+                id = "files",
+                labelKey = "sync_modal.step_files",
+                status = SyncStepStatus.IN_PROGRESS,
+            ),
+            InstanceSyncStep(
+                id = "resources",
+                labelKey = "sync_modal.step_resources",
+                status = SyncStepStatus.PENDING,
+            ),
+            InstanceSyncStep(
+                id = "updates",
+                labelKey = "sync_modal.step_updates",
+                status = SyncStepStatus.PENDING,
+            ),
+        )
+
+        _uiState.update {
+            it.copy(
+                syncingResources = true,
+                error = null,
+                syncModalState = InstanceSyncModalState(
+                    mode = InstanceSyncOperationMode.VERSION_SYNC,
+                    instanceName = updated.instanceName,
+                    subtitle = "$previousSummary → $targetSummary",
+                    steps = initialSteps,
+                    inProgress = true,
+                ),
+            )
+        }
+
+        viewModelScope.launch {
+            val repairResult = runCatching {
+                withContext(Dispatchers.IO) {
+                    repairInstanceUseCase(updated) { line ->
+                        processManager.appendLine(updated.id, line)
+                        appendSyncModalLog(line)
+                    }
+                }
+            }
+
+            val report = repairResult.getOrNull()
+            when {
+                repairResult.isFailure -> {
+                    val errMsg = repairResult.exceptionOrNull()?.message ?: "Resource sync failed."
+                    updateSyncModalStep("files", SyncStepStatus.FAILED, errMsg)
+                }
+                report != null && report.errors.isNotEmpty() -> {
+                    updateSyncModalStep(
+                        "files",
+                        SyncStepStatus.WARNING,
+                        "${report.checkedFiles} checked, ${report.repairedFiles} repaired (${report.errors.size} warnings)",
+                    )
+                }
+                report != null -> {
+                    updateSyncModalStep(
+                        "files",
+                        SyncStepStatus.DONE,
+                        "${report.checkedFiles} checked, ${report.repairedFiles} updated",
+                    )
+                }
+            }
+
+            updateSyncModalStep("resources", SyncStepStatus.IN_PROGRESS)
+            refreshCurrentResources(updated, _uiState.value.resourceCategory)
+            updateSyncModalStep("resources", SyncStepStatus.DONE)
+
+            updateSyncModalStep("updates", SyncStepStatus.IN_PROGRESS)
+            val pendingUpdates = runCatching {
+                withContext(Dispatchers.IO) {
+                    checkInstalledResourceUpdatesUseCase(
+                        instance = updated,
+                        resourceTypes = listOf(
+                            ResourceType.MOD,
+                            ResourceType.SHADER,
+                            ResourceType.RESOURCE_PACK,
+                            ResourceType.DATAPACK,
+                        ),
+                    )
+                }
+            }.onFailure {
+                if (it is CancellationException) {
+                    ensureActive()
+                }
+            }.getOrDefault(emptyList())
+
+            updateSyncModalStep(
+                "updates",
+                SyncStepStatus.DONE,
+                if (pendingUpdates.isNotEmpty()) "${pendingUpdates.size} updates found" else "Up to date",
+            )
+
+            val deferredSummary = if (pendingUpdates.isNotEmpty()) {
+                PostLoaderUpdateSummary(
+                    loaderName = if (loader == ClientType.Vanilla) "Minecraft" else loader.displayName,
+                    previousVersion = previousSummary,
+                    newVersion = targetSummary,
+                    checkingResources = false,
+                    pendingUpdates = pendingUpdates,
+                )
+            } else {
+                null
+            }
+
+            val errorText = when {
+                repairResult.isFailure -> repairResult.exceptionOrNull()?.message
+                    ?: "Resource sync failed for $targetSummary."
+                report != null && report.errors.isNotEmpty() -> report.errors.first()
+                else -> null
+            }
+
+            _uiState.update { current ->
+                current.copy(
+                    syncingResources = false,
+                    repairReport = report ?: current.repairReport,
+                    syncModalState = current.syncModalState?.copy(
+                        inProgress = false,
+                        completed = true,
+                        checkedFiles = report?.checkedFiles ?: 0,
+                        repairedFiles = report?.repairedFiles ?: 0,
+                        loaderVerified = report?.loaderRepaired == true,
+                        pendingUpdateCount = pendingUpdates.size,
+                        deferredPostLoaderUpdate = deferredSummary,
+                        error = errorText,
+                    ),
+                )
+            }
+
+            when {
+                repairResult.isFailure -> {
+                    LauncherToastBus.show(
+                        title = updated.instanceName,
+                        message = errorText ?: "Resource sync failed.",
+                        kind = LauncherToastKind.ERROR,
+                    )
+                }
+                report != null && report.errors.isNotEmpty() -> {
+                    LauncherToastBus.show(
+                        title = updated.instanceName,
+                        message = "Synced with warnings: ${report.errors.first()}",
+                        kind = LauncherToastKind.WARNING,
+                    )
+                }
+                pendingUpdates.isNotEmpty() -> {
+                    LauncherToastBus.show(
+                        title = updated.instanceName,
+                        message = "Synced $targetSummary (${pendingUpdates.size} compatible resource updates found).",
+                        kind = LauncherToastKind.SUCCESS,
+                    )
+                }
+                else -> {
+                    LauncherToastBus.show(
+                        title = updated.instanceName,
+                        message = "Synced $targetSummary successfully.",
+                        kind = LauncherToastKind.SUCCESS,
+                    )
+                }
+            }
+            onSynced()
         }
     }
 
@@ -633,20 +1092,27 @@ class InstanceDetailViewModel(
         val instance = _uiState.value.instance ?: return
         if (_uiState.value.busyAction) return
 
-        _uiState.update { it.copy(busyAction = true, error = null, statusMessage = null) }
+        _uiState.update { it.copy(busyAction = true, error = null) }
         viewModelScope.launch {
             val result = runCatching {
                 withContext(Dispatchers.IO) { duplicateInstance(instance) }
             }
             if (result.isSuccess) {
                 val clone = result.getOrThrow()
-                LauncherActivityLogger.info("INSTANCE", "Duplicated '${instance.instanceName}' as '${clone.instanceName}'")
+                LauncherActivityLogger.info(
+                    "INSTANCE",
+                    "Duplicated '${instance.instanceName}' as '${clone.instanceName}'"
+                )
                 _uiState.update {
                     it.copy(
                         busyAction = false,
-                        statusMessage = "Instance duplicated as '${clone.instanceName}'.",
                     )
                 }
+                LauncherToastBus.show(
+                    title = clone.instanceName,
+                    message = "Instance duplicated.",
+                    kind = LauncherToastKind.SUCCESS,
+                )
                 onDuplicated(clone.id)
             } else {
                 _uiState.update {
@@ -666,7 +1132,6 @@ class InstanceDetailViewModel(
                 showExportWarningDialog = true,
                 exportFormat = format,
                 error = null,
-                statusMessage = null,
             )
         }
     }
@@ -696,6 +1161,7 @@ class InstanceDetailViewModel(
                         FilePickerFilter("ModdyLauncher Instance (*.moddyinst, *.zip)", listOf("moddyinst", "zip")),
                     ),
                 )
+
                 InstanceExportFormat.MRPACK -> Triple(
                     "Export Modpack (.mrpack)",
                     "$safeName.mrpack",
@@ -712,7 +1178,7 @@ class InstanceDetailViewModel(
                 filters = filters,
             ) ?: return@launch
 
-            _uiState.update { it.copy(busyAction = true, error = null, statusMessage = null) }
+            _uiState.update { it.copy(busyAction = true, error = null) }
             val result = runCatching {
                 withContext(Dispatchers.IO) {
                     when (format) {
@@ -724,14 +1190,25 @@ class InstanceDetailViewModel(
             _uiState.update {
                 if (result.isSuccess) {
                     val out = result.getOrThrow()
-                    LauncherActivityLogger.info("INSTANCE", "Exported '${instance.instanceName}' (${format.name}) -> ${out.absolutePath}")
+                    LauncherActivityLogger.info(
+                        "INSTANCE",
+                        "Exported '${instance.instanceName}' (${format.name}) -> ${out.absolutePath}"
+                    )
+                    LauncherToastBus.show(
+                        title = instance.instanceName,
+                        message = "Exported: ${out.name}",
+                        kind = LauncherToastKind.SUCCESS,
+                    )
                     it.copy(
                         busyAction = false,
-                        statusMessage = "Exported: ${out.name}",
                     )
                 } else {
                     val err = result.exceptionOrNull()?.message ?: "Export failed."
-                    LauncherActivityLogger.error("INSTANCE", "Export failed for '${instance.instanceName}'", result.exceptionOrNull())
+                    LauncherActivityLogger.error(
+                        "INSTANCE",
+                        "Export failed for '${instance.instanceName}'",
+                        result.exceptionOrNull()
+                    )
                     it.copy(
                         busyAction = false,
                         error = err,
@@ -784,9 +1261,17 @@ class InstanceDetailViewModel(
         val state = _uiState.value
         val instance = state.instance ?: return
         val type = state.resourceCategory.resourceType ?: return
+        val target = state.installedResources.find { it.fileName == fileName }
+        val willEnable = target?.enabled == false
+        val label = target?.displayName?.ifBlank { fileName } ?: fileName
         viewModelScope.launch {
             withContext(Dispatchers.IO) { toggleResource(instance, type, fileName) }
             refreshCurrentResources(instance, state.resourceCategory)
+            LauncherToastBus.show(
+                title = label,
+                message = if (willEnable) "Enabled in ${instance.instanceName}" else "Disabled in ${instance.instanceName}",
+                kind = if (willEnable) LauncherToastKind.SUCCESS else LauncherToastKind.INFO,
+            )
         }
     }
 
@@ -794,10 +1279,20 @@ class InstanceDetailViewModel(
         val state = _uiState.value
         val instance = state.instance ?: return
         val type = state.resourceCategory.resourceType ?: return
+        val label = state.installedResources.find { it.fileName == fileName }?.displayName?.ifBlank { fileName } ?: fileName
         viewModelScope.launch {
             withContext(Dispatchers.IO) { deleteInstalledResource(instance, type, fileName) }
             refreshCurrentResources(instance, state.resourceCategory)
-            _uiState.update { it.copy(statusMessage = "File deleted.") }
+            _uiState.update {
+                it.copy(
+                    incompatibleFileReasons = it.incompatibleFileReasons - fileName,
+                )
+            }
+            LauncherToastBus.show(
+                title = label,
+                message = "Removed from ${instance.instanceName}.",
+                kind = LauncherToastKind.INFO,
+            )
         }
     }
 
@@ -806,8 +1301,10 @@ class InstanceDetailViewModel(
         val instance = state.instance ?: return
         val type = state.resourceCategory.resourceType ?: return
         if (state.updatingFileName != null || state.updatingAll) return
+        val target = state.installedResources.find { it.fileName == fileName }
+        val label = target?.displayName?.ifBlank { fileName } ?: fileName
 
-        _uiState.update { it.copy(updatingFileName = fileName, error = null, statusMessage = null) }
+        _uiState.update { it.copy(updatingFileName = fileName, error = null) }
         viewModelScope.launch {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
@@ -815,18 +1312,49 @@ class InstanceDetailViewModel(
                 }
             }
             refreshCurrentResources(instance, state.resourceCategory)
-            _uiState.update { current ->
-                if (result.isSuccess) {
+            if (result.isSuccess) {
+                val outcome = result.getOrThrow()
+                val noCompatibleRelease = !outcome.updated &&
+                    outcome.message.contains("Not found on Modrinth", ignoreCase = true) &&
+                    target?.platform == ModPlatform.MODRINTH
+                _uiState.update { current ->
+                    val nextIncompatible = when {
+                        outcome.updated -> current.incompatibleFileReasons - fileName
+                        noCompatibleRelease -> current.incompatibleFileReasons +
+                            (fileName to "No build for MC ${instance.version}")
+                        else -> current.incompatibleFileReasons
+                    }
                     current.copy(
                         updatingFileName = null,
-                        statusMessage = result.getOrThrow().message,
-                    )
-                } else {
-                    current.copy(
-                        updatingFileName = null,
-                        error = result.exceptionOrNull()?.message ?: "Error checking for updates.",
+                        incompatibleFileReasons = nextIncompatible,
                     )
                 }
+                LauncherToastBus.show(
+                    title = label,
+                    message = if (noCompatibleRelease) {
+                        "No compatible update found for MC ${instance.version}."
+                    } else {
+                        outcome.message
+                    },
+                    kind = when {
+                        outcome.updated -> LauncherToastKind.SUCCESS
+                        noCompatibleRelease -> LauncherToastKind.WARNING
+                        else -> LauncherToastKind.INFO
+                    },
+                )
+            } else {
+                val errMsg = result.exceptionOrNull()?.message ?: "Error checking for updates."
+                _uiState.update { current ->
+                    current.copy(
+                        updatingFileName = null,
+                        error = null,
+                    )
+                }
+                LauncherToastBus.show(
+                    title = label,
+                    message = errMsg,
+                    kind = LauncherToastKind.ERROR,
+                )
             }
         }
     }
@@ -842,14 +1370,20 @@ class InstanceDetailViewModel(
             it.copy(
                 updatingAll = true,
                 error = null,
-                statusMessage = "Checking updates for ${files.size} files...",
             )
         }
+        LauncherToastBus.show(
+            title = instance.instanceName,
+            message = "Checking updates for ${files.size} files...",
+            kind = LauncherToastKind.INFO,
+        )
 
         viewModelScope.launch {
             var updated = 0
             var upToDate = 0
             var skipped = 0
+            val newlyIncompatible = mutableMapOf<String, String>()
+            val resolvedFiles = mutableSetOf<String>()
 
             for (file in files) {
                 _uiState.update { it.copy(updatingFileName = file.fileName) }
@@ -857,21 +1391,38 @@ class InstanceDetailViewModel(
                     withContext(Dispatchers.IO) { updateInstalledResource(instance, type, file.fileName) }
                 }
                 if (res.isSuccess) {
-                    if (res.getOrThrow().updated) updated++ else upToDate++
+                    val outcome = res.getOrThrow()
+                    if (outcome.updated) {
+                        updated++
+                        resolvedFiles += file.fileName
+                    } else if (outcome.message.contains("Not found on Modrinth", ignoreCase = true) &&
+                        file.platform == ModPlatform.MODRINTH
+                    ) {
+                        skipped++
+                        newlyIncompatible[file.fileName] = "No build for MC ${instance.version}"
+                    } else {
+                        upToDate++
+                    }
                 } else {
                     skipped++
                 }
             }
 
             refreshCurrentResources(instance, state.resourceCategory)
+            val summary = "Check complete: $updated updated, $upToDate up to date" +
+                if (skipped > 0) ", $skipped skipped." else "."
             _uiState.update {
                 it.copy(
                     updatingAll = false,
                     updatingFileName = null,
-                    statusMessage = "Check complete: $updated updated, $upToDate up to date" +
-                        if (skipped > 0) ", $skipped skipped." else ".",
+                    incompatibleFileReasons = (it.incompatibleFileReasons - resolvedFiles) + newlyIncompatible,
                 )
             }
+            LauncherToastBus.show(
+                title = instance.instanceName,
+                message = summary,
+                kind = if (updated > 0) LauncherToastKind.SUCCESS else LauncherToastKind.INFO,
+            )
         }
     }
 
@@ -893,11 +1444,17 @@ class InstanceDetailViewModel(
             _uiState.update {
                 it.copy(
                     pendingDeleteWorld = null,
-                    statusMessage = if (deleted) "World deleted." else null,
                     error = if (!deleted) "Could not delete the world." else null,
                 )
             }
-            if (deleted) onWorldsChanged()
+            if (deleted) {
+                LauncherToastBus.show(
+                    title = folderName,
+                    message = "World deleted.",
+                    kind = LauncherToastKind.INFO,
+                )
+                onWorldsChanged()
+            }
         }
     }
 
@@ -908,14 +1465,41 @@ class InstanceDetailViewModel(
     fun repairCurrentInstance(onRepaired: () -> Unit) {
         val state = _uiState.value
         val instance = state.instance ?: return
-        if (state.repairing || state.updatingLoader || state.consoleSession?.isRunning == true) return
+        if (state.repairing || state.syncingResources || state.updatingLoader || state.consoleSession?.isRunning == true) return
+
+        val loader = ClientType.fromName(instance.clientFilter)
+        val subtitle = buildString {
+            append("MC ${instance.version}")
+            if (loader != ClientType.Vanilla) {
+                append(" • ${loader.displayName}")
+                if (instance.loaderVersion.isNotBlank()) append(" ${instance.loaderVersion}")
+            }
+        }
+        val initialSteps = listOf(
+            InstanceSyncStep(
+                id = "files",
+                labelKey = "sync_modal.step_repair_files",
+                status = SyncStepStatus.IN_PROGRESS,
+            ),
+            InstanceSyncStep(
+                id = "resources",
+                labelKey = "sync_modal.step_resources",
+                status = SyncStepStatus.PENDING,
+            ),
+        )
 
         _uiState.update {
             it.copy(
                 repairing = true,
                 repairReport = null,
                 error = null,
-                statusMessage = null,
+                syncModalState = InstanceSyncModalState(
+                    mode = InstanceSyncOperationMode.REPAIR,
+                    instanceName = instance.instanceName,
+                    subtitle = subtitle,
+                    steps = initialSteps,
+                    inProgress = true,
+                ),
             )
         }
         viewModelScope.launch {
@@ -923,10 +1507,28 @@ class InstanceDetailViewModel(
                 withContext(Dispatchers.IO) {
                     repairInstanceUseCase(instance) { line ->
                         processManager.appendLine(instance.id, line)
+                        appendSyncModalLog(line)
                     }
                 }
             }
             result.onSuccess { report ->
+                if (report.errors.isNotEmpty()) {
+                    updateSyncModalStep(
+                        "files",
+                        SyncStepStatus.WARNING,
+                        "${report.checkedFiles} checked, ${report.repairedFiles} repaired (${report.errors.size} warnings)",
+                    )
+                } else {
+                    updateSyncModalStep(
+                        "files",
+                        SyncStepStatus.DONE,
+                        "${report.checkedFiles} checked, ${report.repairedFiles} repaired",
+                    )
+                }
+                updateSyncModalStep("resources", SyncStepStatus.IN_PROGRESS)
+                refreshCurrentResources(instance, _uiState.value.resourceCategory)
+                updateSyncModalStep("resources", SyncStepStatus.DONE)
+
                 val summary = buildString {
                     append("Repair complete: ${report.checkedFiles} checked, ${report.repairedFiles} repaired")
                     if (report.loaderRepaired) append(", loader verified")
@@ -936,16 +1538,37 @@ class InstanceDetailViewModel(
                     it.copy(
                         repairing = false,
                         repairReport = report,
-                        statusMessage = if (report.errors.isEmpty()) summary else null,
                         error = if (report.errors.isNotEmpty()) "$summary — ${report.errors.first()}" else null,
+                        syncModalState = it.syncModalState?.copy(
+                            inProgress = false,
+                            completed = true,
+                            checkedFiles = report.checkedFiles,
+                            repairedFiles = report.repairedFiles,
+                            loaderVerified = report.loaderRepaired,
+                            error = report.errors.firstOrNull(),
+                        ),
+                    )
+                }
+                if (report.errors.isEmpty()) {
+                    LauncherToastBus.show(
+                        title = instance.instanceName,
+                        message = summary,
+                        kind = LauncherToastKind.SUCCESS,
                     )
                 }
                 onRepaired()
             }.onFailure { err ->
+                val errMsg = err.message ?: "Failed to repair instance."
+                updateSyncModalStep("files", SyncStepStatus.FAILED, errMsg)
                 _uiState.update {
                     it.copy(
                         repairing = false,
-                        error = err.message ?: "Failed to repair instance.",
+                        error = errMsg,
+                        syncModalState = it.syncModalState?.copy(
+                            inProgress = false,
+                            completed = true,
+                            error = errMsg,
+                        ),
                     )
                 }
             }
@@ -965,7 +1588,6 @@ class InstanceDetailViewModel(
             it.copy(
                 updatingLoader = true,
                 error = null,
-                statusMessage = null,
             )
         }
 
@@ -992,9 +1614,9 @@ class InstanceDetailViewModel(
             _uiState.update {
                 it.copy(
                     instance = updatedInstance,
+                    configBaseline = it.configBaseline?.copy(loaderVersion = updatedInstance.loaderVersion),
                     loaderVersion = updatedInstance.loaderVersion,
                     updatingLoader = false,
-                    statusMessage = "${loader.displayName} updated to ${updatedInstance.loaderVersion}.",
                     postLoaderUpdate = PostLoaderUpdateSummary(
                         loaderName = loader.displayName,
                         previousVersion = previousVersion,
@@ -1003,6 +1625,11 @@ class InstanceDetailViewModel(
                     ),
                 )
             }
+            LauncherToastBus.show(
+                title = updatedInstance.instanceName,
+                message = "${loader.displayName} updated to ${updatedInstance.loaderVersion}.",
+                kind = LauncherToastKind.SUCCESS,
+            )
             onUpdated()
 
             // Automatically scan installed mods & resource packs for updates compatible with the new loader
@@ -1012,6 +1639,10 @@ class InstanceDetailViewModel(
                         instance = updatedInstance,
                         resourceTypes = listOf(ResourceType.MOD, ResourceType.RESOURCE_PACK),
                     )
+                }
+            }.onFailure {
+                if (it is CancellationException) {
+                    ensureActive()
                 }
             }.getOrDefault(emptyList())
 
@@ -1084,14 +1715,14 @@ class InstanceDetailViewModel(
         viewModelScope.launch {
             val succeeded = mutableSetOf<String>()
             var lastError: String? = null
-            for (item in remaining) {
+            for ((fileName, _, resourceType) in remaining) {
                 val res = runCatching {
                     withContext(Dispatchers.IO) {
-                        updateInstalledResource(instance, item.resourceType, item.fileName)
+                        updateInstalledResource(instance, resourceType, fileName)
                     }
                 }
                 if (res.isSuccess && res.getOrNull()?.updated == true) {
-                    succeeded += item.fileName
+                    succeeded += fileName
                 } else if (res.isFailure) {
                     lastError = res.exceptionOrNull()?.message
                 }
@@ -1120,7 +1751,7 @@ class InstanceDetailViewModel(
         preferred: String = "",
     ) {
         loaderFetchJob?.cancel()
-        if (loader == ClientType.vanilla || mcVersion.isBlank()) {
+        if (loader == ClientType.Vanilla || mcVersion.isBlank()) {
             _uiState.update {
                 it.copy(
                     loaderVersions = emptyList(),
@@ -1141,7 +1772,8 @@ class InstanceDetailViewModel(
             }
             val entries = result.getOrDefault(emptyList())
             val list = entries.map { it.version }
-            val hasOnlyUnstable = entries.isNotEmpty() && entries.none { it.stability == LoaderVersionStability.RELEASE }
+            val hasOnlyUnstable =
+                entries.isNotEmpty() && entries.none { it.stability == LoaderVersionStability.RELEASE }
             val selected = preferred.takeIf { it.isNotBlank() && it in list }
                 ?: list.firstOrNull()
                 ?: preferred
@@ -1151,7 +1783,7 @@ class InstanceDetailViewModel(
                     loaderVersions = list,
                     loaderVersionEntries = entries,
                     loaderVersion = selected,
-                    showUnstableLoaders = if (hasOnlyUnstable) true else it.showUnstableLoaders,
+                    showUnstableLoaders = hasOnlyUnstable || it.showUnstableLoaders,
                     loadingLoaderVersions = false,
                     error = when {
                         result.isFailure -> "Could not load ${loader.displayName} builds."

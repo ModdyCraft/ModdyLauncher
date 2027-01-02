@@ -10,12 +10,13 @@ import com.moddy.moddylauncher.domain.model.UpdateCheckResult
 import com.moddy.moddylauncher.domain.model.UpdateInfo
 import com.moddy.moddylauncher.domain.repository.AppUpdaterRepository
 import com.moddy.moddylauncher.domain.repository.DownloadRepository
-import io.ktor.client.HttpClient
-import io.ktor.client.call.body
-import io.ktor.client.request.get
-import io.ktor.client.request.header
-import io.ktor.http.HttpHeaders
-import io.ktor.http.HttpStatusCode
+import io.ktor.client.*
+import io.ktor.client.call.*
+import io.ktor.client.request.*
+import io.ktor.http.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import java.awt.Desktop
 import java.io.File
 
@@ -71,6 +72,9 @@ class GitHubUpdaterRepositoryImpl(
                 ),
             )
         } catch (e: Exception) {
+            if (e is CancellationException) {
+                currentCoroutineContext().ensureActive()
+            }
             UpdateCheckResult.Error(e.message ?: "Could not check GitHub Releases.")
         }
     }

@@ -2,35 +2,13 @@ package com.moddy.moddylauncher.presentation.mods
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.moddy.moddylauncher.domain.model.CatalogFilterPreset
-import com.moddy.moddylauncher.domain.model.ClientType
-import com.moddy.moddylauncher.domain.model.InstanceCreatePreset
-import com.moddy.moddylauncher.domain.model.InstanceData
-import com.moddy.moddylauncher.domain.model.InstanceIcon
-import com.moddy.moddylauncher.domain.model.ModPlatform
-import com.moddy.moddylauncher.domain.model.ModSearchItem
-import com.moddy.moddylauncher.domain.model.ResourceCategoryOption
-import com.moddy.moddylauncher.domain.model.ResourceCompatibilityInfo
-import com.moddy.moddylauncher.domain.model.ResourceSortOption
-import com.moddy.moddylauncher.domain.model.ResourceType
-import com.moddy.moddylauncher.domain.model.VersionType
-import com.moddy.moddylauncher.domain.usecase.GetInstancesUseCase
-import com.moddy.moddylauncher.domain.usecase.GetLoaderVersionsUseCase
-import com.moddy.moddylauncher.domain.usecase.GetMinecraftVersionsUseCase
-import com.moddy.moddylauncher.domain.usecase.GetResourceCompatibilityUseCase
-import com.moddy.moddylauncher.domain.usecase.HasCurseForgeKeyUseCase
-import com.moddy.moddylauncher.domain.usecase.InstallResourceUseCase
-import com.moddy.moddylauncher.domain.usecase.ObserveSettingsUseCase
-import com.moddy.moddylauncher.domain.usecase.ResourceCompatibilityMatcher
-import com.moddy.moddylauncher.domain.usecase.SaveInstanceUseCase
-import com.moddy.moddylauncher.domain.usecase.SearchResourcesUseCase
-import kotlinx.coroutines.Dispatchers
+import com.moddy.moddylauncher.domain.model.*
+import com.moddy.moddylauncher.domain.usecase.*
+import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 sealed interface InstallModalState {
     data object Hidden : InstallModalState
@@ -54,8 +32,8 @@ sealed interface InstallModalState {
         val iconKey: String,
         val minecraftVersion: String,
         val availableMcVersions: List<String> = emptyList(),
-        val availableReleasesForMc: List<com.moddy.moddylauncher.domain.model.ModpackReleaseOption> = emptyList(),
-        val selectedRelease: com.moddy.moddylauncher.domain.model.ModpackReleaseOption? = null,
+        val availableReleasesForMc: List<ModpackReleaseOption> = emptyList(),
+        val selectedRelease: ModpackReleaseOption? = null,
         val loader: ClientType,
         val loaderVersion: String,
         val loadingLoaderVersion: Boolean = false,
@@ -70,7 +48,10 @@ data class ModsUiState(
     val sortOption: ResourceSortOption = ResourceSortOption.RELEVANCE,
     val filterMinecraftVersion: String = "",
     val filterLoader: ClientType? = null,
+    val excludedLoaders: Set<ClientType> = emptySet(),
+    val selectedEnvironments: Set<ResourceEnvironment> = emptySet(),
     val filterCategory: ResourceCategoryOption = ResourceCategoryOption.ALL,
+    val excludedCategories: Set<ResourceCategoryOption> = emptySet(),
     val availableMcVersions: List<String> = DEFAULT_MC_VERSIONS,
     val query: String = "",
     val page: Int = 0,
@@ -92,11 +73,19 @@ data class ModsUiState(
     val hasNextPage: Boolean get() = (page + 1) < totalPages
 
     val hasActiveFilters: Boolean
-        get() = filterMinecraftVersion.isNotBlank() || filterLoader != null || filterCategory != ResourceCategoryOption.ALL
+        get() = filterMinecraftVersion.isNotBlank() ||
+                filterLoader != null ||
+                excludedLoaders.isNotEmpty() ||
+                selectedEnvironments.isNotEmpty() ||
+                filterCategory != ResourceCategoryOption.ALL ||
+                excludedCategories.isNotEmpty()
 
     companion object {
         val DEFAULT_MC_VERSIONS = listOf(
-            "1.21.4", "1.21.3", "1.21.1", "1.20.6", "1.20.4", "1.20.1", "1.19.4", "1.19.2", "1.18.2", "1.16.5",
+            "1.21.4", "1.21.3", "1.21.2", "1.21.1",
+            "1.21", "1.20.6", "1.20.4", "1.20.2",
+            "1.20.1", "1.19.4", "1.19.2", "1.18.2",
+            "1.17.1", "1.16.5", "1.12.2", "1.8.9",
         )
     }
 }
@@ -111,11 +100,12 @@ class ModsViewModel(
     private val saveInstanceUseCase: SaveInstanceUseCase,
     private val observeSettingsUseCase: ObserveSettingsUseCase,
     private val hasCurseForgeKeyUseCase: HasCurseForgeKeyUseCase,
+    private val startupPreloadCache: com.moddy.moddylauncher.core.cache.StartupPreloadCache,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ModsUiState())
     val uiState: StateFlow<ModsUiState> = _uiState.asStateFlow()
-    private var searchJob: kotlinx.coroutines.Job? = null
+    private var searchJob: Job? = null
 
     private var initialized = false
 
@@ -128,7 +118,7 @@ class ModsViewModel(
                 it.copy(
                     resourceType = preset.resourceType ?: it.resourceType,
                     filterMinecraftVersion = preset.minecraftVersion,
-                    filterLoader = preset.loader?.takeIf { l -> l != ClientType.vanilla },
+                    filterLoader = preset.loader?.takeIf { l -> l != ClientType.Vanilla },
                     query = preset.initialQuery.ifBlank { it.query },
                     page = 0,
                 )
@@ -142,15 +132,64 @@ class ModsViewModel(
         if (!initialized) {
             initialized = true
             loadMcVersionsCatalog()
-            searchPage(0)
+            val current = _uiState.value
+            val cachedPage1 = if (isDefaultPage1Query(current)) {
+                startupPreloadCache.getBrowsePage1(current.platform, current.resourceType)
+            } else {
+                null
+            }
+            if (cachedPage1 != null) {
+                _uiState.update {
+                    it.copy(
+                        results = cachedPage1.items,
+                        page = 0,
+                        totalHits = cachedPage1.totalHits,
+                        searching = false,
+                        error = null,
+                    )
+                }
+                // Immediately refresh page 1 in the background without flickering
+                searchPage(0, silentRefresh = true)
+            } else {
+                searchPage(0)
+            }
+            return
+        }
+
+        // Re-entering Browse: show cached page 1 immediately if on default page 1, then refresh in background
+        val current = _uiState.value
+        if (current.page == 0 && isDefaultPage1Query(current)) {
+            val cachedPage1 = startupPreloadCache.getBrowsePage1(current.platform, current.resourceType)
+            if (cachedPage1 != null) {
+                _uiState.update {
+                    it.copy(
+                        results = cachedPage1.items,
+                        page = 0,
+                        totalHits = cachedPage1.totalHits,
+                        error = null,
+                    )
+                }
+                searchPage(0, silentRefresh = true)
+            } else if (current.results.isEmpty() && !current.searching) {
+                searchPage(0)
+            }
         }
     }
+
+    private fun isDefaultPage1Query(state: ModsUiState): Boolean =
+        state.query.isBlank() &&
+                !state.hasActiveFilters &&
+                state.sortOption == ResourceSortOption.RELEVANCE
 
     private fun loadMcVersionsCatalog() {
         viewModelScope.launch {
             val versions = runCatching {
                 withContext(Dispatchers.IO) {
-                    getMinecraftVersionsUseCase(VersionType.release).map { it.id }.take(24)
+                    getMinecraftVersionsUseCase(VersionType.Release).map { it.id }.take(48)
+                }
+            }.onFailure {
+                if (it is CancellationException) {
+                    ensureActive()
                 }
             }.getOrDefault(emptyList())
             if (versions.isNotEmpty()) {
@@ -201,32 +240,127 @@ class ModsViewModel(
     }
 
     fun selectMinecraftVersionFilter(version: String) {
-        val clean = if (version.isBlank() || version.equals("All", ignoreCase = true) || version.equals("Todas", ignoreCase = true) || version.equals("Todos", ignoreCase = true)) {
+        val clean = if (version.isBlank() || version.equals("All", ignoreCase = true) || version.equals(
+                "Todas",
+                ignoreCase = true
+            ) || version.equals("Todos", ignoreCase = true)
+        ) {
             ""
         } else {
             version
         }
-        if (clean == _uiState.value.filterMinecraftVersion) return
-        _uiState.update { it.copy(filterMinecraftVersion = clean, page = 0) }
+        val next = if (clean.isNotBlank() && clean == _uiState.value.filterMinecraftVersion) "" else clean
+        if (next == _uiState.value.filterMinecraftVersion) return
+        _uiState.update { it.copy(filterMinecraftVersion = next, page = 0) }
+        searchPage(0)
+    }
+
+    fun clearMinecraftVersionFilter() {
+        if (_uiState.value.filterMinecraftVersion.isBlank()) return
+        _uiState.update { it.copy(filterMinecraftVersion = "", page = 0) }
         searchPage(0)
     }
 
     fun selectLoaderFilter(loaderLabel: String) {
-        val isAll = loaderLabel.isBlank() || loaderLabel.equals("All", ignoreCase = true) || loaderLabel.equals("Todos", ignoreCase = true) || loaderLabel.equals("Todas", ignoreCase = true)
-        val chosen = if (isAll) null else ClientType.entries.find { it.displayName == loaderLabel }
-        if (chosen == _uiState.value.filterLoader) return
-        _uiState.update { it.copy(filterLoader = chosen, page = 0) }
+        val isAll = loaderLabel.isBlank() || loaderLabel.equals("All", ignoreCase = true) || loaderLabel.equals(
+            "Todos",
+            ignoreCase = true
+        ) || loaderLabel.equals("Todas", ignoreCase = true)
+        val chosen = if (isAll) null else ClientType.entries.find {
+            it.displayName == loaderLabel ||
+                it.id.equals(loaderLabel, ignoreCase = true) ||
+                it.name.equals(loaderLabel, ignoreCase = true)
+        }
+        val next = if (chosen != null && chosen == _uiState.value.filterLoader) null else chosen
+        _uiState.update { state ->
+            state.copy(
+                filterLoader = next,
+                excludedLoaders = if (next != null) state.excludedLoaders - next else state.excludedLoaders,
+                page = 0,
+            )
+        }
+        searchPage(0)
+    }
+
+    fun toggleExcludeLoader(loader: ClientType) {
+        _uiState.update { state ->
+            val wasExcluded = loader in state.excludedLoaders
+            val nextExcluded = if (wasExcluded) state.excludedLoaders - loader else state.excludedLoaders + loader
+            state.copy(
+                filterLoader = if (!wasExcluded && state.filterLoader == loader) null else state.filterLoader,
+                excludedLoaders = nextExcluded,
+                page = 0,
+            )
+        }
+        searchPage(0)
+    }
+
+    fun clearLoaderFilters() {
+        if (_uiState.value.filterLoader == null && _uiState.value.excludedLoaders.isEmpty()) return
+        _uiState.update { it.copy(filterLoader = null, excludedLoaders = emptySet(), page = 0) }
+        searchPage(0)
+    }
+
+    fun toggleEnvironment(env: ResourceEnvironment) {
+        _uiState.update { state ->
+            val next =
+                if (env in state.selectedEnvironments) state.selectedEnvironments - env else state.selectedEnvironments + env
+            state.copy(selectedEnvironments = next, page = 0)
+        }
+        searchPage(0)
+    }
+
+    fun clearEnvironmentFilters() {
+        if (_uiState.value.selectedEnvironments.isEmpty()) return
+        _uiState.update { it.copy(selectedEnvironments = emptySet(), page = 0) }
         searchPage(0)
     }
 
     fun selectCategoryFilter(categoryLabel: String) {
         val chosen = ResourceCategoryOption.entries.find {
             it.displayName.equals(categoryLabel, ignoreCase = true) ||
-                it.name.equals(categoryLabel, ignoreCase = true) ||
-                it.slug.equals(categoryLabel, ignoreCase = true)
+                    it.name.equals(categoryLabel, ignoreCase = true) ||
+                    it.slug.equals(categoryLabel, ignoreCase = true)
         } ?: ResourceCategoryOption.ALL
-        if (chosen == _uiState.value.filterCategory) return
-        _uiState.update { it.copy(filterCategory = chosen, page = 0) }
+        val next = if (chosen != ResourceCategoryOption.ALL && chosen == _uiState.value.filterCategory) {
+            ResourceCategoryOption.ALL
+        } else {
+            chosen
+        }
+        _uiState.update { state ->
+            state.copy(
+                filterCategory = next,
+                excludedCategories = if (next != ResourceCategoryOption.ALL) state.excludedCategories - next else state.excludedCategories,
+                page = 0,
+            )
+        }
+        searchPage(0)
+    }
+
+    fun toggleExcludeCategory(category: ResourceCategoryOption) {
+        if (category == ResourceCategoryOption.ALL) return
+        _uiState.update { state ->
+            val wasExcluded = category in state.excludedCategories
+            val nextExcluded =
+                if (wasExcluded) state.excludedCategories - category else state.excludedCategories + category
+            state.copy(
+                filterCategory = if (!wasExcluded && state.filterCategory == category) ResourceCategoryOption.ALL else state.filterCategory,
+                excludedCategories = nextExcluded,
+                page = 0,
+            )
+        }
+        searchPage(0)
+    }
+
+    fun clearCategoryFilters() {
+        if (_uiState.value.filterCategory == ResourceCategoryOption.ALL && _uiState.value.excludedCategories.isEmpty()) return
+        _uiState.update {
+            it.copy(
+                filterCategory = ResourceCategoryOption.ALL,
+                excludedCategories = emptySet(),
+                page = 0
+            )
+        }
         searchPage(0)
     }
 
@@ -235,7 +369,10 @@ class ModsViewModel(
             it.copy(
                 filterMinecraftVersion = "",
                 filterLoader = null,
+                excludedLoaders = emptySet(),
+                selectedEnvironments = emptySet(),
                 filterCategory = ResourceCategoryOption.ALL,
+                excludedCategories = emptySet(),
                 page = 0,
             )
         }
@@ -270,7 +407,7 @@ class ModsViewModel(
         }
     }
 
-    private fun searchPage(targetPage: Int) {
+    private fun searchPage(targetPage: Int, silentRefresh: Boolean = false) {
         val state = _uiState.value
         val hasKey = hasCurseForgeKeyUseCase()
         if (state.platform == ModPlatform.CURSEFORGE && !hasKey) {
@@ -287,7 +424,7 @@ class ModsViewModel(
 
         _uiState.update {
             it.copy(
-                searching = true,
+                searching = !silentRefresh || it.results.isEmpty(),
                 page = targetPage.coerceAtLeast(0),
                 hasCurseForgeKey = hasKey,
                 error = null,
@@ -309,6 +446,9 @@ class ModsViewModel(
                         sort = state.sortOption,
                         page = targetPage.coerceAtLeast(0),
                         pageSize = state.pageSize,
+                        excludedLoaders = state.excludedLoaders,
+                        excludedCategories = state.excludedCategories.map { it.slug }.toSet(),
+                        environments = state.selectedEnvironments,
                     )
                 }
             }
@@ -316,6 +456,9 @@ class ModsViewModel(
             _uiState.update { current ->
                 if (result.isSuccess) {
                     val pageData = result.getOrThrow()
+                    if (pageData.page == 0 && isDefaultPage1Query(state)) {
+                        startupPreloadCache.updateBrowsePage1(state.platform, state.resourceType, pageData)
+                    }
                     current.copy(
                         searching = false,
                         results = pageData.items,
@@ -323,12 +466,15 @@ class ModsViewModel(
                         totalHits = pageData.totalHits,
                         error = null,
                     )
+                } else if (silentRefresh && current.results.isNotEmpty()) {
+                    // Keep cached results visible if background refresh fails (e.g. offline)
+                    current.copy(searching = false)
                 } else {
                     current.copy(
                         searching = false,
                         results = emptyList(),
                         totalHits = 0,
-                        error = result.exceptionOrNull()?.message ?: "Error buscando contenido.",
+                        error = result.exceptionOrNull()?.message ?: "Could not search resources.",
                     )
                 }
             }
@@ -340,9 +486,12 @@ class ModsViewModel(
      * - For Modpacks: opens automatic instance creation dialog preconfigured from modpack metadata.
      * - For Mods/Shaders/Resource Packs/Datapacks: resolves compatibility and opens compatible-instance picker modal.
      */
+    private var compatibilityJob: Job? = null
+
     fun requestInstall(resource: ModSearchItem) {
         if (_uiState.value.installingId != null) return
 
+        compatibilityJob?.cancel()
         _uiState.update {
             it.copy(
                 error = null,
@@ -351,7 +500,7 @@ class ModsViewModel(
             )
         }
 
-        viewModelScope.launch {
+        compatibilityJob = viewModelScope.launch {
             val compatResult = runCatching {
                 withContext(Dispatchers.IO) { getResourceCompatibilityUseCase(resource) }
             }
@@ -389,10 +538,14 @@ class ModsViewModel(
                 val releasesForMc = allReleases.filter { it.minecraftVersion == mcVersion }
                 val chosenRelease = releasesForMc.firstOrNull()
                 val loader = chosenRelease?.loader ?: compatibility.recommendedLoader
-                val loaderVersion = if (loader != ClientType.vanilla && mcVersion.isNotBlank()) {
+                val loaderVersion = if (loader != ClientType.Vanilla && mcVersion.isNotBlank()) {
                     runCatching {
                         withContext(Dispatchers.IO) {
                             getLoaderVersionsUseCase(loader, mcVersion).firstOrNull()?.version.orEmpty()
+                        }
+                    }.onFailure {
+                        if (it is CancellationException) {
+                            ensureActive()
                         }
                     }.getOrDefault("")
                 } else {
@@ -450,6 +603,8 @@ class ModsViewModel(
     fun dismissInstallModal() {
         val modal = _uiState.value.installModal
         if (modal is InstallModalState.CreateModpackInstance && modal.creating) return
+        compatibilityJob?.cancel()
+        compatibilityJob = null
         _uiState.update { it.copy(installModal = InstallModalState.Hidden) }
     }
 
@@ -458,6 +613,8 @@ class ModsViewModel(
         val modal = _uiState.value.installModal
         if (modal is InstallModalState.CreateModpackInstance && modal.creating) return
         if (_uiState.value.installingId != null) return
+        compatibilityJob?.cancel()
+        compatibilityJob = null
         initialized = false
         _uiState.update {
             it.copy(
@@ -536,7 +693,7 @@ class ModsViewModel(
                     selectedRelease = chosenRelease,
                     loader = loader,
                     loaderVersion = "",
-                    loadingLoaderVersion = loader != ClientType.vanilla,
+                    loadingLoaderVersion = loader != ClientType.Vanilla,
                     error = null,
                 ),
             )
@@ -557,7 +714,7 @@ class ModsViewModel(
                     selectedRelease = chosen,
                     loader = chosen.loader,
                     loaderVersion = if (loaderChanged) "" else modal.loaderVersion,
-                    loadingLoaderVersion = loaderChanged && chosen.loader != ClientType.vanilla,
+                    loadingLoaderVersion = loaderChanged && chosen.loader != ClientType.Vanilla,
                     error = null,
                 ),
             )
@@ -568,11 +725,15 @@ class ModsViewModel(
     }
 
     private fun resolveModpackLoaderVersion(loader: ClientType, mcVersion: String) {
-        if (loader == ClientType.vanilla || mcVersion.isBlank()) return
+        if (loader == ClientType.Vanilla || mcVersion.isBlank()) return
         viewModelScope.launch {
             val resolved = runCatching {
                 withContext(Dispatchers.IO) {
                     getLoaderVersionsUseCase(loader, mcVersion).firstOrNull()?.version.orEmpty()
+                }
+            }.onFailure {
+                if (it is CancellationException) {
+                    ensureActive()
                 }
             }.getOrDefault("")
             _uiState.update { state ->
@@ -608,10 +769,14 @@ class ModsViewModel(
             val settings = observeSettingsUseCase().value
             val createdResult = runCatching {
                 withContext(Dispatchers.IO) {
-                    val resolvedLoaderVersion = if (modal.loader != ClientType.vanilla) {
+                    val resolvedLoaderVersion = if (modal.loader != ClientType.Vanilla) {
                         modal.loaderVersion.ifBlank {
                             runCatching {
                                 getLoaderVersionsUseCase(modal.loader, mcVersion).firstOrNull()?.version.orEmpty()
+                            }.onFailure {
+                                if (it is CancellationException) {
+                                    ensureActive()
+                                }
                             }.getOrDefault("")
                         }
                     } else {
@@ -621,8 +786,8 @@ class ModsViewModel(
                     val newInstance = saveInstanceUseCase(
                         InstanceData(
                             instanceName = finalName,
-                            versionFilter = VersionType.release.name,
-                            clientFilter = modal.loader.name,
+                            versionFilter = VersionType.Release.id,
+                            clientFilter = modal.loader.id,
                             version = mcVersion,
                             loaderVersion = resolvedLoaderVersion,
                             javaExec = settings.defaultJavaExec,
@@ -671,17 +836,17 @@ class ModsViewModel(
 
     fun buildPresetForCompatibility(compat: ResourceCompatibilityInfo): InstanceCreatePreset {
         val loader = if (compat.resource.resourceType.requiresModLoader) {
-            compat.recommendedLoader.takeIf { it != ClientType.vanilla }
+            compat.recommendedLoader.takeIf { it != ClientType.Vanilla }
                 ?: compat.supportedLoaders.firstOrNull()
-                ?: ClientType.fabric
+                ?: ClientType.Fabric
         } else {
-            ClientType.vanilla
+            ClientType.Vanilla
         }
         return InstanceCreatePreset(
             suggestedName = "${compat.resource.title.take(24)} (${compat.recommendedMinecraftVersion.ifBlank { "MC" }})",
             minecraftVersion = compat.recommendedMinecraftVersion,
             loader = loader,
-            iconKey = if (loader == ClientType.vanilla) InstanceIcon.SURVIVAL.key else InstanceIcon.MODDED.key,
+            iconKey = if (loader == ClientType.Vanilla) InstanceIcon.SURVIVAL.key else InstanceIcon.MODDED.key,
         )
     }
 }

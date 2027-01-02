@@ -8,24 +8,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import com.moddy.moddylauncher.core.util.MarkdownToHtmlConverter
 import com.moddy.moddylauncher.presentation.theme.ModdyTheme
-import java.awt.Desktop
-import java.awt.Dimension
-import java.awt.Graphics
-import java.awt.Graphics2D
-import java.awt.Rectangle
-import java.awt.RenderingHints
-import java.awt.Shape
+import java.awt.*
 import java.awt.event.ComponentAdapter
 import java.awt.event.ComponentEvent
 import java.net.URI
-import javax.swing.BorderFactory
-import javax.swing.JButton
-import javax.swing.JEditorPane
-import javax.swing.JScrollPane
-import javax.swing.ScrollPaneConstants
+import javax.swing.*
 import javax.swing.event.HyperlinkEvent
 import javax.swing.plaf.basic.BasicScrollBarUI
 import javax.swing.text.Element
+import javax.swing.text.StyleConstants
 import javax.swing.text.View
 import javax.swing.text.ViewFactory
 import javax.swing.text.html.HTML
@@ -55,9 +46,9 @@ fun ModdyHtmlWebView(
         )
     }
 
-    val bgAwt = remember(palette) { java.awt.Color(palette.inputBg.toArgb(), true) }
-    val trackAwt = remember(palette) { java.awt.Color(palette.panelBg.toArgb(), true) }
-    val thumbAwt = remember(palette) { java.awt.Color(palette.borderStrong.toArgb(), true) }
+    val bgAwt = remember(palette) { Color(palette.inputBg.toArgb(), true) }
+    val trackAwt = remember(palette) { Color(palette.panelBg.toArgb(), true) }
+    val thumbAwt = remember(palette) { Color(palette.borderStrong.toArgb(), true) }
 
     SwingPanel(
         background = palette.inputBg,
@@ -93,7 +84,7 @@ fun ModdyHtmlWebView(
                 viewport.addComponentListener(
                     object : ComponentAdapter() {
                         override fun componentResized(e: ComponentEvent?) {
-                            javax.swing.SwingUtilities.invokeLater {
+                            SwingUtilities.invokeLater {
                                 editorPane.ui?.getRootView(editorPane)?.preferenceChanged(null, true, true)
                                 editorPane.revalidate()
                                 editorPane.repaint()
@@ -131,7 +122,7 @@ private class ResponsiveHtmlEditorKit(
 ) : HTMLEditorKit() {
     private val responsiveFactory = object : HTMLFactory() {
         override fun create(elem: Element): View {
-            val kind = elem.attributes.getAttribute(javax.swing.text.StyleConstants.NameAttribute)
+            val kind = elem.attributes.getAttribute(StyleConstants.NameAttribute)
             if (kind == HTML.Tag.IMG) {
                 return ScaledImageView(elem, maxWidthProvider)
             }

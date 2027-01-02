@@ -12,11 +12,7 @@ import java.io.FileOutputStream
 import java.nio.file.Files
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
-import kotlin.test.assertTrue
+import kotlin.test.*
 
 class FileSystemInstanceStorageTest {
 
@@ -55,8 +51,8 @@ class FileSystemInstanceStorageTest {
             val first = save(
                 InstanceData(
                     instanceName = "Mi Perfil",
-                    versionFilter = VersionType.release.name,
-                    clientFilter = ClientType.fabric.name,
+                    versionFilter = VersionType.Release.name,
+                    clientFilter = ClientType.Fabric.name,
                     version = "1.21.4",
                     loaderVersion = "0.16.10",
                 ),
@@ -67,8 +63,8 @@ class FileSystemInstanceStorageTest {
             val second = save(
                 InstanceData(
                     instanceName = "Mi Perfil",
-                    versionFilter = VersionType.release.name,
-                    clientFilter = ClientType.vanilla.name,
+                    versionFilter = VersionType.Release.name,
+                    clientFilter = ClientType.Vanilla.name,
                     version = "1.21.4",
                 ),
             )
@@ -130,7 +126,7 @@ class FileSystemInstanceStorageTest {
             assertNotNull(legacy)
             assertEquals(2, legacy.id)
             assertEquals("Instance 2", legacy.instanceName)
-            assertEquals(ClientType.fabric.name, legacy.clientFilter)
+            assertEquals(ClientType.Fabric.name, legacy.clientFilter)
             assertTrue(File(legacyDir, "instance.json").isFile, "instance.json must be auto-generated")
 
             val named = discovered.firstOrNull { it.directory == "survival-1.20.1" }
@@ -165,8 +161,8 @@ class FileSystemInstanceStorageTest {
             val created = save(
                 InstanceData(
                     instanceName = "My Survival",
-                    versionFilter = VersionType.release.name,
-                    clientFilter = ClientType.vanilla.name,
+                    versionFilter = VersionType.Release.name,
+                    clientFilter = ClientType.Vanilla.name,
                     version = "1.21.4",
                 ),
             )

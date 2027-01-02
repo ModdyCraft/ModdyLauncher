@@ -6,32 +6,17 @@ import com.moddy.moddylauncher.core.config.AppConfig
 import com.moddy.moddylauncher.core.config.LauncherPaths
 import com.moddy.moddylauncher.core.process.SandboxEnvironmentInfo
 import com.moddy.moddylauncher.core.process.SandboxLaunchWrapper
-import com.moddy.moddylauncher.domain.model.BorderIntensity
-import com.moddy.moddylauncher.domain.model.CornerRadiusPreset
-import com.moddy.moddylauncher.domain.model.JavaRequirementInfo
-import com.moddy.moddylauncher.domain.model.LauncherSettings
-import com.moddy.moddylauncher.domain.model.SidebarStyle
-import com.moddy.moddylauncher.domain.model.ThemeMode
-import com.moddy.moddylauncher.domain.model.UiScalePreset
-import com.moddy.moddylauncher.domain.model.UpdateCheckResult
-import com.moddy.moddylauncher.domain.model.UpdateInfo
+import com.moddy.moddylauncher.domain.model.*
 import com.moddy.moddylauncher.domain.repository.LanguageInfo
 import com.moddy.moddylauncher.domain.repository.TranslationRepository
-import com.moddy.moddylauncher.domain.usecase.CheckForUpdatesUseCase
-import com.moddy.moddylauncher.domain.usecase.FactoryResetLauncherUseCase
-import com.moddy.moddylauncher.domain.usecase.GetJavaRequirementsUseCase
-import com.moddy.moddylauncher.domain.usecase.GetJreListUseCase
-import com.moddy.moddylauncher.domain.usecase.InstallAppUpdateUseCase
-import com.moddy.moddylauncher.domain.usecase.InstallJreUseCase
-import com.moddy.moddylauncher.domain.usecase.ObserveSettingsUseCase
-import com.moddy.moddylauncher.domain.usecase.UpdateSettingsUseCase
-import kotlinx.coroutines.Dispatchers
+import com.moddy.moddylauncher.domain.usecase.*
+import com.moddy.moddylauncher.presentation.components.LauncherToastBus
+import com.moddy.moddylauncher.presentation.components.LauncherToastKind
+import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.awt.Desktop
 import java.io.File
 
@@ -47,7 +32,9 @@ enum class SettingsTab(val titleKey: String) {
 
 data class SettingsUiState(
     val activeTab: SettingsTab = SettingsTab.GENERAL,
+    val savedSettings: LauncherSettings = LauncherSettings(),
     val settings: LauncherSettings = LauncherSettings(),
+    val unsavedChangesWarning: String? = null,
     val availableLanguages: List<LanguageInfo> = emptyList(),
     val languageFeedback: String? = null,
     // Personalization feedback
@@ -79,7 +66,9 @@ data class SettingsUiState(
     val registeringAssociation: Boolean = false,
     val associationMessage: String? = null,
     val associationError: Boolean = false,
-)
+) {
+    val hasUnsavedChanges: Boolean get() = settings != savedSettings
+}
 
 class SettingsViewModel(
     private val observeSettings: ObserveSettingsUseCase,
@@ -100,6 +89,7 @@ class SettingsViewModel(
         val current = observeSettings().value
         _uiState.update {
             it.copy(
+                savedSettings = current,
                 settings = current,
                 availableLanguages = translationRepository.observeAvailableLanguages().value,
                 widthInput = current.defaultWidth.takeIf { w -> w > 0 }?.toString().orEmpty(),
@@ -122,7 +112,16 @@ class SettingsViewModel(
         viewModelScope.launch {
             observeSettings().collect { latest ->
                 _uiState.update { state ->
-                    state.copy(settings = latest)
+                    if (state.hasUnsavedChanges) {
+                        state.copy(savedSettings = latest)
+                    } else {
+                        state.copy(
+                            savedSettings = latest,
+                            settings = latest,
+                            widthInput = latest.defaultWidth.takeIf { w -> w > 0 }?.toString().orEmpty(),
+                            heightInput = latest.defaultHeight.takeIf { h -> h > 0 }?.toString().orEmpty(),
+                        )
+                    }
                 }
             }
         }
@@ -136,10 +135,68 @@ class SettingsViewModel(
         loadAvailableJres()
     }
 
+    private fun updateDraft(transform: (LauncherSettings) -> LauncherSettings) {
+        _uiState.update { state ->
+            val updated = transform(state.settings)
+            state.copy(
+                settings = updated,
+                unsavedChangesWarning = if (updated == state.savedSettings) null else state.unsavedChangesWarning,
+            )
+        }
+    }
+
+    fun applyChanges() {
+        val state = _uiState.value
+        val draft = state.settings
+        if (draft == state.savedSettings) {
+            _uiState.update { it.copy(unsavedChangesWarning = null) }
+            return
+        }
+        val languageChanged = draft.language != state.savedSettings.language
+        updateSettings { draft }
+        if (languageChanged) {
+            translationRepository.setLanguage(draft.language)
+        }
+        val committed = observeSettings().value
+        _uiState.update {
+            it.copy(
+                savedSettings = committed,
+                settings = committed,
+                widthInput = committed.defaultWidth.takeIf { w -> w > 0 }?.toString().orEmpty(),
+                heightInput = committed.defaultHeight.takeIf { h -> h > 0 }?.toString().orEmpty(),
+                unsavedChangesWarning = null,
+            )
+        }
+        LauncherToastBus.show(
+            title = "Settings",
+            message = "Settings applied.",
+            kind = LauncherToastKind.SUCCESS,
+        )
+    }
+
+    fun discardChanges() {
+        val saved = observeSettings().value
+        _uiState.update {
+            it.copy(
+                savedSettings = saved,
+                settings = saved,
+                widthInput = saved.defaultWidth.takeIf { w -> w > 0 }?.toString().orEmpty(),
+                heightInput = saved.defaultHeight.takeIf { h -> h > 0 }?.toString().orEmpty(),
+                unsavedChangesWarning = null,
+                personalizationFeedback = null,
+                languageFeedback = null,
+            )
+        }
+    }
+
     private fun loadAvailableJres() {
         viewModelScope.launch {
             val (remoteJres, systemJres) = withContext(Dispatchers.IO) {
-                val remote = runCatching { getJreList() }.getOrDefault(listOf(8, 17, 21, 25))
+                val remote = runCatching { getJreList() }.onFailure {
+                    if (it is CancellationException) {
+                        ensureActive()
+                    }
+                }.getOrDefault(listOf(8, 17, 21, 25))
                 val detected = runCatching {
                     com.moddy.moddylauncher.core.java.JavaRuntimeDetector.detectAll()
                         .filterNot { it.isManaged }
@@ -159,9 +216,21 @@ class SettingsViewModel(
     }
 
     fun selectTab(tab: SettingsTab) {
+        val current = _uiState.value
+        if (tab == current.activeTab) return
+        if (current.hasUnsavedChanges) {
+            _uiState.update { it.copy(unsavedChangesWarning = "settings.unsaved_tab_warning") }
+            LauncherToastBus.show(
+                title = "Unsaved Changes",
+                message = "Apply or discard your changes before switching tabs.",
+                kind = LauncherToastKind.WARNING,
+            )
+            return
+        }
         _uiState.update {
             it.copy(
                 activeTab = tab,
+                unsavedChangesWarning = null,
                 javaRequirements = if (tab == SettingsTab.JAVA) getJavaRequirements() else it.javaRequirements,
                 sandboxEnvironment = if (tab == SettingsTab.SANDBOX) SandboxLaunchWrapper.detectEnvironment() else it.sandboxEnvironment,
                 personalizationFeedback = null,
@@ -172,57 +241,47 @@ class SettingsViewModel(
     // ---- Personalization ----
 
     fun setThemeMode(mode: ThemeMode) {
-        updateSettings { it.copy(themeMode = mode) }
+        updateDraft { it.copy(themeMode = mode) }
         _uiState.update { it.copy(personalizationFeedback = null) }
     }
 
     fun setCornerRadiusPreset(preset: CornerRadiusPreset) {
-        updateSettings { it.copy(cornerRadiusPreset = preset) }
-        _uiState.update { it.copy(personalizationFeedback = null) }
-    }
-
-    fun setBorderIntensity(intensity: BorderIntensity) {
-        updateSettings { it.copy(borderIntensity = intensity) }
+        updateDraft { it.copy(cornerRadiusPreset = preset) }
         _uiState.update { it.copy(personalizationFeedback = null) }
     }
 
     fun setEnableModalBlur(enabled: Boolean) {
-        updateSettings { it.copy(enableModalBlur = enabled) }
+        updateDraft { it.copy(enableModalBlur = enabled) }
         _uiState.update { it.copy(personalizationFeedback = null) }
     }
 
     fun togglePureBlackOled(enabled: Boolean) {
-        updateSettings { it.copy(pureBlackOled = enabled) }
+        updateDraft { it.copy(pureBlackOled = enabled) }
         _uiState.update { it.copy(personalizationFeedback = null) }
     }
 
     fun toggleCompactMode(enabled: Boolean) {
-        updateSettings { it.copy(compactMode = enabled) }
-        _uiState.update { it.copy(personalizationFeedback = null) }
-    }
-
-    fun setUiScale(scale: UiScalePreset) {
-        updateSettings { it.copy(uiScale = scale) }
+        updateDraft { it.copy(compactMode = enabled) }
         _uiState.update { it.copy(personalizationFeedback = null) }
     }
 
     fun toggleReduceMotion(enabled: Boolean) {
-        updateSettings { it.copy(reduceMotion = enabled) }
+        updateDraft { it.copy(reduceMotion = enabled) }
         _uiState.update { it.copy(personalizationFeedback = null) }
     }
 
     fun setSidebarStyle(style: SidebarStyle) {
-        updateSettings { it.copy(sidebarStyle = style) }
+        updateDraft { it.copy(sidebarStyle = style) }
         _uiState.update { it.copy(personalizationFeedback = null) }
     }
 
     fun toggleDiscordRichPresence(enabled: Boolean) {
-        updateSettings { it.copy(discordRichPresenceEnabled = enabled) }
+        updateDraft { it.copy(discordRichPresenceEnabled = enabled) }
         _uiState.update { it.copy(personalizationFeedback = null) }
     }
 
     fun resetPersonalization() {
-        updateSettings { it.resetPersonalization() }
+        updateDraft { it.resetPersonalization() }
         _uiState.update {
             it.copy(personalizationFeedback = "personalization.reset_done")
         }
@@ -231,15 +290,15 @@ class SettingsViewModel(
     // ---- Sandbox Mode (Global Configuration) ----
 
     fun toggleSandboxDefault(enabled: Boolean) {
-        updateSettings { it.copy(sandboxDefaultEnabled = enabled) }
+        updateDraft { it.copy(sandboxDefaultEnabled = enabled) }
     }
 
     fun toggleSandboxReadOnlyShared(enabled: Boolean) {
-        updateSettings { it.copy(sandboxReadOnlySharedDirs = enabled) }
+        updateDraft { it.copy(sandboxReadOnlySharedDirs = enabled) }
     }
 
     fun toggleSandboxBlockNetwork(enabled: Boolean) {
-        updateSettings { it.copy(sandboxBlockNetwork = enabled) }
+        updateDraft { it.copy(sandboxBlockNetwork = enabled) }
     }
 
     fun refreshSandboxDetection() {
@@ -309,7 +368,7 @@ class SettingsViewModel(
     // ---- Language / XML i18n ----
 
     fun setLanguage(code: String) {
-        translationRepository.setLanguage(code)
+        updateDraft { it.copy(language = code) }
         _uiState.update { it.copy(languageFeedback = null) }
     }
 
@@ -364,7 +423,7 @@ class SettingsViewModel(
 
     fun setDefaultRam(ramGb: Int) {
         val clamped = com.moddy.moddylauncher.core.system.SystemHardware.clampRamGb(ramGb)
-        updateSettings {
+        updateDraft {
             it.copy(
                 defaultRamGb = clamped,
                 defaultJvmArgs = AppConfig.buildDefaultJvmArgs(clamped),
@@ -373,47 +432,47 @@ class SettingsViewModel(
     }
 
     fun setDefaultJvmArgs(args: String) {
-        updateSettings { it.copy(defaultJvmArgs = args) }
+        updateDraft { it.copy(defaultJvmArgs = args) }
     }
 
     fun setDefaultJavaExec(javaExec: String) {
-        updateSettings { it.copy(defaultJavaExec = javaExec) }
+        updateDraft { it.copy(defaultJavaExec = javaExec) }
     }
 
     fun setDefaultWidth(value: String) {
         val digits = value.filter(Char::isDigit)
         _uiState.update { it.copy(widthInput = digits) }
-        updateSettings { it.copy(defaultWidth = digits.toLongOrNull() ?: 0L) }
+        updateDraft { it.copy(defaultWidth = digits.toLongOrNull() ?: 0L) }
     }
 
     fun setDefaultHeight(value: String) {
         val digits = value.filter(Char::isDigit)
         _uiState.update { it.copy(heightInput = digits) }
-        updateSettings { it.copy(defaultHeight = digits.toLongOrNull() ?: 0L) }
+        updateDraft { it.copy(defaultHeight = digits.toLongOrNull() ?: 0L) }
     }
 
     fun toggleDefaultFullWindow(enabled: Boolean) {
-        updateSettings { it.copy(defaultFullWindow = enabled) }
+        updateDraft { it.copy(defaultFullWindow = enabled) }
     }
 
     fun toggleSnapshots(enabled: Boolean) {
-        updateSettings { it.copy(enableSnapshots = enabled) }
+        updateDraft { it.copy(enableSnapshots = enabled) }
     }
 
     fun toggleOldVersions(enabled: Boolean) {
-        updateSettings { it.copy(enableOldVersions = enabled) }
+        updateDraft { it.copy(enableOldVersions = enabled) }
     }
 
     fun toggleAutoCheckUpdates(enabled: Boolean) {
-        updateSettings { it.copy(autoCheckUpdates = enabled) }
+        updateDraft { it.copy(autoCheckUpdates = enabled) }
     }
 
     fun setCurseForgeApiKey(key: String) {
-        updateSettings { it.copy(curseForgeApiKey = key.trim()) }
+        updateDraft { it.copy(curseForgeApiKey = key.trim()) }
     }
 
     fun setMicrosoftClientId(clientId: String) {
-        updateSettings { it.copy(microsoftClientId = clientId.trim()) }
+        updateDraft { it.copy(microsoftClientId = clientId.trim()) }
     }
 
     fun downloadRequiredJava(majorVersion: Int) {
@@ -428,6 +487,10 @@ class SettingsViewModel(
         viewModelScope.launch {
             runCatching {
                 withContext(Dispatchers.IO) { installJre(majorVersion) }
+            }.onFailure {
+                if (it is CancellationException) {
+                    ensureActive()
+                }
             }
             _uiState.update { it.copy(javaRequirements = getJavaRequirements()) }
         }

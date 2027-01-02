@@ -1,10 +1,6 @@
 ﻿package com.moddy.moddylauncher.presentation.components
 
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathFillType
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
@@ -749,6 +745,215 @@ object ModdyIcons {
             curveTo(5f, 9.9f, 5.9f, 9f, 7f, 9f)
             close()
         }
+    }
+
+    /** Vanilla grass/cube block emblem */
+    val LoaderVanilla: ImageVector by lazy {
+        icon("loader_vanilla") {
+            moveTo(12f, 2.5f)
+            lineTo(20.5f, 7f)
+            verticalLineTo(17f)
+            lineTo(12f, 21.5f)
+            lineTo(3.5f, 17f)
+            verticalLineTo(7f)
+            close()
+            moveTo(12f, 4.7f)
+            lineTo(5.8f, 8f)
+            lineTo(12f, 11.3f)
+            lineTo(18.2f, 8f)
+            close()
+            moveTo(5.5f, 10f)
+            verticalLineTo(15.8f)
+            lineTo(11f, 18.8f)
+            verticalLineTo(13f)
+            close()
+            moveTo(18.5f, 10f)
+            lineTo(13f, 13f)
+            verticalLineTo(18.8f)
+            lineTo(18.5f, 15.8f)
+            close()
+        }
+    }
+
+    /** Fabric scroll emblem */
+    val LoaderFabric: ImageVector by lazy {
+        icon("loader_fabric") {
+            moveTo(6f, 4f)
+            horizontalLineTo(18f)
+            curveTo(19.1f, 4f, 20f, 4.9f, 20f, 6f)
+            verticalLineTo(15.5f)
+            curveTo(20f, 16.6f, 19.1f, 17.5f, 18f, 17.5f)
+            horizontalLineTo(15f)
+            verticalLineTo(20f)
+            horizontalLineTo(6f)
+            curveTo(4.9f, 20f, 4f, 19.1f, 4f, 18f)
+            verticalLineTo(6f)
+            curveTo(4f, 4.9f, 4.9f, 4f, 6f, 4f)
+            close()
+            moveTo(7f, 7.5f)
+            verticalLineTo(9.5f)
+            horizontalLineTo(16f)
+            verticalLineTo(7.5f)
+            close()
+            moveTo(7f, 11.5f)
+            verticalLineTo(13.5f)
+            horizontalLineTo(13.5f)
+            verticalLineTo(11.5f)
+            close()
+        }
+    }
+
+    /** Forge anvil emblem */
+    val LoaderForge: ImageVector by lazy {
+        icon("loader_forge") {
+            moveTo(2f, 7f)
+            horizontalLineTo(21f)
+            lineTo(19f, 11f)
+            horizontalLineTo(15.5f)
+            lineTo(16.5f, 15f)
+            horizontalLineTo(19.5f)
+            verticalLineTo(18f)
+            horizontalLineTo(4.5f)
+            verticalLineTo(15f)
+            horizontalLineTo(7.5f)
+            lineTo(8.5f, 11f)
+            horizontalLineTo(5f)
+            curveTo(3.2f, 11f, 2f, 9.4f, 2f, 7f)
+            close()
+        }
+    }
+
+    /** NeoForge sharp geometric fox/spark emblem */
+    val LoaderNeoForge: ImageVector by lazy {
+        icon("loader_neoforge") {
+            moveTo(4f, 4f)
+            lineTo(9.5f, 7.5f)
+            horizontalLineTo(14.5f)
+            lineTo(20f, 4f)
+            lineTo(19f, 13f)
+            lineTo(12f, 20.5f)
+            lineTo(5f, 13f)
+            close()
+            moveTo(8.5f, 11.5f)
+            lineTo(12f, 15.5f)
+            lineTo(15.5f, 11.5f)
+            lineTo(12f, 9.5f)
+            close()
+        }
+    }
+
+    /** Quilt 2x2 stitched patch emblem */
+    val LoaderQuilt: ImageVector by lazy {
+        icon("loader_quilt") {
+            moveTo(4f, 4f)
+            horizontalLineTo(11f)
+            verticalLineTo(11f)
+            horizontalLineTo(4f)
+            close()
+            moveTo(13f, 4f)
+            horizontalLineTo(20f)
+            verticalLineTo(11f)
+            horizontalLineTo(13f)
+            close()
+            moveTo(4f, 13f)
+            horizontalLineTo(11f)
+            verticalLineTo(20f)
+            horizontalLineTo(4f)
+            close()
+            moveTo(13f, 13f)
+            horizontalLineTo(17.5f)
+            lineTo(20f, 15.5f)
+            verticalLineTo(20f)
+            horizontalLineTo(13f)
+            close()
+        }
+    }
+
+    /** Client desktop monitor icon */
+    val ClientMonitor: ImageVector by lazy {
+        icon("client_monitor") {
+            moveTo(3f, 4f)
+            horizontalLineTo(21f)
+            curveTo(21.55f, 4f, 22f, 4.45f, 22f, 5f)
+            verticalLineTo(16f)
+            curveTo(22f, 16.55f, 21.55f, 17f, 21f, 17f)
+            horizontalLineTo(14f)
+            verticalLineTo(19f)
+            horizontalLineTo(16.5f)
+            verticalLineTo(21f)
+            horizontalLineTo(7.5f)
+            verticalLineTo(19f)
+            horizontalLineTo(10f)
+            verticalLineTo(17f)
+            horizontalLineTo(3f)
+            curveTo(2.45f, 17f, 2f, 16.55f, 2f, 16f)
+            verticalLineTo(5f)
+            curveTo(2f, 4.45f, 2.45f, 4f, 3f, 4f)
+            close()
+            moveTo(4f, 6f)
+            verticalLineTo(15f)
+            horizontalLineTo(20f)
+            verticalLineTo(6f)
+            close()
+        }
+    }
+
+    /** Server rack stack icon */
+    val ServerStack: ImageVector by lazy {
+        icon("server_stack") {
+            moveTo(3f, 4f)
+            horizontalLineTo(21f)
+            verticalLineTo(10f)
+            horizontalLineTo(3f)
+            close()
+            moveTo(5f, 6f)
+            verticalLineTo(8f)
+            horizontalLineTo(7f)
+            verticalLineTo(6f)
+            close()
+            moveTo(3f, 14f)
+            horizontalLineTo(21f)
+            verticalLineTo(20f)
+            horizontalLineTo(3f)
+            close()
+            moveTo(5f, 16f)
+            verticalLineTo(18f)
+            horizontalLineTo(7f)
+            verticalLineTo(16f)
+            close()
+        }
+    }
+
+    /** Exclude circle-slash icon (⊘) */
+    val Exclude: ImageVector by lazy {
+        icon("exclude") {
+            moveTo(12f, 2f)
+            curveTo(6.48f, 2f, 2f, 6.48f, 2f, 12f)
+            curveTo(2f, 17.52f, 6.48f, 22f, 12f, 22f)
+            curveTo(17.52f, 22f, 22f, 17.52f, 22f, 12f)
+            curveTo(22f, 6.48f, 17.52f, 2f, 12f, 2f)
+            close()
+            moveTo(4f, 12f)
+            curveTo(4f, 7.58f, 7.58f, 4f, 12f, 4f)
+            curveTo(13.85f, 4f, 15.55f, 4.63f, 16.9f, 5.69f)
+            lineTo(5.69f, 16.9f)
+            curveTo(4.63f, 15.55f, 4f, 13.85f, 4f, 12f)
+            close()
+            moveTo(12f, 20f)
+            curveTo(10.15f, 20f, 8.45f, 19.37f, 7.1f, 18.31f)
+            lineTo(18.31f, 7.1f)
+            curveTo(19.37f, 8.45f, 20f, 10.15f, 20f, 12f)
+            curveTo(20f, 16.42f, 16.42f, 20f, 12f, 20f)
+            close()
+        }
+    }
+
+    fun forLoader(loader: com.moddy.moddylauncher.domain.model.ClientType): ImageVector = when (loader) {
+        com.moddy.moddylauncher.domain.model.ClientType.Fabric -> LoaderFabric
+        com.moddy.moddylauncher.domain.model.ClientType.Forge -> LoaderForge
+        com.moddy.moddylauncher.domain.model.ClientType.NeoForge -> LoaderNeoForge
+        com.moddy.moddylauncher.domain.model.ClientType.Quilt -> LoaderQuilt
+        else -> LoaderVanilla
     }
 
     private fun icon(

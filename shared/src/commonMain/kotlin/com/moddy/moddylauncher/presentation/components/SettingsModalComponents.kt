@@ -1,44 +1,20 @@
 package com.moddy.moddylauncher.presentation.components
 
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.*
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,6 +32,7 @@ import com.moddy.moddylauncher.presentation.theme.ModdyTheme
 import com.moddy.moddylauncher.presentation.theme.tr
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Shared animated modal shell used by both Global Launcher Settings and Instance Settings.
@@ -66,6 +43,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun SettingsModalShell(
     onDismiss: () -> Unit,
+    dismissOnClickOutside: Boolean = false,
     headerContent: @Composable RowScope.() -> Unit,
     content: @Composable ColumnScope.(requestClose: () -> Unit) -> Unit,
 ) {
@@ -87,7 +65,7 @@ fun SettingsModalShell(
             } else {
                 visible = false
                 scope.launch {
-                    delay(145L)
+                    delay(145L.milliseconds)
                     onDismiss()
                 }
             }
@@ -103,8 +81,11 @@ fun SettingsModalShell(
     )
 
     Dialog(
-        onDismissRequest = requestClose,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        onDismissRequest = { if (dismissOnClickOutside) requestClose() },
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnClickOutside = dismissOnClickOutside,
+        ),
     ) {
         Box(
             contentAlignment = Alignment.Center,
@@ -114,7 +95,7 @@ fun SettingsModalShell(
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
-                    onClick = requestClose,
+                    onClick = { if (dismissOnClickOutside) requestClose() },
                 )
                 .padding(horizontal = 24.dp, vertical = 20.dp),
         ) {

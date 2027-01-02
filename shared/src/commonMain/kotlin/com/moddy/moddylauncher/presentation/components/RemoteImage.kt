@@ -1,4 +1,4 @@
-﻿package com.moddy.moddylauncher.presentation.components
+package com.moddy.moddylauncher.presentation.components
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -7,12 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,7 +21,6 @@ import com.moddy.moddylauncher.core.config.LauncherPaths
 import com.moddy.moddylauncher.presentation.theme.ModdyColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.jetbrains.skia.Image as SkiaImage
 import org.jetbrains.skia.Rect
 import org.jetbrains.skia.SamplingMode
 import org.jetbrains.skia.Surface
@@ -35,6 +29,7 @@ import java.net.URI
 import java.security.MessageDigest
 import kotlin.math.max
 import kotlin.math.roundToInt
+import org.jetbrains.skia.Image as SkiaImage
 
 /**
  * Byte-bounded in-memory LRU cache for downscaled ImageBitmaps.
@@ -73,24 +68,10 @@ object BitmapLruCache {
     }
 
     @Synchronized
-    fun trimToHalf() {
-        val targetBytes = MAX_BYTES / 2L
-        val iter = map.entries.iterator()
-        while (iter.hasNext() && currentBytes > targetBytes) {
-            val eldest = iter.next()
-            currentBytes -= eldest.value.byteSize
-            iter.remove()
-        }
-    }
-
-    @Synchronized
     fun clear() {
         map.clear()
         currentBytes = 0L
     }
-
-    @Synchronized
-    fun estimatedBytes(): Long = currentBytes
 }
 
 /**

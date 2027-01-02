@@ -8,6 +8,6 @@ import kotlinx.serialization.json.JsonElement
 data class Arguments(
     @SerialName("default-user-jvm")
     val defaultUserJvm: List<DefaultUserJvm> = emptyList(),
-    val game: List<JsonElement>,
-    val jvm: List<JsonElement>
+    val game: List<JsonElement> = emptyList(),
+    val jvm: List<JsonElement> = emptyList(),
 )

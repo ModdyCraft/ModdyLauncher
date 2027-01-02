@@ -1,19 +1,14 @@
 package com.moddy.moddylauncher.data.remote
 
 import com.moddy.moddylauncher.core.config.AppConfig
-import com.moddy.moddylauncher.domain.model.AboutAppInfo
-import com.moddy.moddylauncher.domain.model.AboutRepository
-import com.moddy.moddylauncher.domain.model.GitHubAuthorInfo
-import com.moddy.moddylauncher.domain.model.GitHubAuthorProfileDto
-import com.moddy.moddylauncher.domain.model.GitHubRelease
-import com.moddy.moddylauncher.domain.model.GitHubRepoMetadataDto
-import com.moddy.moddylauncher.domain.model.LatestReleaseSummary
-import io.ktor.client.HttpClient
-import io.ktor.client.call.body
-import io.ktor.client.request.get
-import io.ktor.client.request.header
-import io.ktor.http.HttpHeaders
-import io.ktor.http.HttpStatusCode
+import com.moddy.moddylauncher.domain.model.*
+import io.ktor.client.*
+import io.ktor.client.call.*
+import io.ktor.client.request.*
+import io.ktor.http.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /**
  * Fetches latest release summary and author/repository metadata strictly from GitHub APIs,
@@ -28,16 +23,28 @@ class GitHubAboutRepositoryImpl(
         val repo = AppConfig.GITHUB_REPO
 
         var fetchError: String? = null
-        val release = runCatching { fetchLatestRelease(owner, repo) }
+        val release = runCatching { fetchLatestRelease(owner, repo) }.onFailure {
+            if (it is CancellationException) {
+                currentCoroutineContext().ensureActive()
+            }
+        }
             .onFailure { fetchError = it.message }
             .getOrNull()
 
-        val repoMeta = runCatching { fetchRepoMetadata(owner, repo) }
+        val repoMeta = runCatching { fetchRepoMetadata(owner, repo) }.onFailure {
+            if (it is CancellationException) {
+                currentCoroutineContext().ensureActive()
+            }
+        }
             .onFailure { if (fetchError == null) fetchError = it.message }
             .getOrNull()
 
         val profileLogin = repoMeta?.owner?.login?.takeIf { it.isNotBlank() } ?: owner
-        val userProfile = runCatching { fetchAuthorProfile(profileLogin) }
+        val userProfile = runCatching { fetchAuthorProfile(profileLogin) }.onFailure {
+            if (it is CancellationException) {
+                currentCoroutineContext().ensureActive()
+            }
+        }
             .onFailure { if (fetchError == null) fetchError = it.message }
             .getOrNull()
 

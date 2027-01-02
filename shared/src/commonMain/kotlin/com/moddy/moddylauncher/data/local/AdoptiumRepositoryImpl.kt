@@ -24,17 +24,24 @@ class AdoptiumRepositoryImpl(
         val os = getAdoptiumOS()
         val arch = getAdoptiumArch()
 
-        val asset = api.getAssetsById(id = version, arch = arch, os = os)
-            ?: error("No se encontro JRE $version para $os/$arch en Adoptium.")
+        val (downloadUrl, fileName, expectedSha256) = if (version.equals(LEGACY_JAVA8_VERSION, ignoreCase = true)) {
+            val ext = if (LauncherPaths.isWindows) "zip" else "tar.gz"
+            val legacyUrl = "https://api.adoptium.net/v3/binary/version/$LEGACY_JAVA8_RELEASE_TAG/$os/$arch/jre/hotspot/normal/eclipse"
+            Triple(legacyUrl, "OpenJDK8U-jre_${arch}_${os}_hotspot_$LEGACY_JAVA8_VERSION.$ext", null)
+        } else {
+            val asset = api.getAssetsById(id = version, arch = arch, os = os)
+                ?: error("Could not find JRE $version for $os/$arch on Adoptium.")
+            val packageInfo = asset.binary.packageX
+            Triple(packageInfo.link, packageInfo.name, packageInfo.checksum.takeIf { it.isNotBlank() })
+        }
 
-        val packageInfo = asset.binary.packageX
-        val archiveFile = File(LauncherPaths.javaJRE, packageInfo.name)
+        val archiveFile = File(LauncherPaths.javaJRE, fileName)
 
         downloader.downloadFile(
-            url = packageInfo.link,
+            url = downloadUrl,
             destination = archiveFile,
             output = output,
-            expectedSha256 = packageInfo.checksum.takeIf { it.isNotBlank() },
+            expectedSha256 = expectedSha256,
         )
 
         output("[JRE] Extracting ${archiveFile.name}...")
@@ -125,6 +132,15 @@ class AdoptiumRepositoryImpl(
         "x86", "i386", "i686" -> "x86"
         "aarch64", "arm64" -> "aarch64"
         "arm" -> "arm"
-        else -> error("Arquitectura no soportada")
+        else -> error("Unsupported CPU architecture")
+    }
+
+    companion object {
+        /**
+         * Java 8u312 (< 8u321) runtime used automatically for legacy Forge 1.16.5 (< 36.2.34)
+         * builds that crash on modern Java 8u321+ due to `ManifestEntryVerifier.<init>` changes.
+         */
+        const val LEGACY_JAVA8_VERSION = "8u312"
+        const val LEGACY_JAVA8_RELEASE_TAG = "jdk8u312-b07"
     }
 }

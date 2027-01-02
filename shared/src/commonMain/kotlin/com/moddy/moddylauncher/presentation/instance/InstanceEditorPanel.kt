@@ -1,45 +1,14 @@
 ﻿package com.moddy.moddylauncher.presentation.instance
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,16 +26,7 @@ import com.moddy.moddylauncher.domain.model.ClientType
 import com.moddy.moddylauncher.domain.model.InstanceCreatePreset
 import com.moddy.moddylauncher.domain.model.LoaderVersionStability
 import com.moddy.moddylauncher.domain.model.ModLoaderVersion
-import com.moddy.moddylauncher.presentation.components.InstanceIconImage
-import com.moddy.moddylauncher.presentation.components.InstanceIconPicker
-import com.moddy.moddylauncher.presentation.components.ModdyBadge
-import com.moddy.moddylauncher.presentation.components.ModdyButton
-import com.moddy.moddylauncher.presentation.components.ModdyButtonVariant
-import com.moddy.moddylauncher.presentation.components.ModdyDropdown
-import com.moddy.moddylauncher.presentation.components.ModdyIcons
-import com.moddy.moddylauncher.presentation.components.ModdySegmentedChoice
-import com.moddy.moddylauncher.presentation.components.ModdyTextField
-import com.moddy.moddylauncher.presentation.components.loaderAccentColor
+import com.moddy.moddylauncher.presentation.components.*
 import com.moddy.moddylauncher.presentation.theme.ModdyColors
 import com.moddy.moddylauncher.presentation.theme.ModdyTheme
 import com.moddy.moddylauncher.presentation.theme.tr
@@ -74,14 +34,12 @@ import org.koin.compose.viewmodel.koinViewModel
 import kotlin.math.roundToInt
 
 private val SupportedModLoaders = listOf(
-    ClientType.vanilla,
-    ClientType.fabric,
-    ClientType.forge,
-    ClientType.neo_forge,
-    ClientType.quilt,
+    ClientType.Vanilla,
+    ClientType.Fabric,
+    ClientType.Forge,
+    ClientType.NeoForge,
+    ClientType.Quilt,
 )
-
-private val EditorRamPresets = listOf(2, 4, 6, 8, 12, 16)
 
 internal enum class InstanceEditorSection(
     val titleKey: String,
@@ -163,8 +121,8 @@ fun InstanceEditorPanelContent(
 
     val isVersionLocked = uiState.loading || uiState.loadingLoaderVersions
     val canSave = !isVersionLocked &&
-        uiState.version.isNotBlank() &&
-        (!uiState.needsLoaderVersion || uiState.loaderVersion.isNotBlank())
+            uiState.version.isNotBlank() &&
+            (!uiState.needsLoaderVersion || uiState.loaderVersion.isNotBlank())
 
     Column(
         modifier = modifier
@@ -211,7 +169,7 @@ fun InstanceEditorPanelContent(
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    // Clickable Instance Icon with subtle Change Icon badge
+                    // Clickable Instance Icon — single-step: opens icon picker modal directly
                     Box(
                         modifier = Modifier
                             .size(68.dp)
@@ -221,7 +179,7 @@ fun InstanceEditorPanelContent(
                                 color = if (showIconPicker) ModdyColors.Accent else ModdyColors.BorderStrong,
                                 shape = iconShape,
                             )
-                            .clickable { showIconPicker = !showIconPicker }
+                            .clickable { showIconPicker = true }
                             .pointerHoverIcon(PointerIcon.Hand),
                     ) {
                         InstanceIconImage(
@@ -272,14 +230,13 @@ fun InstanceEditorPanelContent(
                 }
 
                 if (showIconPicker) {
-                    HorizontalDivider(color = ModdyColors.Border, thickness = 1.dp)
-                    InstanceIconPicker(
+                    InstanceIconPickerModal(
                         selectedKey = uiState.iconKey,
                         onSelect = { key ->
                             onIconSelect(key)
                             showIconPicker = false
                         },
-                        previewSize = 54.dp,
+                        onDismiss = { showIconPicker = false },
                     )
                 }
             }
@@ -308,43 +265,12 @@ fun InstanceEditorPanelContent(
                     )
                 }
 
-                // Horizontal Mod Loader Pill Bar (matching Instance Detail style)
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    SupportedModLoaders.forEach { loader ->
-                        val active = uiState.clientFilter == loader
-                        val pillShape = RoundedCornerShape(8.dp)
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(pillShape)
-                                .background(
-                                    if (active) ModdyColors.Accent.copy(alpha = 0.16f) else ModdyColors.InputBg,
-                                )
-                                .border(
-                                    width = if (active) 1.5.dp else 1.dp,
-                                    color = if (active) ModdyColors.Accent else ModdyColors.Border,
-                                    shape = pillShape,
-                                )
-                                .clickable(enabled = !isVersionLocked) { onClientFilterChange(loader.name) }
-                                .pointerHoverIcon(if (isVersionLocked) PointerIcon.Default else PointerIcon.Hand)
-                                .padding(horizontal = 8.dp, vertical = 10.dp),
-                        ) {
-                            Text(
-                                text = loader.displayName,
-                                color = if (active) ModdyColors.Accent else ModdyColors.TextPrimary,
-                                fontSize = 12.5.sp,
-                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
+                // Modern Modloader Card Selector with official-style loader icons
+                ModLoaderCardSelector(
+                    selectedLoader = uiState.clientFilter,
+                    onSelect = onClientFilterChange,
+                    enabled = !isVersionLocked,
+                )
 
                 if (uiState.availableVersionTypes.size > 1) {
                     ModdySegmentedChoice(
@@ -408,7 +334,7 @@ fun InstanceEditorPanelContent(
                     )
                 }
 
-                com.moddy.moddylauncher.presentation.components.RamAllocationSlider(
+                RamAllocationSlider(
                     selectedRamGb = uiState.ramGb,
                     onSelectRamGb = onRamChange,
                 )
@@ -631,6 +557,7 @@ internal fun ModLoaderCardSelector(
             SupportedModLoaders.forEach { loader ->
                 val active = loader == selectedLoader
                 val accent = loaderAccentColor(loader)
+                val loaderIcon = ModdyIcons.forLoader(loader)
                 val interaction = remember { MutableInteractionSource() }
                 val hovered by interaction.collectIsHoveredAsState()
                 Column(
@@ -641,7 +568,7 @@ internal fun ModLoaderCardSelector(
                         .clip(cardShape)
                         .background(
                             when {
-                                active -> accent.copy(alpha = if (enabled) 0.16f else 0.08f)
+                                active -> accent.copy(alpha = if (enabled) 0.18f else 0.08f)
                                 hovered && enabled -> ModdyColors.SurfaceHover
                                 else -> ModdyColors.InputBg
                             },
@@ -658,18 +585,26 @@ internal fun ModLoaderCardSelector(
                         .hoverable(interaction)
                         .clickable(enabled = enabled) { onSelect(loader.name) }
                         .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default)
-                        .padding(vertical = 10.dp, horizontal = 6.dp),
+                        .padding(vertical = 12.dp, horizontal = 8.dp),
                 ) {
                     Box(
+                        contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(if (active) accent else accent.copy(alpha = 0.45f)),
-                    )
+                            .size(30.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (active) accent.copy(alpha = 0.22f) else ModdyColors.SurfaceElevated),
+                    ) {
+                        Icon(
+                            imageVector = loaderIcon,
+                            contentDescription = loader.displayName,
+                            tint = if (active) accent else ModdyColors.TextSecondary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                     Text(
                         text = loader.displayName,
                         color = if (active) ModdyColors.TextPrimary else ModdyColors.TextSecondary,
-                        fontSize = 11.5.sp,
+                        fontSize = 12.sp,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -700,12 +635,16 @@ internal fun LoaderVersionSelectorBlock(
     val alphaTag = tr("loader.stability_alpha")
 
     fun formatEntry(entry: ModLoaderVersion): String {
-        val tag = when (entry.stability) {
-            LoaderVersionStability.RELEASE -> releaseTag
-            LoaderVersionStability.BETA -> betaTag
-            LoaderVersionStability.ALPHA -> alphaTag
+        val badges = buildList {
+            if (entry.recommended) add("Recommended")
+            if (entry.isLatest && !entry.recommended) add("Latest")
+            when (entry.stability) {
+                LoaderVersionStability.BETA -> add(betaTag)
+                LoaderVersionStability.ALPHA -> add(alphaTag)
+                LoaderVersionStability.RELEASE -> if (!entry.recommended && !entry.isLatest) add(releaseTag)
+            }
         }
-        return "${entry.version}  [$tag]"
+        return if (badges.isEmpty()) entry.version else "${entry.version}  [${badges.joinToString(" • ")}]"
     }
 
     val labeledToRaw = remember(entries, releaseTag, betaTag, alphaTag) {
@@ -742,14 +681,26 @@ internal fun LoaderVersionSelectorBlock(
             horizontalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            selectedEntry?.let { entry ->
-                val (badgeText, badgeColor) = when (entry.stability) {
-                    LoaderVersionStability.RELEASE -> releaseTag to ModdyColors.StatusReady
-                    LoaderVersionStability.BETA -> betaTag to ModdyColors.AccentBright
-                    LoaderVersionStability.ALPHA -> alphaTag to ModdyColors.DangerBright
-                }
-                ModdyBadge(text = badgeText, accentColor = badgeColor)
-            } ?: Spacer(Modifier.width(1.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                selectedEntry?.let { entry ->
+                    if (entry.recommended) {
+                        ModdyBadge(text = "Recommended", accentColor = Color(0xFF1BD96A))
+                    } else if (entry.isLatest) {
+                        ModdyBadge(text = "Latest", accentColor = ModdyColors.Info)
+                    }
+                    val (badgeText, badgeColor) = when (entry.stability) {
+                        LoaderVersionStability.RELEASE -> releaseTag to ModdyColors.StatusReady
+                        LoaderVersionStability.BETA -> betaTag to ModdyColors.AccentBright
+                        LoaderVersionStability.ALPHA -> alphaTag to ModdyColors.DangerBright
+                    }
+                    if (!entry.recommended || entry.stability != LoaderVersionStability.RELEASE) {
+                        ModdyBadge(text = badgeText, accentColor = badgeColor)
+                    }
+                } ?: Spacer(Modifier.width(1.dp))
+            }
 
             if (hasUnstableBuilds || entries.any { it.stability != LoaderVersionStability.RELEASE }) {
                 Row(
@@ -833,7 +784,8 @@ internal fun InstanceRamControl(
     val boxShape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
     val pillShape = RoundedCornerShape(style.badgeCornerRadiusDp.dp)
     val memProfile = remember { com.moddy.moddylauncher.core.system.SystemHardware.memoryProfile }
-    val presets = remember(memProfile) { com.moddy.moddylauncher.core.system.SystemHardware.ramPresetsForHost(memProfile) }
+    val presets =
+        remember(memProfile) { com.moddy.moddylauncher.core.system.SystemHardware.ramPresetsForHost(memProfile) }
     val minGb = memProfile.minAllocatableGb
     val maxGb = memProfile.maxAllocatableGb
     val clampedRam = com.moddy.moddylauncher.core.system.SystemHardware.clampRamGb(ramGb, memProfile)
@@ -845,7 +797,11 @@ internal fun InstanceRamControl(
             .fillMaxWidth()
             .clip(boxShape)
             .background(ModdyColors.InputBg)
-            .border(1.dp, if (isHighAllocation) ModdyColors.AccentBright.copy(alpha = 0.6f) else ModdyColors.Border, boxShape)
+            .border(
+                1.dp,
+                if (isHighAllocation) ModdyColors.AccentBright.copy(alpha = 0.6f) else ModdyColors.Border,
+                boxShape
+            )
             .padding(14.dp),
     ) {
         Row(

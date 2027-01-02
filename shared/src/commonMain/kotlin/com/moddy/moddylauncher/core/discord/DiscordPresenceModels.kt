@@ -31,7 +31,7 @@ object DiscordPresenceFormatter {
     const val LARGE_IMAGE_KEY = "default"
     const val LARGE_IMAGE_TEXT = AppConfig.APP_NAME
     const val DEFAULT_IN_LAUNCHER_DETAILS = "In the launcher"
-    const val DEFAULT_PLAYING_TEMPLATE = "Playing %1\$s"
+    const val DEFAULT_PLAYING_TEMPLATE = $$"Playing %1$s"
     private const val MAX_DISCORD_FIELD_LENGTH = 128
 
     val DEFAULT_BUTTON = DiscordButton(
@@ -100,7 +100,7 @@ object DiscordPresenceFormatter {
     ): DiscordActivity {
         val cleanName = instanceName.trim().ifBlank { "Minecraft" }
         val detailsRaw = when {
-            playingTemplate.contains("%1\$s") -> playingTemplate.replace("%1\$s", cleanName)
+            playingTemplate.contains($$"%1$s") -> playingTemplate.replace($$"%1$s", cleanName)
             playingTemplate.contains("%s") -> playingTemplate.replaceFirst("%s", cleanName)
             playingTemplate.isNotBlank() -> "$playingTemplate $cleanName"
             else -> "Playing $cleanName"

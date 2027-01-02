@@ -4,20 +4,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -39,15 +28,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moddy.moddylauncher.domain.model.MicrosoftAuthStep
-import com.moddy.moddylauncher.presentation.components.ModdyBackground
-import com.moddy.moddylauncher.presentation.components.ModdyBadge
-import com.moddy.moddylauncher.presentation.components.ModdyButton
-import com.moddy.moddylauncher.presentation.components.ModdyButtonVariant
-import com.moddy.moddylauncher.presentation.components.ModdyIcons
-import com.moddy.moddylauncher.presentation.components.ModdyPanel
-import com.moddy.moddylauncher.presentation.components.ModdyTextField
+import com.moddy.moddylauncher.presentation.components.*
 import com.moddy.moddylauncher.presentation.shell.LocalWindowFrameController
-import com.moddy.moddylauncher.presentation.components.openUrlInSystemBrowser
+import com.moddy.moddylauncher.presentation.shell.WindowDisplayMode
 import com.moddy.moddylauncher.presentation.theme.ModdyColors
 import com.moddy.moddylauncher.presentation.theme.ModdyTheme
 import com.moddy.moddylauncher.presentation.theme.tr
@@ -89,7 +72,7 @@ fun AuthScreenContent(
     val tabShape = RoundedCornerShape(ModdyTheme.style.buttonCornerRadiusDp.coerceAtMost(14f).dp)
     val chrome = LocalWindowFrameController.current
 
-    ModdyBackground(showMascotSilhouette = true) {
+    ModdyBackground {
         Box(modifier = Modifier.fillMaxSize()) {
             if (chrome.isCustomChrome) {
                 Row(
@@ -119,8 +102,8 @@ fun AuthScreenContent(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         val modeIcon = when (chrome.displayMode) {
-                            com.moddy.moddylauncher.presentation.shell.WindowDisplayMode.WINDOWED -> ModdyIcons.Maximize
-                            com.moddy.moddylauncher.presentation.shell.WindowDisplayMode.MAXIMIZED -> ModdyIcons.RestoreWindow
+                            WindowDisplayMode.WINDOWED -> ModdyIcons.Maximize
+                            WindowDisplayMode.MAXIMIZED -> ModdyIcons.RestoreWindow
                         }
                         listOf(
                             ModdyIcons.Minimize to chrome.onMinimize,

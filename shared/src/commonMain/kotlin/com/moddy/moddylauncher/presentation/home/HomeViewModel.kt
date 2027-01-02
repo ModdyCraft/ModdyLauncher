@@ -2,56 +2,31 @@ package com.moddy.moddylauncher.presentation.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.moddy.moddylauncher.domain.model.CatalogFilterPreset
-import com.moddy.moddylauncher.domain.model.ClientType
-import com.moddy.moddylauncher.domain.model.DownloadNotificationState
-import com.moddy.moddylauncher.domain.model.DownloadTask
-import com.moddy.moddylauncher.domain.model.DownloadTaskKind
-import com.moddy.moddylauncher.domain.model.InstanceCreatePreset
-import com.moddy.moddylauncher.domain.model.InstanceData
-import com.moddy.moddylauncher.domain.model.InstanceDiskSummary
-import com.moddy.moddylauncher.domain.model.InstancePlayStats
-import com.moddy.moddylauncher.domain.model.InstanceViewMode
-import com.moddy.moddylauncher.domain.model.MicrosoftAuthStep
-import com.moddy.moddylauncher.domain.model.MinecraftAccount
-import com.moddy.moddylauncher.domain.model.ModPlatform
-import com.moddy.moddylauncher.domain.model.ModSearchItem
-import com.moddy.moddylauncher.domain.model.RecentWorldInfo
-import com.moddy.moddylauncher.domain.model.ResourceSortOption
-import com.moddy.moddylauncher.domain.model.ResourceType
-import com.moddy.moddylauncher.domain.repository.AccountRepository
-import com.moddy.moddylauncher.domain.repository.DownloadStateTracker
-import com.moddy.moddylauncher.domain.repository.InstanceStatsRepository
-import com.moddy.moddylauncher.domain.repository.MicrosoftAuthRepository
-import com.moddy.moddylauncher.domain.usecase.CreateUserUseCase
-import com.moddy.moddylauncher.domain.usecase.DeleteInstanceUseCase
-import com.moddy.moddylauncher.domain.usecase.DuplicateInstanceUseCase
-import com.moddy.moddylauncher.domain.usecase.GetInstanceDiskSummaryUseCase
-import com.moddy.moddylauncher.domain.usecase.GetInstancesUseCase
-import com.moddy.moddylauncher.domain.usecase.GetRecentWorldsUseCase
-import com.moddy.moddylauncher.domain.usecase.ImportMrpackUseCase
-import com.moddy.moddylauncher.domain.usecase.ObserveSettingsUseCase
-import com.moddy.moddylauncher.domain.usecase.PrepareInstanceUseCase
-import com.moddy.moddylauncher.domain.usecase.SearchResourcesUseCase
-import com.moddy.moddylauncher.domain.usecase.UpdateSettingsUseCase
 import com.moddy.moddylauncher.core.auth.OfflineBypassConfig
+import com.moddy.moddylauncher.core.cache.StartupPreloadCache
 import com.moddy.moddylauncher.core.files.FilePickerController
 import com.moddy.moddylauncher.core.files.FilePickerFilter
 import com.moddy.moddylauncher.core.files.FilePickerMode
 import com.moddy.moddylauncher.core.logging.LauncherActivityLogger
-import com.moddy.moddylauncher.domain.usecase.ImportInstanceArchiveUseCase
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
+import com.moddy.moddylauncher.core.process.InstanceProcessManager
+import com.moddy.moddylauncher.core.skin.SkinEntry
+import com.moddy.moddylauncher.core.skin.SkinLibraryManager
+import com.moddy.moddylauncher.core.skin.SkinModelType
+import com.moddy.moddylauncher.core.system.PendingFileImportBus
+import com.moddy.moddylauncher.domain.model.*
+import com.moddy.moddylauncher.domain.repository.AccountRepository
+import com.moddy.moddylauncher.domain.repository.DownloadStateTracker
+import com.moddy.moddylauncher.domain.repository.InstanceStatsRepository
+import com.moddy.moddylauncher.domain.repository.MicrosoftAuthRepository
+import com.moddy.moddylauncher.domain.usecase.*
+import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
+import kotlin.time.Duration.Companion.milliseconds
 
 enum class InstanceSortMode {
     RECENT,
@@ -90,7 +65,6 @@ data class HomeUiState(
     val msCodeCopied: Boolean = false,
     val instances: List<InstanceData> = emptyList(),
     val recentWorlds: List<RecentWorldInfo> = emptyList(),
-    val featuredModpacks: List<ModSearchItem> = emptyList(),
     val readyInstanceIds: Set<Int> = emptySet(),
     val diskSummaries: Map<Int, InstanceDiskSummary> = emptyMap(),
     val playStats: Map<Int, InstancePlayStats> = emptyMap(),
@@ -120,20 +94,16 @@ data class HomeUiState(
     val applyingSkin: Boolean = false,
     val skinApplyMessage: String? = null,
     val skinApplyError: Boolean = false,
-    val pendingMrpackImport: com.moddy.moddylauncher.domain.usecase.MrpackPreviewInfo? = null,
+    val pendingMrpackImport: MrpackPreviewInfo? = null,
     val mrpackImportName: String = "",
     val mrpackImportMcVersion: String = "",
-    val pendingArchiveImport: com.moddy.moddylauncher.domain.usecase.InstanceArchivePreview? = null,
+    val pendingArchiveImport: InstanceArchivePreview? = null,
     val archiveImportName: String = "",
     val importingArchive: Boolean = false,
     val archiveImportError: String? = null,
     val importedSandboxNoticeInstanceName: String? = null,
 ) {
     val username: String get() = activeAccount?.username ?: "Player"
-    val userUuid: String get() = activeAccount?.id.orEmpty()
-
-    val selectedInstance: InstanceData?
-        get() = instances.find { it.id == selectedInstanceId } ?: instances.firstOrNull()
 
     val isDownloading: Boolean
         get() = downloadState.isActive
@@ -201,12 +171,11 @@ class HomeViewModel(
     private val importInstanceArchiveUseCase: ImportInstanceArchiveUseCase,
     private val deleteInstanceUseCase: DeleteInstanceUseCase,
     private val prepareInstanceUseCase: PrepareInstanceUseCase,
-    private val searchResourcesUseCase: SearchResourcesUseCase,
     private val observeSettings: ObserveSettingsUseCase,
     private val updateSettings: UpdateSettingsUseCase,
     private val downloadTracker: DownloadStateTracker,
-    private val processManager: com.moddy.moddylauncher.core.process.InstanceProcessManager,
-    private val startupPreloadCache: com.moddy.moddylauncher.core.cache.StartupPreloadCache,
+    private val processManager: InstanceProcessManager,
+    private val startupPreloadCache: StartupPreloadCache,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -232,12 +201,11 @@ class HomeViewModel(
         observePlayStats()
         observeProcessManager()
         hydratePreloadedInstances()
-        loadFeaturedModpacks()
 
         viewModelScope.launch {
-            com.moddy.moddylauncher.core.system.PendingFileImportBus.pendingArchive.collect { incoming ->
+            PendingFileImportBus.pendingArchive.collect { incoming ->
                 if (incoming != null) {
-                    com.moddy.moddylauncher.core.system.PendingFileImportBus.clear()
+                    PendingFileImportBus.clear()
                     inspectInstanceArchiveFile(incoming)
                 }
             }
@@ -255,26 +223,6 @@ class HomeViewModel(
                     refreshReadinessWorldsAndDisk()
                 }
                 previous = runningId
-            }
-        }
-    }
-
-    private fun loadFeaturedModpacks() {
-        viewModelScope.launch {
-            val page = runCatching {
-                withContext(Dispatchers.IO) {
-                    searchResourcesUseCase(
-                        platform = ModPlatform.MODRINTH,
-                        resourceType = ResourceType.MODPACK,
-                        query = "",
-                        sort = ResourceSortOption.DOWNLOADS,
-                        page = 0,
-                        pageSize = 8,
-                    )
-                }
-            }.getOrNull()
-            if (page != null && page.items.isNotEmpty()) {
-                _uiState.update { it.copy(featuredModpacks = page.items) }
             }
         }
     }
@@ -328,7 +276,7 @@ class HomeViewModel(
                     refreshReadinessWorldsAndDisk()
                     val completedTaskId = dlState.taskId
                     viewModelScope.launch {
-                        delay(1500L)
+                        delay(1500L.milliseconds)
                         val latest = downloadTracker.state.value
                         if (latest.completed && !latest.isActive && latest.taskId == completedTaskId) {
                             downloadTracker.dismiss()
@@ -341,22 +289,6 @@ class HomeViewModel(
             downloadTracker.tasks.collect { list ->
                 _uiState.update { it.copy(downloadTasks = list) }
             }
-        }
-    }
-
-    fun onGlobalSearchChange(query: String) {
-        _uiState.update { it.copy(globalSearchQuery = query) }
-    }
-
-    fun submitGlobalSearch(query: String) {
-        val trimmed = query.trim()
-        if (trimmed.isBlank()) return
-        _uiState.update {
-            it.copy(
-                globalSearchQuery = "",
-                activePanel = MenuPanel.Resources(CatalogFilterPreset(initialQuery = trimmed)),
-                pendingDeleteId = null,
-            )
         }
     }
 
@@ -526,14 +458,32 @@ class HomeViewModel(
         _uiState.update { it.copy(settingsModalOpen = false) }
     }
 
-    private fun navigateToPanel(target: MenuPanel) {
+    private fun navigateToPanel(
+        target: MenuPanel,
+        pushCurrentToBackStack: Boolean = true,
+    ) {
+        if (target != MenuPanel.Profile && _uiState.value.activePanel == MenuPanel.Profile) {
+            cancelMicrosoftLogin()
+        }
         _uiState.update { state ->
+            val sameInstanceSwitch = state.activePanel is MenuPanel.InstanceDetail &&
+                target is MenuPanel.InstanceDetail &&
+                state.activePanel.instanceId == target.instanceId
             if (state.activePanel == target) {
-                state.copy(pendingDeleteId = null)
+                state.copy(
+                    settingsModalOpen = false,
+                    pendingDeleteId = null,
+                )
             } else {
+                val updatedBackStack = if (pushCurrentToBackStack && !sameInstanceSwitch) {
+                    (state.backStack + state.activePanel).takeLast(20)
+                } else {
+                    state.backStack
+                }
                 state.copy(
                     activePanel = target,
-                    backStack = (state.backStack + state.activePanel).takeLast(20),
+                    settingsModalOpen = false,
+                    backStack = updatedBackStack,
                     forwardStack = emptyList(),
                     pendingDeleteId = null,
                     profileError = null,
@@ -545,10 +495,16 @@ class HomeViewModel(
     }
 
     fun navigateBack() {
+        val current = _uiState.value.activePanel
+        val previous = _uiState.value.backStack.lastOrNull() ?: return
+        if (current == MenuPanel.Profile && previous != MenuPanel.Profile) {
+            cancelMicrosoftLogin()
+        }
         _uiState.update { state ->
-            val previous = state.backStack.lastOrNull() ?: return@update state
+            val target = state.backStack.lastOrNull() ?: return@update state
             state.copy(
-                activePanel = previous,
+                activePanel = target,
+                settingsModalOpen = false,
                 backStack = state.backStack.dropLast(1),
                 forwardStack = (listOf(state.activePanel) + state.forwardStack).take(20),
                 pendingDeleteId = null,
@@ -557,10 +513,16 @@ class HomeViewModel(
     }
 
     fun navigateForward() {
+        val current = _uiState.value.activePanel
+        val next = _uiState.value.forwardStack.firstOrNull() ?: return
+        if (current == MenuPanel.Profile && next != MenuPanel.Profile) {
+            cancelMicrosoftLogin()
+        }
         _uiState.update { state ->
-            val next = state.forwardStack.firstOrNull() ?: return@update state
+            val target = state.forwardStack.firstOrNull() ?: return@update state
             state.copy(
-                activePanel = next,
+                activePanel = target,
+                settingsModalOpen = false,
                 backStack = (state.backStack + state.activePanel).takeLast(20),
                 forwardStack = state.forwardStack.drop(1),
                 pendingDeleteId = null,
@@ -568,8 +530,29 @@ class HomeViewModel(
         }
     }
 
-    fun openResourcesWithPreset(preset: CatalogFilterPreset?) {
-        navigateToPanel(MenuPanel.Resources(preset))
+    private fun purgeInstanceFromHistory(deletedId: Int) {
+        fun List<MenuPanel>.withoutDeleted(): List<MenuPanel> {
+            val filtered = filterNot { it is MenuPanel.InstanceDetail && it.instanceId == deletedId }
+            val deduped = mutableListOf<MenuPanel>()
+            for (panel in filtered) {
+                if (deduped.lastOrNull() != panel) deduped += panel
+            }
+            return deduped
+        }
+        _uiState.update { state ->
+            val nextBack = state.backStack.withoutDeleted()
+            val nextForward = state.forwardStack.withoutDeleted()
+            val nextActive = if (state.activePanel is MenuPanel.InstanceDetail && state.activePanel.instanceId == deletedId) {
+                MenuPanel.Play
+            } else {
+                state.activePanel
+            }
+            state.copy(
+                activePanel = nextActive,
+                backStack = nextBack.filterIndexed { idx, p -> !(idx == nextBack.lastIndex && p == nextActive) },
+                forwardStack = nextForward,
+            )
+        }
     }
 
     fun openInstanceDetail(instanceId: Int) {
@@ -762,7 +745,7 @@ class HomeViewModel(
             val isModdyArchive = withContext(Dispatchers.IO) {
                 runCatching {
                     java.util.zip.ZipFile(file).use { zip ->
-                        zip.getEntry(com.moddy.moddylauncher.domain.usecase.ExportInstanceArchiveUseCase.MANIFEST_ENTRY) != null
+                        zip.getEntry(ExportInstanceArchiveUseCase.MANIFEST_ENTRY) != null
                     }
                 }.getOrDefault(false)
             }
@@ -778,7 +761,7 @@ class HomeViewModel(
         viewModelScope.launch {
             val previewRes = runCatching {
                 withContext(Dispatchers.IO) {
-                    com.moddy.moddylauncher.domain.usecase.InspectInstanceArchiveUseCase()(file)
+                    InspectInstanceArchiveUseCase()(file)
                 }
             }
             previewRes.onSuccess { preview ->
@@ -950,11 +933,6 @@ class HomeViewModel(
         downloadTracker.dismiss()
     }
 
-    fun closeConsole() {
-        _uiState.update { it.copy(consoleInstanceId = null) }
-        refreshReadinessWorldsAndDisk()
-    }
-
     fun requestDeleteInstance(id: Int) {
         if (_uiState.value.consoleInstanceId == id) {
             _uiState.update {
@@ -982,18 +960,19 @@ class HomeViewModel(
         _uiState.update { it.copy(pendingDeleteId = null) }
         viewModelScope.launch {
             withContext(Dispatchers.IO) { deleteInstanceUseCase(id) }
+            purgeInstanceFromHistory(id)
             loadInstances()
         }
     }
 
     fun onInstanceCreated() {
         loadInstances(selectLatest = true)
-        _uiState.update { it.copy(activePanel = MenuPanel.Play) }
+        navigateToPanel(MenuPanel.Play, pushCurrentToBackStack = false)
     }
 
     fun onModpackInstanceCreated(instanceId: Int) {
         loadInstances(selectId = instanceId)
-        _uiState.update { it.copy(activePanel = MenuPanel.InstanceDetail(instanceId)) }
+        navigateToPanel(MenuPanel.InstanceDetail(instanceId))
     }
 
     fun onInstanceDetailUpdated() {
@@ -1002,12 +981,17 @@ class HomeViewModel(
 
     fun onInstanceDuplicated(newId: Int) {
         loadInstances(selectId = newId)
-        _uiState.update { it.copy(activePanel = MenuPanel.InstanceDetail(newId)) }
+        navigateToPanel(MenuPanel.InstanceDetail(newId))
     }
 
     fun onInstanceDetailDeleted() {
+        val currentId = (_uiState.value.activePanel as? MenuPanel.InstanceDetail)?.instanceId
         loadInstances()
-        _uiState.update { it.copy(activePanel = MenuPanel.Play) }
+        if (currentId != null) {
+            purgeInstanceFromHistory(currentId)
+        } else {
+            navigateToPanel(MenuPanel.Play, pushCurrentToBackStack = false)
+        }
     }
 
     // ==============================
@@ -1089,8 +1073,8 @@ class HomeViewModel(
     }
 
     fun applySelectedSkinToAccount(
-        skin: com.moddy.moddylauncher.core.skin.SkinEntry,
-        modelType: com.moddy.moddylauncher.core.skin.SkinModelType,
+        skin: SkinEntry,
+        modelType: SkinModelType,
     ) {
         val active = _uiState.value.activeAccount
         if (active == null || !active.isOfficial) {
@@ -1105,12 +1089,12 @@ class HomeViewModel(
             _uiState.update { it.copy(applyingSkin = true, hubStatusMessage = null, skinApplyMessage = null, skinApplyError = false) }
             try {
                 val bytes = withContext(Dispatchers.IO) {
-                    skin.pixels64x64.let { com.moddy.moddylauncher.core.skin.SkinLibraryManager.encodeSkinPngBytes(it) }
+                    skin.pixels64x64.let { SkinLibraryManager.encodeSkinPngBytes(it) }
                         .takeIf { it.isNotEmpty() }
                         ?: skin.filePath?.let { java.io.File(it) }?.takeIf { it.exists() }?.readBytes()
                         ?: error("Selected skin has no PNG data to upload.")
                 }
-                val variant = if (modelType == com.moddy.moddylauncher.core.skin.SkinModelType.SLIM) "slim" else "classic"
+                val variant = if (modelType == SkinModelType.SLIM) "slim" else "classic"
                 val updated = withContext(Dispatchers.IO) {
                     val fresh = accountRepository.ensureFreshActiveAccount() ?: active
                     val applied = microsoftAuthRepository.applySkinToProfile(fresh, bytes, variant)
@@ -1126,6 +1110,9 @@ class HomeViewModel(
                     )
                 }
             } catch (e: Exception) {
+                if (e is CancellationException) {
+                    ensureActive()
+                }
                 val msg = e.message ?: "Failed to apply skin to Minecraft profile."
                 _uiState.update {
                     it.copy(
@@ -1171,6 +1158,9 @@ class HomeViewModel(
                     )
                 }
             } catch (e: Exception) {
+                if (e is CancellationException) {
+                    ensureActive()
+                }
                 val msg = e.message ?: "Error connecting to Microsoft."
                 _uiState.update {
                     it.copy(

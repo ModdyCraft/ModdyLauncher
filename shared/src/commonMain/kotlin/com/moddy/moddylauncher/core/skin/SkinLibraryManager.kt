@@ -2,7 +2,6 @@ package com.moddy.moddylauncher.core.skin
 
 import com.moddy.moddylauncher.core.config.LauncherPaths
 import com.moddy.moddylauncher.core.logging.LauncherActivityLogger
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream

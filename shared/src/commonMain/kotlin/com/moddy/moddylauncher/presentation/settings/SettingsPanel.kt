@@ -1,43 +1,11 @@
-﻿package com.moddy.moddylauncher.presentation.settings
+package com.moddy.moddylauncher.presentation.settings
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,24 +18,15 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import com.moddy.moddylauncher.core.config.AppConfig
 import com.moddy.moddylauncher.core.config.LauncherPaths
 import com.moddy.moddylauncher.core.process.SandboxEnvironmentInfo
 import com.moddy.moddylauncher.core.process.SandboxMechanism
 import com.moddy.moddylauncher.domain.model.CornerRadiusPreset
 import com.moddy.moddylauncher.domain.model.JavaRequirementInfo
-import com.moddy.moddylauncher.domain.model.LauncherSettings
-import com.moddy.moddylauncher.domain.model.MemoryRam
 import com.moddy.moddylauncher.domain.model.SidebarStyle
 import com.moddy.moddylauncher.domain.model.ThemeMode
-import com.moddy.moddylauncher.presentation.components.ModdyBadge
-import com.moddy.moddylauncher.presentation.components.ModdyButton
-import com.moddy.moddylauncher.presentation.components.ModdyButtonVariant
-import com.moddy.moddylauncher.presentation.components.ModdyDropdown
-import com.moddy.moddylauncher.presentation.components.ModdyIcons
-import com.moddy.moddylauncher.presentation.components.ModdySegmentedChoice
-import com.moddy.moddylauncher.presentation.components.ModdyTextField
+import com.moddy.moddylauncher.presentation.components.*
 import com.moddy.moddylauncher.presentation.theme.ModdyColors
 import com.moddy.moddylauncher.presentation.theme.ModdyTheme
 import com.moddy.moddylauncher.presentation.theme.contrastOn
@@ -84,10 +43,21 @@ fun SettingsPanel(
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
+    DisposableEffect(Unit) {
+        onDispose {
+            viewModel.discardChanges()
+        }
+    }
+
     SettingsPanelContent(
         uiState = uiState,
         showFooterClose = showFooterClose,
-        onClose = onClose,
+        onClose = {
+            viewModel.discardChanges()
+            onClose()
+        },
+        onApplyChanges = viewModel::applyChanges,
+        onDiscardChanges = viewModel::discardChanges,
         onSelectTab = viewModel::selectTab,
         onSelectLanguage = viewModel::setLanguage,
         onOpenLanguagesFolder = viewModel::openLanguagesFolder,
@@ -137,6 +107,8 @@ fun SettingsPanelContent(
     uiState: SettingsUiState,
     showFooterClose: Boolean = false,
     onClose: () -> Unit = {},
+    onApplyChanges: () -> Unit = {},
+    onDiscardChanges: () -> Unit = {},
     onSelectTab: (SettingsTab) -> Unit,
     onSelectLanguage: (String) -> Unit = {},
     onOpenLanguagesFolder: () -> Unit = {},
@@ -229,7 +201,7 @@ fun SettingsPanelContent(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                 )
                 SettingsTab.entries.forEach { tab ->
-                    com.moddy.moddylauncher.presentation.components.SettingsModalNavItem(
+                    SettingsModalNavItem(
                         label = tr(tab.titleKey),
                         active = tab == uiState.activeTab,
                         isDanger = tab == SettingsTab.ADVANCED,
@@ -287,88 +259,147 @@ fun SettingsPanelContent(
                         .verticalScroll(scrollState)
                         .padding((22f * style.spacingScale).dp),
                 ) {
-                when (uiState.activeTab) {
-                    SettingsTab.GENERAL -> GeneralSettingsSection(
-                        uiState = uiState,
-                        onSelectLanguage = onSelectLanguage,
-                        onOpenLanguagesFolder = onOpenLanguagesFolder,
-                        onExportTranslationTemplate = onExportTranslationTemplate,
-                        onReloadLanguages = onReloadLanguages,
-                        onToggleSnapshots = onToggleSnapshots,
-                        onToggleOldVersions = onToggleOldVersions,
-                        onToggleAutoUpdates = onToggleAutoUpdates,
-                        onCurseForgeApiKeyChange = onCurseForgeApiKeyChange,
-                        onMicrosoftClientIdChange = onMicrosoftClientIdChange,
-                    )
+                    if (!uiState.unsavedChangesWarning.isNullOrBlank()) {
+                        val warnShape = RoundedCornerShape(style.inputCornerRadiusDp.dp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(warnShape)
+                                .background(ModdyColors.Accent.copy(alpha = 0.14f))
+                                .border(1.dp, ModdyColors.AccentBright.copy(alpha = 0.55f), warnShape)
+                                .padding(horizontal = 12.dp, vertical = 9.dp),
+                        ) {
+                            Icon(
+                                imageVector = ModdyIcons.Warning,
+                                contentDescription = null,
+                                tint = ModdyColors.AccentBright,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = tr(uiState.unsavedChangesWarning),
+                                color = ModdyColors.AccentBright,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
 
-                    SettingsTab.PERSONALIZATION -> PersonalizationSection(
-                        uiState = uiState,
-                        onSelectThemeMode = onSelectThemeMode,
-                        onSelectCornerRadius = onSelectCornerRadius,
-                        onTogglePureBlackOled = onTogglePureBlackOled,
-                        onToggleCompactMode = onToggleCompactMode,
-                        onToggleReduceMotion = onToggleReduceMotion,
-                        onToggleModalBlur = onToggleModalBlur,
-                        onSelectSidebarStyle = onSelectSidebarStyle,
-                        onToggleDiscordRichPresence = onToggleDiscordRichPresence,
-                        onResetPersonalization = onResetPersonalization,
-                    )
+                    when (uiState.activeTab) {
+                        SettingsTab.GENERAL -> GeneralSettingsSection(
+                            uiState = uiState,
+                            onSelectLanguage = onSelectLanguage,
+                            onOpenLanguagesFolder = onOpenLanguagesFolder,
+                            onExportTranslationTemplate = onExportTranslationTemplate,
+                            onReloadLanguages = onReloadLanguages,
+                            onToggleSnapshots = onToggleSnapshots,
+                            onToggleOldVersions = onToggleOldVersions,
+                            onToggleAutoUpdates = onToggleAutoUpdates,
+                            onCurseForgeApiKeyChange = onCurseForgeApiKeyChange,
+                            onMicrosoftClientIdChange = onMicrosoftClientIdChange,
+                        )
 
-                    SettingsTab.INSTANCES -> InstanceDefaultsSection(
-                        uiState = uiState,
-                        onSelectRam = onSelectRam,
-                        onJvmArgsChange = onJvmArgsChange,
-                        onJavaExecChange = onJavaExecChange,
-                        onWidthChange = onWidthChange,
-                        onHeightChange = onHeightChange,
-                        onToggleFullWindow = onToggleFullWindow,
-                        onOpenGameDirectory = onOpenGameDirectory,
-                    )
+                        SettingsTab.PERSONALIZATION -> PersonalizationSection(
+                            uiState = uiState,
+                            onSelectThemeMode = onSelectThemeMode,
+                            onSelectCornerRadius = onSelectCornerRadius,
+                            onTogglePureBlackOled = onTogglePureBlackOled,
+                            onToggleCompactMode = onToggleCompactMode,
+                            onToggleReduceMotion = onToggleReduceMotion,
+                            onToggleModalBlur = onToggleModalBlur,
+                            onSelectSidebarStyle = onSelectSidebarStyle,
+                            onToggleDiscordRichPresence = onToggleDiscordRichPresence,
+                            onResetPersonalization = onResetPersonalization,
+                        )
 
-                    SettingsTab.SANDBOX -> SandboxSettingsSection(
-                        uiState = uiState,
-                        onToggleSandboxDefault = onToggleSandboxDefault,
-                        onToggleReadOnlyShared = onToggleSandboxReadOnlyShared,
-                        onToggleBlockNetwork = onToggleSandboxBlockNetwork,
-                        onRefreshDetection = onRefreshSandbox,
-                    )
+                        SettingsTab.INSTANCES -> InstanceDefaultsSection(
+                            uiState = uiState,
+                            onSelectRam = onSelectRam,
+                            onJvmArgsChange = onJvmArgsChange,
+                            onJavaExecChange = onJavaExecChange,
+                            onWidthChange = onWidthChange,
+                            onHeightChange = onHeightChange,
+                            onToggleFullWindow = onToggleFullWindow,
+                            onOpenGameDirectory = onOpenGameDirectory,
+                        )
 
-                    SettingsTab.JAVA -> JavaRequirementsSection(
-                        requirements = uiState.javaRequirements,
-                        onDownloadJava = onDownloadJava,
-                    )
+                        SettingsTab.SANDBOX -> SandboxSettingsSection(
+                            uiState = uiState,
+                            onToggleSandboxDefault = onToggleSandboxDefault,
+                            onToggleReadOnlyShared = onToggleSandboxReadOnlyShared,
+                            onToggleBlockNetwork = onToggleSandboxBlockNetwork,
+                            onRefreshDetection = onRefreshSandbox,
+                        )
 
-                    SettingsTab.UPDATES -> UpdatesSection(
-                        uiState = uiState,
-                        onCheckUpdates = onCheckUpdates,
-                        onInstallUpdate = onInstallUpdate,
-                    )
+                        SettingsTab.JAVA -> JavaRequirementsSection(
+                            requirements = uiState.javaRequirements,
+                            onDownloadJava = onDownloadJava,
+                        )
 
-                    SettingsTab.ADVANCED -> AdvancedDangerZoneSection(
-                        uiState = uiState,
-                        onOpenFactoryReset = onOpenFactoryReset,
-                        onOpenGameDirectory = onOpenGameDirectory,
-                        onExportLogs = onExportLogs,
-                        onOpenLogsDirectory = onOpenLogsDirectory,
-                        onRegisterFileAssociation = onRegisterFileAssociation,
-                    )
+                        SettingsTab.UPDATES -> UpdatesSection(
+                            uiState = uiState,
+                            onCheckUpdates = onCheckUpdates,
+                            onInstallUpdate = onInstallUpdate,
+                        )
+
+                        SettingsTab.ADVANCED -> AdvancedDangerZoneSection(
+                            uiState = uiState,
+                            onOpenFactoryReset = onOpenFactoryReset,
+                            onOpenGameDirectory = onOpenGameDirectory,
+                            onExportLogs = onExportLogs,
+                            onOpenLogsDirectory = onOpenLogsDirectory,
+                            onRegisterFileAssociation = onRegisterFileAssociation,
+                        )
+                    }
                 }
-                }
 
-                if (showFooterClose) {
+                if (showFooterClose || uiState.hasUnsavedChanges) {
                     HorizontalDivider(color = ModdyColors.Border, thickness = 1.dp)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.End,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 22.dp, vertical = 14.dp),
                     ) {
-                        ModdyButton(
-                            text = tr("common.close"),
-                            variant = ModdyButtonVariant.Secondary,
-                            onClick = onClose,
-                        )
+                        if (uiState.hasUnsavedChanges) {
+                            Text(
+                                text = tr("settings.unsaved_changes_label"),
+                                color = ModdyColors.AccentBright,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        } else {
+                            Spacer(Modifier.width(1.dp))
+                        }
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            if (uiState.hasUnsavedChanges) {
+                                ModdyButton(
+                                    text = tr("settings.discard"),
+                                    variant = ModdyButtonVariant.Ghost,
+                                    onClick = onDiscardChanges,
+                                )
+                            }
+                            if (showFooterClose) {
+                                ModdyButton(
+                                    text = tr("common.close"),
+                                    variant = ModdyButtonVariant.Secondary,
+                                    onClick = onClose,
+                                )
+                            }
+                            ModdyButton(
+                                text = tr("settings.apply"),
+                                icon = ModdyIcons.Check,
+                                variant = ModdyButtonVariant.Primary,
+                                enabled = uiState.hasUnsavedChanges,
+                                onClick = onApplyChanges,
+                            )
+                        }
                     }
                 }
             }
@@ -414,7 +445,7 @@ internal fun SettingsCard(
     borderColor: Color = ModdyColors.Border,
     content: @Composable () -> Unit,
 ) {
-    com.moddy.moddylauncher.presentation.components.SettingsModalCard(
+    SettingsModalCard(
         modifier = modifier,
         borderColor = borderColor,
     ) {
@@ -598,7 +629,7 @@ private fun InstanceDefaultsSection(
     SectionHeader(title = tr("settings.ram_label"))
 
     SettingsCard {
-        com.moddy.moddylauncher.presentation.components.RamAllocationSlider(
+        RamAllocationSlider(
             selectedRamGb = uiState.settings.defaultRamGb,
             onSelectRamGb = onSelectRam,
         )
@@ -785,7 +816,9 @@ private fun SandboxEnvironmentCard(
     }
 
     SettingsCard(
-        borderColor = if (env.toolAvailable) ModdyColors.StatusReady.copy(alpha = 0.45f) else ModdyColors.Danger.copy(alpha = 0.55f),
+        borderColor = if (env.toolAvailable) ModdyColors.StatusReady.copy(alpha = 0.45f) else ModdyColors.Danger.copy(
+            alpha = 0.55f
+        ),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -1130,7 +1163,6 @@ private fun AdvancedDangerZoneSection(
                 }
             }
             val logsActionButtons: @Composable () -> Unit = {
-                @OptIn(ExperimentalLayoutApi::class)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),

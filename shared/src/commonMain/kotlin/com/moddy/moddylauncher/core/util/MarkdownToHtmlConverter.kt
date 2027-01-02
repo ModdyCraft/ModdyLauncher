@@ -211,13 +211,13 @@ object MarkdownToHtmlConverter {
     private fun formatInline(text: String): String {
         var result = text
         // Images ![alt](url)
-        result = Regex("!\\[([^\\]]*)]\\(([^)\\s]+)(?:\\s+\"[^\"]*\")?\\)").replace(result) { m ->
+        result = Regex("!\\[([^]]*)]\\(([^)\\s]+)(?:\\s+\"[^\"]*\")?\\)").replace(result) { m ->
             val alt = escapeHtml(m.groupValues[1])
             val url = m.groupValues[2]
             """<img src="$url" alt="$alt" />"""
         }
         // Links [label](url)
-        result = Regex("\\[([^\\]]+)]\\(([^)\\s]+)(?:\\s+\"[^\"]*\")?\\)").replace(result) { m ->
+        result = Regex("\\[([^]]+)]\\(([^)\\s]+)(?:\\s+\"[^\"]*\")?\\)").replace(result) { m ->
             val label = m.groupValues[1]
             val url = m.groupValues[2]
             """<a href="$url">$label</a>"""

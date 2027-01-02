@@ -1,9 +1,7 @@
 package com.moddy.moddylauncher.data.remote
 
-import com.moddy.moddylauncher.core.config.LauncherPaths
 import com.moddy.moddylauncher.domain.model.InstalledResourceMetadata
 import com.moddy.moddylauncher.domain.model.InstanceData
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.nio.file.Files

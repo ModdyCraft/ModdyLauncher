@@ -11,13 +11,7 @@ data class DetectedJavaRuntime(
     val vendor: String,
     val isManaged: Boolean,
     val is64Bit: Boolean = true,
-) {
-    val displayLabel: String
-        get() {
-            val tag = if (isManaged) "Managed" else vendor.ifBlank { "System" }
-            return "Java $majorVersion ($tag) — $versionString"
-        }
-}
+)
 
 /**
  * Discovers both ModdyLauncher-managed Adoptium JREs and system-installed JDKs/JREs

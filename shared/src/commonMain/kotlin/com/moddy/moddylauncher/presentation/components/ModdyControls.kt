@@ -8,32 +8,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -160,12 +141,12 @@ fun ModdyBadge(
 
 @Composable
 fun loaderAccentColor(loader: ClientType): Color = when (loader) {
-    ClientType.fabric -> Color(0xFFD9C398)
-    ClientType.quilt -> Color(0xFFC58AF9)
-    ClientType.forge -> Color(0xFF7FA3B8)
-    ClientType.neo_forge -> Color(0xFFFF9636)
-    ClientType.optifine -> Color(0xFFE06C75)
-    ClientType.vanilla -> ModdyColors.StatusReady
+    ClientType.Fabric -> Color(0xFFD9C398)
+    ClientType.Quilt -> Color(0xFFC58AF9)
+    ClientType.Forge -> Color(0xFF7FA3B8)
+    ClientType.NeoForge -> Color(0xFFFF9636)
+    ClientType.Optifine -> Color(0xFFE06C75)
+    ClientType.Vanilla -> ModdyColors.StatusReady
 }
 
 enum class ModdyButtonVariant {
@@ -201,7 +182,6 @@ fun ModdyButton(
     val bgColor by animateColorAsState(targetBg, animationSpec = tween(style.animMs(100)), label = "btn_bg")
 
     val targetBorder = Color.Transparent
-    val borderColor = targetBorder
 
     val contentColor = when {
         !enabled -> ModdyColors.TextDim
@@ -218,7 +198,7 @@ fun ModdyButton(
             .background(bgColor)
             .then(
                 if (borderWidth > 0.dp) {
-                    Modifier.border(borderWidth, borderColor, buttonShape)
+                    Modifier.border(borderWidth, targetBorder, buttonShape)
                 } else {
                     Modifier
                 },

@@ -21,6 +21,7 @@ import com.moddy.moddylauncher.core.config.AppConfig
 import com.moddy.moddylauncher.core.config.LauncherPaths
 import com.moddy.moddylauncher.core.system.PendingFileImportBus
 import com.moddy.moddylauncher.core.system.SingleInstanceBridge
+import com.moddy.moddylauncher.di.clearSessionCache
 import com.moddy.moddylauncher.di.getLauncherSettingsRepository
 import com.moddy.moddylauncher.di.initKoin
 import com.moddy.moddylauncher.di.shutdownDiscordRpc
@@ -99,6 +100,7 @@ fun main(args: Array<String>) {
             {
                 singleInstanceBridge.close()
                 shutdownDiscordRpc()
+                clearSessionCache()
             },
             "ModdyLauncher-ShutdownHook",
         ),
@@ -162,6 +164,7 @@ fun main(args: Array<String>) {
             persistWindowGeometry(currentAwtWindow)
             singleInstanceBridge.close()
             shutdownDiscordRpc()
+            clearSessionCache()
             exitApplication()
         }
 

@@ -1,19 +1,9 @@
-﻿package com.moddy.moddylauncher.presentation.instance
+package com.moddy.moddylauncher.presentation.instance
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -24,13 +14,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,29 +27,13 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.moddy.moddylauncher.domain.model.ClientType
-import com.moddy.moddylauncher.domain.model.InstalledModFile
-import com.moddy.moddylauncher.domain.model.InstalledResourceMatcher
-import com.moddy.moddylauncher.domain.model.InstanceData
-import com.moddy.moddylauncher.domain.model.ModPlatform
-import com.moddy.moddylauncher.domain.model.ModSearchItem
-import com.moddy.moddylauncher.domain.model.ResourceCategoryOption
-import com.moddy.moddylauncher.domain.model.ResourceSortOption
-import com.moddy.moddylauncher.domain.model.ResourceType
+import com.moddy.moddylauncher.domain.model.*
 import com.moddy.moddylauncher.domain.usecase.GetInstalledResourcesUseCase
 import com.moddy.moddylauncher.domain.usecase.HasCurseForgeKeyUseCase
 import com.moddy.moddylauncher.domain.usecase.InstallResourceUseCase
 import com.moddy.moddylauncher.domain.usecase.SearchResourcesUseCase
-import com.moddy.moddylauncher.presentation.components.ModdyBadge
-import com.moddy.moddylauncher.presentation.components.ModdyButton
-import com.moddy.moddylauncher.presentation.components.ModdyButtonVariant
-import com.moddy.moddylauncher.presentation.components.ModdyDropdown
-import com.moddy.moddylauncher.presentation.components.ModdyIcons
-import com.moddy.moddylauncher.presentation.components.ModdyTextField
-import com.moddy.moddylauncher.presentation.components.RemoteResourceLogo
-import com.moddy.moddylauncher.presentation.components.loaderAccentColor
+import com.moddy.moddylauncher.presentation.components.*
 import com.moddy.moddylauncher.presentation.theme.ModdyColors
-import com.moddy.moddylauncher.presentation.theme.ModdyTheme
 import com.moddy.moddylauncher.presentation.theme.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -85,13 +53,13 @@ fun InstanceScopedContentBrowser(
     onResourceInstalled: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    initialQuery: String = "",
 ) {
     val searchResources: SearchResourcesUseCase = koinInject()
     val installResource: InstallResourceUseCase = koinInject()
     val getInstalledResources: GetInstalledResourcesUseCase = koinInject()
     val hasCurseForgeKeyUseCase: HasCurseForgeKeyUseCase = koinInject()
 
-    val style = ModdyTheme.style
     val scope = rememberCoroutineScope()
     val instanceLoader = remember(instance.clientFilter) { ClientType.fromName(instance.clientFilter) }
     val addableTypes = remember {
@@ -104,14 +72,13 @@ fun InstanceScopedContentBrowser(
     var platform by remember { mutableStateOf(ModPlatform.MODRINTH) }
     var sortOption by remember { mutableStateOf(ResourceSortOption.RELEVANCE) }
     var category by remember { mutableStateOf(ResourceCategoryOption.ALL) }
-    var query by remember { mutableStateOf("") }
+    var query by remember(initialResourceType, initialQuery) { mutableStateOf(initialQuery) }
     var page by remember { mutableStateOf(0) }
     val pageSize = 12
     var totalHits by remember { mutableStateOf(0) }
     var searching by remember { mutableStateOf(false) }
     var results by remember { mutableStateOf<List<ModSearchItem>>(emptyList()) }
     var error by remember { mutableStateOf<String?>(null) }
-    var statusMessage by remember { mutableStateOf<String?>(null) }
     var installingId by remember { mutableStateOf<String?>(null) }
     var installedResources by remember { mutableStateOf<List<InstalledModFile>>(emptyList()) }
     var hideInstalled by remember { mutableStateOf(false) }
@@ -133,7 +100,7 @@ fun InstanceScopedContentBrowser(
 
     val hasCfKey = remember(platform) { hasCurseForgeKeyUseCase() }
     val strings = com.moddy.moddylauncher.presentation.theme.LocalStrings.current
-    val vanillaModBlocked = resourceType == ResourceType.MOD && instanceLoader == ClientType.vanilla
+    val vanillaModBlocked = resourceType == ResourceType.MOD && instanceLoader == ClientType.Vanilla
     val totalPages = if (totalHits <= 0) 1 else ((totalHits + pageSize - 1) / pageSize).coerceAtLeast(1)
 
     fun runSearch(targetPage: Int) {
@@ -192,7 +159,6 @@ fun InstanceScopedContentBrowser(
         }
         installingId = item.id
         error = null
-        statusMessage = null
         scope.launch {
             val res = runCatching {
                 withContext(Dispatchers.IO) {
@@ -204,7 +170,11 @@ fun InstanceScopedContentBrowser(
                 installedResources = withContext(Dispatchers.IO) {
                     getInstalledResources(instance, resourceType)
                 }
-                statusMessage = strings.get("scoped.installed_toast", item.title, instance.instanceName)
+                LauncherToastBus.show(
+                    title = item.title,
+                    message = strings.get("scoped.installed_toast", item.title, instance.instanceName),
+                    kind = LauncherToastKind.SUCCESS,
+                )
                 onResourceInstalled()
             } else {
                 error = res.exceptionOrNull()?.message ?: strings.get("scoped.install_error", item.title)
@@ -212,7 +182,7 @@ fun InstanceScopedContentBrowser(
         }
     }
 
-    LaunchedEffect(instance.id, resourceType, platform, sortOption, category) {
+    LaunchedEffect(instance.id, resourceType, platform, sortOption, category, initialQuery) {
         runSearch(0)
     }
 
@@ -414,13 +384,6 @@ fun InstanceScopedContentBrowser(
             Text(
                 text = error.orEmpty(),
                 color = ModdyColors.DangerBright,
-                fontSize = 11.5.sp,
-            )
-            Spacer(Modifier.height(6.dp))
-        } else if (!statusMessage.isNullOrBlank()) {
-            Text(
-                text = statusMessage.orEmpty(),
-                color = ModdyColors.StatusReady,
                 fontSize = 11.5.sp,
             )
             Spacer(Modifier.height(6.dp))

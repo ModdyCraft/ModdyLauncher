@@ -1,41 +1,14 @@
-﻿package com.moddy.moddylauncher.presentation.home
+package com.moddy.moddylauncher.presentation.home
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -43,54 +16,33 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isCtrlPressed
-import androidx.compose.ui.input.key.isMetaPressed
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moddy.moddylauncher.domain.model.CatalogFilterPreset
 import com.moddy.moddylauncher.domain.model.ClientType
 import com.moddy.moddylauncher.domain.model.InstanceCreatePreset
-import com.moddy.moddylauncher.domain.model.InstanceData
 import com.moddy.moddylauncher.domain.model.InstanceViewMode
-import com.moddy.moddylauncher.domain.model.MicrosoftAuthStep
-import com.moddy.moddylauncher.domain.model.MinecraftAccount
-import com.moddy.moddylauncher.presentation.auth.MicrosoftAuthSection
-import com.moddy.moddylauncher.presentation.components.DownloadNotificationHud
-import com.moddy.moddylauncher.presentation.components.ModdyBadge
-import com.moddy.moddylauncher.presentation.components.ModdyButton
-import com.moddy.moddylauncher.presentation.components.ModdyButtonVariant
-import com.moddy.moddylauncher.presentation.components.ModdyIcons
-import com.moddy.moddylauncher.presentation.components.ModdyPanel
-import com.moddy.moddylauncher.presentation.components.ModdyTextField
-import com.moddy.moddylauncher.presentation.components.RemoteResourceLogo
-import com.moddy.moddylauncher.presentation.components.openUrlInSystemBrowser
-import com.moddy.moddylauncher.presentation.shell.LibraryScreen
-import com.moddy.moddylauncher.presentation.shell.AppNavSection
-import com.moddy.moddylauncher.presentation.shell.AppSidebar
-import com.moddy.moddylauncher.presentation.shell.AppTopBar
-import com.moddy.moddylauncher.presentation.shell.LocalPointerPositionState
-import com.moddy.moddylauncher.presentation.shell.PointerPositionState
+import com.moddy.moddylauncher.presentation.about.AboutPanel
+import com.moddy.moddylauncher.presentation.components.*
 import com.moddy.moddylauncher.presentation.downloads.DownloadsPanel
 import com.moddy.moddylauncher.presentation.instance.InstanceDetailPanel
 import com.moddy.moddylauncher.presentation.instance.InstanceDetailTab
 import com.moddy.moddylauncher.presentation.instance.InstanceEditorPanel
 import com.moddy.moddylauncher.presentation.mods.ModsPanel
+import com.moddy.moddylauncher.presentation.screenshots.ScreenshotsPanel
 import com.moddy.moddylauncher.presentation.settings.SettingsPanel
+import com.moddy.moddylauncher.presentation.shell.*
+import com.moddy.moddylauncher.presentation.skins.SkinEditorPanel
+import com.moddy.moddylauncher.presentation.stats.StatisticsPanel
 import com.moddy.moddylauncher.presentation.theme.ModdyColors
 import com.moddy.moddylauncher.presentation.theme.ModdyTheme
 import com.moddy.moddylauncher.presentation.theme.tr
@@ -120,8 +72,6 @@ fun HomeScreen(
         onOpenResources = { viewModel.openPanel(MenuPanel.Resources(null)) },
         onOpenSkins = { viewModel.openPanel(MenuPanel.Skins) },
         onOpenScreenshots = { viewModel.openPanel(MenuPanel.Screenshots) },
-        onOpenStatistics = { viewModel.openPanel(MenuPanel.Statistics) },
-        onOpenAbout = { viewModel.openPanel(MenuPanel.About) },
         onNavigateBack = viewModel::navigateBack,
         onNavigateForward = viewModel::navigateForward,
         onCloseSettingsModal = viewModel::closeSettingsModal,
@@ -130,22 +80,12 @@ fun HomeScreen(
                 viewModel.openPanel(MenuPanel.InstanceDetail(runId, openConsole = true))
             }
         },
-        onOpenBrowseModpacks = { query ->
-            viewModel.openResourcesWithPreset(
-                CatalogFilterPreset(
-                    resourceType = com.moddy.moddylauncher.domain.model.ResourceType.MODPACK,
-                    initialQuery = query,
-                ),
-            )
-        },
         onOpenDownloads = { viewModel.openPanel(MenuPanel.Downloads) },
         onOpenCreateInstance = { viewModel.openCreateInstance(null) },
         onImportMrpack = viewModel::importLocalMrpack,
         onOpenInstanceDetail = viewModel::openInstanceDetail,
         onDuplicateInstance = viewModel::duplicateInstance,
         onChangeViewMode = viewModel::setInstanceViewMode,
-        onGlobalSearchChange = viewModel::onGlobalSearchChange,
-        onSubmitGlobalSearch = viewModel::submitGlobalSearch,
         onSearchQueryChange = viewModel::onInstanceSearchChange,
         onLoaderFilterChange = viewModel::onInstanceLoaderFilterChange,
         onVersionFilterChange = viewModel::onInstanceVersionFilterChange,
@@ -197,6 +137,7 @@ fun HomeScreen(
                 onPlay = { id -> viewModel.launchInstance(id, sandboxOverride = null) },
                 onPlaySandboxed = { id -> viewModel.launchInstance(id, sandboxOverride = true) },
                 onBack = viewModel::backToPlayHub,
+                onOpenGlobalSettings = viewModel::openSettingsModal,
                 onInstanceUpdated = viewModel::onInstanceDetailUpdated,
                 onInstanceDuplicated = viewModel::onInstanceDuplicated,
                 onInstanceDeleted = viewModel::onInstanceDetailDeleted,
@@ -209,7 +150,6 @@ fun HomeScreen(
                 onOpenSettings = { viewModel.openPanel(MenuPanel.Settings) },
                 onCreateCompatibleInstance = { createPreset -> viewModel.openCreateInstance(createPreset) },
                 onModpackInstanceCreated = viewModel::onModpackInstanceCreated,
-                onClose = viewModel::closePanel,
                 modifier = Modifier.fillMaxSize(),
             )
         },
@@ -282,21 +222,16 @@ fun HomeScreenContent(
     onOpenResources: () -> Unit,
     onOpenSkins: () -> Unit = {},
     onOpenScreenshots: () -> Unit = {},
-    onOpenStatistics: () -> Unit = {},
-    onOpenAbout: () -> Unit = {},
     onNavigateBack: () -> Unit = {},
     onNavigateForward: () -> Unit = {},
     onCloseSettingsModal: () -> Unit = {},
     onOpenRunningConsole: () -> Unit = {},
-    onOpenBrowseModpacks: (String) -> Unit = {},
     onOpenDownloads: () -> Unit = {},
     onOpenCreateInstance: () -> Unit,
     onImportMrpack: () -> Unit = {},
     onOpenInstanceDetail: (Int) -> Unit,
     onDuplicateInstance: (Int) -> Unit = {},
     onChangeViewMode: (InstanceViewMode) -> Unit,
-    onGlobalSearchChange: (String) -> Unit = {},
-    onSubmitGlobalSearch: (String) -> Unit = {},
     onSearchQueryChange: (String) -> Unit = {},
     onLoaderFilterChange: (ClientType?) -> Unit = {},
     onVersionFilterChange: (String?) -> Unit = {},
@@ -330,7 +265,6 @@ fun HomeScreenContent(
     onPersistSkinSelection: (String, com.moddy.moddylauncher.core.skin.SkinModelType) -> Unit = { _, _ -> },
     onApplySkinToAccount: (com.moddy.moddylauncher.core.skin.SkinEntry, com.moddy.moddylauncher.core.skin.SkinModelType) -> Unit = { _, _ -> },
 ) {
-    val selected = uiState.selectedInstance
     val isDownloading = uiState.isDownloading
     val activeAccount = uiState.activeAccount
 
@@ -338,20 +272,24 @@ fun HomeScreenContent(
     // MODERN MODE: Exact Epic Games Launcher Frame (Sidebar + Slim Top Bar + Stage)
     // =========================================================================
     run {
-        val activeSection = when (uiState.activePanel) {
-            MenuPanel.Overview,
-            MenuPanel.Play,
-            is MenuPanel.InstanceDetail,
-            is MenuPanel.CreateInstance,
-            -> AppNavSection.LIBRARY
-            is MenuPanel.Resources -> AppNavSection.BROWSE
-            MenuPanel.Skins -> AppNavSection.SKINS
-            MenuPanel.Screenshots -> AppNavSection.SCREENSHOTS
-            MenuPanel.Statistics -> AppNavSection.STATISTICS
-            MenuPanel.Downloads -> AppNavSection.DOWNLOADS
-            MenuPanel.Settings -> AppNavSection.SETTINGS
-            MenuPanel.About -> AppNavSection.ABOUT
-            MenuPanel.Profile -> AppNavSection.ACCOUNTS
+        val activeSection = if (uiState.settingsModalOpen) {
+            AppNavSection.SETTINGS
+        } else {
+            when (uiState.activePanel) {
+                MenuPanel.Overview,
+                MenuPanel.Play,
+                is MenuPanel.InstanceDetail,
+                is MenuPanel.CreateInstance,
+                -> AppNavSection.LIBRARY
+                is MenuPanel.Resources -> AppNavSection.BROWSE
+                MenuPanel.Skins -> AppNavSection.SKINS
+                MenuPanel.Screenshots -> AppNavSection.SCREENSHOTS
+                MenuPanel.Statistics -> AppNavSection.STATISTICS
+                MenuPanel.Downloads -> AppNavSection.DOWNLOADS
+                MenuPanel.Settings -> AppNavSection.SETTINGS
+                MenuPanel.About -> AppNavSection.ABOUT
+                MenuPanel.Profile -> AppNavSection.ACCOUNTS
+            }
         }
 
         val activeInstanceId = (uiState.activePanel as? MenuPanel.InstanceDetail)?.instanceId
@@ -376,13 +314,13 @@ fun HomeScreenContent(
         }
 
         val pointerState = remember { PointerPositionState() }
-        val modalBlurState = remember { com.moddy.moddylauncher.presentation.components.ModalBlurState() }
+        val modalBlurState = remember { ModalBlurState() }
         val appStyle = ModdyTheme.style
         val shouldBlurBackdrop = appStyle.enableModalBlur && (modalBlurState.hasActiveModal || uiState.settingsModalOpen)
         var rootTopLeft by remember { mutableStateOf(Offset.Zero) }
         CompositionLocalProvider(
             LocalPointerPositionState provides pointerState,
-            com.moddy.moddylauncher.presentation.components.LocalModalBlurState provides modalBlurState,
+            LocalModalBlurState provides modalBlurState,
         ) {
             BoxWithConstraints(
                 modifier = Modifier
@@ -391,8 +329,9 @@ fun HomeScreenContent(
                     .onPreviewKeyEvent { keyEvent ->
                         if (keyEvent.type == KeyEventType.KeyDown && !isConsoleActive) {
                             val modPressed = keyEvent.isCtrlPressed || keyEvent.isMetaPressed
+                            val hasModal = uiState.settingsModalOpen || modalBlurState.hasActiveModal
                             when {
-                                modPressed && keyEvent.key == Key.N -> {
+                                modPressed && keyEvent.key == Key.N && !hasModal -> {
                                     onOpenCreateInstance()
                                     true
                                 }
@@ -400,8 +339,8 @@ fun HomeScreenContent(
                                     onCloseSettingsModal()
                                     true
                                 }
-                                keyEvent.key == Key.Escape && uiState.activePanel is MenuPanel.CreateInstance -> {
-                                    onOpenPlay()
+                                keyEvent.key == Key.Escape && !hasModal && uiState.activePanel is MenuPanel.CreateInstance -> {
+                                    if (uiState.backStack.isNotEmpty()) onNavigateBack() else onOpenPlay()
                                     true
                                 }
                                 else -> false
@@ -441,10 +380,8 @@ fun HomeScreenContent(
                             onSelectBrowse = onOpenResources,
                             onSelectSkins = onOpenSkins,
                             onSelectScreenshots = onOpenScreenshots,
-                            onSelectStatistics = onOpenStatistics,
                             onSelectDownloads = onOpenDownloads,
                             onSelectSettings = onOpenSettings,
-                            onSelectAbout = onOpenAbout,
                             onSelectAccounts = onOpenProfile,
                             quickInstances = uiState.instances,
                             activeInstanceId = activeInstanceId,
@@ -463,20 +400,6 @@ fun HomeScreenContent(
                         .fillMaxHeight(),
                 ) {
                     AppTopBar(
-                        globalQuery = uiState.globalSearchQuery,
-                        onGlobalQueryChange = onGlobalSearchChange,
-                        onSubmitGlobalSearch = onSubmitGlobalSearch,
-                        matchingInstances = uiState.globalSearchMatchingInstances,
-                        onSelectInstance = onOpenInstanceDetail,
-                        activeDownloadCount = uiState.activeDownloadCount,
-                        onOpenDownloads = onOpenDownloads,
-                        accounts = uiState.accounts,
-                        activeAccount = activeAccount,
-                        fallbackUsername = uiState.username,
-                        onSwitchAccount = onSwitchAccount,
-                        onOpenAccounts = onOpenProfile,
-                        onOpenSettings = onOpenSettings,
-                        onExitApp = onExitApp,
                         canGoBack = uiState.backStack.isNotEmpty(),
                         canGoForward = uiState.forwardStack.isNotEmpty(),
                         onNavigateBack = onNavigateBack,
@@ -537,13 +460,13 @@ fun HomeScreenContent(
                                     recentWorlds = uiState.recentWorlds,
                                 )
 
-                                MenuPanel.Screenshots -> com.moddy.moddylauncher.presentation.screenshots.ScreenshotsPanel(
+                                MenuPanel.Screenshots -> ScreenshotsPanel(
                                     instances = uiState.instances,
                                     onOpenInstance = onOpenInstanceDetail,
                                     modifier = Modifier.fillMaxSize(),
                                 )
 
-                                MenuPanel.Skins -> com.moddy.moddylauncher.presentation.skins.SkinEditorPanel(
+                                MenuPanel.Skins -> SkinEditorPanel(
                                     activeAccount = activeAccount,
                                     persistedSkinId = uiState.selectedSkinId,
                                     persistedSkinModel = uiState.selectedSkinModel,
@@ -555,7 +478,7 @@ fun HomeScreenContent(
                                     modifier = Modifier.fillMaxSize(),
                                 )
 
-                                MenuPanel.Statistics -> com.moddy.moddylauncher.presentation.stats.StatisticsPanel(
+                                MenuPanel.Statistics -> StatisticsPanel(
                                     instances = uiState.instances,
                                     playStats = uiState.playStats,
                                     onOpenInstance = onOpenInstanceDetail,
@@ -567,7 +490,6 @@ fun HomeScreenContent(
                                     onCancelTask = onCancelDownloadTask,
                                     onRetryTask = onRetryDownloadTask,
                                     onClearCompleted = onClearCompletedDownloads,
-                                    onClose = onClosePanel,
                                     modifier = Modifier.fillMaxSize(),
                                 )
 
@@ -593,7 +515,7 @@ fun HomeScreenContent(
 
                                 MenuPanel.Settings -> settingsContent(null)
 
-                                MenuPanel.About -> com.moddy.moddylauncher.presentation.about.AboutPanel(
+                                MenuPanel.About -> AboutPanel(
                                     modifier = Modifier.fillMaxSize(),
                                 )
 
@@ -625,21 +547,27 @@ fun HomeScreenContent(
                 }
             }
 
-            // Floating In-App Download Toast (only when not already viewing Downloads)
-            if (uiState.activePanel != MenuPanel.Downloads) {
-                DownloadNotificationHud(
-                    state = uiState.downloadState,
-                    onDismiss = onDismissNotification,
-                    onOpenDownloads = onOpenDownloads,
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(bottom = 20.dp, end = 24.dp),
-                )
+            // Floating In-App Toast & Download Notification Stack
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalAlignment = Alignment.End,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(bottom = 20.dp, end = 24.dp),
+            ) {
+                LauncherToastHost()
+                if (uiState.activePanel != MenuPanel.Downloads) {
+                    DownloadNotificationHud(
+                        state = uiState.downloadState,
+                        onDismiss = onDismissNotification,
+                        onOpenDownloads = onOpenDownloads,
+                    )
+                }
             }
 
             // Modrinth-style Categorized Global Settings Modal Overlay (shared SettingsModalShell)
             if (uiState.settingsModalOpen) {
-                com.moddy.moddylauncher.presentation.components.SettingsModalShell(
+                SettingsModalShell(
                     onDismiss = onCloseSettingsModal,
                     headerContent = {
                         Text(

@@ -1,46 +1,21 @@
 package com.moddy.moddylauncher.di
 
+import com.moddy.moddylauncher.core.cache.StartupPreloadCache
 import com.moddy.moddylauncher.core.config.LauncherPaths
+import com.moddy.moddylauncher.core.discord.DiscordRpcManager
+import com.moddy.moddylauncher.core.process.InstanceProcessManager
 import com.moddy.moddylauncher.data.download.DownloadRepositoryImpl
 import com.moddy.moddylauncher.data.download.DownloadStateTrackerImpl
-import com.moddy.moddylauncher.data.local.AccountBackedUserRepository
-import com.moddy.moddylauncher.data.local.AccountRepositoryImpl
-import com.moddy.moddylauncher.data.local.AdoptiumRepositoryImpl
-import com.moddy.moddylauncher.data.local.FileSystemInstanceRepository
-import com.moddy.moddylauncher.data.local.InstanceStatsRepositoryImpl
-import com.moddy.moddylauncher.data.local.MinecraftLauncherImpl
-import com.moddy.moddylauncher.data.local.MinecraftRepositoryImpl
-import com.moddy.moddylauncher.data.local.ModLoaderRepositoryImpl
-import com.moddy.moddylauncher.data.local.SettingsRepositoryImpl
-import com.moddy.moddylauncher.data.local.TranslationRepositoryImpl
-import com.moddy.moddylauncher.data.remote.AdoptiumApiImpl
-import com.moddy.moddylauncher.data.remote.GitHubUpdaterRepositoryImpl
-import com.moddy.moddylauncher.data.remote.MicrosoftAuthRepositoryImpl
-import com.moddy.moddylauncher.data.remote.MinecraftApiImpl
-import com.moddy.moddylauncher.data.remote.ModCatalogRepositoryImpl
-import com.moddy.moddylauncher.domain.repository.AccountRepository
-import com.moddy.moddylauncher.domain.repository.AdoptiumApi
-import com.moddy.moddylauncher.domain.repository.AdoptiumRepository
-import com.moddy.moddylauncher.domain.repository.AppUpdaterRepository
-import com.moddy.moddylauncher.domain.repository.DownloadRepository
-import com.moddy.moddylauncher.domain.repository.DownloadStateTracker
-import com.moddy.moddylauncher.domain.repository.InstanceRepository
-import com.moddy.moddylauncher.domain.repository.InstanceStatsRepository
-import com.moddy.moddylauncher.domain.repository.MicrosoftAuthRepository
-import com.moddy.moddylauncher.domain.repository.MinecraftApi
-import com.moddy.moddylauncher.domain.repository.MinecraftLauncher
-import com.moddy.moddylauncher.domain.repository.MinecraftRepository
-import com.moddy.moddylauncher.domain.repository.ModCatalogRepository
-import com.moddy.moddylauncher.domain.repository.ModLoaderRepository
-import com.moddy.moddylauncher.domain.repository.SettingsRepository
-import com.moddy.moddylauncher.domain.repository.TranslationRepository
-import com.moddy.moddylauncher.domain.repository.UserRepository
+import com.moddy.moddylauncher.data.local.*
+import com.moddy.moddylauncher.data.remote.*
+import com.moddy.moddylauncher.domain.model.AboutRepository
+import com.moddy.moddylauncher.domain.repository.*
 import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.bind
 import org.koin.dsl.module
 
 val RepositoryModule = module {
-    single { com.moddy.moddylauncher.core.cache.StartupPreloadCache() }
+    singleOf(::StartupPreloadCache)
     single<SettingsRepository> { SettingsRepositoryImpl(get()) }
     single<TranslationRepository> { TranslationRepositoryImpl(get()) }
     single<InstanceStatsRepository> { InstanceStatsRepositoryImpl(get()) }
@@ -58,7 +33,7 @@ val RepositoryModule = module {
             json = get(),
         )
     }
-    single<UserRepository> { AccountBackedUserRepository(get()) }
+    singleOf(::AccountBackedUserRepository) bind UserRepository::class
     singleOf(::DownloadStateTrackerImpl) bind DownloadStateTracker::class
     singleOf(::MinecraftApiImpl) bind MinecraftApi::class
     singleOf(::AdoptiumApiImpl) bind AdoptiumApi::class
@@ -66,12 +41,10 @@ val RepositoryModule = module {
     singleOf(::AdoptiumRepositoryImpl) bind AdoptiumRepository::class
     singleOf(::ModLoaderRepositoryImpl) bind ModLoaderRepository::class
     singleOf(::ModCatalogRepositoryImpl) bind ModCatalogRepository::class
-    single<MinecraftLauncher> { MinecraftLauncherImpl(get(), get(), get()) }
+    singleOf(::MinecraftLauncherImpl) bind MinecraftLauncher::class
     singleOf(::MinecraftRepositoryImpl) bind MinecraftRepository::class
     singleOf(::GitHubUpdaterRepositoryImpl) bind AppUpdaterRepository::class
-    single<com.moddy.moddylauncher.domain.model.AboutRepository> {
-        com.moddy.moddylauncher.data.remote.GitHubAboutRepositoryImpl(get())
-    }
-    single { com.moddy.moddylauncher.core.process.InstanceProcessManager(get(), get(), get()) }
-    single { com.moddy.moddylauncher.core.discord.DiscordRpcManager(get(), get(), get()) }
+    singleOf(::GitHubAboutRepositoryImpl) bind AboutRepository::class
+    singleOf(::InstanceProcessManager)
+    single { DiscordRpcManager(get(), get(), get()) }
 }

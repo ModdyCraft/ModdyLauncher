@@ -1,26 +1,12 @@
 ﻿package com.moddy.moddylauncher.presentation.components
 
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.*
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -41,6 +27,7 @@ import com.moddy.moddylauncher.domain.model.DownloadNotificationState
 import com.moddy.moddylauncher.presentation.theme.ModdyColors
 import com.moddy.moddylauncher.presentation.theme.ModdyTheme
 import com.moddy.moddylauncher.presentation.theme.tr
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Non-blocking in-app download toast styled with Personalization tokens.
@@ -57,7 +44,7 @@ fun DownloadNotificationHud(
     val style = ModdyTheme.style
     androidx.compose.runtime.LaunchedEffect(state.completed, state.isActive, state.taskId) {
         if (state.completed && !state.isActive && state.error.isNullOrBlank()) {
-            kotlinx.coroutines.delay(1400L)
+            kotlinx.coroutines.delay(1400L.milliseconds)
             onDismiss()
         }
     }
